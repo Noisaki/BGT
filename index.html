@@ -23330,7 +23330,7 @@
   // 🔄📢 ระบบแจ้งเตือนเว็บอัปเดตอัตโนมัติ (เพิ่มเลข SITE_BUILD_VER ทุกครั้งที่อัปเว็บ!)
   // =========================================================================
   (function initSiteUpdateNotifier() {
-    const SITE_BUILD_VER = 9; // 👈 อัปเดตเว็บรอบหน้าแค่เปลี่ยนเลขนี้ +1
+    const SITE_BUILD_VER = 10; // 👈 อัปเดตเว็บรอบหน้าแค่เปลี่ยนเลขนี้ +1
 
     const banner = document.createElement('div');
     banner.id = 'bgtUpdateBanner';
@@ -24137,669 +24137,13 @@
       }
     }, 15000);
   })();
-  // =========================================================================
-  // 🌈👑 ระบบประกาศรางวัลใหญ่ (Legendary / Mythic) แบบลอยบางๆ ไม่รบกวน
-  // =========================================================================
-  (function initXmasJackpotFeed() {
-    const LOAD_TS = Date.now();
-    let hideTimer = null;
-
-    const bar = document.createElement('div');
-    bar.id = 'xmasJackpotBanner';
-    document.body.appendChild(bar);
-
-    function showJackpotBar(data) {
-      if (!data || !data.name) return;
-      const isMythic = data.tier === 'mythic';
-      bar.className = isMythic ? 'is-mythic' : '';
-      bar.textContent = isMythic
-        ? `🌈✨ แจ็กพอตแตก! "${data.name}" สุ่มได้ MYTHIC (+${formatNum(data.pts)} 💠)!!`
-        : `👑✨ ยินดีด้วย! "${data.name}" สุ่มได้ LEGENDARY (+${formatNum(data.pts)} 💠)!`;
-
-      void bar.offsetWidth;
-      bar.classList.add('show');
-
-      // ถ้าเป็น MYTHIC โปรยประกายเบาๆ 6 ดวง (ไม่บังจอ)
-      if (isMythic && genkiFxEnabled) {
-        const sparks = ['🌈', '✨', '👑', '💠'];
-        for (let i = 0; i < 6; i++) {
-          setTimeout(() => {
-            const el = document.createElement('div');
-            el.className = 'floating-heart';
-            el.textContent = sparks[i % sparks.length];
-            el.style.left = (25 + Math.random() * 50) + 'vw';
-            el.style.top = '115px';
-            el.style.fontSize = '1.35rem';
-            document.body.appendChild(el);
-            setTimeout(() => el.remove(), 1100);
-          }, i * 110);
-        }
-      }
-
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => bar.classList.remove('show'), 4500);
-    }
-
-    // ฟังประกาศจาก Firebase (โชว์เฉพาะที่เพิ่งแตกสดๆ หลังเปิดเว็บ ไม่เด้งของเก่า)
-    window.addEventListener("load", () => {
-      if (!db) return;
-      db.ref("xmas_config/latestJackpot").on("value", (snap) => {
-        const val = snap.val();
-        if (val && Number(val.ts) > LOAD_TS) {
-          showJackpotBar(val);
-        }
-      });
-    });
-
-    // ดักจับตอนเปิดกาชา ถ้ามี Legendary หรือ Mythic ให้ยิงประกาศขึ้น Firebase อัตโนมัติ
-    const _origShowModal = window.addEventListener;
-    const _watchGacha = setInterval(() => {
-      const grid = document.getElementById('gachaResultsGrid');
-      if (!grid || grid.dataset.jpWatched) return;
-      grid.dataset.jpWatched = "1";
-      clearInterval(_watchGacha);
-
-      const obs = new MutationObserver(() => {
-        if (!db || !currentUser) return;
-        const hasMythic = grid.querySelector('.gacha-card.t-mythic');
-        const hasLegend = grid.querySelector('.gacha-card.t-legend');
-        if (!hasMythic && !hasLegend) return;
-
-        const winnerName = currentUser.displayName || currentUser.name || "สมาชิก BGT";
-        db.ref("xmas_config/latestJackpot").set({
-          name: winnerName,
-          tier: hasMythic ? 'mythic' : 'legend',
-          pts: hasMythic ? 10000 : 2000,
-          ts: Date.now()
-        }).catch(() => {});
-      });
-      obs.observe(grid, { childList: true });
-    }, 800);
-    // 👑 ปุ่มทดสอบแจ็กพอตเฉพาะแอดมิน (เห็นคนเดียว ไม่ส่งขึ้น Firebase)
-    let _jpPreviewStep = 0;
-    window.adminPreviewJackpot = function() {
-      if (!currentUser || !currentUser.isVoteAdmin) return;
-      _jpPreviewStep = (_jpPreviewStep + 1) % 2;
-      const isMyth = _jpPreviewStep === 1;
-      const myName = currentUser.displayName || currentUser.name || "Admin";
-      showJackpotBar({
-        name: myName + " (ทดสอบ)",
-        tier: isMyth ? 'mythic' : 'legend',
-        pts: isMyth ? 10000 : 2000
-      });
-      if (isMyth) playMilestoneFanfare();
-      else playCoinSound();
-    };
-
-    const curseBtn = document.getElementById('navTestCurseBtn');
-    if (curseBtn && !document.getElementById('navTestJackpotBtn')) {
-      const jpBtn = document.createElement('button');
-      jpBtn.type = 'button';
-      jpBtn.id = 'navTestJackpotBtn';
-      jpBtn.className = 'nd-item';
-      jpBtn.style.cssText = 'display:none; color:#fde047;';
-      jpBtn.innerHTML = `<span>🌈 ทดสอบแจ้งเตือนแจ็กพอต</span><span class="nd-pill-tag" style="background:rgba(245,158,11,0.28); color:#fde047;">ADMIN</span>`;
-      jpBtn.onclick = () => {
-        closeProfileDropdown();
-        window.adminPreviewJackpot();
-      };
-      curseBtn.insertAdjacentElement('afterend', jpBtn);
-    }
-
-    const _origApplyJpAdm = applyProfileToUI;
-    applyProfileToUI = function(profile) {
-      _origApplyJpAdm(profile);
-      const b = document.getElementById('navTestJackpotBtn');
-      if (b) b.style.display = (profile && profile.isVoteAdmin) ? 'flex' : 'none';
-    };
-    const _origLogoutJpAdm = applyLoggedOutUI;
-    applyLoggedOutUI = function() {
-      _origLogoutJpAdm();
-      const b = document.getElementById('navTestJackpotBtn');
-      if (b) b.style.display = 'none';
-    };
-  })();
-      // =========================================================================
-// 📚✨ อัปเกรดหน้า คลังเกมแปลไทย & สถานะงาน (แยก กำลังแปล vs เสร็จแล้ว 100% จาก itch.io)
-// =========================================================================
-let projReleasedPage = 1;
-
-(function upgradeTranslationHubLayout() {
-  const WIP_STATUSES = ['translating', 'qc', 'testing', 'updating', 'paused'];
-
-  function renderTranslationHubNew() {
-    const wipGrid = document.getElementById('projInProgressGrid');
-    const relGrid = document.getElementById('projReleasedGrid');
-    const relPager = document.getElementById('projReleasedPager');
-    const relInd = document.getElementById('projRelPageIndicator');
-    if (!wipGrid || !relGrid) return;
-
-    const q = (document.getElementById('projSearchInput')?.value || "").trim().toLowerCase();
-    const isAdmin = !!(currentUser && currentUser.isVoteAdmin);
-
-    // 1) รวมโปรเจกต์ที่ "กำลังแปล / กำลังอัปเดต" จาก projectsCache
-    const allProj = Object.keys(projectsCache || {})
-      .map(k => ({ key: k, ...projectsCache[k] }))
-      .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0));
-
-    const wipAll = allProj.filter(p => WIP_STATUSES.includes(p.status || 'translating'));
-    const wipFiltered = wipAll.filter(p => {
-      const matchSt = currentProjFilter === 'all' || (p.status || 'translating') === currentProjFilter;
-      const matchQ  = !q || (p.title || "").toLowerCase().includes(q);
-      return matchSt && matchQ;
-    });
-
-    // 2) รวมเกมที่ "แปลเสร็จแล้ว 100%" โดยดึงจากบัญชี itch.io (itchStatsCache.games) เป็นหลักทั้งหมด!
-    const relList = [];
-    const seenUrls = new Set();
-    const seenTitles = new Set();
-
-    if (itchStatsCache && Array.isArray(itchStatsCache.games)) {
-      itchStatsCache.games.forEach(g => {
-        const pKey = "itch_" + g.id;
-        const pData = projectsCache[pKey] || {};
-        // ถ้าแอดมินตั้งสถานะเกมนี้เป็นกำลังอัปเดตไว้ ก็ยังให้โชว์ใน 100% ด้วย (หรือจะโชว์ทั้งคู่ก็ได้)
-        relList.push({
-          id: g.id,
-          title: g.title || "Untitled",
-          cover: g.cover || pData.coverImg || "",
-          url: g.url || pData.downloadUrl || "https://ben-the-game-translator.itch.io/",
-          downloads: Number(g.downloads) || 0,
-          views: Number(g.views) || 0,
-          likes: Number(pData.hypeCount) || 0
-        });
-        if (g.url) seenUrls.add(g.url.toLowerCase());
-        if (g.title) seenTitles.add(g.title.toLowerCase().trim());
-      });
-    }
-
-    // เติมเกมที่แอดมินตั้งเป็น released/updated เอง (เฉพาะที่ยังไม่มีใน itch_stats)
-    allProj.forEach(p => {
-      if (p.status !== 'released' && p.status !== 'updated') return;
-      const tLow = (p.title || "").toLowerCase().trim();
-      const uLow = (p.downloadUrl || "").toLowerCase().trim();
-      if ((uLow && seenUrls.has(uLow)) || (tLow && seenTitles.has(tLow))) return;
-      relList.push({
-        id: p.key,
-        title: p.title || "Untitled",
-        cover: p.coverImg || "",
-        url: p.downloadUrl || "https://ben-the-game-translator.itch.io/",
-        downloads: 0,
-        views: 0,
-        likes: Number(p.hypeCount) || 0
-      });
-    });
-
-    relList.sort((a, b) => (b.downloads - a.downloads) || (b.likes - a.likes));
-    const relFiltered = q ? relList.filter(g => (g.title || "").toLowerCase().includes(q)) : relList;
-
-    // อัปเดตตัวเลขบน Hero Banner
-    const wipPill = document.getElementById('projWipCountPill');
-    const relPill = document.getElementById('projRelCountPill');
-    if (wipPill) wipPill.textContent = `⚡ กำลังแปล: ${wipAll.length} เกม`;
-    if (relPill) relPill.textContent = `✅ แปลเสร็จแล้ว 100%: ${relList.length} เกม`;
-
-    // --- วาดโซน 1: กำลังแปล & กำลังอัปเดต ---
-    wipGrid.innerHTML = "";
-    if (wipFiltered.length === 0) {
-      wipGrid.innerHTML = `<div class="lb-empty" style="grid-column:1/-1; color:#94a3b8;">${wipAll.length === 0 ? 'ตอนนี้ไม่มีโปรเจกต์ค้างแปล ทุกเกมปล่อยครบ 100% ด้านล่างแล้วครับ! 🎉' : 'ไม่พบโปรเจกต์ในสถานะที่เลือกครับ'}</div>`;
-    } else {
-      wipFiltered.forEach(p => {
-        const stMeta = PROJ_STATUS_META[p.status] || PROJ_STATUS_META.translating;
-        const pct = Math.max(0, Math.min(100, Number(p.percent) || 0));
-        const previews = parseProjectMediaList(p.previewImgs);
-
-        const card = document.createElement('div');
-        card.className = "proj-card" + (p.pinned ? " is-pinned" : "");
-
-        const coverWrap = document.createElement('div');
-        coverWrap.className = "proj-cover-wrap";
-        const img = document.createElement('img');
-        img.alt = p.title || "";
-        setImgWithFallback(img, p.coverImg, p.title || "Game");
-        coverWrap.appendChild(img);
-
-        const stBadge = document.createElement('span');
-        stBadge.className = `proj-status-badge ${stMeta.cls}`;
-        stBadge.textContent = stMeta.label;
-        coverWrap.appendChild(stBadge);
-
-        if (p.pinned) {
-          const pin = document.createElement('span');
-          pin.className = 'proj-pin-chip';
-          pin.textContent = '📌 ปักหมุด';
-          coverWrap.appendChild(pin);
-        }
-
-        if (isAdmin) {
-          const admWrap = document.createElement('div');
-          admWrap.className = "dev-admin-actions";
-          const mk = (txt, title, fn, cls = "") => {
-            const b = document.createElement('button');
-            b.type = "button";
-            b.className = "dev-card-btn " + cls;
-            b.textContent = txt;
-            b.title = title;
-            b.onclick = fn;
-            return b;
-          };
-          admWrap.append(
-            mk(p.pinned ? "📌✓" : "📌", "ปักหมุด", () => adminToggleProjectPin(p.key)),
-            mk("✏️", "แก้ไข", () => editProject(p.key), "edit"),
-            mk("🗑️", "ลบ", () => adminDeleteProject(p.key), "del")
-          );
-          coverWrap.appendChild(admWrap);
-        }
-        card.appendChild(coverWrap);
-
-        const body = document.createElement('div');
-        body.className = "proj-body";
-        body.innerHTML = `
-          <div class="proj-head-row">
-            <h3 class="proj-title"></h3>
-            <span class="proj-genre-pill">${p.genre || 'Visual Novel'}</span>
-          </div>
-          <div class="proj-progress-box">
-            <div class="proj-progress-top"><span>📊 ความคืบหน้า</span><span>${pct}%</span></div>
-            <div class="proj-progress-track"><div class="proj-progress-fill" style="width:${pct}%"></div></div>
-          </div>
-          <div class="proj-meta-list">
-            <div><strong>✍️ ผู้แปล:</strong> ${p.translators || 'Ben'}</div>
-          </div>
-        `;
-        body.querySelector('.proj-title').textContent = p.title || "Untitled";
-
-        if (p.licenseProofImg || previews.length > 0) {
-          const mRow = document.createElement('div');
-          mRow.className = "proj-media-row";
-          if (p.licenseProofImg) {
-            const b1 = document.createElement('button');
-            b1.type = "button";
-            b1.className = "proj-media-btn";
-            b1.textContent = "📜 ใบอนุญาต";
-            b1.onclick = () => openProjectMediaModal(`📜 หลักฐานใบอนุญาต — ${p.title}`, [p.licenseProofImg]);
-            mRow.appendChild(b1);
-          }
-          if (previews.length > 0) {
-            const b2 = document.createElement('button');
-            b2.type = "button";
-            b2.className = "proj-media-btn";
-            b2.textContent = `🖼️ ตัวอย่าง (${previews.length})`;
-            b2.onclick = () => openProjectMediaModal(`🖼️ ตัวอย่างคำแปล — ${p.title}`, previews);
-            mRow.appendChild(b2);
-          }
-          body.appendChild(mRow);
-        }
-        card.appendChild(body);
-
-        const footer = document.createElement('div');
-        footer.className = "proj-footer";
-        const hypeBtn = document.createElement('button');
-        hypeBtn.type = "button";
-        hypeBtn.className = "proj-hype-btn";
-        hypeBtn.innerHTML = `🔥 รอเล่น! <span class="dev-heart-pill">${formatCompact(p.hypeCount || 0)}</span>`;
-        hypeBtn.onclick = (e) => hypeProjectClick(p.key, e);
-        footer.appendChild(hypeBtn);
-
-        if (p.downloadUrl) {
-          const a = document.createElement('a');
-          a.href = p.downloadUrl;
-          a.target = "_blank";
-          a.rel = "noopener";
-          a.className = "proj-dl-btn";
-          a.textContent = "🔗 หน้าเกมต้นฉบับ";
-          footer.appendChild(a);
-        }
-        card.appendChild(footer);
-        wipGrid.appendChild(card);
-      });
-    }
-
-    // --- วาดโซน 2: เกมแปลเสร็จแล้ว 100% (จาก itch.io + ปุ่มเปลี่ยนหน้า) ---
-    relGrid.innerHTML = "";
-    if (relFiltered.length === 0) {
-      relGrid.innerHTML = `<div class="lb-empty" style="grid-column:1/-1;">${relList.length === 0 ? 'กำลังดึงรายชื่อเกมจาก itch.io...' : 'ไม่พบเกมที่ค้นหาครับ'}</div>`;
-      if (relPager) relPager.style.display = 'none';
-      if (relInd) relInd.textContent = "หน้า 1 / 1";
-      return;
-    }
-
-    const perPage = 12;
-    const totalPages = Math.max(1, Math.ceil(relFiltered.length / perPage));
-    if (projReleasedPage > totalPages) projReleasedPage = totalPages;
-    if (projReleasedPage < 1) projReleasedPage = 1;
-    const start = (projReleasedPage - 1) * perPage;
-    const pageItems = relFiltered.slice(start, start + perPage);
-    if (relInd) relInd.textContent = `หน้า ${projReleasedPage} / ${totalPages}`;
-
-    pageItems.forEach(g => {
-      const card = document.createElement('div');
-      card.className = "bgt-rel-card";
-      const fb = `https://placehold.co/480x300/064e3b/fde68a?text=${encodeURIComponent(g.title)}`;
-      const safeTitle = (g.title || '').replace(/'/g, "\\'").replace(/"/g, '"');
-      const safeCover = (g.cover || '').replace(/'/g, "\\'");
-      const safeUrl   = (g.url || '').replace(/'/g, "\\'");
-
-      card.innerHTML = `
-        <div class="bgt-rel-thumb">
-          <img src="${g.cover || fb}" alt="" onerror="this.src='${fb}';">
-          <span class="bgt-rel-badge">✅ 100%</span>
-          ${g.downloads > 0 ? `<span class="bgt-rel-dl-chip">⬇️ ${formatCompact(g.downloads)}</span>` : ''}
-        </div>
-        <div class="bgt-rel-body">
-          <div class="bgt-rel-title" title="${safeTitle}"></div>
-          <div class="bgt-rel-meta">${g.views > 0 ? `👀 ${formatCompact(g.views)} เข้าชม • ` : ''}ฟรี 100% บน itch.io</div>
-        </div>
-        <div class="bgt-rel-actions">
-          <a href="${g.url}" target="_blank" rel="noopener" class="bgt-rel-btn-dl">⬇️ โหลดฟรี</a>
-          <button type="button" class="bgt-rel-btn-like" onclick="likeHomeItchGame('${g.id}', '${safeTitle}', '${safeCover}', '${safeUrl}', event)">❤️ ${formatCompact(g.likes)}</button>
-        </div>
-      `;
-      card.querySelector('.bgt-rel-title').textContent = g.title;
-      relGrid.appendChild(card);
-    });
-
-    // ปุ่มเปลี่ยนหน้า ‹ PREV 01 02 NEXT › (ทรงเดียวกับหน้าขอเกมเป๊ะ!)
-    if (relPager) {
-      if (totalPages <= 1) {
-        relPager.style.display = 'none';
-      } else {
-        relPager.style.display = 'flex';
-        relPager.innerHTML = "";
-        const row = document.createElement('div');
-        row.className = "wish-pager-row";
-
-        const goPage = (p) => {
-          playClickSound();
-          projReleasedPage = p;
-          renderTranslationHubNew();
-          relGrid.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        };
-
-        const prevBtn = document.createElement('button');
-        prevBtn.type = "button";
-        prevBtn.className = "wish-pg-btn nav";
-        prevBtn.textContent = "‹ PREV";
-        prevBtn.disabled = projReleasedPage <= 1;
-        prevBtn.onclick = () => goPage(projReleasedPage - 1);
-        row.appendChild(prevBtn);
-
-        for (let p = 1; p <= totalPages; p++) {
-          const b = document.createElement('button');
-          b.type = "button";
-          b.className = "wish-pg-btn" + (p === projReleasedPage ? " active" : "");
-          b.textContent = String(p).padStart(2, '0');
-          if (p !== projReleasedPage) b.onclick = () => goPage(p);
-          row.appendChild(b);
-        }
-
-        const nextBtn = document.createElement('button');
-        nextBtn.type = "button";
-        nextBtn.className = "wish-pg-btn nav";
-        nextBtn.textContent = "NEXT ›";
-        nextBtn.disabled = projReleasedPage >= totalPages;
-        nextBtn.onclick = () => goPage(projReleasedPage + 1);
-        row.appendChild(nextBtn);
-
-        relPager.appendChild(row);
-        const sum = document.createElement('div');
-        sum.className = "wish-pg-summary";
-        sum.innerHTML = `เกมที่ <strong>${start + 1}–${Math.min(start + pageItems.length, relFiltered.length)}</strong> จาก <strong>${relFiltered.length}</strong> เกม`;
-        relPager.appendChild(sum);
-      }
-    }
-  }
-
-  // แทนที่ renderTranslationProjects เดิม และให้รีเฟรชอัตโนมัติทุกครั้งที่ itch_stats อัปเดต
-  renderTranslationProjects = function() {
-    renderTranslationHubNew();
-    if (typeof renderHomeStatsAndCarousel === "function") renderHomeStatsAndCarousel();
-  };
-
-  const _origRenderHomeStats = renderHomeStatsAndCarousel;
-  renderHomeStatsAndCarousel = function() {
-    _origRenderHomeStats();
-    renderTranslationHubNew();
-  };
-
-  setTimeout(renderTranslationHubNew, 350);
-})();
-  // =========================================================================
-  // 💠❓ หน้าต่างคู่มือ "ผลึก BGT เอาไปใช้ทำอะไรได้บ้าง?" (กดจากปุ่มแต้มได้เลย + วาร์ปได้ในคลิกเดียว)
-  // =========================================================================
-  (function initCrystalGuideModal() {
-    // 1. ใส่ CSS ให้หน้าต่างคู่มือสวยเข้าธีม & รองรับมือถือ
-    if (!document.getElementById('bgtCrystalGuideStyle')) {
-      const st = document.createElement('style');
-      st.id = 'bgtCrystalGuideStyle';
-      st.textContent = `
-        #bgtCrystalGuideModal .modal-box {
-          background: linear-gradient(160deg, #0f172a, #1e1b4b);
-          color: #f8fafc;
-          border: 2px solid #38bdf8;
-          max-width: 560px;
-          text-align: left;
-          padding: 22px 20px;
-        }
-        .cg-balance-banner {
-          background: linear-gradient(135deg, rgba(14,165,233,0.2), rgba(168,85,247,0.22));
-          border: 1.5px solid rgba(56,189,248,0.55);
-          border-radius: 16px;
-          padding: 12px 16px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-          flex-wrap: wrap;
-          margin-bottom: 14px;
-        }
-        .cg-sec-title {
-          font-family: 'Kanit', sans-serif;
-          font-size: 0.96rem;
-          font-weight: 700;
-          color: #fde047;
-          margin: 12px 0 8px;
-        }
-        .cg-grid {
-          display: grid;
-          grid-template-columns: 1fr;
-          gap: 8px;
-        }
-        .cg-item {
-          background: rgba(15, 23, 42, 0.85);
-          border: 1px solid rgba(148, 163, 184, 0.25);
-          border-radius: 14px;
-          padding: 10px 12px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-        }
-        .cg-item-info { min-width: 0; flex: 1; }
-        .cg-item-title {
-          font-family: 'Kanit', sans-serif;
-          font-size: 0.88rem;
-          font-weight: 700;
-          color: #ffffff;
-        }
-        .cg-item-desc {
-          font-size: 0.74rem;
-          color: #94a3b8;
-          line-height: 1.4;
-        }
-        .cg-go-btn {
-          background: linear-gradient(135deg, #0284c7, #38bdf8);
-          color: #0f172a;
-          border: none;
-          border-radius: 999px;
-          padding: 6px 12px;
-          font-family: 'Kanit', sans-serif;
-          font-size: 0.76rem;
-          font-weight: 800;
-          cursor: pointer;
-          white-space: nowrap;
-          flex-shrink: 0;
-        }
-        .cg-go-btn:hover { filter: brightness(1.1); }
-        .cg-earn-list {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 7px;
-          font-size: 0.76rem;
-          color: #cbd5e1;
-        }
-        .cg-earn-chip {
-          background: rgba(30, 41, 59, 0.75);
-          border: 1px solid rgba(56, 189, 248, 0.25);
-          border-radius: 10px;
-          padding: 7px 9px;
-          line-height: 1.35;
-        }
-        .cg-help-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          background: rgba(56, 189, 248, 0.2);
-          border: 1px solid rgba(56, 189, 248, 0.55);
-          color: #bae6fd;
-          font-family: 'Kanit', sans-serif;
-          font-size: 0.74rem;
-          font-weight: 700;
-          padding: 3px 10px;
-          border-radius: 999px;
-          cursor: pointer;
-          margin-left: 6px;
-        }
-        .cg-help-pill:hover { background: #0284c7; color: #fff; }
-        @media (max-width: 560px) {
-          .cg-earn-list { grid-template-columns: 1fr; }
-          .cg-item { flex-direction: column; align-items: flex-start; }
-          .cg-go-btn { width: 100%; text-align: center; }
-        }
-      `;
-      document.head.appendChild(st);
-    }
-
-    // 2. สร้างหน้าต่าง Modal คู่มือแต้ม
-    if (!document.getElementById('bgtCrystalGuideModal')) {
-      const m = document.createElement('div');
-      m.id = 'bgtCrystalGuideModal';
-      m.className = 'modal-overlay';
-      m.onclick = (e) => { if (e.target === m) m.style.display = 'none'; };
-      m.innerHTML = `
-        <div class="modal-box">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h2 style="margin:0; font-size:1.22rem; color:#7dd3fc;">💠 คู่มือผลึก BGT (ใช้ทำอะไรได้บ้าง?)</h2>
-            <button type="button" class="modal-cancel-btn" style="padding:4px 11px; border-radius:999px; font-size:0.82rem;" onclick="document.getElementById('bgtCrystalGuideModal').style.display='none';">✕ ปิด</button>
-          </div>
-
-          <div class="cg-balance-banner">
-            <div>
-              <div style="font-size:0.74rem; color:#bae6fd;">ผลึก BGT คงเหลือของคุณ</div>
-              <div id="cgBalanceNum" style="font-family:'Kanit',sans-serif; font-size:1.45rem; font-weight:800; color:#ffffff;">💠 0</div>
-            </div>
-            <button type="button" class="cg-go-btn" style="background:linear-gradient(135deg,#f59e0b,#fde047);" onclick="document.getElementById('bgtCrystalGuideModal').style.display='none'; openAchievementModal();">
-              🏆 เปิดหอเกียรติยศอชีฟเม้น
-            </button>
-          </div>
-
-          <div class="cg-sec-title">🛒 เอาไปใช้ทำอะไรได้บ้าง?</div>
-          <div class="cg-grid">
-            <div class="cg-item">
-              <div class="cg-item-info">
-                <div class="cg-item-title">🔥 โหวตดันเกมที่อยากให้แปล (เริ่มต้น 50 💠/ครั้ง)</div>
-                <div class="cg-item-desc">ดันเกมที่ชอบขึ้น Top 3 เพื่อลุ้นแปลไทยฟรี + ติดอันดับสายเปย์ดันเกม!</div>
-              </div>
-              <button type="button" class="cg-go-btn" onclick="cgJumpTo('vote')">ไปหน้าขอเกม →</button>
-            </div>
-
-            <div class="cg-item">
-              <div class="cg-item-info">
-                <div class="cg-item-title">🏭 อัปเกรดโรงงาน & จ้างเอลฟ์ (เริ่มต้น 200 💠)</div>
-                <div class="cg-item-desc">ขยายกระเป๋า เพิ่มดวงสุ่มกล่อง MYTHIC และจ้างเอลฟ์ช่วยผลิตออฟไลน์!</div>
-              </div>
-              <button type="button" class="cg-go-btn" onclick="cgJumpTo('workshop')">ไปโรงงาน →</button>
-            </div>
-
-            <div class="cg-item">
-              <div class="cg-item-info">
-                <div class="cg-item-title">🤝 เปย์ใจให้ผู้พัฒนาต้นฉบับ (25 💠/ครั้ง)</div>
-                <div class="cg-item-desc">ส่งกำลังใจให้ค่ายเกมที่ชอบ + สะสมแต้มขึ้นทำเนียบใจรักผู้พัฒนา!</div>
-              </div>
-              <button type="button" class="cg-go-btn" onclick="cgJumpTo('dev')">ไปหน้าผู้พัฒนา →</button>
-            </div>
-          </div>
-
-          <div class="cg-sec-title">⚡ หาผลึก BGT ฟรีจากไหนได้บ้าง?</div>
-          <div class="cg-earn-list">
-            <div class="cg-earn-chip"><strong>📅 เช็กอินรายวัน</strong><br>รับฟรี +200 💠 ขึ้นไป (+โบนัสยศ VIP)</div>
-            <div class="cg-earn-chip"><strong>❤️ กดหัวใจ & 🎁 แจกกล่อง</strong><br>ฟาร์มได้ทุกวัน + ลุ้นแจ็กพอต 10,000 💠!</div>
-            <div class="cg-earn-chip"><strong>📝 ประเมิน / 💬 คอมเมนต์</strong><br>รับโบนัสอย่างละ +100 💠 ทุกวัน</div>
-            <div class="cg-earn-chip"><strong>🏆 ปลดล็อกอชีฟเม้น</strong><br>รับรางวัลก้อนใหญ่ +100 ถึง +3,000 💠</div>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(m);
-    }
-
-    window.openCrystalGuideModal = function() {
-      if (typeof playClickSound === "function") playClickSound();
-      const balEl = document.getElementById('cgBalanceNum');
-      if (balEl) {
-        const pts = (currentUser && typeof getUserEcoData === "function") ? getUserEcoData(currentUser.id).points : 0;
-        balEl.textContent = `💠 ${formatNum(pts)} ผลึก BGT`;
-      }
-      const m = document.getElementById('bgtCrystalGuideModal');
-      if (m) m.style.display = 'flex';
-    };
-
-    window.cgJumpTo = function(target) {
-      const m = document.getElementById('bgtCrystalGuideModal');
-      if (m) m.style.display = 'none';
-      if (target === 'workshop') {
-        switchPage('home');
-        setTimeout(() => {
-          const el = document.getElementById('loyKrathongEventCard');
-          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 120);
-      } else {
-        switchPage(target);
-      }
-    };
-
-    // 3. ผูกปุ่มแต้มมุมขวาบน + ปุ่มแต้มบนโปรไฟล์ + ปุ่ม ? ในการ์ดกิจกรรมให้เปิดคู่มือนี้
-    function bindCrystalGuideTriggers() {
-      const topPill = document.getElementById('navTopPointsPill');
-      if (topPill) {
-        topPill.onclick = () => window.openCrystalGuideModal();
-        topPill.title = "คลิกเพื่อดูวิธีใช้ & วิธีหา 💠 ผลึก BGT";
-      }
-      const profChip = document.getElementById('profilePointsChip');
-      if (profChip) {
-        profChip.style.cursor = "pointer";
-        profChip.onclick = () => window.openCrystalGuideModal();
-        profChip.title = "คลิกเพื่อดูวิธีใช้ 💠 ผลึก BGT";
-      }
-      const evBadge = document.querySelector('#loyKrathongEventCard .lk-event-badge-tag');
-      if (evBadge && !document.getElementById('evCrystalHelpBtn')) {
-        const btn = document.createElement('button');
-        btn.id = 'evCrystalHelpBtn';
-        btn.type = 'button';
-        btn.className = 'cg-help-pill';
-        btn.textContent = '❓ 💠 ใช้ทำอะไร?';
-        btn.onclick = () => window.openCrystalGuideModal();
-        evBadge.insertAdjacentElement('afterend', btn);
-      }
-    }
-setTimeout(bindCrystalGuideTriggers, 400);
-  })();
 </script>
+
 <!-- =========================================================================
-     🔮✨ BGT CRYSTAL CAPSULE v2 — ปรับเรทสมดุล (SSR 10K / SR 5K + การันตี x10)
+     🔮✨ BGT CRYSTAL CAPSULE v4 — Realistic Arcade Gachapon Machine + Chute Drop
      ========================================================================= -->
 <script>
 (function initBgtCrystalGachaPage() {
-  // ล้างของเก่า (ถ้ามี)
   ['nav-slot', 'nav-gacha', 'bgtSlotModal', 'bgtGachaModal', 'bgtGachaResultModal', 'bgtGachaRatesModal', 'gachaSection'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.remove();
@@ -24810,103 +24154,246 @@ setTimeout(bindCrystalGuideTriggers, 400);
   let gachaSoundOn = true;
   let recentPullLogs = [];
 
-  // ตารางลูกบอลกาชาปอง (รวม 100.00%): ได้มากกว่า 40% / ได้น้อยกว่า 50% / เสีย 10%
+  // เรทสมดุล Pro Gacha (Base RTP 59.1% / รวมแจ็กพอต 97.1% • รวม 100.00%)
   const CAPSULE_POOL = [
-    { id: "jackpot", group: "more", ballCls: "gc-ball-rainbow", badge: "100K", name: "ลูกบอลจักรวาล JACKPOT", pts: 100000, weight: 0.05  },
-    { id: "ssr",     group: "more", ballCls: "gc-ball-gold",    badge: "SSR",  name: "ลูกบอลทองคำ SSR",       pts: 10000,  weight: 0.25  },
-    { id: "sr",      group: "more", ballCls: "gc-ball-purple",  badge: "SR",   name: "ลูกบอลอเมทิสต์ SR",     pts: 5000,   weight: 0.70  },
-    { id: "r_plus",  group: "more", ballCls: "gc-ball-cyan",    badge: "R+",   name: "ลูกบอลคริสตัล R+",      pts: 350,    weight: 9.00  },
-    { id: "r",       group: "more", ballCls: "gc-ball-green",   badge: "R",    name: "ลูกบอลมรกต R",          pts: 150,    weight: 30.00 },
-    { id: "n_80",    group: "less", ballCls: "gc-ball-blue",    badge: "N+",   name: "ลูกบอลคืนทุน 80%",      pts: 80,     weight: 25.00 },
-    { id: "n_50",    group: "less", ballCls: "gc-ball-blue",    badge: "N",    name: "ลูกบอลคืนทุน 50%",      pts: 50,     weight: 25.00 },
-    { id: "salt",    group: "lose", ballCls: "gc-ball-gray",    badge: "SALT", name: "ลูกบอลผงเกลือ",         pts: 0,      weight: 10.00 }
+    { id: "jackpot", group: "more", ballCls: "gc-cap-rainbow", badge: "100K", name: "ลูกบอลจักรวาล JACKPOT", pts: 100000, weight: 0.02  },
+    { id: "ssr",     group: "more", ballCls: "gc-cap-gold",    badge: "SSR",  name: "ลูกบอลทองคำ SSR",       pts: 10000,  weight: 0.08  },
+    { id: "sr",      group: "more", ballCls: "gc-cap-purple",  badge: "SR",   name: "ลูกบอลอเมทิสต์ SR",     pts: 5000,   weight: 0.20  },
+    { id: "r_plus",  group: "more", ballCls: "gc-cap-cyan",    badge: "R+",   name: "ลูกบอลคริสตัล R+",      pts: 300,    weight: 4.70  },
+    { id: "r",       group: "more", ballCls: "gc-cap-green",   badge: "R",    name: "ลูกบอลมรกต R",          pts: 150,    weight: 15.00 },
+    { id: "n_60",    group: "less", ballCls: "gc-cap-blue",    badge: "N+",   name: "ลูกบอลคืนทุน 60%",      pts: 60,     weight: 25.00 },
+    { id: "n_30",    group: "less", ballCls: "gc-cap-blue",    badge: "N",    name: "ลูกบอลคืนทุน 30%",      pts: 30,     weight: 25.00 },
+    { id: "salt",    group: "lose", ballCls: "gc-cap-gray",    badge: "SALT", name: "ลูกบอลผงเกลือ",         pts: 0,      weight: 30.00 }
   ];
-  const HIGH_TIER_IDS = ["jackpot", "ssr", "sr", "r_plus"];
+  const PROFIT_TIER_IDS = ["jackpot", "ssr", "sr", "r_plus", "r"];
 
-  // 1. CSS ดีไซน์หน้าเต็ม BGT Crystal Capsule
+  // 1. CSS ตู้กาชาปอง 3 ชั้นสมจริง + แคปซูล 2 สี + แอนิเมชันลูกบิด & ร่วงออกจากช่อง
   const st = document.createElement('style');
   st.textContent = `
     #gachaSection { display: none; padding: 24px 22px; }
-    .gc-page-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: start; }
+    .gc-page-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 22px; align-items: start; }
     @media (max-width: 860px) { .gc-page-grid { grid-template-columns: 1fr; } }
 
-    .gc-machine-shell {
-      background: linear-gradient(165deg, #161b33 0%, #0f172a 55%, #1e1b4b 100%);
-      border: 2.5px solid rgba(56, 189, 248, 0.55);
-      border-radius: 28px;
-      padding: 20px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.15);
+    /* ตัวตู้กาชาปองหลัก */
+    .gc-cabinet {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 3px solid #38bdf8;
+      border-radius: 30px;
+      padding: 16px;
+      box-shadow: 0 22px 55px rgba(0,0,0,0.6), 0 0 28px rgba(56,189,248,0.22), inset 0 2px 0 rgba(255,255,255,0.18);
       position: relative;
       overflow: hidden;
     }
-    .gc-machine-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px; flex-wrap: wrap; }
-    .gc-brand-plate {
-      background: linear-gradient(90deg, #0284c7, #6366f1, #ec4899);
-      color: #ffffff;
-      font-family: 'Kanit', sans-serif;
-      font-size: 0.95rem;
-      font-weight: 800;
-      letter-spacing: 1px;
-      padding: 5px 16px;
-      border-radius: 999px;
-      box-shadow: 0 4px 14px rgba(99,102,241,0.45);
+    .gc-cabinet.shaking { animation: gcCabShake 0.28s ease-in-out 3; }
+    @keyframes gcCabShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(-4px, 1px) rotate(-0.6deg); }
+      50% { transform: translate(4px, -1px) rotate(0.6deg); }
+      75% { transform: translate(-3px, 1px) rotate(-0.4deg); }
     }
-    .gc-dome-chamber {
-      position: relative;
-      height: 290px;
-      border-radius: 140px 140px 26px 26px;
-      background:
-        radial-gradient(circle at 30% 22%, rgba(255,255,255,0.14) 0%, transparent 38%),
-        radial-gradient(circle at 50% 65%, rgba(56,189,248,0.18) 0%, #070b14 82%);
-      border: 3px solid rgba(125, 211, 252, 0.5);
-      box-shadow: inset 0 12px 32px rgba(0,0,0,0.85), 0 0 24px rgba(56,189,248,0.2);
-      overflow: hidden;
-      margin-bottom: 16px;
-    }
-    .gc-dome-ring {
-      position: absolute; bottom: 0; left: 0; right: 0; height: 16px;
-      background: linear-gradient(90deg, #1e293b, #38bdf8, #818cf8, #1e293b);
-      opacity: 0.8;
-    }
-    .gc-ball {
-      position: absolute; width: 52px; height: 52px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-family: 'Kanit', sans-serif; font-size: 0.78rem; font-weight: 900;
-      color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.85);
-      border: 2.5px solid rgba(255,255,255,0.88);
-      box-shadow: inset -6px -7px 12px rgba(0,0,0,0.45), 0 6px 14px rgba(0,0,0,0.55);
-      user-select: none;
-    }
-    .gc-ball::before {
-      content: ""; position: absolute; top: 6px; left: 9px; width: 14px; height: 7px;
-      border-radius: 50%; background: rgba(255,255,255,0.68); transform: rotate(-28deg);
-    }
-    .gc-ball-gray    { background: radial-gradient(circle at 30% 30%, #94a3b8, #334155); }
-    .gc-ball-blue    { background: radial-gradient(circle at 30% 30%, #60a5fa, #1d4ed8); }
-    .gc-ball-green   { background: radial-gradient(circle at 30% 30%, #4ade80, #15803d); }
-    .gc-ball-cyan    { background: radial-gradient(circle at 30% 30%, #22d3ee, #0369a1); }
-    .gc-ball-purple  { background: radial-gradient(circle at 30% 30%, #e879f9, #6b21a8); box-shadow: 0 0 16px rgba(217,70,239,0.75); }
-    .gc-ball-gold    { background: radial-gradient(circle at 30% 30%, #fef08a, #d97706); color: #451a03; text-shadow: none; box-shadow: 0 0 20px rgba(251,191,36,0.95); }
-    .gc-ball-rainbow { background: linear-gradient(135deg, #f43f5e, #f59e0b, #22c55e, #38bdf8, #a855f7); box-shadow: 0 0 24px #fde047, 0 0 36px #ec4899; }
-    @keyframes gcDropBounce {
-      0%   { transform: translateY(-260px) rotate(0deg) scale(0.65); opacity: 0; }
-      48%  { transform: translateY(0px) rotate(220deg) scale(1.1, 0.9); opacity: 1; }
-      70%  { transform: translateY(-34px) rotate(300deg) scale(0.95, 1.05); }
-      88%  { transform: translateY(0px) rotate(345deg) scale(1.03, 0.97); }
-      100% { transform: translateY(0px) rotate(360deg) scale(1); }
-    }
-    @keyframes gcShellShake {
-      0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-5px) rotate(-0.5deg); }
-      40% { transform: translateX(5px) rotate(0.5deg); }
-      60% { transform: translateX(-3px); }
-      80% { transform: translateX(3px); }
-    }
-    .gc-machine-shell.shaking { animation: gcShellShake 0.35s ease-in-out 2; }
 
+    /* หลังคาไฟตู้ */
+    .gc-roof {
+      background: linear-gradient(90deg, #0284c7, #6366f1, #ec4899, #f59e0b);
+      border-radius: 18px 18px 10px 10px;
+      padding: 10px 16px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin-bottom: 12px;
+      box-shadow: 0 6px 18px rgba(99,102,241,0.45), inset 0 2px 0 rgba(255,255,255,0.4);
+    }
+    .gc-roof-title {
+      font-family: 'Kanit', sans-serif; font-weight: 900; font-size: 1.05rem;
+      color: #ffffff; letter-spacing: 1px; text-shadow: 0 2px 4px rgba(0,0,0,0.45);
+    }
+    .gc-roof-led {
+      background: rgba(15,23,42,0.75); color: #fde047; border: 1px solid rgba(253,224,71,0.6);
+      font-family: 'Kanit', sans-serif; font-size: 0.78rem; font-weight: 800;
+      padding: 3px 12px; border-radius: 999px;
+    }
+
+    /* ชั้นที่ 1: โหลแก้วใส่ลูกบอลกาชาปอง */
+    .gc-globe-wrap {
+      position: relative;
+      height: 210px;
+      border-radius: 26px 26px 14px 14px;
+      background:
+        radial-gradient(circle at 26% 18%, rgba(255,255,255,0.22) 0%, transparent 32%),
+        radial-gradient(circle at 50% 80%, rgba(56,189,248,0.18) 0%, #070b14 82%);
+      border: 3px solid rgba(125, 211, 252, 0.55);
+      box-shadow: inset 0 14px 34px rgba(0,0,0,0.85), inset 0 -10px 20px rgba(56,189,248,0.12);
+      overflow: hidden;
+    }
+    .gc-globe-glare {
+      position: absolute; top: 12px; left: 16px; width: 42%; height: 34px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.28), transparent);
+      transform: rotate(-8deg); pointer-events: none; z-index: 6;
+    }
+    .gc-globe-floor {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 14px;
+      background: linear-gradient(90deg, #0f172a, #334155, #475569, #334155, #0f172a);
+      border-top: 2px solid #38bdf8; z-index: 5;
+    }
+
+    /* แคปซูลกาชาปอง 2 สีสมจริง (ฝาใส + ก้นสี + ขอบกลาง) */
+    .gc-cap {
+      position: absolute;
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Kanit', sans-serif; font-size: 0.72rem; font-weight: 900;
+      color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+      border: 2px solid rgba(255,255,255,0.85);
+      box-shadow: inset -5px -6px 10px rgba(0,0,0,0.45), 0 5px 12px rgba(0,0,0,0.55);
+      user-select: none;
+      overflow: hidden;
+    }
+    .gc-cap::before {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 48%;
+      background: linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.14) 100%);
+      border-bottom: 2px solid rgba(255,255,255,0.75);
+      pointer-events: none;
+    }
+    .gc-cap::after {
+      content: ""; position: absolute; top: 5px; left: 8px; width: 13px; height: 6px;
+      border-radius: 50%; background: rgba(255,255,255,0.8); transform: rotate(-28deg);
+      pointer-events: none;
+    }
+    .gc-cap span { position: relative; z-index: 2; }
+
+    .gc-cap-gray    { background: linear-gradient(180deg, #94a3b8 0%, #475569 52%, #1e293b 100%); }
+    .gc-cap-blue    { background: linear-gradient(180deg, #93c5fd 0%, #2563eb 52%, #1e3a8a 100%); }
+    .gc-cap-green   { background: linear-gradient(180deg, #86efac 0%, #16a34a 52%, #14532d 100%); }
+    .gc-cap-cyan    { background: linear-gradient(180deg, #67e8f9 0%, #0284c7 52%, #0c4a6e 100%); box-shadow: 0 0 12px rgba(56,189,248,0.6); }
+    .gc-cap-purple  { background: linear-gradient(180deg, #f0abfc 0%, #9333ea 52%, #4c1d95 100%); box-shadow: 0 0 16px rgba(192,132,252,0.85); }
+    .gc-cap-gold    { background: linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%); color: #451a03; text-shadow: 0 1px 0 rgba(255,255,255,0.7); box-shadow: 0 0 20px rgba(251,191,36,0.95); }
+    .gc-cap-rainbow { background: linear-gradient(135deg, #f43f5e, #f59e0b, #22c55e, #38bdf8, #a855f7); box-shadow: 0 0 24px #fde047, 0 0 34px #ec4899; }
+
+    /* ลูกบอลในโหลเขย่าตอนหมุนตู้ */
+    .gc-globe-wrap.tumbling .gc-cap {
+      animation: gcGlobeTumble 0.24s ease-in-out infinite alternate;
+    }
+    @keyframes gcGlobeTumble {
+      0%   { transform: translate(0, 0) rotate(-14deg); }
+      50%  { transform: translate(6px, -18px) rotate(12deg); }
+      100% { transform: translate(-6px, -8px) rotate(24deg); }
+    }
+
+    /* ชั้นที่ 2: แผงตัวตู้กลาง (ช่องหยอดเหรียญ + ลูกบิดหมุน 360° + ไฟสถานะ) */
+    .gc-mid-panel {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 2px solid rgba(148,163,184,0.45);
+      border-radius: 14px;
+      margin: 10px 0;
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.15), 0 6px 14px rgba(0,0,0,0.4);
+    }
+    .gc-coin-slot-box {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      background: #0f172a; border: 1.5px solid #475569; border-radius: 12px; padding: 8px 12px;
+      min-width: 82px;
+    }
+    .gc-coin-slit {
+      width: 8px; height: 28px; border-radius: 4px;
+      background: #020617; border: 1.5px solid #94a3b8;
+      box-shadow: inset 0 0 6px #000;
+      position: relative;
+    }
+    .gc-coin-slit.glow { border-color: #fde047; box-shadow: 0 0 12px #fde047; }
+
+    /* ลูกบิดหมุนกาชาปองตรงกลาง */
+    .gc-dial-housing {
+      width: 78px; height: 78px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #e2e8f0, #64748b 65%, #1e293b);
+      border: 3px solid #cbd5e1;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.55), inset 0 2px 4px rgba(255,255,255,0.7);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .gc-dial-knob {
+      width: 62px; height: 18px; border-radius: 999px;
+      background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 55%, #94a3b8 100%);
+      border: 2px solid #334155;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+      transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gc-dial-knob.turning { animation: gcDialSpin 0.65s cubic-bezier(0.45, 0.05, 0.55, 0.95) 2; }
+    @keyframes gcDialSpin {
+      0%   { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .gc-status-lamp {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      min-width: 82px; font-family: 'Kanit', sans-serif; font-size: 0.72rem; color: #cbd5e1;
+    }
+    .gc-lamp-dot {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #22c55e; border: 2px solid #bbf7d0;
+      box-shadow: 0 0 12px #22c55e;
+    }
+    .gc-lamp-dot.busy { background: #38bdf8; border-color: #e0f2fe; box-shadow: 0 0 16px #38bdf8; animation: pulseLive 0.45s infinite; }
+    .gc-lamp-dot.jackpot { background: #fde047; border-color: #fff; box-shadow: 0 0 20px #fde047, 0 0 30px #ec4899; }
+
+    /* ชั้นที่ 3: ช่องประตูรับลูกบอล (Dispenser Chute) & ถาดรับด้านล่าง */
+    .gc-dispenser-bay {
+      background: linear-gradient(180deg, #090d18 0%, #0f172a 100%);
+      border: 2.5px solid #475569;
+      border-radius: 16px;
+      padding: 10px 12px 14px;
+      margin-bottom: 14px;
+      position: relative;
+      box-shadow: inset 0 12px 26px rgba(0,0,0,0.9);
+    }
+    .gc-chute-hole {
+      width: 112px; height: 28px; margin: 0 auto 10px;
+      background: #020617;
+      border: 2px solid #334155; border-top: none;
+      border-radius: 0 0 16px 16px;
+      position: relative; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Kanit', sans-serif; font-size: 0.64rem; color: #64748b; letter-spacing: 1px;
+    }
+    .gc-chute-flap {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+      border-bottom: 2px solid #94a3b8;
+      transform-origin: top center;
+      transition: transform 0.16s ease;
+    }
+    .gc-chute-flap.open { transform: rotateX(72deg) translateY(-4px); opacity: 0.35; }
+
+    /* ถาดรับลูกบอลที่ร่วงออกมาจากช่อง */
+    .gc-tray {
+      min-height: 122px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+      padding: 8px 6px;
+      border-radius: 12px;
+      background: radial-gradient(circle at 50% 0%, rgba(56,189,248,0.12), rgba(2,6,23,0.6) 75%);
+      border: 1px dashed rgba(148,163,184,0.28);
+      position: relative;
+    }
+    .gc-tray-empty {
+      font-family: 'Kanit', sans-serif; font-size: 0.84rem; color: #64748b; text-align: center;
+    }
+    .gc-tray .gc-cap {
+      position: relative;
+      width: 52px; height: 52px;
+      animation: gcChuteDropOut 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes gcChuteDropOut {
+      0%   { transform: translateY(-78px) scale(0.45) rotate(-140deg); opacity: 0; }
+      45%  { transform: translateY(6px) scale(1.12, 0.88) rotate(12deg); opacity: 1; }
+      68%  { transform: translateY(-16px) scale(0.95, 1.06) rotate(-6deg); }
+      85%  { transform: translateY(2px) scale(1.03, 0.97) rotate(3deg); }
+      100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    /* ปุ่มกดสุ่ม */
     .gc-control-deck { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .gc-pull-btn {
-      border: 2px solid rgba(255,255,255,0.65); border-radius: 18px; padding: 14px 12px;
+      border: 2px solid rgba(255,255,255,0.65); border-radius: 18px; padding: 13px 12px;
       font-family: 'Kanit', sans-serif; cursor: pointer; color: #ffffff;
       background: linear-gradient(135deg, #0284c7, #38bdf8);
       box-shadow: 0 8px 20px rgba(56,189,248,0.35); transition: transform 0.14s, filter 0.2s;
@@ -24918,13 +24405,13 @@ setTimeout(bindCrystalGuideTriggers, 400);
     .gc-pull-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
     .gc-pull-btn:active:not(:disabled) { transform: scale(0.96); }
     .gc-pull-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .gc-pull-big { display: block; font-size: 1.3rem; font-weight: 900; line-height: 1.15; }
-    .gc-pull-sub { display: block; font-size: 0.8rem; font-weight: 600; opacity: 0.95; }
+    .gc-pull-big { display: block; font-size: 1.25rem; font-weight: 900; line-height: 1.15; }
+    .gc-pull-sub { display: block; font-size: 0.78rem; font-weight: 600; opacity: 0.95; }
 
+    /* แผงด้านขวา (เรท + ประวัติ) */
     .gc-side-panel { display: flex; flex-direction: column; gap: 14px; }
     .gc-info-box {
-      background: rgba(15, 23, 42, 0.88);
-      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.88); border: 1.5px solid rgba(148, 163, 184, 0.28);
       border-radius: 20px; padding: 16px; color: #f8fafc;
     }
     .gc-rate-row {
@@ -24934,17 +24421,19 @@ setTimeout(bindCrystalGuideTriggers, 400);
     }
     .gc-rate-row:last-child { margin-bottom: 0; }
 
+    /* ป๊อปอัปสรุปผล (แก้ล้นขอบแนวนอนแล้ว) */
     #bgtGachaResultModal .modal-box {
       background: linear-gradient(165deg, #11162b, #1e1b4b);
-      color: #ffffff; border: 2.5px solid #fde047; max-width: 540px; width: 94%;
+      color: #ffffff; border: 2.5px solid #fde047; max-width: 600px; width: 95%;
+      overflow-x: hidden;
     }
-    .gc-res-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 14px 0; }
+    .gc-res-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
     .gc-res-grid.single { grid-template-columns: 1fr; max-width: 190px; margin: 14px auto; }
-    @media (max-width: 500px) { .gc-res-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 540px) { .gc-res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .gc-res-card {
       background: rgba(15, 23, 42, 0.92); border: 1.5px solid #334155;
-      border-radius: 14px; padding: 10px 6px; text-align: center;
-      font-family: 'Kanit', sans-serif; animation: popIn 0.25s ease-out;
+      border-radius: 14px; padding: 10px 5px; text-align: center;
+      font-family: 'Kanit', sans-serif; animation: popIn 0.25s ease-out; min-width: 0;
     }
     .gc-res-card.is-more { border-color: #4ade80; background: rgba(20, 83, 45, 0.35); }
     .gc-res-card.is-jackpot {
@@ -24952,9 +24441,10 @@ setTimeout(bindCrystalGuideTriggers, 400);
       box-shadow: 0 0 18px rgba(251,191,36,0.8);
     }
     .gc-res-icon {
-      width: 46px; height: 46px; margin: 0 auto 6px; border-radius: 50%;
+      width: 44px; height: 44px; margin: 0 auto 6px; border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
-      font-size: 0.76rem; font-weight: 900; border: 2px solid #fff;
+      font-size: 0.72rem; font-weight: 900; border: 2px solid #fff;
+      position: relative; overflow: hidden;
     }
   `;
   document.head.appendChild(st);
@@ -24980,60 +24470,92 @@ setTimeout(bindCrystalGuideTriggers, 400);
   section.innerHTML = `
     <div class="bgt-req-hero" style="margin-bottom:20px;">
       <div class="bgt-req-hero-card">
-        <div class="bgt-req-pill">🔮 BGT CRYSTAL CAPSULE • ตู้สุ่มเหรียญผลึก</div>
+        <div class="bgt-req-pill">🔮 BGT CRYSTAL CAPSULE • ตู้หมุนกาชาปองผลึก</div>
         <h2 class="bgt-req-title">ตู้กาชาปอง<span>ผลึก BGT</span></h2>
         <p class="bgt-req-sub">
-          หยอดเหรียญสุ่มลูกบอลจากโดมแก้ว ลุ้น <strong>JACKPOT 100,000 💠</strong> / <strong>SSR 10,000 💠</strong> / <strong>SR 5,000 💠</strong> • กด <strong>x10 การันตี R+ ขึ้นไป 1 ลูกแน่นอน!</strong> (ใช้แต้มในเว็บเพื่อความสนุกเท่านั้น ไม่มีเงินจริงครับ 🐾)
+          หยอดเหรียญหมุนตู้ลุ้นลูกบอลจากช่องจ่าย ลุ้น <strong>JACKPOT 100,000 💠</strong> / <strong>SSR 10,000 💠</strong> / <strong>SR 5,000 💠</strong> • กด <strong>x10 การันตี R ขึ้นไป 1 ลูก!</strong> (ใช้แต้มในเว็บเพื่อความสนุกเท่านั้น ไม่มีเงินจริงครับ 🐾)
         </p>
         <div class="bgt-req-meta-row" style="margin-top:8px;">
           <span class="bgt-req-pt-pill" id="gcMyPointsHero">💠 แต้มของคุณ: 0</span>
-          <button type="button" id="gcSoundBtn" class="bgt-req-how-link" style="text-decoration:none;" onclick="toggleGachaSound()">🔊 เสียงลูกบอล: เปิด</button>
+          <button type="button" id="gcSoundBtn" class="bgt-req-how-link" style="text-decoration:none;" onclick="toggleGachaSound()">🔊 เสียงตู้กาชา: เปิด</button>
         </div>
       </div>
     </div>
 
     <div class="gc-page-grid">
-      <div class="gc-machine-shell" id="gcMachineShell">
-        <div class="gc-machine-top">
-          <span class="gc-brand-plate">🔮 BGT CAPSULE DOME</span>
-          <span style="font-size:0.8rem; color:#fde047; font-weight:700;">👑 สูงสุด 100,000 💠</span>
+      <!-- ตัวตู้กาชาปอง 3 ชั้น -->
+      <div class="gc-cabinet" id="gcCabinet">
+        <div class="gc-roof">
+          <span class="gc-roof-title">🔮 BGT GACHAPON MACHINE</span>
+          <span class="gc-roof-led">👑 MAX 100,000 💠</span>
         </div>
 
-        <div class="gc-dome-chamber" id="gcDomeChamber">
-          <div class="gc-dome-ring"></div>
+        <!-- ชั้นบน: โหลแก้วใส่ลูกบอลแคปซูล -->
+        <div class="gc-globe-wrap" id="gcGlobeWrap">
+          <div class="gc-globe-glare"></div>
+          <div class="gc-globe-floor"></div>
+        </div>
+
+        <!-- ชั้นกลาง: ช่องหยอดเหรียญ + ลูกบิดหมุน 360° + ไฟสถานะ -->
+        <div class="gc-mid-panel">
+          <div class="gc-coin-slot-box">
+            <div class="gc-coin-slit" id="gcCoinSlit"></div>
+            <span style="font-family:'Kanit',sans-serif; font-size:0.68rem; color:#fde68a; font-weight:700;">100 💠 / ลูก</span>
+          </div>
+
+          <div class="gc-dial-housing" title="ลูกบิดหมุนตู้กาชาปอง">
+            <div class="gc-dial-knob" id="gcDialKnob"></div>
+          </div>
+
+          <div class="gc-status-lamp">
+            <div class="gc-lamp-dot" id="gcLampDot"></div>
+            <span id="gcLampText">พร้อมหมุน!</span>
+          </div>
+        </div>
+
+        <!-- ชั้นล่าง: ช่องประตูรับลูกบอล & ถาดรับ -->
+        <div class="gc-dispenser-bay">
+          <div class="gc-chute-hole">
+            <span>PUSH</span>
+            <div class="gc-chute-flap" id="gcChuteFlap"></div>
+          </div>
+          <div class="gc-tray" id="gcTray">
+            <div class="gc-tray-empty">👇 กดปุ่มด้านล่างเพื่อหมุนตู้ ลูกบอลจะร่วงลงช่องนี้!</div>
+          </div>
         </div>
 
         <div class="gc-control-deck">
           <button type="button" class="gc-pull-btn" id="gcPull1Btn" onclick="pullBgtGacha(1)">
-            <span class="gc-pull-big">🔮 สุ่ม x1 ลูก</span>
+            <span class="gc-pull-big">🔮 หมุน x1 ลูก</span>
             <span class="gc-pull-sub">ใช้ ${COIN_COST} 💠 ผลึก BGT</span>
           </button>
           <button type="button" class="gc-pull-btn x10" id="gcPull10Btn" onclick="pullBgtGacha(10)">
-            <span class="gc-pull-big">⚡ สุ่ม x10 ลูก</span>
-            <span class="gc-pull-sub">ใช้ ${COIN_COST * 10} 💠 (การันตี R+!)</span>
+            <span class="gc-pull-big">⚡ หมุน x10 ลูก</span>
+            <span class="gc-pull-sub">ใช้ ${COIN_COST * 10} 💠 (การันตี R!)</span>
           </button>
         </div>
       </div>
 
+      <!-- แผงข้อมูลเรทและประวัติ -->
       <div class="gc-side-panel">
         <div class="gc-info-box">
           <h3 style="font-family:'Kanit',sans-serif; margin:0 0 10px; color:#fde047; font-size:1.05rem;">📊 อัตราออกลูกบอล (100 💠 / ลูก)</h3>
-          <div class="gc-rate-row" style="border:1px solid #fde047;"><span>👑 <strong>JACKPOT 100K</strong> (0.05%)</span><strong style="color:#fde047;">+100,000 💠</strong></div>
-          <div class="gc-rate-row" style="border:1px solid #fbbf24;"><span>🌟 <strong>SSR ทองคำ</strong> (0.25%)</span><strong style="color:#fde68a;">+10,000 💠</strong></div>
-          <div class="gc-rate-row" style="border:1px solid #c084fc;"><span>💜 <strong>SR อเมทิสต์</strong> (0.70%)</span><strong style="color:#e879f9;">+5,000 💠</strong></div>
-          <div class="gc-rate-row"><span>💎 <strong>R+ คริสตัล</strong> (9.00%)</span><strong style="color:#38bdf8;">+350 💠</strong></div>
-          <div class="gc-rate-row"><span>🟢 <strong>R มรกต</strong> (30.00%)</span><strong style="color:#4ade80;">+150 💠</strong></div>
-          <div class="gc-rate-row"><span>🔵 <strong>N+ / N (คืนทุน)</strong> (50.00%)</span><strong style="color:#7dd3fc;">+80 / +50 💠</strong></div>
-          <div class="gc-rate-row"><span>💨 <strong>ผงเกลือ (เสีย)</strong> (10.00%)</span><strong style="color:#94a3b8;">0 💠</strong></div>
+          <div class="gc-rate-row" style="border:1px solid #fde047;"><span>👑 <strong>JACKPOT 100K</strong> (0.02%)</span><strong style="color:#fde047;">+100,000 💠</strong></div>
+          <div class="gc-rate-row" style="border:1px solid #fbbf24;"><span>🌟 <strong>SSR ทองคำ</strong> (0.08%)</span><strong style="color:#fde68a;">+10,000 💠</strong></div>
+          <div class="gc-rate-row" style="border:1px solid #c084fc;"><span>💜 <strong>SR อเมทิสต์</strong> (0.20%)</span><strong style="color:#e879f9;">+5,000 💠</strong></div>
+          <div class="gc-rate-row"><span>💎 <strong>R+ คริสตัล</strong> (4.70%)</span><strong style="color:#38bdf8;">+300 💠</strong></div>
+          <div class="gc-rate-row"><span>🟢 <strong>R มรกต</strong> (15.00%)</span><strong style="color:#4ade80;">+150 💠</strong></div>
+          <div class="gc-rate-row"><span>🔵 <strong>N+ / N (คืนทุน)</strong> (50.00%)</span><strong style="color:#7dd3fc;">+60 / +30 💠</strong></div>
+          <div class="gc-rate-row"><span>💨 <strong>ผงเกลือ (เสีย)</strong> (30.00%)</span><strong style="color:#94a3b8;">0 💠</strong></div>
         </div>
 
         <div class="gc-info-box">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <h3 style="font-family:'Kanit',sans-serif; margin:0; color:#7dd3fc; font-size:0.98rem;">📜 ประวัติการสุ่มรอบนี้</h3>
-            <button type="button" class="cg-go-btn" style="padding:4px 10px; font-size:0.72rem;" onclick="openCrystalGuideModal()">💠 ใช้ผลึกทำอะไร?</button>
+            <button type="button" class="profile-btn" style="padding:4px 10px; font-size:0.72rem;" onclick="if(typeof openCrystalGuideModal==='function'){openCrystalGuideModal();}else{switchPage('vote');}">💠 ใช้ผลึกทำอะไร?</button>
           </div>
-          <div id="gcRecentLogList" style="font-size:0.8rem; color:#94a3b8; display:flex; flex-direction:column; gap:5px; max-height:130px; overflow-y:auto;">
-            <div>ยังไม่มีประวัติการสุ่ม — ลองกดสุ่ม x1 หรือ x10 ดูสิ! 🔮</div>
+          <div id="gcRecentLogList" style="font-size:0.8rem; color:#94a3b8; display:flex; flex-direction:column; gap:5px; max-height:150px; overflow-y:auto;">
+            <div>ยังไม่มีประวัติการสุ่ม — ลองหมุนตู้ x1 หรือ x10 ดูสิ! 🔮</div>
           </div>
         </div>
       </div>
@@ -25044,7 +24566,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
     else container.appendChild(section);
   }
 
-  // 4. สร้างหน้าต่างที่ 2 (ป๊อปอัปสรุปผลทันที)
+  // 4. ป๊อปอัปสรุปผลหลังลูกบอลร่วงครบ
   const resModal = document.createElement('div');
   resModal.id = 'bgtGachaResultModal';
   resModal.className = 'modal-overlay';
@@ -25060,30 +24582,66 @@ setTimeout(bindCrystalGuideTriggers, 400);
   `;
   document.body.appendChild(resModal);
 
-  function seedDomeBalls() {
-    const dome = document.getElementById('gcDomeChamber');
-    if (!dome) return;
-    dome.querySelectorAll('.gc-ball').forEach(el => el.remove());
-    const preset = [
-      { cls: "gc-ball-blue",    txt: "N+",   left: "10%", bottom: "22px" },
-      { cls: "gc-ball-green",   txt: "R",    left: "24%", bottom: "26px" },
-      { cls: "gc-ball-purple",  txt: "SR",   left: "39%", bottom: "22px" },
-      { cls: "gc-ball-gold",    txt: "SSR",  left: "54%", bottom: "28px" },
-      { cls: "gc-ball-cyan",    txt: "R+",   left: "69%", bottom: "22px" },
-      { cls: "gc-ball-rainbow", txt: "100K", left: "46%", bottom: "84px" }
+  // เติมลูกบอลแคปซูลหลากสีในโหลแก้วด้านบนให้ดูเต็มตู้
+  function fillGlobeCapsules() {
+    const globe = document.getElementById('gcGlobeWrap');
+    if (!globe) return;
+    globe.querySelectorAll('.gc-cap').forEach(el => el.remove());
+    const pile = [
+      { cls: "gc-cap-gray",    txt: "SALT", l: 6,  b: 14, r: -18 },
+      { cls: "gc-cap-blue",    txt: "N+",   l: 19, b: 14, r: 12  },
+      { cls: "gc-cap-green",   txt: "R",    l: 33, b: 14, r: -8  },
+      { cls: "gc-cap-blue",    txt: "N",    l: 47, b: 14, r: 22  },
+      { cls: "gc-cap-cyan",    txt: "R+",   l: 61, b: 14, r: -14 },
+      { cls: "gc-cap-purple",  txt: "SR",   l: 75, b: 14, r: 10  },
+      { cls: "gc-cap-gray",    txt: "SALT", l: 86, b: 14, r: -20 },
+      { cls: "gc-cap-green",   txt: "R",    l: 12, b: 54, r: 16  },
+      { cls: "gc-cap-gold",    txt: "SSR",  l: 26, b: 56, r: -12 },
+      { cls: "gc-cap-rainbow", txt: "100K", l: 42, b: 58, r: 6   },
+      { cls: "gc-cap-blue",    txt: "N+",   l: 56, b: 55, r: -16 },
+      { cls: "gc-cap-green",   txt: "R",    l: 70, b: 54, r: 18  },
+      { cls: "gc-cap-cyan",    txt: "R+",   l: 81, b: 54, r: -9  },
+      { cls: "gc-cap-purple",  txt: "SR",   l: 34, b: 96, r: 14  },
+      { cls: "gc-cap-blue",    txt: "N",    l: 50, b: 98, r: -11 },
+      { cls: "gc-cap-gold",    txt: "SSR",  l: 64, b: 95, r: 9   }
     ];
-    preset.forEach(b => {
+    pile.forEach((b, i) => {
       const d = document.createElement('div');
-      d.className = `gc-ball ${b.cls}`;
-      d.textContent = b.txt;
-      d.style.left = b.left;
-      d.style.bottom = b.bottom;
-      dome.appendChild(d);
+      d.className = `gc-cap ${b.cls}`;
+      d.innerHTML = `<span>${b.txt}</span>`;
+      d.style.left = b.l + '%';
+      d.style.bottom = b.b + 'px';
+      d.style.transform = `rotate(${b.r}deg)`;
+      d.style.animationDelay = (i * 0.03) + 's';
+      globe.appendChild(d);
     });
   }
-  seedDomeBalls();
+  fillGlobeCapsules();
 
-  function playBallBounceSound(freq = 540) {
+  // เสียงหมุนลูกบิดแกร๊กๆ
+  function playDialCrankSound() {
+    if (!gachaSoundOn || !soundEnabled) return;
+    try {
+      initAudio();
+      [0, 0.14, 0.28, 0.44].forEach((delay, idx) => {
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240 + idx * 35, t);
+        osc.frequency.exponentialRampToValueAtTime(110, t + 0.05);
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.065);
+      });
+    } catch (e) {}
+  }
+
+  // เสียงลูกบอลร่วงเด้งลงถาด
+  function playBallBounceSound(freq = 500) {
     if (!gachaSoundOn || !soundEnabled) return;
     try {
       initAudio();
@@ -25092,7 +24650,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
       const gain = audioCtx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.35, now + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.4, now + 0.08);
       gain.gain.setValueAtTime(0.11, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
       osc.connect(gain);
@@ -25105,7 +24663,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
   window.toggleGachaSound = function() {
     gachaSoundOn = !gachaSoundOn;
     const b = document.getElementById('gcSoundBtn');
-    if (b) b.textContent = gachaSoundOn ? '🔊 เสียงลูกบอล: เปิด' : '🔇 เสียงลูกบอล: ปิด';
+    if (b) b.textContent = gachaSoundOn ? '🔊 เสียงตู้กาชา: เปิด' : '🔇 เสียงตู้กาชา: ปิด';
   };
 
   function updateGachaBalanceUI() {
@@ -25115,7 +24673,6 @@ setTimeout(bindCrystalGuideTriggers, 400);
     }
   }
 
-  // ซิงก์แต้มหน้ากาชาปองทันทีทุกครั้งที่แต้มในระบบเปลี่ยน
   const _origUpdateEcoForGacha = updateProfileEcoUI;
   updateProfileEcoUI = function() {
     _origUpdateEcoForGacha();
@@ -25134,7 +24691,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
 
   window.pullBgtGacha = function(count) {
     if (!currentUser) {
-      openLoginInfo("🔐 กรุณาเข้าสู่ระบบก่อนสุ่มตู้กาชาปองผลึก BGT นะครับ 🔮");
+      openLoginInfo("🔐 กรุณาเข้าสู่ระบบก่อนหมุนตู้กาชาปองผลึก BGT นะครับ 🔮");
       return;
     }
     if (!db || isPulling) return;
@@ -25150,26 +24707,30 @@ setTimeout(bindCrystalGuideTriggers, 400);
     isPulling = true;
     const b1 = document.getElementById('gcPull1Btn');
     const b10 = document.getElementById('gcPull10Btn');
-    const shell = document.getElementById('gcMachineShell');
-    const dome = document.getElementById('gcDomeChamber');
+    const cab = document.getElementById('gcCabinet');
+    const globe = document.getElementById('gcGlobeWrap');
+    const dial = document.getElementById('gcDialKnob');
+    const slit = document.getElementById('gcCoinSlit');
+    const lamp = document.getElementById('gcLampDot');
+    const lampTxt = document.getElementById('gcLampText');
+    const flap = document.getElementById('gcChuteFlap');
+    const tray = document.getElementById('gcTray');
+
     if (b1) b1.disabled = true;
     if (b10) b10.disabled = true;
 
     const results = [];
-    for (let i = 0; i < count; i++) {
-      results.push(rollOneCapsule());
-    }
-
-    // ระบบการันตี x10: ถ้าไม่มีลูก R+ ขึ้นไปเลย ให้เปลี่ยนลูกสุดท้ายเป็น R+ (+350 💠) ทันที!
-    if (count === 10 && !results.some(r => HIGH_TIER_IDS.includes(r.id))) {
-      const rPlusObj = CAPSULE_POOL.find(c => c.id === "r_plus");
-      if (rPlusObj) results[9] = rPlusObj;
+    for (let i = 0; i < count; i++) results.push(rollOneCapsule());
+    if (count === 10 && !results.some(r => PROFIT_TIER_IDS.includes(r.id))) {
+      const rObj = CAPSULE_POOL.find(c => c.id === "r");
+      if (rObj) results[9] = rObj;
     }
 
     const totalWon = results.reduce((sum, item) => sum + item.pts, 0);
     const netDelta = totalWon - totalCost;
+    const hasHighDrop = results.some(r => r.id === "jackpot" || r.id === "ssr" || r.id === "sr");
 
-    // ส่งยอดสุทธิขึ้น Firebase ทันที (กันรีเฟรชหนีตอนเกลือ และกันแจ็กพอตหายถ้าปิดแท็บไว)
+    // บันทึกยอดสุทธิลง Firebase ทันที (กันรีเฟรชหนีตอนเกลือ & กันแจ็กพอตหาย)
     db.ref(`users/${uid}/pawPoints`).set(firebase.database.ServerValue.increment(netDelta)).catch(() => {});
 
     if (!usersCache[uid]) usersCache[uid] = {};
@@ -25177,40 +24738,52 @@ setTimeout(bindCrystalGuideTriggers, 400);
     updateGachaBalanceUI();
     updateProfileEcoUI();
 
-    if (shell) {
-      shell.classList.remove('shaking');
-      void shell.offsetWidth;
-      shell.classList.add('shaking');
-    }
-    if (dome) dome.querySelectorAll('.gc-ball').forEach(el => el.remove());
+    // สเตจ 1: หยอดเหรียญ + หมุนลูกบิด + เขย่าโหลลูกบอลด้านบน
+    if (tray) tray.innerHTML = '';
+    if (slit) slit.classList.add('glow');
+    if (lamp) { lamp.className = 'gc-lamp-dot ' + (hasHighDrop ? 'jackpot' : 'busy'); }
+    if (lampTxt) lampTxt.textContent = hasHighDrop ? '✨ มีลูกแรร์!' : 'กำลังหมุน...';
+    if (cab) { cab.classList.remove('shaking'); void cab.offsetWidth; cab.classList.add('shaking'); }
+    if (globe) globe.classList.add('tumbling');
+    if (dial) { dial.classList.remove('turning'); void dial.offsetWidth; dial.classList.add('turning'); }
+    playDialCrankSound();
+
+    // สเตจ 2: ฝาช่องจ่ายเปิดออก + ลูกบอลร่วงเด้งลงถาดรับทีละลูก
+    const dropStartMs = 520;
+    const dropStepMs = count === 1 ? 100 : 125;
 
     results.forEach((drop, idx) => {
       setTimeout(() => {
-        if (!dome) return;
-        const ball = document.createElement('div');
-        ball.className = `gc-ball ${drop.ballCls}`;
-        ball.textContent = drop.badge;
-        const leftPct = count === 1 ? 44 : (8 + (idx % 5) * 18 + (Math.floor(idx / 5) * 3));
-        const bottomPx = count === 1 ? 26 : (22 + Math.floor(idx / 5) * 60);
-        ball.style.left = leftPct + '%';
-        ball.style.bottom = bottomPx + 'px';
-        ball.style.animation = 'gcDropBounce 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards';
-        dome.appendChild(ball);
-        playBallBounceSound(440 + idx * 45);
-      }, idx * (count === 1 ? 80 : 105));
+        if (flap) {
+          flap.classList.add('open');
+          setTimeout(() => flap.classList.remove('open'), 130);
+        }
+        if (!tray) return;
+        const cap = document.createElement('div');
+        cap.className = `gc-cap ${drop.ballCls}`;
+        cap.innerHTML = `<span>${drop.badge}</span>`;
+        tray.appendChild(cap);
+        const pitch = (drop.id === 'jackpot' || drop.id === 'ssr' || drop.id === 'sr') ? 820 : (440 + idx * 35);
+        playBallBounceSound(pitch);
+      }, dropStartMs + idx * dropStepMs);
     });
 
-    const finishDelay = count === 1 ? 920 : 1500;
+    // สเตจ 3: หยุดตู้ + โชว์ป๊อปอัปสรุปผล
+    const finishDelay = dropStartMs + results.length * dropStepMs + 550;
     setTimeout(() => {
-      usersCache[uid].pawPoints = Math.max(0, eco.points + netDelta);
+      if (globe) globe.classList.remove('tumbling');
+      if (slit) slit.classList.remove('glow');
+      if (lamp) lamp.className = 'gc-lamp-dot';
+      if (lampTxt) lampTxt.textContent = 'พร้อมหมุน!';
 
+      usersCache[uid].pawPoints = Math.max(0, eco.points + netDelta);
       isPulling = false;
       if (b1) b1.disabled = false;
       if (b10) b10.disabled = false;
       updateGachaBalanceUI();
       updateProfileEcoUI();
 
-      recentPullLogs.unshift(`สุ่ม x${count}: ใช้ ${formatNum(totalCost)} 💠 → ได้ ${formatNum(totalWon)} 💠 (${netDelta >= 0 ? '+' : ''}${formatNum(netDelta)} 💠)`);
+      recentPullLogs.unshift(`หมุน x${count}: ใช้ ${formatNum(totalCost)} 💠 → ได้ ${formatNum(totalWon)} 💠 (${netDelta >= 0 ? '+' : ''}${formatNum(netDelta)} 💠)`);
       recentPullLogs = recentPullLogs.slice(0, 6);
       const logEl = document.getElementById('gcRecentLogList');
       if (logEl) {
@@ -25240,10 +24813,10 @@ setTimeout(bindCrystalGuideTriggers, 400);
       const statusTxt = r.group === "more" ? "ได้มากกว่า!" : (r.group === "less" ? "ได้น้อยกว่า" : "เสีย (เกลือ)");
       return `
         <div class="gc-res-card ${cls}">
-          <div class="gc-res-icon ${r.ballCls}">${r.badge}</div>
-          <div style="font-size:0.74rem; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${r.name}</div>
-          <div style="font-size:0.86rem; font-weight:800; color:${r.pts > 0 ? '#fde047' : '#94a3b8'};">+${formatNum(r.pts)} 💠</div>
-          <div style="font-size:0.65rem; color:${r.group === 'more' ? '#4ade80' : r.group === 'less' ? '#7dd3fc' : '#fca5a5'};">${statusTxt}</div>
+          <div class="gc-res-icon ${r.ballCls}"><span>${r.badge}</span></div>
+          <div style="font-size:0.72rem; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${r.name}</div>
+          <div style="font-size:0.84rem; font-weight:800; color:${r.pts > 0 ? '#fde047' : '#94a3b8'};">+${formatNum(r.pts)} 💠</div>
+          <div style="font-size:0.64rem; color:${r.group === 'more' ? '#4ade80' : r.group === 'less' ? '#7dd3fc' : '#fca5a5'};">${statusTxt}</div>
         </div>
       `;
     }).join('');
@@ -25280,7 +24853,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
       if (hasJackpot) speakGlobalProto("กรี๊ดดด!! ลูกบอลจักรวาล JACKPOT 100,000 💠 ออกแล้วครับ!! สุดยอดไปเลย!! 👑🌈");
       else if (hasHigh) speakGlobalProto(`ว้าว!! ออกลูกบอลระดับสูง ได้คืนตั้ง ${formatNum(totalWon)} 💠 เลยครับ สุดยอด!! 🌟💜`);
       else if (netDelta > 0) speakGlobalProto(`เย้! รอบนี้ได้กำไรสุทธิ +${formatNum(netDelta)} 💠 เลยครับ ดวงกำลังขึ้นนะ~ 🔮✨`);
-      else speakGlobalProto("รอบนี้ได้ลูกบอลคืนทุนมานิดหน่อยครับ ลองกด x10 การันตี R+ ลุ้น SSR 10,000 💠 ดูไหมเอ่ย~ 🤖💙");
+      else speakGlobalProto("รอบนี้เกลือนิดหน่อยครับ ไม่เป็นไรนะ ถ้าแตก SR หรือ SSR ทีเดียวคืนทุนคุ้มเลย! 🤖💙");
     }
   }
 
@@ -25328,23 +24901,23 @@ setTimeout(bindCrystalGuideTriggers, 400);
     _origSwitchPageGacha(page, silent);
   };
 
-  // เชื่อมบทพูด PROTO-AI
   if (typeof PROTO_PAGE_SCRIPTS !== "undefined") {
     PROTO_PAGE_SCRIPTS.gacha = {
       role: "ผู้ดูแลตู้กาชาปอง 🔮",
       lines: [
-        "ยินดีต้อนรับสู่หน้าตู้กาชาปองผลึก BGT ครับ! กด x10 การันตี R+ ลุ้น SSR 10,000 💠 และ JACKPOT 100,000 💠 ได้เลย~ 🔮✨",
-        "รอบนี้ปรับเรทใหม่ใจดีกว่าเดิม ลดผงเกลือเหลือแค่ 10% เองนะ มาลองเช็กดวงกันครับ! 🤖💙"
+        "ยินดีต้อนรับสู่ตู้กาชาปองผลึก BGT ครับ! หมุนลูกบิดลุ้น SR 5,000 / SSR 10,000 และ JACKPOT 100,000 💠 ได้เลย~ 🔮✨",
+        "ถ้าไฟสถานะตรงตู้เปลี่ยนเป็นสีทองเมื่อไหร่ เตรียมกรี๊ดได้เลยครับ แปลว่ามีลูกบอลแรร์กำลังร่วงลงช่อง! 🤖💙"
       ]
     };
     if (PROTO_PAGE_SCRIPTS.home) {
       PROTO_PAGE_SCRIPTS.home.lines.push(
-        "มีหน้า '🔮 กาชาปอง' ใหม่บนแถบเมนูด้านบนแล้วนะ! กด x10 การันตี R+ ลุ้นสูงสุด 100,000 💠 เลยครับ~ ✨"
+        "มีหน้า '🔮 กาชาปอง' ใหม่บนแถบเมนูด้านบนแล้วนะ! มาหมุนตู้ลุ้น JACKPOT 100,000 💠 กันเถอะครับ~ ✨"
       );
     }
   }
 })();
 </script>
+
 
 <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 
