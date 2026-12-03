@@ -23330,7 +23330,7 @@
   // 🔄📢 ระบบแจ้งเตือนเว็บอัปเดตอัตโนมัติ (เพิ่มเลข SITE_BUILD_VER ทุกครั้งที่อัปเว็บ!)
   // =========================================================================
   (function initSiteUpdateNotifier() {
-    const SITE_BUILD_VER = 8; // 👈 อัปเดตเว็บรอบหน้าแค่เปลี่ยนเลขนี้ +1
+    const SITE_BUILD_VER = 9; // 👈 อัปเดตเว็บรอบหน้าแค่เปลี่ยนเลขนี้ +1
 
     const banner = document.createElement('div');
     banner.id = 'bgtUpdateBanner';
@@ -24794,9 +24794,8 @@ let projReleasedPage = 1;
 setTimeout(bindCrystalGuideTriggers, 400);
   })();
 </script>
-
 <!-- =========================================================================
-     🔮✨ BGT CRYSTAL CAPSULE — หน้าแยกเต็มจอ ตู้กาชาปองผลึก BGT (Original UI)
+     🔮✨ BGT CRYSTAL CAPSULE v2 — ปรับเรทสมดุล (SSR 10K / SR 5K + การันตี x10)
      ========================================================================= -->
 <script>
 (function initBgtCrystalGachaPage() {
@@ -24811,36 +24810,26 @@ setTimeout(bindCrystalGuideTriggers, 400);
   let gachaSoundOn = true;
   let recentPullLogs = [];
 
-  // ตารางลูกบอลกาชาปอง (รวม 100.00%): ได้มากกว่า / ได้น้อยกว่า / เสีย
+  // ตารางลูกบอลกาชาปอง (รวม 100.00%): ได้มากกว่า 40% / ได้น้อยกว่า 50% / เสีย 10%
   const CAPSULE_POOL = [
     { id: "jackpot", group: "more", ballCls: "gc-ball-rainbow", badge: "100K", name: "ลูกบอลจักรวาล JACKPOT", pts: 100000, weight: 0.05  },
-    { id: "ssr",     group: "more", ballCls: "gc-ball-gold",    badge: "SSR",  name: "ลูกบอลทองคำ SSR",       pts: 5000,   weight: 0.55  },
-    { id: "sr",      group: "more", ballCls: "gc-ball-purple",  badge: "SR",   name: "ลูกบอลอเมทิสต์ SR",     pts: 1200,   weight: 2.40  },
-    { id: "r_plus",  group: "more", ballCls: "gc-ball-cyan",    badge: "R+",   name: "ลูกบอลคริสตัล R+",      pts: 350,    weight: 7.00  },
-    { id: "r",       group: "more", ballCls: "gc-ball-green",   badge: "R",    name: "ลูกบอลมรกต R",          pts: 150,    weight: 18.00 },
-    { id: "n_70",    group: "less", ballCls: "gc-ball-blue",    badge: "N+",   name: "ลูกบอลคืนทุน 70%",      pts: 70,     weight: 22.00 },
-    { id: "n_40",    group: "less", ballCls: "gc-ball-blue",    badge: "N",    name: "ลูกบอลคืนทุน 40%",      pts: 40,     weight: 22.00 },
-    { id: "salt",    group: "lose", ballCls: "gc-ball-gray",    badge: "SALT", name: "ลูกบอลผงเกลือ",         pts: 0,      weight: 28.00 }
+    { id: "ssr",     group: "more", ballCls: "gc-ball-gold",    badge: "SSR",  name: "ลูกบอลทองคำ SSR",       pts: 10000,  weight: 0.25  },
+    { id: "sr",      group: "more", ballCls: "gc-ball-purple",  badge: "SR",   name: "ลูกบอลอเมทิสต์ SR",     pts: 5000,   weight: 0.70  },
+    { id: "r_plus",  group: "more", ballCls: "gc-ball-cyan",    badge: "R+",   name: "ลูกบอลคริสตัล R+",      pts: 350,    weight: 9.00  },
+    { id: "r",       group: "more", ballCls: "gc-ball-green",   badge: "R",    name: "ลูกบอลมรกต R",          pts: 150,    weight: 30.00 },
+    { id: "n_80",    group: "less", ballCls: "gc-ball-blue",    badge: "N+",   name: "ลูกบอลคืนทุน 80%",      pts: 80,     weight: 25.00 },
+    { id: "n_50",    group: "less", ballCls: "gc-ball-blue",    badge: "N",    name: "ลูกบอลคืนทุน 50%",      pts: 50,     weight: 25.00 },
+    { id: "salt",    group: "lose", ballCls: "gc-ball-gray",    badge: "SALT", name: "ลูกบอลผงเกลือ",         pts: 0,      weight: 10.00 }
   ];
+  const HIGH_TIER_IDS = ["jackpot", "ssr", "sr", "r_plus"];
 
-  // 1. CSS ดีไซน์หน้าเต็ม BGT Crystal Capsule (ไม่ซ้ำใคร + รองรับมือถือ)
+  // 1. CSS ดีไซน์หน้าเต็ม BGT Crystal Capsule
   const st = document.createElement('style');
   st.textContent = `
-    #gachaSection {
-      display: none;
-      padding: 24px 22px;
-    }
-    .gc-page-grid {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 22px;
-      align-items: start;
-    }
-    @media (max-width: 860px) {
-      .gc-page-grid { grid-template-columns: 1fr; }
-    }
+    #gachaSection { display: none; padding: 24px 22px; }
+    .gc-page-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: start; }
+    @media (max-width: 860px) { .gc-page-grid { grid-template-columns: 1fr; } }
 
-    /* ตัวตู้โดมแก้วผลึก BGT (Original Design) */
     .gc-machine-shell {
       background: linear-gradient(165deg, #161b33 0%, #0f172a 55%, #1e1b4b 100%);
       border: 2.5px solid rgba(56, 189, 248, 0.55);
@@ -24850,14 +24839,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
       position: relative;
       overflow: hidden;
     }
-    .gc-machine-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .gc-machine-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px; flex-wrap: wrap; }
     .gc-brand-plate {
       background: linear-gradient(90deg, #0284c7, #6366f1, #ec4899);
       color: #ffffff;
@@ -24869,8 +24851,6 @@ setTimeout(bindCrystalGuideTriggers, 400);
       border-radius: 999px;
       box-shadow: 0 4px 14px rgba(99,102,241,0.45);
     }
-
-    /* โดมแก้วใสขนาดใหญ่ด้านในตู้ */
     .gc-dome-chamber {
       position: relative;
       height: 290px;
@@ -24884,39 +24864,22 @@ setTimeout(bindCrystalGuideTriggers, 400);
       margin-bottom: 16px;
     }
     .gc-dome-ring {
-      position: absolute;
-      bottom: 0; left: 0; right: 0;
-      height: 16px;
+      position: absolute; bottom: 0; left: 0; right: 0; height: 16px;
       background: linear-gradient(90deg, #1e293b, #38bdf8, #818cf8, #1e293b);
       opacity: 0.8;
     }
-
-    /* ลูกบอลกาชาปอง 3 มิติ */
     .gc-ball {
-      position: absolute;
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Kanit', sans-serif;
-      font-size: 0.78rem;
-      font-weight: 900;
-      color: #ffffff;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+      position: absolute; width: 52px; height: 52px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Kanit', sans-serif; font-size: 0.78rem; font-weight: 900;
+      color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.85);
       border: 2.5px solid rgba(255,255,255,0.88);
       box-shadow: inset -6px -7px 12px rgba(0,0,0,0.45), 0 6px 14px rgba(0,0,0,0.55);
       user-select: none;
     }
     .gc-ball::before {
-      content: "";
-      position: absolute;
-      top: 6px; left: 9px;
-      width: 14px; height: 7px;
-      border-radius: 50%;
-      background: rgba(255,255,255,0.68);
-      transform: rotate(-28deg);
+      content: ""; position: absolute; top: 6px; left: 9px; width: 14px; height: 7px;
+      border-radius: 50%; background: rgba(255,255,255,0.68); transform: rotate(-28deg);
     }
     .gc-ball-gray    { background: radial-gradient(circle at 30% 30%, #94a3b8, #334155); }
     .gc-ball-blue    { background: radial-gradient(circle at 30% 30%, #60a5fa, #1d4ed8); }
@@ -24924,10 +24887,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
     .gc-ball-cyan    { background: radial-gradient(circle at 30% 30%, #22d3ee, #0369a1); }
     .gc-ball-purple  { background: radial-gradient(circle at 30% 30%, #e879f9, #6b21a8); box-shadow: 0 0 16px rgba(217,70,239,0.75); }
     .gc-ball-gold    { background: radial-gradient(circle at 30% 30%, #fef08a, #d97706); color: #451a03; text-shadow: none; box-shadow: 0 0 20px rgba(251,191,36,0.95); }
-    .gc-ball-rainbow {
-      background: linear-gradient(135deg, #f43f5e, #f59e0b, #22c55e, #38bdf8, #a855f7);
-      box-shadow: 0 0 24px #fde047, 0 0 36px #ec4899;
-    }
+    .gc-ball-rainbow { background: linear-gradient(135deg, #f43f5e, #f59e0b, #22c55e, #38bdf8, #a855f7); box-shadow: 0 0 24px #fde047, 0 0 36px #ec4899; }
     @keyframes gcDropBounce {
       0%   { transform: translateY(-260px) rotate(0deg) scale(0.65); opacity: 0; }
       48%  { transform: translateY(0px) rotate(220deg) scale(1.1, 0.9); opacity: 1; }
@@ -24944,103 +24904,57 @@ setTimeout(bindCrystalGuideTriggers, 400);
     }
     .gc-machine-shell.shaking { animation: gcShellShake 0.35s ease-in-out 2; }
 
-    /* แผงปุ่มกด x1 / x10 ด้านล่างโดม */
-    .gc-control-deck {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
+    .gc-control-deck { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .gc-pull-btn {
-      border: 2px solid rgba(255,255,255,0.65);
-      border-radius: 18px;
-      padding: 14px 12px;
-      font-family: 'Kanit', sans-serif;
-      cursor: pointer;
-      color: #ffffff;
+      border: 2px solid rgba(255,255,255,0.65); border-radius: 18px; padding: 14px 12px;
+      font-family: 'Kanit', sans-serif; cursor: pointer; color: #ffffff;
       background: linear-gradient(135deg, #0284c7, #38bdf8);
-      box-shadow: 0 8px 20px rgba(56,189,248,0.35);
-      transition: transform 0.14s, filter 0.2s;
+      box-shadow: 0 8px 20px rgba(56,189,248,0.35); transition: transform 0.14s, filter 0.2s;
     }
     .gc-pull-btn.x10 {
       background: linear-gradient(135deg, #f43f5e, #f59e0b);
-      box-shadow: 0 8px 22px rgba(244,63,94,0.45);
-      border-color: #fef08a;
+      box-shadow: 0 8px 22px rgba(244,63,94,0.45); border-color: #fef08a;
     }
     .gc-pull-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
     .gc-pull-btn:active:not(:disabled) { transform: scale(0.96); }
     .gc-pull-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .gc-pull-big { display: block; font-size: 1.3rem; font-weight: 900; line-height: 1.15; }
-    .gc-pull-sub { display: block; font-size: 0.82rem; font-weight: 600; opacity: 0.95; }
+    .gc-pull-sub { display: block; font-size: 0.8rem; font-weight: 600; opacity: 0.95; }
 
-    /* ฝั่งขวา: แผงเรท + ประวัติสุ่ม */
-    .gc-side-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
+    .gc-side-panel { display: flex; flex-direction: column; gap: 14px; }
     .gc-info-box {
       background: rgba(15, 23, 42, 0.88);
       border: 1.5px solid rgba(148, 163, 184, 0.28);
-      border-radius: 20px;
-      padding: 16px;
-      color: #f8fafc;
+      border-radius: 20px; padding: 16px; color: #f8fafc;
     }
     .gc-rate-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 6px 10px;
-      border-radius: 10px;
-      background: rgba(255,255,255,0.05);
-      margin-bottom: 6px;
-      font-size: 0.82rem;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,0.05);
+      margin-bottom: 6px; font-size: 0.82rem;
     }
     .gc-rate-row:last-child { margin-bottom: 0; }
 
-    /* หน้าต่างที่ 2: ป๊อปอัปสรุปผลการสุ่ม */
     #bgtGachaResultModal .modal-box {
       background: linear-gradient(165deg, #11162b, #1e1b4b);
-      color: #ffffff;
-      border: 2.5px solid #fde047;
-      max-width: 540px;
-      width: 94%;
+      color: #ffffff; border: 2.5px solid #fde047; max-width: 540px; width: 94%;
     }
-    .gc-res-grid {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 8px;
-      margin: 14px 0;
-    }
-    .gc-res-grid.single {
-      grid-template-columns: 1fr;
-      max-width: 190px;
-      margin: 14px auto;
-    }
-    @media (max-width: 500px) {
-      .gc-res-grid { grid-template-columns: repeat(2, 1fr); }
-    }
+    .gc-res-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 14px 0; }
+    .gc-res-grid.single { grid-template-columns: 1fr; max-width: 190px; margin: 14px auto; }
+    @media (max-width: 500px) { .gc-res-grid { grid-template-columns: repeat(2, 1fr); } }
     .gc-res-card {
-      background: rgba(15, 23, 42, 0.92);
-      border: 1.5px solid #334155;
-      border-radius: 14px;
-      padding: 10px 6px;
-      text-align: center;
-      font-family: 'Kanit', sans-serif;
-      animation: popIn 0.25s ease-out;
+      background: rgba(15, 23, 42, 0.92); border: 1.5px solid #334155;
+      border-radius: 14px; padding: 10px 6px; text-align: center;
+      font-family: 'Kanit', sans-serif; animation: popIn 0.25s ease-out;
     }
     .gc-res-card.is-more { border-color: #4ade80; background: rgba(20, 83, 45, 0.35); }
     .gc-res-card.is-jackpot {
-      border-color: #fde047;
-      background: linear-gradient(145deg, #78350f, #831843);
+      border-color: #fde047; background: linear-gradient(145deg, #78350f, #831843);
       box-shadow: 0 0 18px rgba(251,191,36,0.8);
     }
     .gc-res-icon {
-      width: 46px; height: 46px;
-      margin: 0 auto 6px;
-      border-radius: 50%;
+      width: 46px; height: 46px; margin: 0 auto 6px; border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
-      font-size: 0.76rem; font-weight: 900;
-      border: 2px solid #fff;
+      font-size: 0.76rem; font-weight: 900; border: 2px solid #fff;
     }
   `;
   document.head.appendChild(st);
@@ -25057,7 +24971,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
     navLinks.appendChild(btn);
   }
 
-  // 3. สร้างหน้าแยกเต็มจอ #gachaSection แทรกเข้าไปใน .container
+  // 3. สร้างหน้าแยกเต็มจอ #gachaSection
   const container = document.querySelector('.container');
   const footer = document.getElementById('studioFooter');
   const section = document.createElement('div');
@@ -25069,7 +24983,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
         <div class="bgt-req-pill">🔮 BGT CRYSTAL CAPSULE • ตู้สุ่มเหรียญผลึก</div>
         <h2 class="bgt-req-title">ตู้กาชาปอง<span>ผลึก BGT</span></h2>
         <p class="bgt-req-sub">
-          หยอดเหรียญสุ่มลูกบอลจากโดมแก้ว ลุ้นผลลัพธ์ <strong>ได้มากกว่าทุน (สูงสุด JACKPOT 100,000 💠)</strong> / <strong>ได้น้อยกว่าทุน</strong> / <strong>ผงเกลือ</strong> — ใช้แต้มในเว็บเพื่อความสนุกเท่านั้น ไม่มีเงินจริงครับ 🐾
+          หยอดเหรียญสุ่มลูกบอลจากโดมแก้ว ลุ้น <strong>JACKPOT 100,000 💠</strong> / <strong>SSR 10,000 💠</strong> / <strong>SR 5,000 💠</strong> • กด <strong>x10 การันตี R+ ขึ้นไป 1 ลูกแน่นอน!</strong> (ใช้แต้มในเว็บเพื่อความสนุกเท่านั้น ไม่มีเงินจริงครับ 🐾)
         </p>
         <div class="bgt-req-meta-row" style="margin-top:8px;">
           <span class="bgt-req-pt-pill" id="gcMyPointsHero">💠 แต้มของคุณ: 0</span>
@@ -25079,7 +24993,6 @@ setTimeout(bindCrystalGuideTriggers, 400);
     </div>
 
     <div class="gc-page-grid">
-      <!-- ฝั่งซ้าย: ตู้โดมแก้วขนาดใหญ่ + ปุ่ม x1 / x10 -->
       <div class="gc-machine-shell" id="gcMachineShell">
         <div class="gc-machine-top">
           <span class="gc-brand-plate">🔮 BGT CAPSULE DOME</span>
@@ -25097,21 +25010,21 @@ setTimeout(bindCrystalGuideTriggers, 400);
           </button>
           <button type="button" class="gc-pull-btn x10" id="gcPull10Btn" onclick="pullBgtGacha(10)">
             <span class="gc-pull-big">⚡ สุ่ม x10 ลูก</span>
-            <span class="gc-pull-sub">ใช้ ${COIN_COST * 10} 💠 ผลึก BGT</span>
+            <span class="gc-pull-sub">ใช้ ${COIN_COST * 10} 💠 (การันตี R+!)</span>
           </button>
         </div>
       </div>
 
-      <!-- ฝั่งขวา: ตารางเรทลูกบอล + ประวัติการสุ่ม -->
       <div class="gc-side-panel">
         <div class="gc-info-box">
           <h3 style="font-family:'Kanit',sans-serif; margin:0 0 10px; color:#fde047; font-size:1.05rem;">📊 อัตราออกลูกบอล (100 💠 / ลูก)</h3>
           <div class="gc-rate-row" style="border:1px solid #fde047;"><span>👑 <strong>JACKPOT 100K</strong> (0.05%)</span><strong style="color:#fde047;">+100,000 💠</strong></div>
-          <div class="gc-rate-row" style="border:1px solid #c084fc;"><span>🌟 <strong>SSR ทองคำ</strong> (0.55%)</span><strong style="color:#fde68a;">+5,000 💠</strong></div>
-          <div class="gc-rate-row"><span>💜 <strong>SR อเมทิสต์</strong> (2.40%)</span><strong style="color:#e879f9;">+1,200 💠</strong></div>
-          <div class="gc-rate-row"><span>💎 <strong>R+ / R</strong> (25.00%)</span><strong style="color:#4ade80;">+350 / +150 💠</strong></div>
-          <div class="gc-rate-row"><span>🔵 <strong>N+ / N (ได้น้อยกว่า)</strong> (44.00%)</span><strong style="color:#7dd3fc;">+70 / +40 💠</strong></div>
-          <div class="gc-rate-row"><span>💨 <strong>ผงเกลือ (เสีย)</strong> (28.00%)</span><strong style="color:#94a3b8;">0 💠</strong></div>
+          <div class="gc-rate-row" style="border:1px solid #fbbf24;"><span>🌟 <strong>SSR ทองคำ</strong> (0.25%)</span><strong style="color:#fde68a;">+10,000 💠</strong></div>
+          <div class="gc-rate-row" style="border:1px solid #c084fc;"><span>💜 <strong>SR อเมทิสต์</strong> (0.70%)</span><strong style="color:#e879f9;">+5,000 💠</strong></div>
+          <div class="gc-rate-row"><span>💎 <strong>R+ คริสตัล</strong> (9.00%)</span><strong style="color:#38bdf8;">+350 💠</strong></div>
+          <div class="gc-rate-row"><span>🟢 <strong>R มรกต</strong> (30.00%)</span><strong style="color:#4ade80;">+150 💠</strong></div>
+          <div class="gc-rate-row"><span>🔵 <strong>N+ / N (คืนทุน)</strong> (50.00%)</span><strong style="color:#7dd3fc;">+80 / +50 💠</strong></div>
+          <div class="gc-rate-row"><span>💨 <strong>ผงเกลือ (เสีย)</strong> (10.00%)</span><strong style="color:#94a3b8;">0 💠</strong></div>
         </div>
 
         <div class="gc-info-box">
@@ -25131,7 +25044,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
     else container.appendChild(section);
   }
 
-  // 4. สร้างหน้าต่างที่ 2 (ป๊อปอัปสรุปผลทันทีหลังลูกบอลตก)
+  // 4. สร้างหน้าต่างที่ 2 (ป๊อปอัปสรุปผลทันที)
   const resModal = document.createElement('div');
   resModal.id = 'bgtGachaResultModal';
   resModal.className = 'modal-overlay';
@@ -25147,13 +25060,12 @@ setTimeout(bindCrystalGuideTriggers, 400);
   `;
   document.body.appendChild(resModal);
 
-  // วางลูกบอลตกแต่งในโดมแก้วตอนเริ่มต้น
   function seedDomeBalls() {
     const dome = document.getElementById('gcDomeChamber');
     if (!dome) return;
     dome.querySelectorAll('.gc-ball').forEach(el => el.remove());
     const preset = [
-      { cls: "gc-ball-blue",    txt: "N",    left: "10%", bottom: "22px" },
+      { cls: "gc-ball-blue",    txt: "N+",   left: "10%", bottom: "22px" },
       { cls: "gc-ball-green",   txt: "R",    left: "24%", bottom: "26px" },
       { cls: "gc-ball-purple",  txt: "SR",   left: "39%", bottom: "22px" },
       { cls: "gc-ball-gold",    txt: "SSR",  left: "54%", bottom: "28px" },
@@ -25203,6 +25115,13 @@ setTimeout(bindCrystalGuideTriggers, 400);
     }
   }
 
+  // ซิงก์แต้มหน้ากาชาปองทันทีทุกครั้งที่แต้มในระบบเปลี่ยน
+  const _origUpdateEcoForGacha = updateProfileEcoUI;
+  updateProfileEcoUI = function() {
+    _origUpdateEcoForGacha();
+    updateGachaBalanceUI();
+  };
+
   function rollOneCapsule() {
     const r = Math.random() * 100;
     let acc = 0;
@@ -25237,13 +25156,21 @@ setTimeout(bindCrystalGuideTriggers, 400);
     if (b10) b10.disabled = true;
 
     const results = [];
-    let totalWon = 0;
     for (let i = 0; i < count; i++) {
-      const drop = rollOneCapsule();
-      results.push(drop);
-      totalWon += drop.pts;
+      results.push(rollOneCapsule());
     }
+
+    // ระบบการันตี x10: ถ้าไม่มีลูก R+ ขึ้นไปเลย ให้เปลี่ยนลูกสุดท้ายเป็น R+ (+350 💠) ทันที!
+    if (count === 10 && !results.some(r => HIGH_TIER_IDS.includes(r.id))) {
+      const rPlusObj = CAPSULE_POOL.find(c => c.id === "r_plus");
+      if (rPlusObj) results[9] = rPlusObj;
+    }
+
+    const totalWon = results.reduce((sum, item) => sum + item.pts, 0);
     const netDelta = totalWon - totalCost;
+
+    // ส่งยอดสุทธิขึ้น Firebase ทันที (กันรีเฟรชหนีตอนเกลือ และกันแจ็กพอตหายถ้าปิดแท็บไว)
+    db.ref(`users/${uid}/pawPoints`).set(firebase.database.ServerValue.increment(netDelta)).catch(() => {});
 
     if (!usersCache[uid]) usersCache[uid] = {};
     usersCache[uid].pawPoints = Math.max(0, eco.points - totalCost);
@@ -25275,8 +25202,7 @@ setTimeout(bindCrystalGuideTriggers, 400);
 
     const finishDelay = count === 1 ? 920 : 1500;
     setTimeout(() => {
-      usersCache[uid].pawPoints = Math.max(0, (Number(usersCache[uid].pawPoints) || 0) + totalWon);
-      db.ref(`users/${uid}/pawPoints`).set(firebase.database.ServerValue.increment(netDelta)).catch(() => {});
+      usersCache[uid].pawPoints = Math.max(0, eco.points + netDelta);
 
       isPulling = false;
       if (b1) b1.disabled = false;
@@ -25284,7 +25210,6 @@ setTimeout(bindCrystalGuideTriggers, 400);
       updateGachaBalanceUI();
       updateProfileEcoUI();
 
-      // บันทึกประวัติสั้นๆ ด้านขวา
       recentPullLogs.unshift(`สุ่ม x${count}: ใช้ ${formatNum(totalCost)} 💠 → ได้ ${formatNum(totalWon)} 💠 (${netDelta >= 0 ? '+' : ''}${formatNum(netDelta)} 💠)`);
       recentPullLogs = recentPullLogs.slice(0, 6);
       const logEl = document.getElementById('gcRecentLogList');
@@ -25353,12 +25278,13 @@ setTimeout(bindCrystalGuideTriggers, 400);
 
     if (typeof speakGlobalProto === "function" && typeof isProtoAllowedVisible === "function" && isProtoAllowedVisible()) {
       if (hasJackpot) speakGlobalProto("กรี๊ดดด!! ลูกบอลจักรวาล JACKPOT 100,000 💠 ออกแล้วครับ!! สุดยอดไปเลย!! 👑🌈");
+      else if (hasHigh) speakGlobalProto(`ว้าว!! ออกลูกบอลระดับสูง ได้คืนตั้ง ${formatNum(totalWon)} 💠 เลยครับ สุดยอด!! 🌟💜`);
       else if (netDelta > 0) speakGlobalProto(`เย้! รอบนี้ได้กำไรสุทธิ +${formatNum(netDelta)} 💠 เลยครับ ดวงกำลังขึ้นนะ~ 🔮✨`);
-      else speakGlobalProto("รอบนี้ได้ลูกบอลคืนทุนมานิดหน่อยครับ ลองกด x10 ลุ้นลูกบอลทองคำ SSR ดูไหมเอ่ย~ 🤖💙");
+      else speakGlobalProto("รอบนี้ได้ลูกบอลคืนทุนมานิดหน่อยครับ ลองกด x10 การันตี R+ ลุ้น SSR 10,000 💠 ดูไหมเอ่ย~ 🤖💙");
     }
   }
 
-  // 5. เชื่อมเข้ากับ switchPage ให้หน้า #gachaSection เป็นหน้าเต็มแยกต่างหาก 100%
+  // 5. เชื่อมเข้ากับ switchPage
   const _origSwitchPageGacha = switchPage;
   switchPage = function(page, silent = false) {
     const gSec = document.getElementById('gachaSection');
@@ -25402,18 +25328,18 @@ setTimeout(bindCrystalGuideTriggers, 400);
     _origSwitchPageGacha(page, silent);
   };
 
-  // เชื่อมบทพูด PROTO-AI สำหรับหน้ากาชาปองโดยเฉพาะ
+  // เชื่อมบทพูด PROTO-AI
   if (typeof PROTO_PAGE_SCRIPTS !== "undefined") {
     PROTO_PAGE_SCRIPTS.gacha = {
       role: "ผู้ดูแลตู้กาชาปอง 🔮",
       lines: [
-        "ยินดีต้อนรับสู่หน้าตู้กาชาปองผลึก BGT ครับ! กดสุ่ม x1 หรือ x10 ลุ้นลูกบอล JACKPOT 100,000 💠 ได้เลย~ 🔮✨",
-        "ลูกบอลในโดมแก้วมีทั้งแบบได้มากกว่าทุน คืนทุนบางส่วน และผงเกลือ มาลองเช็กดวงกันครับ! 🤖💙"
+        "ยินดีต้อนรับสู่หน้าตู้กาชาปองผลึก BGT ครับ! กด x10 การันตี R+ ลุ้น SSR 10,000 💠 และ JACKPOT 100,000 💠 ได้เลย~ 🔮✨",
+        "รอบนี้ปรับเรทใหม่ใจดีกว่าเดิม ลดผงเกลือเหลือแค่ 10% เองนะ มาลองเช็กดวงกันครับ! 🤖💙"
       ]
     };
     if (PROTO_PAGE_SCRIPTS.home) {
       PROTO_PAGE_SCRIPTS.home.lines.push(
-        "มีหน้า '🔮 กาชาปอง' ใหม่บนแถบเมนูด้านบนแล้วนะ! ลองเข้าไปสุ่มลูกบอลลุ้น 100,000 💠 ดูสิครับ~ ✨"
+        "มีหน้า '🔮 กาชาปอง' ใหม่บนแถบเมนูด้านบนแล้วนะ! กด x10 การันตี R+ ลุ้นสูงสุด 100,000 💠 เลยครับ~ ✨"
       );
     }
   }
@@ -25424,3 +25350,4 @@ setTimeout(bindCrystalGuideTriggers, 400);
 
 </body>
 </html>
+
