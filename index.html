@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>🔐 เข้าสู่ระบบ | Ben the Game Translator</title>
+  <title>🏠 หน้าหลัก | Ben the Game Translator</title>
   <link rel="icon" type="image/png" href="images/logo.png?v=2">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="bgt.css">
@@ -12,31 +12,77 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 </head>
 <body>
-<div class="container" style="max-width:860px;">
-  <div class="grid-2" style="align-items:stretch;">
-    <div class="hero" style="margin:0; display:flex; flex-direction:column; justify-content:space-between;">
-      <div>
-        <span class="pill">🐾 ยินดีต้อนรับสู่ชุมชน BGT</span>
-        <h1>WELCOME <span>BACK!</span></h1>
-        <p style="font-size:0.86rem; color:#cbd5e1;">ล็อกอินครั้งเดียวใช้งานได้ครบทุกหน้า ทั้งเกม กิจกรรม กาชาปอง และยศ Discord ✨</p>
-      </div>
-      <div style="text-align:center; margin-top:16px;">
-        <img src="images/mascot.png" style="width:165px; height:auto;" onerror="this.style.display='none'">
-        <div style="background:#fff; color:#0f172a; padding:8px 14px; border-radius:999px; font-weight:700; font-size:0.84rem;">ล็อกอินแป๊บเดียวเองนะ~ UwU 💙</div>
-      </div>
-    </div>
-
-    <div class="card" style="margin:0; display:flex; flex-direction:column; justify-content:center; gap:10px;">
-      <h2 class="card-title" style="font-size:1.45rem;">🔐 เข้าสู่ระบบ</h2>
-      <div style="font-size:0.8rem; color:#94a3b8; margin-bottom:6px;">🔒 ปลอดภัย 100% ผ่านบัญชีทางการ ไม่มีการเก็บรหัสผ่าน</div>
-      <button type="button" class="btn btn-blue" style="padding:13px;" onclick="blip();startDiscordLogin()">💬 เข้าสู่ระบบด้วย Discord (รับยศในดิส)</button>
-      <button type="button" class="btn" style="padding:13px; background:#fff; color:#1e293b;" onclick="blip();startGoogleLogin()">📧 เข้าสู่ระบบด้วย Google / Gmail</button>
-      <button type="button" class="btn" style="padding:13px; background:#1877F2;" onclick="blip();startFacebookLogin()">📘 เข้าสู่ระบบด้วย Facebook</button>
-      <a href="index.html" style="text-align:center; color:#94a3b8; font-size:0.84rem; margin-top:8px; text-decoration:none;">👀 กลับหน้าหลัก</a>
+<div class="container">
+  <div class="hero" style="text-align:center;">
+    <img src="images/logo.png" alt="BGT" style="max-width:440px; width:90%; margin:-20px auto -10px; display:block;" onerror="this.src='logo.png'">
+    <h1>🎅 ศูนย์รวมชุมชน <span>Ben the Game Translator</span></h1>
+    <p style="color:#cbd5e1; font-size:0.92rem; margin:0 0 16px;">รวมเกมแปลไทยฟรี 100%, ระบบกิจกรรม, กาชาปอง และกระดานจัดอันดับ เลือกหน้าที่ต้องการด้านล่างได้เลย! 🎄✨</p>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <a href="https://ben-the-game-translator.itch.io/" target="_blank" class="btn btn-primary">🎮 itch.io ทั้งหมด</a>
+      <a href="https://x.com/Benzielovely" target="_blank" class="btn btn-dark">𝕏 @Benzielovely</a>
+      <a href="https://discord.gg/xCvMpAcR74" target="_blank" class="btn btn-blue">💬 Discord BGT</a>
     </div>
   </div>
+
+  <!-- โปรไฟล์ย่อ -->
+  <div class="card" id="homeProfileBox" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div id="hpOut"><strong>🔐 ยังไม่ได้เข้าสู่ระบบ</strong> — ล็อกอินเพื่อสะสม 💠 ผลึก BGT และรับยศ!</div>
+    <a href="login.html" id="hpLoginBtn" class="btn btn-blue">🔐 ไปหน้าล็อกอิน →</a>
+    <div id="hpIn" style="display:none; width:100%; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <img id="hpAv" src="" style="width:54px; height:54px; border-radius:50%; object-fit:cover; border:2px solid #fbbf24;" referrerpolicy="no-referrer">
+        <div>
+          <div id="hpName" style="font-family:'Kanit',sans-serif; font-size:1.15rem; font-weight:700;">-</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:3px;">
+            <span class="pill" id="hpRole">-</span>
+            <span class="pill" id="hpPts">💠 0</span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-primary" onclick="claimCheckin()">📅 เช็กอินรับ +200 💠</button>
+        <button type="button" class="btn btn-dark" onclick="openEditProfile()">✏️ แต่งโปรไฟล์</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- เมนูลัดแยกลิงก์ -->
+  <div class="grid-4">
+    <a href="games.html" class="hub-link"><div style="font-size:2rem;">🎮</div><strong>เกม & ขอเกม</strong><div class="item-sub">โหลดเกมฟรี / ขอเกมแปลไทย</div></a>
+    <a href="events.html" class="hub-link"><div style="font-size:2rem;">🎉</div><strong>กิจกรรม & กาชา</strong><div class="item-sub">ส่งใจ / โรงงาน / กาชาปอง</div></a>
+    <a href="rank.html" class="hub-link"><div style="font-size:2rem;">🏆</div><strong>กระดานอันดับ</strong><div class="item-sub">Top Donate & นักส่งหัวใจ</div></a>
+    <a href="eval.html" class="hub-link"><div style="font-size:2rem;">📝</div><strong>ประเมินเกม</strong><div class="item-sub">ติชมงานแปลรับ +100 💠</div></a>
+  </div>
+
+  <!-- สถิติรวม -->
+  <div class="grid-4">
+    <div class="card" style="margin:0; text-align:center;"><div style="font-size:1.4rem; font-weight:800;" id="stGames">12</div><div class="item-sub">🎮 เกมแปลไทยฟรี</div></div>
+    <div class="card" style="margin:0; text-align:center;"><div style="font-size:1.4rem; font-weight:800;" id="stViews">-</div><div class="item-sub">👀 ยอดเข้าชม</div></div>
+    <div class="card" style="margin:0; text-align:center;"><div style="font-size:1.4rem; font-weight:800;" id="stDls">-</div><div class="item-sub">⬇️ ดาวน์โหลดรวม</div></div>
+    <div class="card" style="margin:0; text-align:center;"><div style="font-size:1.4rem; font-weight:800;" id="stMem">-</div><div class="item-sub">🦊 สมาชิกชุมชน</div></div>
+  </div>
 </div>
+
 <script src="bgt.js"></script>
-<script>window.onAuthUpdated = u => { if (u) location.href = "index.html"; };</script>
+<script>
+  window.onAuthUpdated = u => {
+    document.getElementById("hpOut").style.display = u ? "none" : "block";
+    document.getElementById("hpLoginBtn").style.display = u ? "none" : "inline-flex";
+    document.getElementById("hpIn").style.display = u ? "flex" : "none";
+    if (!u) return;
+    const d = usersCache[u.id] || {};
+    document.getElementById("hpAv").src = u.displayAvatar;
+    document.getElementById("hpName").textContent = u.displayName;
+    document.getElementById("hpRole").textContent = roleMeta(u.roleTier).name;
+    document.getElementById("hpPts").textContent = "💠 " + fmt(d.pawPoints || 0);
+  };
+  window.onUsersUpdated = u => { document.getElementById("stMem").textContent = fmt(Object.keys(u).length); };
+  window.onItchUpdated = s => {
+    if (!s) return;
+    document.getElementById("stGames").textContent = fmt(s.totalGames || 0);
+    document.getElementById("stViews").textContent = fmtShort(s.totalViews || 0);
+    document.getElementById("stDls").textContent = fmt(s.totalDownloads || 0);
+  };
+</script>
 </body>
 </html>
