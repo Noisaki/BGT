@@ -13,40 +13,44 @@
 </head>
 <body>
 <div class="container">
-  <div class="hero" style="text-align:center;">
-    <img src="images/logo.png" alt="BGT" style="max-width:440px; width:90%; margin:-20px auto -10px; display:block;" onerror="this.src='logo.png'">
-    <h1>🎅 ศูนย์รวมชุมชน <span>Ben the Game Translator</span></h1>
-    <p style="color:#cbd5e1; font-size:0.92rem; margin:0 0 16px;">รวมเกมแปลไทยฟรี 100%, ระบบกิจกรรม, กาชาปอง และกระดานจัดอันดับ เลือกหน้าที่ต้องการด้านล่างได้เลย! 🎄✨</p>
-    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-      <a href="https://ben-the-game-translator.itch.io/" target="_blank" class="btn btn-primary">🎮 itch.io ทั้งหมด</a>
-      <a href="https://x.com/Benzielovely" target="_blank" class="btn btn-dark">𝕏 @Benzielovely</a>
-      <a href="https://discord.gg/xCvMpAcR74" target="_blank" class="btn btn-blue">💬 Discord BGT</a>
+  <div class="hero hero-showcase">
+    <div class="logo-band">
+      <img src="images/logo.png" alt="BGT" onerror="this.src='logo.png'">
+    </div>
+    <div style="padding:20px 18px 24px;">
+      <h1>🎅 ศูนย์รวมชุมชน <span>Ben the Game Translator</span></h1>
+      <p style="color:#cbd5e1; font-size:0.9rem; margin:0 0 16px;">รวมเกมแปลไทยฟรี 100%, ระบบกิจกรรม, กาชาปอง และกระดานจัดอันดับ เลือกหน้าที่ต้องการด้านล่างได้เลย! 🎄✨</p>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <a href="https://ben-the-game-translator.itch.io/" target="_blank" class="btn btn-primary">🎮 itch.io ทั้งหมด</a>
+        <a href="https://x.com/Benzielovely" target="_blank" class="btn btn-dark">𝕏 @Benzielovely</a>
+        <a href="https://discord.gg/xCvMpAcR74" target="_blank" class="btn btn-blue">💬 Discord BGT</a>
+      </div>
     </div>
   </div>
 
-  <!-- โปรไฟล์ย่อ -->
-  <div class="card" id="homeProfileBox" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+  <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
     <div id="hpOut"><strong>🔐 ยังไม่ได้เข้าสู่ระบบ</strong> — ล็อกอินเพื่อสะสม 💠 ผลึก BGT และรับยศ!</div>
     <a href="login.html" id="hpLoginBtn" class="btn btn-blue">🔐 ไปหน้าล็อกอิน →</a>
     <div id="hpIn" style="display:none; width:100%; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
       <div style="display:flex; align-items:center; gap:12px;">
-        <img id="hpAv" src="" style="width:54px; height:54px; border-radius:50%; object-fit:cover; border:2px solid #fbbf24;" referrerpolicy="no-referrer">
+        <img id="hpAv" src="" style="width:58px; height:58px; border-radius:50%; object-fit:cover; border:2.5px solid #fbbf24;" referrerpolicy="no-referrer">
         <div>
           <div id="hpName" style="font-family:'Kanit',sans-serif; font-size:1.15rem; font-weight:700;">-</div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:3px;">
+          <div id="hpBio" style="font-size:0.78rem; color:#94a3b8;"></div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
             <span class="pill" id="hpRole">-</span>
+            <span class="pill" id="hpLv">Lv.1</span>
             <span class="pill" id="hpPts">💠 0</span>
           </div>
         </div>
       </div>
-      <div style="display:flex; gap:8px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn btn-primary" onclick="claimCheckin()">📅 เช็กอินรับ +200 💠</button>
         <button type="button" class="btn btn-dark" onclick="openEditProfile()">✏️ แต่งโปรไฟล์</button>
       </div>
     </div>
   </div>
 
-  <!-- เมนูลัดแยกลิงก์ -->
   <div class="grid-4">
     <a href="games.html" class="hub-link"><div style="font-size:2rem;">🎮</div><strong>เกม & ขอเกม</strong><div class="item-sub">โหลดเกมฟรี / ขอเกมแปลไทย</div></a>
     <a href="events.html" class="hub-link"><div style="font-size:2rem;">🎉</div><strong>กิจกรรม & กาชา</strong><div class="item-sub">ส่งใจ / โรงงาน / กาชาปอง</div></a>
@@ -54,12 +58,19 @@
     <a href="eval.html" class="hub-link"><div style="font-size:2rem;">📝</div><strong>ประเมินเกม</strong><div class="item-sub">ติชมงานแปลรับ +100 💠</div></a>
   </div>
 
-  <!-- สถิติรวม -->
   <div class="grid-4">
     <div class="card" style="margin:0; text-align:center;"><div style="font-size:1.4rem; font-weight:800;" id="stGames">12</div><div class="item-sub">🎮 เกมแปลไทยฟรี</div></div>
     <div class="card" style="margin:0; text-align:center;"><div style="font-size:1.4rem; font-weight:800;" id="stViews">-</div><div class="item-sub">👀 ยอดเข้าชม</div></div>
     <div class="card" style="margin:0; text-align:center;"><div style="font-size:1.4rem; font-weight:800;" id="stDls">-</div><div class="item-sub">⬇️ ดาวน์โหลดรวม</div></div>
     <div class="card" style="margin:0; text-align:center;"><div style="font-size:1.4rem; font-weight:800;" id="stMem">-</div><div class="item-sub">🦊 สมาชิกชุมชน</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">🏆 แท่นเกียรติยศ Top 3 ประจำเว็บ</h2><a href="rank.html" class="pill" style="text-decoration:none;">ดูทั้งหมด →</a></div>
+    <div class="grid-2">
+      <div class="podium-box"><div style="text-align:center; font-weight:700; color:#fde68a;">🎁 Top 3 ผู้สนับสนุน</div><div class="podium-stage" id="podDonate"><div class="item-sub">กำลังโหลด...</div></div></div>
+      <div class="podium-box"><div style="text-align:center; font-weight:700; color:#fde68a;">💖 Top 3 นักส่งหัวใจ</div><div class="podium-stage" id="podHearts"><div class="item-sub">กำลังโหลด...</div></div></div>
+    </div>
   </div>
 </div>
 
@@ -73,10 +84,32 @@
     const d = usersCache[u.id] || {};
     document.getElementById("hpAv").src = u.displayAvatar;
     document.getElementById("hpName").textContent = u.displayName;
-    document.getElementById("hpRole").textContent = roleMeta(u.roleTier).name;
+    document.getElementById("hpBio").textContent = d.bio || "";
+    const rp = document.getElementById("hpRole");
+    rp.className = "pill pill-role-" + u.roleTier;
+    rp.textContent = roleMeta(u.roleTier).name;
+    document.getElementById("hpLv").textContent = "Lv." + fmt(getLv(d.heartsClicked));
     document.getElementById("hpPts").textContent = "💠 " + fmt(d.pawPoints || 0);
   };
-  window.onUsersUpdated = u => { document.getElementById("stMem").textContent = fmt(Object.keys(u).length); };
+  function drawPodiums() {
+    const arr = Object.keys(usersCache).map(id => ({ id, u: usersCache[id] || {} }));
+    document.getElementById("stMem").textContent = fmt(arr.length);
+    const put = (id, key, fn) => {
+      const box = document.getElementById(id), top = arr.filter(x => (x.u[key] || 0) > 0).sort((a, b) => (b.u[key] || 0) - (a.u[key] || 0)).slice(0, 3);
+      if (!top.length) return (box.innerHTML = `<div class="item-sub">ยังไม่มีข้อมูล</div>`);
+      box.innerHTML = [["p-2","🥈",top[1]],["p-1","🥇",top[0]],["p-3","🥉",top[2]]].filter(s => s[2]).map(([cls, med, x]) => `
+        <a href="rank.html" class="podium-slot ${cls}">
+          <img class="podium-av" src="${x.u.customAvatar || x.u.avatarUrl || 'https://cdn.discordapp.com/embed/avatars/0.png'}" referrerpolicy="no-referrer">
+          <div style="font-size:0.76rem; font-weight:700; max-width:95px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(x.u.customName || x.u.name || "User")}</div>
+          <div style="font-size:0.72rem; color:#fda4af; font-weight:700; margin-bottom:4px;">${fn(x.u[key])}</div>
+          <div class="podium-pillar">${med}</div>
+        </a>`).join("");
+    };
+    put("podDonate", "donateAmount", v => "฿" + fmt(v));
+    put("podHearts", "heartsClicked", v => "❤️ " + fmtShort(v));
+  }
+  window.onUsersUpdated = drawPodiums;
+  window.onBgtReady = drawPodiums;
   window.onItchUpdated = s => {
     if (!s) return;
     document.getElementById("stGames").textContent = fmt(s.totalGames || 0);
