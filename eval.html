@@ -1,1 +1,107 @@
 
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📝 ประเมินเกม | Ben the Game Translator</title>
+  <link rel="icon" type="image/png" href="images/logo.png?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="bgt.css">
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+</head>
+<body>
+<div class="container">
+  <form id="evalForm" action="https://docs.google.com/forms/d/e/1FAIpQLSfsO1BKiFPDVUhSJo-LrsCPP7I0bTSEHRPAiCO3qQA_3k7u6Q/formResponse" method="POST" target="hidden_iframe" onsubmit="return onEvalSubmit(event)">
+    <input type="hidden" name="pageHistory" value="0,1,2,3">
+    <div class="hero">
+      <span class="pill">📝 REVIEW • รับโบนัส +100 💠/วัน</span>
+      <h1>ประเมินคุณภาพ<span>งานแปลไทย</span></h1>
+      <p style="font-size:0.86rem; color:#cbd5e1; margin:0;">ช่วยติชมหรือแจ้งคำผิดเพื่อให้ทีมพัฒนาแพตช์ต่อๆ ไปให้ดีขึ้นครับ 🐾</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">1. เลือกเกมที่เล่น</h2></div>
+      <div class="grid-cards" id="gameGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">2. ให้คะแนน (1 - 5 ดาว)</h2></div>
+      <div id="qBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">3. ข้อเสนอแนะ</h2></div>
+      <textarea name="entry.1323886645" id="praise" class="input" rows="2" placeholder="💖 จุดที่ชอบ..."></textarea>
+      <textarea name="entry.1758010456" id="fix" class="input" rows="2" placeholder="🛠️ คำผิด / สระลอย..."></textarea>
+      <button type="submit" class="btn btn-primary" style="width:100%; padding:14px; font-size:1.05rem;">ส่งแบบประเมิน (+100 💠/วัน) 🛷✨</button>
+    </div>
+  </form>
+
+  <div class="card" id="curseBox" style="display:none; text-align:center;">
+    <h2 style="color:#ef4444;">🩸 นี่ผมดูแย่ขนาดนั้นเลยเหรอ...</h2>
+    <p>ให้ 1 ดาวทุกข้อโดยไม่บอกเหตุผลสักคำ... พิมพ์คำขอโทษแล้วกดปุ่มเพื่อแก้คำสาป!</p>
+    <div id="curseStat" style="margin:10px 0; font-weight:700;"></div>
+    <input id="curseInp" class="input" style="max-width:360px; margin:0 auto 10px;" placeholder="พิมพ์: ผมขอโทษที่ให้ 1 ดาว" onpaste="return false;" oninput="checkCurse()">
+    <br><button type="button" class="btn btn-primary" onclick="apologyClicks++;checkCurse()">🙏 กดขอโทษ (<span id="apCnt">0</span>/5)</button>
+  </div>
+</div>
+
+<iframe name="hidden_iframe" style="display:none;" onload="onEvalDone()"></iframe>
+<script src="bgt.js"></script>
+<script>
+  const QS = [["entry.1009499701","1. ความถูกต้องของเนื้อหา"],["entry.1063055141","2. ความลื่นไหลภาษาไทย"],["entry.1066530576","3. การสะกดคำ"],["entry.1917282137","4. ความพึงพอใจโดยรวม"]];
+  let sub = false, apologyClicks = 0;
+
+  window.onBgtReady = () => {
+    document.getElementById("gameGrid").innerHTML = BGT_GAMES.map((g, i) => `
+      <label class="game-opt">
+        <input type="radio" name="entry.1291974658" value="${g.name}" ${i === 0 ? "required" : ""} onchange="blip()">
+        <div class="item-card"><div class="item-thumb"><img src="${g.img}" onerror="this.src='images/logo.png'"></div><div class="item-body"><div class="item-title" style="text-align:center;">${g.name}</div></div></div>
+      </label>`).join("");
+    document.getElementById("qBox").innerHTML = QS.map(([n, l]) => `
+      <div style="margin-bottom:6px; font-weight:600;">${l}</div>
+      <div class="rate-group">${[1,2,3,4,5].map(v => `<label class="rate-opt"><input type="radio" name="${n}" value="${v}" ${v===1?"required":""} onchange="blip()"><span>${v}${v===5?" ⭐":""}</span></label>`).join("")}</div>`).join("");
+    if (localStorage.getItem("bgt_horror_cursed_v4") === "1") startCurse();
+  };
+
+  function onEvalSubmit(e) {
+    const all1 = QS.every(([n]) => document.querySelector(`input[name="${n}"]:checked`)?.value === "1");
+    if (all1 && !document.getElementById("praise").value.trim() && !document.getElementById("fix").value.trim()) {
+      e.preventDefault(); startCurse(); return false;
+    }
+    sub = true; return true;
+  }
+  function onEvalDone() {
+    if (!sub) return; sub = false; blip(1040); toast("🎄 ส่งแบบประเมินสำเร็จ! ขอบคุณมากครับ!");
+    if (currentUser && db) {
+      const today = todayTH();
+      if (!(usersCache[currentUser.id]?.ecoDate === today && usersCache[currentUser.id]?.ecoEvalBonus)) {
+        db.ref("users/" + currentUser.id).update({ ecoDate: today, ecoEvalBonus: true, pawPoints: firebase.database.ServerValue.increment(100) });
+      }
+    }
+  }
+  function startCurse() {
+    localStorage.setItem("bgt_horror_cursed_v4", "1");
+    document.body.classList.add("horror-mode");
+    document.getElementById("evalForm").style.display = "none";
+    document.getElementById("curseBox").style.display = "block";
+    checkCurse();
+  }
+  function checkCurse() {
+    document.getElementById("apCnt").textContent = Math.min(5, apologyClicks);
+    const okTxt = document.getElementById("curseInp").value.trim() === "ผมขอโทษที่ให้ 1 ดาว";
+    document.getElementById("curseStat").textContent = `${apologyClicks >= 5 ? "✅" : "⬜"} กดขอโทษ 5 ครั้ง • ${okTxt ? "✅" : "⬜"} พิมพ์คำขอโทษ`;
+    if (apologyClicks >= 5 && okTxt) {
+      localStorage.removeItem("bgt_horror_cursed_v4");
+      document.body.classList.remove("horror-mode");
+      document.getElementById("curseBox").style.display = "none";
+      document.getElementById("evalForm").style.display = "block";
+      apologyClicks = 0; toast("💖 ผมยกโทษให้แล้วนะครับ UwU");
+    }
+  }
+</script>
+</body>
+</html>
