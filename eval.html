@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -13,39 +12,77 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 </head>
 <body>
+
+<audio id="realCryAudio" src="cry.mp3" loop preload="auto" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='images/cry.mp3';}"></audio>
+<audio id="curseBgmAudio" src="images/curse_bgm.mp3" loop preload="auto"></audio>
+<audio id="curseBgmPhase2Audio" src="images/curse_bgm2.mp3" loop preload="auto"></audio>
+<audio id="curseJumpscareAudio" src="images/jumpscare.mp3" preload="auto"></audio>
+
+<svg class="blood-curtain" viewBox="0 0 1440 320" preserveAspectRatio="none">
+  <path fill="#991b1b" d="M0,0 L1440,0 L1440,95 C1400,95 1390,220 1360,220 C1330,220 1320,110 1250,110 C1180,110 1160,275 1110,275 C1060,275 1040,100 950,100 C860,100 840,295 790,295 C740,295 710,115 620,115 C530,115 510,265 460,265 C410,265 380,95 290,95 C200,95 180,250 130,250 C80,250 60,100 0,100 Z"></path>
+</svg>
+<div class="blood-vignette"></div>
+<div id="horrorStaticOverlay"></div>
+<div id="horrorScareOverlay"><div id="horrorScareText">👁️ ผมยังมองคุณอยู่...</div></div>
+
+<div id="curseKingWarnModal" class="modal-overlay">
+  <div class="modal-box" style="border-color:#dc2626; background:#0d0202; text-align:center;">
+    <h3 style="color:#ef4444; margin:0 0 10px;">⚠️ [WARNING // BGT.EXE]</h3>
+    <p style="font-size:0.92rem; color:#fecaca;">ตรวจพบการท้าทายระดับสูงสุด — ฉากต่อไปมี<strong>ภาพหลอนและเสียงตกใจ</strong> แน่ใจนะว่าจะดูต่อ?</p>
+    <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
+      <button type="button" class="btn btn-primary" onclick="confirmCurseKing()">👁️ เดินหน้าต่อ</button>
+      <button type="button" class="btn btn-dark" onclick="cancelCurseKing()">🕊️ ถอยกลับ</button>
+    </div>
+  </div>
+</div>
+
+<div id="curseKingStage">
+  <div class="ck-char-wrap"><img id="ckCharImg" class="ck-char-img" src="images/curse_1.png"></div>
+  <div class="ck-dialogue-box" onclick="ckAdvance()">
+    <div id="ckSpeaker" style="font-size:0.8rem; color:#fde047; margin-bottom:4px;">Ben</div>
+    <div id="ckDialogueText"></div>
+    <div id="ckChoicesWrap"></div>
+  </div>
+</div>
+<div id="ckJumpscareFlash"><img src="images/curse_10.png"></div>
+<div id="ckClawOverlay"><svg viewBox="0 0 1000 1000"><path d="M80,40 Q480,460 930,960" stroke="#ff0000" stroke-width="50" stroke-linecap="round" fill="none"/><path d="M280,10 Q630,390 990,790" stroke="#dc2626" stroke-width="44" stroke-linecap="round" fill="none"/><path d="M10,230 Q360,610 730,990" stroke="#ef4444" stroke-width="44" stroke-linecap="round" fill="none"/></svg></div>
+<div id="ckDamageOverlay"></div>
+
 <div class="container">
   <form id="evalForm" action="https://docs.google.com/forms/d/e/1FAIpQLSfsO1BKiFPDVUhSJo-LrsCPP7I0bTSEHRPAiCO3qQA_3k7u6Q/formResponse" method="POST" target="hidden_iframe" onsubmit="return onEvalSubmit(event)">
     <input type="hidden" name="pageHistory" value="0,1,2,3">
     <div class="hero">
       <span class="pill">📝 REVIEW • รับโบนัส +100 💠/วัน</span>
       <h1>ประเมินคุณภาพ<span>งานแปลไทย</span></h1>
-      <p style="font-size:0.86rem; color:#cbd5e1; margin:0;">ช่วยติชมหรือแจ้งคำผิดเพื่อให้ทีมพัฒนาแพตช์ต่อๆ ไปให้ดีขึ้นครับ 🐾</p>
+      <p style="font-size:0.86rem; color:#cbd5e1; margin:0;">ช่วยติชมหรือแจ้งจุดสระลอยเพื่อให้ทีมแปลพัฒนาแพตช์ต่อๆ ไปให้ดีขึ้นครับ 🐾</p>
     </div>
-
+    <div class="card"><div class="card-head"><h2 class="card-title">1. เลือกเกมที่ต้องการประเมิน</h2></div><div class="grid-cards" id="gameGrid"></div></div>
     <div class="card">
-      <div class="card-head"><h2 class="card-title">1. เลือกเกมที่เล่น</h2></div>
-      <div class="grid-cards" id="gameGrid"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">2. ให้คะแนน (1 - 5 ดาว)</h2></div>
+      <div class="card-head"><h2 class="card-title">2. ให้คะแนนคุณภาพงานแปล (1 - 5 ดาว)</h2></div>
       <div id="qBox"></div>
+      <div style="margin-top:10px; padding:12px; border-radius:14px; background:rgba(15,23,42,0.55);">
+        <div id="totScore" style="font-weight:700;">📊 ผลคะแนนรวม: รอให้คะแนนครบทั้ง 4 ข้อ</div>
+        <div class="track"><div class="fill" id="scoreFill"></div></div>
+      </div>
     </div>
-
     <div class="card">
       <div class="card-head"><h2 class="card-title">3. ข้อเสนอแนะ</h2></div>
-      <textarea name="entry.1323886645" id="praise" class="input" rows="2" placeholder="💖 จุดที่ชอบ..."></textarea>
+      <textarea name="entry.1323886645" id="praise" class="input" rows="2" placeholder="💖 จุดที่ชอบ หรือฉากที่ประทับใจ..."></textarea>
       <textarea name="entry.1758010456" id="fix" class="input" rows="2" placeholder="🛠️ คำผิด / สระลอย..."></textarea>
       <button type="submit" class="btn btn-primary" style="width:100%; padding:14px; font-size:1.05rem;">ส่งแบบประเมิน (+100 💠/วัน) 🛷✨</button>
     </div>
   </form>
 
   <div class="card" id="curseBox" style="display:none; text-align:center;">
-    <h2 style="color:#ef4444;">🩸 นี่ผมดูแย่ขนาดนั้นเลยเหรอ...</h2>
-    <p>ให้ 1 ดาวทุกข้อโดยไม่บอกเหตุผลสักคำ... พิมพ์คำขอโทษแล้วกดปุ่มเพื่อแก้คำสาป!</p>
-    <div id="curseStat" style="margin:10px 0; font-weight:700;"></div>
-    <input id="curseInp" class="input" style="max-width:360px; margin:0 auto 10px;" placeholder="พิมพ์: ผมขอโทษที่ให้ 1 ดาว" onpaste="return false;" oninput="checkCurse()">
-    <br><button type="button" class="btn btn-primary" onclick="apologyClicks++;checkCurse()">🙏 กดขอโทษ (<span id="apCnt">0</span>/5)</button>
+    <h2 style="color:#ef4444; font-family:'Kanit',sans-serif;" id="curseTitle">😭💔 นี่ผมดูแย่ขนาดนั้นเลยเหรอ...</h2>
+    <p id="curseSub" style="color:#fca5a5;">ให้ 1 ดาวทุกข้อโดยไม่บอกเหตุผลสักคำ... ต่อให้รีเฟรชหน้าเว็บก็หนีไม่พ้นจนกว่าจะขอโทษครบ!</p>
+    <div id="curseStat" style="margin:12px auto; max-width:440px; text-align:left; background:rgba(0,0,0,0.65); padding:12px; border-radius:12px; border:1px solid #7f1d1d;"></div>
+    <div style="font-size:0.84rem; color:#fde047; margin-bottom:6px;">🩸 พิมพ์ประโยคนี้ (ห้ามก๊อปวาง): <strong id="curseTargetTxt">ผมขอโทษที่ให้ 1 ดาว</strong></div>
+    <input id="curseInp" class="input" style="max-width:420px; margin:0 auto 12px; border-color:#dc2626;" placeholder="พิมพ์คำสารภาพตรงนี้..." onpaste="return false;" oninput="checkCurse()">
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+      <button type="button" class="btn btn-primary" onclick="apTop++;playClickSound();checkCurse()">🙏 ขอโทษด้านบน (<span id="apTopCnt">0/5</span>)</button>
+      <button type="button" class="btn btn-dark" style="border:1.5px solid #ef4444;" onclick="apBot++;playClickSound();checkCurse()">💔 ขอโทษด้านล่าง (<span id="apBotCnt">0/3</span>)</button>
+    </div>
   </div>
 </div>
 
@@ -53,29 +90,40 @@
 <script src="bgt.js"></script>
 <script>
   const QS = [["entry.1009499701","1. ความถูกต้องของเนื้อหา"],["entry.1063055141","2. ความลื่นไหลภาษาไทย"],["entry.1066530576","3. การสะกดคำ"],["entry.1917282137","4. ความพึงพอใจโดยรวม"]];
-  let sub = false, apologyClicks = 0;
+  const ROUNDS = [
+    { top: 5, eyes: 3, confess: "ผมขอโทษที่ให้ 1 ดาว" },
+    { top: 20, eyes: 5, confess: "ผมผิดไปแล้วครับ จะไม่ทำอีกแล้ว" },
+    { top: 40, eyes: 7, confess: "ผมเสียใจที่ทำให้คนแปลต้องเสียใจ" },
+    { top: 60, eyes: 9, confess: "ผมขอโทษจากใจจริง ยกโทษให้ผมด้วยเถอะนะ" }
+  ];
+  let sub = false, curseRound = 1, apTop = 0, apBot = 0, confessOk = false, eyesDone = 0, eyeTarget = 3, topTarget = 5, scareT = null, eyeEl = null;
 
   window.onBgtReady = () => {
     document.getElementById("gameGrid").innerHTML = BGT_GAMES.map((g, i) => `
       <label class="game-opt">
-        <input type="radio" name="entry.1291974658" value="${g.name}" ${i === 0 ? "required" : ""} onchange="blip()">
+        <input type="radio" name="entry.1291974658" value="${g.name}" ${i === 0 ? "required" : ""} onchange="playClickSound()">
         <div class="item-card"><div class="item-thumb"><img src="${g.img}" onerror="this.src='images/logo.png'"></div><div class="item-body"><div class="item-title" style="text-align:center;">${g.name}</div></div></div>
       </label>`).join("");
     document.getElementById("qBox").innerHTML = QS.map(([n, l]) => `
       <div style="margin-bottom:6px; font-weight:600;">${l}</div>
-      <div class="rate-group">${[1,2,3,4,5].map(v => `<label class="rate-opt"><input type="radio" name="${n}" value="${v}" ${v===1?"required":""} onchange="blip()"><span>${v}${v===5?" ⭐":""}</span></label>`).join("")}</div>`).join("");
-    if (localStorage.getItem("bgt_horror_cursed_v4") === "1") startCurse();
+      <div class="rate-group">${[1,2,3,4,5].map(v => `<label class="rate-opt"><input type="radio" name="${n}" value="${v}" ${v===1?"required":""} onchange="updScore()"><span>${v}${v===5?" ⭐":""}</span></label>`).join("")}</div>`).join("");
+    if (["1","2"].includes(localStorage.getItem("bgt_ck_active_phase_v1"))) startCurseKing(localStorage.getItem("bgt_ck_active_phase_v1"));
+    else if (localStorage.getItem("bgt_horror_cursed_v4") === "1") startCurse(true);
   };
 
+  function updScore() {
+    playClickSound(); let sum = 0, c = 0;
+    QS.forEach(([n]) => { const r = document.querySelector(`input[name="${n}"]:checked`); if (r) { sum += +r.value; c++; } });
+    document.getElementById("totScore").textContent = `📊 ผลคะแนนรวม: ${sum} / 20 (ตอบแล้ว ${c}/4 ข้อ)`;
+    document.getElementById("scoreFill").style.width = ((sum / 20) * 100) + "%";
+  }
   function onEvalSubmit(e) {
     const all1 = QS.every(([n]) => document.querySelector(`input[name="${n}"]:checked`)?.value === "1");
-    if (all1 && !document.getElementById("praise").value.trim() && !document.getElementById("fix").value.trim()) {
-      e.preventDefault(); startCurse(); return false;
-    }
+    if (all1 && !document.getElementById("praise").value.trim() && !document.getElementById("fix").value.trim()) { e.preventDefault(); startCurse(false); return false; }
     sub = true; return true;
   }
   function onEvalDone() {
-    if (!sub) return; sub = false; blip(1040); toast("🎄 ส่งแบบประเมินสำเร็จ! ขอบคุณมากครับ!");
+    if (!sub) return; sub = false; playMilestoneFanfare(); toast("🎄 ส่งแบบประเมินสำเร็จ! ขอบคุณมากครับ!");
     if (currentUser && db) {
       const today = todayTH();
       if (!(usersCache[currentUser.id]?.ecoDate === today && usersCache[currentUser.id]?.ecoEvalBonus)) {
@@ -83,24 +131,155 @@
       }
     }
   }
-  function startCurse() {
+
+  function playCryAudio() {
+    const cry = document.getElementById("realCryAudio");
+    if (cry) { cry.volume = Math.max(0.35, musicVolume); cry.play().catch(() => {}); }
+  }
+  document.addEventListener("pointerdown", () => { if (isHorrorTriggered) playCryAudio(); }, { passive: true });
+
+  function startCurse(fromReload) {
+    isHorrorTriggered = true; stopChristmasMusic();
+    curseRound = parseInt(localStorage.getItem("bgt_horror_count_v4") || "0", 10) || 0;
+    if (!fromReload) { curseRound = Math.min(4, curseRound + 1); localStorage.setItem("bgt_horror_count_v4", String(curseRound)); }
+    else if (curseRound < 1) curseRound = 1;
     localStorage.setItem("bgt_horror_cursed_v4", "1");
+
+    const cfg = ROUNDS[Math.min(3, curseRound - 1)];
+    topTarget = cfg.top; eyeTarget = cfg.eyes; apTop = 0; apBot = 0; confessOk = false; eyesDone = 0;
+    document.getElementById("curseTargetTxt").textContent = cfg.confess;
+    document.getElementById("curseInp").value = ""; document.getElementById("curseInp").disabled = false;
     document.body.classList.add("horror-mode");
     document.getElementById("evalForm").style.display = "none";
     document.getElementById("curseBox").style.display = "block";
+    playCryAudio();
+    clearInterval(scareT);
+    scareT = setInterval(() => {
+      if (!isHorrorTriggered) return;
+      const ov = document.getElementById("horrorScareOverlay");
+      ov.style.display = "flex"; setTimeout(() => (ov.style.display = "none"), 220);
+    }, 4500);
     checkCurse();
   }
+
   function checkCurse() {
-    document.getElementById("apCnt").textContent = Math.min(5, apologyClicks);
-    const okTxt = document.getElementById("curseInp").value.trim() === "ผมขอโทษที่ให้ 1 ดาว";
-    document.getElementById("curseStat").textContent = `${apologyClicks >= 5 ? "✅" : "⬜"} กดขอโทษ 5 ครั้ง • ${okTxt ? "✅" : "⬜"} พิมพ์คำขอโทษ`;
-    if (apologyClicks >= 5 && okTxt) {
-      localStorage.removeItem("bgt_horror_cursed_v4");
-      document.body.classList.remove("horror-mode");
-      document.getElementById("curseBox").style.display = "none";
-      document.getElementById("evalForm").style.display = "block";
-      apologyClicks = 0; toast("💖 ผมยกโทษให้แล้วนะครับ UwU");
+    const val = document.getElementById("curseInp").value.trim();
+    if (val === "ไม่ขอโทษ!") { document.getElementById("curseKingWarnModal").style.display = "flex"; return; }
+    const cfg = ROUNDS[Math.min(3, curseRound - 1)];
+    if (!confessOk && val === cfg.confess) {
+      confessOk = true; document.getElementById("curseInp").disabled = true;
+      toast("👁️ ผ่านด่าน 2 แล้ว! ไล่กดปิดดวงตาสีเลือด 👁️!"); spawnEye();
     }
+    document.getElementById("apTopCnt").textContent = `${Math.min(topTarget, apTop)}/${topTarget}`;
+    document.getElementById("apBotCnt").textContent = `${Math.min(3, apBot)}/3`;
+    document.getElementById("curseStat").innerHTML = `
+      <div>${apTop >= topTarget ? "✅" : "⬜"} ด่าน 1.1 ขอโทษด้านบน: ${Math.min(topTarget, apTop)} / ${topTarget}</div>
+      <div>${apBot >= 3 ? "✅" : "⬜"} ด่าน 1.2 ขอโทษด้านล่าง: ${Math.min(3, apBot)} / 3</div>
+      <div>${confessOk ? "✅" : "⬜"} ด่าน 2 พิมพ์คำสารภาพผิด</div>
+      <div>${eyesDone >= eyeTarget ? "✅" : "⬜"} ด่าน 3 ปิดดวงตา 👁️: ${eyesDone} / ${eyeTarget}</div>
+    `;
+    if (apTop >= topTarget && apBot >= 3 && confessOk && eyesDone >= eyeTarget) clearCurse(false);
+  }
+
+  function spawnEye() {
+    if (eyeEl) eyeEl.remove();
+    if (!isHorrorTriggered || eyesDone >= eyeTarget) return;
+    eyeEl = document.createElement("div"); eyeEl.className = "cursed-eye-target"; eyeEl.textContent = "👁️";
+    eyeEl.style.left = (25 + Math.random() * (innerWidth - 110)) + "px";
+    eyeEl.style.top = (90 + Math.random() * (innerHeight - 190)) + "px";
+    eyeEl.onclick = () => { eyeEl.remove(); eyeEl = null; eyesDone++; checkCurse(); if (eyesDone < eyeTarget) setTimeout(spawnEye, 350); };
+    document.body.appendChild(eyeEl);
+  }
+
+  function clearCurse(fromKing) {
+    isHorrorTriggered = false; clearInterval(scareT); if (eyeEl) eyeEl.remove();
+    localStorage.removeItem("bgt_horror_cursed_v4");
+    const cry = document.getElementById("realCryAudio"); if (cry) { cry.pause(); cry.currentTime = 0; }
+    document.body.classList.remove("horror-mode");
+    document.getElementById("curseBox").style.display = "none";
+    document.getElementById("evalForm").style.display = "block";
+    startChristmasMusic();
+    toast(fromKing ? "👑👁️ ปลดล็อกเส้นทางลับราชาคำสาปแล้ว!" : "💖 ผมยกโทษให้แล้วนะครับ UwU");
+  }
+
+  // ---------- 👑 เส้นทางลับ ราชาคำสาป (BGT.EXE) ----------
+  let ckSeq = [], ckIdx = 0, ckTyping = false, ckTypeT = null, ckTalkT = null;
+  function cancelCurseKing() { document.getElementById("curseKingWarnModal").style.display = "none"; document.getElementById("curseInp").value = ""; }
+  function confirmCurseKing() { document.getElementById("curseKingWarnModal").style.display = "none"; startCurseKing("1"); }
+
+  function startCurseKing(phase) {
+    clearInterval(scareT); if (eyeEl) eyeEl.remove();
+    const cry = document.getElementById("realCryAudio"); if (cry) cry.pause();
+    stopChristmasMusic();
+    const st = document.getElementById("curseKingStage"); st.style.display = "block";
+    localStorage.setItem("bgt_ck_active_phase_v1", phase);
+    const bgm1 = document.getElementById("curseBgmAudio"), bgm2 = document.getElementById("curseBgmPhase2Audio");
+    if (phase === "2") {
+      st.classList.add("phase-horror"); bgm1?.pause(); if (bgm2) { bgm2.volume = 0.28; bgm2.play().catch(() => {}); }
+      ckSeq = [
+        { sp: "👁️ BGT.EXE // ราชาคำสาป", txt: "ทำไมกันนะ... ทั้งที่ผมให้โอกาสคุณกดขอโทษตั้งหลายรอบแล้วแท้ๆ...", img: "images/curse_4.png", talk: "images/curse_5.png", h: true },
+        { sp: "👁️ BGT.EXE // ราชาคำสาป", txt: "ในเมื่อคุณอยากให้ 1 ดาวนัก... งั้นผมขอแลกเป็น 1 ชีวิตของคุณแล้วกันนะ~", img: "images/curse_8.png", talk: "images/curse_9.png", h: true, end: true }
+      ];
+    } else {
+      st.classList.remove("phase-horror"); if (bgm1) { bgm1.volume = 0.25; bgm1.play().catch(() => {}); }
+      ckSeq = [
+        { sp: "Ben", txt: "...อ้าว พิมพ์คำว่า 'ไม่ขอโทษ!' เข้ามาจริงๆ ด้วยสินะครับ ทั้งที่ระบบก็เตือนไปแล้วแท้ๆ...", img: "images/curse_1.png", talk: "images/curse_2.png" },
+        { sp: "Ben", txt: "ผมก็อุตส่าห์นั่งแปลเกมพวกนี้ทีละบรรทัดจนดึกดื่น... สรุปแล้วงานแปลของผมมันแย่ขนาดนั้นเลยเหรอ?", img: "images/curse_1.png", talk: "images/curse_3.png", choices: ["ผมไม่ได้ตั้งใจจริงๆ นะ...", "แค่แกล้งหยอกพี่เบนเล่นๆ เอง"] }
+      ];
+    }
+    ckIdx = 0; ckAdvance();
+  }
+
+  function ckAdvance() {
+    if (ckTyping) return;
+    if (ckIdx >= ckSeq.length) return;
+    const line = ckSeq[ckIdx++];
+    document.getElementById("ckSpeaker").textContent = line.sp;
+    const el = document.getElementById("ckDialogueText"), chWrap = document.getElementById("ckChoicesWrap");
+    chWrap.innerHTML = ""; el.textContent = ""; ckTyping = true;
+    let m = true;
+    clearInterval(ckTalkT);
+    ckTalkT = setInterval(() => { m = !m; document.getElementById("ckCharImg").src = m ? line.talk : line.img; }, 140);
+    const chars = Array.from(line.txt); let i = 0;
+    ckTypeT = setInterval(() => {
+      if (i < chars.length) { el.textContent += chars[i++]; blip(line.h ? 90 : 340); }
+      else {
+        clearInterval(ckTypeT); clearInterval(ckTalkT); ckTyping = false;
+        document.getElementById("ckCharImg").src = line.img;
+        if (line.choices) {
+          line.choices.forEach(c => {
+            const b = document.createElement("button"); b.type = "button"; b.className = "ck-choice-btn"; b.textContent = "▸ " + c;
+            b.onclick = ev => { ev.stopPropagation(); startCurseKing("2"); }; chWrap.appendChild(b);
+          });
+        } else if (line.end) {
+          setTimeout(triggerCkJumpscare, 650);
+        }
+      }
+    }, line.h ? 85 : 55);
+  }
+
+  function triggerCkJumpscare() {
+    document.getElementById("curseBgmPhase2Audio")?.pause();
+    const js = document.getElementById("curseJumpscareAudio"); if (js) { js.volume = 0.45; js.play().catch(() => {}); }
+    document.getElementById("ckJumpscareFlash").style.display = "flex";
+    setTimeout(() => {
+      document.getElementById("ckClawOverlay").style.display = "flex";
+      const dmg = document.getElementById("ckDamageOverlay"); dmg.style.display = "block";
+      for (let i = 0; i < 30; i++) {
+        const d = document.createElement("div"); d.className = "ck-dmg-num"; d.textContent = "99999";
+        d.style.left = Math.random() * 88 + "%"; d.style.top = Math.random() * 88 + "%"; d.style.fontSize = (1.6 + Math.random() * 2) + "rem";
+        dmg.appendChild(d);
+      }
+      setTimeout(() => {
+        document.getElementById("ckJumpscareFlash").style.display = "none";
+        document.getElementById("ckClawOverlay").style.display = "none";
+        dmg.style.display = "none"; dmg.innerHTML = "";
+        document.getElementById("curseKingStage").style.display = "none";
+        localStorage.removeItem("bgt_ck_active_phase_v1");
+        if (db && currentUser) db.ref("users/" + currentUser.id).update({ unlockedCurseKing: true, unlockedHorrorRole: true, horrorTier: 5 });
+        clearCurse(true);
+      }, 1300);
+    }, 650);
   }
 </script>
 </body>
