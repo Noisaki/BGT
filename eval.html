@@ -5,11 +5,137 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>📝 ประเมินเกม | Ben the Game Translator</title>
   <link rel="icon" type="image/png" href="images/logo.png?v=2">
-  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800;900&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="bgt.css">
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <style>
+    .score-card-box {
+      margin-top: 12px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      transition: all 0.3s ease;
+    }
+    .score-card-box.t-bad  { border-color: #ef4444; background: rgba(69, 10, 10, 0.75); }
+    .score-card-box.t-mid  { border-color: #f59e0b; background: rgba(120, 53, 15, 0.5); }
+    .score-card-box.t-good { border-color: #22c55e; background: rgba(20, 83, 45, 0.55); }
+    .score-card-box.t-max  { border-color: #fde047; box-shadow: 0 0 18px rgba(251, 191, 36, 0.3); }
+
+    @keyframes btnShatter {
+      0%   { transform: scale(1); opacity: 1; }
+      30%  { transform: translate(-8px, 4px) rotate(-2deg); background: #7f1d1d; }
+      60%  { transform: translate(8px, -4px) rotate(3deg) scale(0.92); filter: contrast(2); }
+      100% { transform: translateY(45px) scale(0.4) rotate(12deg); opacity: 0; }
+    }
+    .btn-shattering {
+      animation: btnShatter 0.8s forwards ease-in;
+      pointer-events: none;
+    }
+    .destroyed-grave {
+      display: none;
+      padding: 16px;
+      border-radius: 14px;
+      text-align: center;
+      font-family: 'Kanit', sans-serif;
+      font-weight: 800;
+      color: #ef4444;
+      border: 2px dashed #991b1b;
+      background: repeating-linear-gradient(45deg, #1a0303, #1a0303 12px, #2b0505 12px, #2b0505 24px);
+    }
+
+    body.horror-glitch-shake {
+      animation: horrorShake 0.22s linear;
+      filter: contrast(1.45) saturate(1.8);
+    }
+    @keyframes horrorShake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-6px, 4px) skewX(-2deg); }
+      50% { transform: translate(6px, -4px) skewX(2deg); }
+      75% { transform: translate(-4px, -3px); }
+    }
+    body.horror-mode #horrorStaticOverlay {
+      opacity: 0.34;
+      background-image:
+        repeating-linear-gradient(0deg, rgba(0,0,0,0.5) 0, rgba(0,0,0,0.5) 2px, transparent 2px, transparent 4px),
+        repeating-radial-gradient(circle at 20% 30%, rgba(255,0,0,0.14) 0, rgba(0,0,0,0.2) 2px, transparent 4px);
+    }
+
+    .cursed-ritual-target {
+      font-family: 'Kanit', sans-serif;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #fde047;
+      background: #2b0505;
+      border: 1.5px dashed #ef4444;
+      padding: 9px 14px;
+      border-radius: 10px;
+      margin: 8px auto 12px;
+      max-width: 440px;
+      user-select: none;
+    }
+
+    .ck-fly-text {
+      position: fixed;
+      white-space: nowrap;
+      font-family: 'Kanit', sans-serif;
+      font-weight: 900;
+      color: rgba(239, 68, 68, 0.85);
+      text-shadow: 2px 0 #06b6d4, -2px 0 #000;
+      pointer-events: none;
+      z-index: 5;
+    }
+    @keyframes ckFlyLTR { from { transform: translateX(-110vw); } to { transform: translateX(110vw); } }
+    @keyframes ckFlyRTL { from { transform: translateX(110vw); } to { transform: translateX(-110vw); } }
+
+    .ck-sys-popup {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      background: rgba(25, 0, 0, 0.95);
+      border: 1.5px solid #ef4444;
+      color: #fca5a5;
+      font-family: monospace, 'Prompt', sans-serif;
+      font-size: 0.82rem;
+      padding: 10px 14px;
+      border-radius: 10px;
+      z-index: 8;
+      box-shadow: 0 0 18px rgba(220, 38, 38, 0.8);
+    }
+    .ck-red-slow {
+      color: #ff2a2a !important;
+      font-size: clamp(1.1rem, 3.6vw, 1.75rem) !important;
+      letter-spacing: 1px;
+      text-shadow: 2px 0 #000, -2px 0 #7f1d1d, 0 0 18px #dc2626 !important;
+    }
+
+    .ck-dmg-wall {
+      position: absolute;
+      inset: -6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: 'Kanit', monospace;
+      font-weight: 900;
+      font-size: clamp(1.5rem, 5vw, 3.4rem);
+      line-height: 0.96;
+      color: #dc2626;
+      word-break: break-all;
+      text-shadow: 3px 3px 0 #000, 0 0 18px #ff0000;
+      animation: creepyJitter 0.1s infinite;
+    }
+    #ckJumpscareFlash img {
+      object-position: center 20%;
+      animation: ckZoomScare 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes ckZoomScare {
+      0%   { transform: scale(1.2); filter: contrast(1.5); }
+      50%  { transform: scale(1.85) rotate(-1.5deg); filter: contrast(2.3) saturate(2.2); }
+      100% { transform: scale(2.05) rotate(1deg); filter: contrast(2.6) saturate(2.5); }
+    }
+  </style>
 </head>
 <body>
 
@@ -25,10 +151,14 @@
 <div id="horrorStaticOverlay"></div>
 <div id="horrorScareOverlay"><div id="horrorScareText">👁️ ผมยังมองคุณอยู่...</div></div>
 
+<!-- หน้าต่างเตือนก่อนเข้าเส้นทางราชาคำสาป -->
 <div id="curseKingWarnModal" class="modal-overlay">
   <div class="modal-box" style="border-color:#dc2626; background:#0d0202; text-align:center;">
-    <h3 style="color:#ef4444; margin:0 0 10px;">⚠️ [WARNING // BGT.EXE]</h3>
-    <p style="font-size:0.92rem; color:#fecaca;">ตรวจพบการท้าทายระดับสูงสุด — ฉากต่อไปมี<strong>ภาพหลอนและเสียงตกใจ</strong> แน่ใจนะว่าจะดูต่อ?</p>
+    <h3 style="color:#ef4444; margin:0 0 10px; font-family:'Kanit',sans-serif;">⚠️ [WARNING // BGT.EXE]</h3>
+    <p style="font-size:0.94rem; color:#fecaca; line-height:1.6;">
+      ตรวจพบการท้าทายระดับสูงสุด — ฉากต่อไปมี<strong>ภาพหลอน เสียงดัง และภาพตกใจ</strong><br>
+      แน่ใจนะว่าจะเดินหน้าต่อ?
+    </p>
     <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
       <button type="button" class="btn btn-primary" onclick="confirmCurseKing()">👁️ เดินหน้าต่อ</button>
       <button type="button" class="btn btn-dark" onclick="cancelCurseKing()">🕊️ ถอยกลับ</button>
@@ -36,52 +166,91 @@
   </div>
 </div>
 
+<!-- เวทีคัตซีนราชาคำสาป -->
 <div id="curseKingStage">
-  <div class="ck-char-wrap"><img id="ckCharImg" class="ck-char-img" src="images/curse_1.png"></div>
-  <div class="ck-dialogue-box" onclick="ckAdvance()">
-    <div id="ckSpeaker" style="font-size:0.8rem; color:#fde047; margin-bottom:4px;">Ben</div>
+  <div class="ck-char-wrap">
+    <img id="ckCharImg" class="ck-char-img" src="images/curse_1.png" alt="">
+  </div>
+  <div class="ck-dialogue-box" onclick="handleCkBoxClick()">
+    <div id="ckSpeaker" style="font-size:0.82rem; color:#fde047; margin-bottom:4px;">Ben</div>
     <div id="ckDialogueText"></div>
+    <div id="ckNextHint" style="display:none; text-align:right; font-size:0.76rem; color:#fde047; margin-top:6px;">▼ คลิกเพื่อไปต่อ</div>
     <div id="ckChoicesWrap"></div>
   </div>
 </div>
-<div id="ckJumpscareFlash"><img src="images/curse_10.png"></div>
-<div id="ckClawOverlay"><svg viewBox="0 0 1000 1000"><path d="M80,40 Q480,460 930,960" stroke="#ff0000" stroke-width="50" stroke-linecap="round" fill="none"/><path d="M280,10 Q630,390 990,790" stroke="#dc2626" stroke-width="44" stroke-linecap="round" fill="none"/><path d="M10,230 Q360,610 730,990" stroke="#ef4444" stroke-width="44" stroke-linecap="round" fill="none"/></svg></div>
+
+<div id="ckJumpscareFlash"><img src="images/curse_10.png" alt=""></div>
+<div id="ckClawOverlay">
+  <svg viewBox="0 0 1000 1000">
+    <path d="M80,40 Q480,460 930,960" stroke="#ff0000" stroke-width="54" stroke-linecap="round" fill="none"/>
+    <path d="M280,10 Q630,390 990,790" stroke="#dc2626" stroke-width="46" stroke-linecap="round" fill="none"/>
+    <path d="M10,230 Q360,610 730,990" stroke="#ef4444" stroke-width="46" stroke-linecap="round" fill="none"/>
+    <path d="M80,40 Q480,460 930,960" stroke="#fff" stroke-width="16" stroke-linecap="round" fill="none"/>
+  </svg>
+</div>
 <div id="ckDamageOverlay"></div>
 
 <div class="container">
   <form id="evalForm" action="https://docs.google.com/forms/d/e/1FAIpQLSfsO1BKiFPDVUhSJo-LrsCPP7I0bTSEHRPAiCO3qQA_3k7u6Q/formResponse" method="POST" target="hidden_iframe" onsubmit="return onEvalSubmit(event)">
     <input type="hidden" name="pageHistory" value="0,1,2,3">
+
     <div class="hero">
       <span class="pill">📝 REVIEW • รับโบนัส +100 💠/วัน</span>
       <h1>ประเมินคุณภาพ<span>งานแปลไทย</span></h1>
-      <p style="font-size:0.86rem; color:#cbd5e1; margin:0;">ช่วยติชมหรือแจ้งจุดสระลอยเพื่อให้ทีมแปลพัฒนาแพตช์ต่อๆ ไปให้ดีขึ้นครับ 🐾</p>
+      <p style="font-size:0.86rem; color:#cbd5e1; margin:0;">ช่วยติชมหรือแจ้งจุดสระลอยเพื่อให้ทีมแปลพัฒนาแพตช์ต่อๆ ไปให้ดียิ่งขึ้นครับ 🐾</p>
     </div>
-    <div class="card"><div class="card-head"><h2 class="card-title">1. เลือกเกมที่ต้องการประเมิน</h2></div><div class="grid-cards" id="gameGrid"></div></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">1. เลือกเกมที่ต้องการประเมิน</h2>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-blue" style="padding:5px 12px; font-size:0.78rem;" onclick="setEvalTag('all')">ทั้งหมด</button>
+          <button type="button" class="btn btn-dark" style="padding:5px 12px; font-size:0.78rem;" onclick="setEvalTag('VN')">VN</button>
+          <button type="button" class="btn btn-dark" style="padding:5px 12px; font-size:0.78rem;" onclick="setEvalTag('RPG')">RPG</button>
+        </div>
+      </div>
+      <input id="evalSearch" class="input" placeholder="🔍 ค้นหาชื่อเกมที่ต้องการประเมิน..." oninput="filterEvalGames()">
+      <div class="grid-cards" id="gameGrid"></div>
+    </div>
+
     <div class="card">
       <div class="card-head"><h2 class="card-title">2. ให้คะแนนคุณภาพงานแปล (1 - 5 ดาว)</h2></div>
       <div id="qBox"></div>
-      <div style="margin-top:10px; padding:12px; border-radius:14px; background:rgba(15,23,42,0.55);">
-        <div id="totScore" style="font-weight:700;">📊 ผลคะแนนรวม: รอให้คะแนนครบทั้ง 4 ข้อ</div>
+      <div class="score-card-box" id="scoreBox">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <strong id="totScore">📊 ผลคะแนนรวม: รอให้คะแนนครบทั้ง 4 ข้อ</strong>
+          <span class="pill" id="totRank">รอการประเมิน</span>
+        </div>
         <div class="track"><div class="fill" id="scoreFill"></div></div>
+        <div id="totDesc" style="font-size:0.82rem; color:#94a3b8;">กรุณาให้คะแนนครบทั้ง 4 หัวข้อด้านบนครับ</div>
       </div>
     </div>
+
     <div class="card">
-      <div class="card-head"><h2 class="card-title">3. ข้อเสนอแนะ</h2></div>
+      <div class="card-head"><h2 class="card-title">3. ข้อเสนอแนะและแจ้งคำผิด</h2></div>
       <textarea name="entry.1323886645" id="praise" class="input" rows="2" placeholder="💖 จุดที่ชอบ หรือฉากที่ประทับใจ..."></textarea>
-      <textarea name="entry.1758010456" id="fix" class="input" rows="2" placeholder="🛠️ คำผิด / สระลอย..."></textarea>
-      <button type="submit" class="btn btn-primary" style="width:100%; padding:14px; font-size:1.05rem;">ส่งแบบประเมิน (+100 💠/วัน) 🛷✨</button>
+      <textarea name="entry.1758010456" id="fix" class="input" rows="2" placeholder="🛠️ คำผิด / สระลอย / จุดที่อยากให้แก้ไข..."></textarea>
+      <button type="submit" id="evalSubmitBtn" class="btn btn-primary" style="width:100%; padding:14px; font-size:1.05rem;">ส่งแบบประเมิน (+100 💠/วัน) 🛷✨</button>
+      <div id="destroyedGrave" class="destroyed-grave">💥 [ ปุ่มส่งแบบประเมินถูกทำลายจนแหลกสลายแล้ว... ] 💥</div>
     </div>
   </form>
 
+  <!-- กล่องคำสาปโหมดหลอน .EXE -->
   <div class="card" id="curseBox" style="display:none; text-align:center;">
-    <h2 style="color:#ef4444; font-family:'Kanit',sans-serif;" id="curseTitle">😭💔 นี่ผมดูแย่ขนาดนั้นเลยเหรอ...</h2>
-    <p id="curseSub" style="color:#fca5a5;">ให้ 1 ดาวทุกข้อโดยไม่บอกเหตุผลสักคำ... ต่อให้รีเฟรชหน้าเว็บก็หนีไม่พ้นจนกว่าจะขอโทษครบ!</p>
-    <div id="curseStat" style="margin:12px auto; max-width:440px; text-align:left; background:rgba(0,0,0,0.65); padding:12px; border-radius:12px; border:1px solid #7f1d1d;"></div>
-    <div style="font-size:0.84rem; color:#fde047; margin-bottom:6px;">🩸 พิมพ์ประโยคนี้ (ห้ามก๊อปวาง): <strong id="curseTargetTxt">ผมขอโทษที่ให้ 1 ดาว</strong></div>
-    <input id="curseInp" class="input" style="max-width:420px; margin:0 auto 12px; border-color:#dc2626;" placeholder="พิมพ์คำสารภาพตรงนี้..." onpaste="return false;" oninput="checkCurse()">
+    <span class="pill" id="curseRoundTag" style="background:#450a0a; border-color:#ef4444; color:#fca5a5; margin-bottom:8px;">APOLOGY ROUND 1</span>
+    <div style="font-size:3rem; animation:creepyJitter 0.25s infinite;">😭💔</div>
+    <h2 style="color:#ef4444; font-family:'Kanit',sans-serif; margin:6px 0;" id="curseTitle">นี่ผมดูแย่ขนาดนั้นเลยเหรอ...</h2>
+    <p id="curseSub" style="color:#fca5a5; max-width:560px; margin:0 auto 14px;">ให้ 1 ดาวทุกข้อโดยไม่บอกเหตุผลสักคำ... ต่อให้รีเฟรชหน้าเว็บก็หนีไม่พ้นจนกว่าจะขอโทษครบ!</p>
+
+    <div id="curseStat" style="margin:12px auto; max-width:460px; text-align:left; background:rgba(0,0,0,0.75); padding:14px; border-radius:14px; border:1.5px solid #7f1d1d; line-height:1.7;"></div>
+
+    <div style="font-size:0.86rem; color:#fca5a5; margin-top:12px;">🩸 ด่าน 2: พิมพ์ประโยคนี้ให้ตรงทุกตัวอักษร (ห้ามก๊อปวาง!):</div>
+    <div class="cursed-ritual-target" id="curseTargetTxt">ผมขอโทษที่ให้ 1 ดาว</div>
+    <input id="curseInp" class="input" style="max-width:440px; margin:0 auto 14px; border-color:#dc2626; background:#090000; color:#fecaca;" placeholder="พิมพ์คำสารภาพตรงนี้..." onpaste="return false;" oninput="checkCurse()">
+
     <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-      <button type="button" class="btn btn-primary" onclick="apTop++;playClickSound();checkCurse()">🙏 ขอโทษด้านบน (<span id="apTopCnt">0/5</span>)</button>
-      <button type="button" class="btn btn-dark" style="border:1.5px solid #ef4444;" onclick="apBot++;playClickSound();checkCurse()">💔 ขอโทษด้านล่าง (<span id="apBotCnt">0/3</span>)</button>
+      <button type="button" id="apTopBtn" class="btn btn-primary" onclick="apTop++; playClickSound(); checkCurse()">🙏 ขอโทษด้านบน (<span id="apTopCnt">0/5</span>)</button>
+      <button type="button" id="apBotBtn" class="btn btn-dark" style="border:1.5px solid #ef4444;" onclick="apBot++; playClickSound(); checkCurse()">💔 ขอโทษด้านล่าง (<span id="apBotCnt">0/3</span>)</button>
     </div>
   </div>
 </div>
@@ -89,196 +258,642 @@
 <iframe name="hidden_iframe" style="display:none;" onload="onEvalDone()"></iframe>
 <script src="bgt.js"></script>
 <script>
-  const QS = [["entry.1009499701","1. ความถูกต้องของเนื้อหา"],["entry.1063055141","2. ความลื่นไหลภาษาไทย"],["entry.1066530576","3. การสะกดคำ"],["entry.1917282137","4. ความพึงพอใจโดยรวม"]];
-  const ROUNDS = [
-    { top: 5, eyes: 3, confess: "ผมขอโทษที่ให้ 1 ดาว" },
-    { top: 20, eyes: 5, confess: "ผมผิดไปแล้วครับ จะไม่ทำอีกแล้ว" },
-    { top: 40, eyes: 7, confess: "ผมเสียใจที่ทำให้คนแปลต้องเสียใจ" },
-    { top: 60, eyes: 9, confess: "ผมขอโทษจากใจจริง ยกโทษให้ผมด้วยเถอะนะ" }
+  const QS = [
+    ["entry.1009499701", "1. ความถูกต้องของเนื้อหาและความหมาย"],
+    ["entry.1063055141", "2. ความลื่นไหลและเป็นธรรมชาติของภาษาไทย"],
+    ["entry.1066530576", "3. การสะกดคำและวรรคตอน"],
+    ["entry.1917282137", "4. ความพึงพอใจโดยรวม"]
   ];
-  let sub = false, curseRound = 1, apTop = 0, apBot = 0, confessOk = false, eyesDone = 0, eyeTarget = 3, topTarget = 5, scareT = null, eyeEl = null;
+
+  const ROUNDS = [
+    { top: 5,  eyes: 3, title: "นี่ผมดูแย่ขนาดนั้นเลยเหรอ...", sub: "ให้ 1 ดาวทุกข้อโดยไม่บอกเหตุผลสักคำ... ผมตั้งใจแปลแทบตายเลยนะ", confess: "ผมขอโทษที่ให้ 1 ดาว" },
+    { top: 20, eyes: 5, title: "คุณกลับมาทำร้ายผมอีกแล้ว...", sub: "ครั้งที่แล้วยังไม่พอใจอีกเหรอครับ... ทำไมถึงใจร้ายกับผมจัง", confess: "ผมผิดไปแล้วครับ จะไม่ทำอีกแล้ว" },
+    { top: 40, eyes: 7, title: "BGT.EXE // ความพยายามของผมมันไร้ค่าสินะ", sub: "คุณตั้งใจแกล้งผมใช่ไหม... เสียงในหัวผมมันเริ่มดังขึ้นเรื่อยๆ แล้วนะ", confess: "ผมเสียใจที่ทำให้คนแปลต้องเสียใจ" },
+    { top: 60, eyes: 9, title: "FINAL_CURSE.EXE // ครั้งที่ 4 แล้วนะ...", sub: "ไม่เหลืออะไรให้พังแล้วครับ... ปิดดวงตาทั้งหมดแล้วสารภาพผิดเป็นครั้งสุดท้ายซะ", confess: "ผมขอโทษจากใจจริง ยกโทษให้ผมด้วยเถอะนะ" }
+  ];
+
+  const FLASH_LINES = [
+    "👁️ ผมยังมองคุณอยู่...",
+    "🩸 1 ดาว... แค่นี้เองเหรอ",
+    "ทำไมไม่บอกผมดีๆ ล่ะครับ...",
+    "BGT.EXE // NOT RESPONDING",
+    "...ถ้าปฏิเสธคำสารภาพ แล้วตะโกนออกมา (!)",
+    "👁️ !ทษโขอไม่ ..."
+  ];
+
+  const CK_FLY_LINES = [
+    "โกหก... โกหก... โกหก...",
+    "BGT.EXE // CRITICAL_ERROR",
+    "👁️ ทำไมต้องโกหกผมด้วย...",
+    "ไม่ขอโทษ! ไม่ขอโทษ!",
+    "SYSTEM_CORRUPTED // 0x000004"
+  ];
+
+  let sub = false;
+  let curTag = "all";
+  let curseRound = 1;
+  let apTop = 0;
+  let apBot = 0;
+  let confessOk = false;
+  let eyesDone = 0;
+  let eyeTarget = 3;
+  let topTarget = 5;
+  let scareT = null;
+  let eyeEl = null;
+  let eyeMoveT = null;
+  let horrorNodes = [];
+  let isAdminTestCk = false;
 
   window.onBgtReady = () => {
     document.getElementById("gameGrid").innerHTML = BGT_GAMES.map((g, i) => `
-      <label class="game-opt">
+      <label class="game-opt" data-tag="${g.tag}">
         <input type="radio" name="entry.1291974658" value="${g.name}" ${i === 0 ? "required" : ""} onchange="playClickSound()">
-        <div class="item-card"><div class="item-thumb"><img src="${g.img}" onerror="this.src='images/logo.png'"></div><div class="item-body"><div class="item-title" style="text-align:center;">${g.name}</div></div></div>
+        <div class="item-card">
+          <div class="item-thumb"><img src="${g.img}" onerror="this.src='images/logo.png'"><span class="tag-tl">${g.tag}</span></div>
+          <div class="item-body"><div class="item-title" style="text-align:center;">${g.name}</div></div>
+        </div>
       </label>`).join("");
+
     document.getElementById("qBox").innerHTML = QS.map(([n, l]) => `
-      <div style="margin-bottom:6px; font-weight:600;">${l}</div>
-      <div class="rate-group">${[1,2,3,4,5].map(v => `<label class="rate-opt"><input type="radio" name="${n}" value="${v}" ${v===1?"required":""} onchange="updScore()"><span>${v}${v===5?" ⭐":""}</span></label>`).join("")}</div>`).join("");
-    if (["1","2"].includes(localStorage.getItem("bgt_ck_active_phase_v1"))) startCurseKing(localStorage.getItem("bgt_ck_active_phase_v1"));
-    else if (localStorage.getItem("bgt_horror_cursed_v4") === "1") startCurse(true);
+      <div style="margin:10px 0 6px; font-weight:600;">${l}</div>
+      <div class="rate-group">${[1, 2, 3, 4, 5].map(v => `
+        <label class="rate-opt">
+          <input type="radio" name="${n}" value="${v}" ${v === 1 ? "required" : ""} onchange="updScore()">
+          <span>${v}${v === 5 ? " ⭐" : ""}</span>
+        </label>`).join("")}
+      </div>`).join("");
+
+    if (sessionStorage.getItem("bgt_admin_test_ck") === "1") {
+      sessionStorage.removeItem("bgt_admin_test_ck");
+      isAdminTestCk = true;
+      startCurseKing("1");
+      return;
+    }
+
+    const savedPhase = localStorage.getItem("bgt_ck_active_phase_v1");
+    if (savedPhase === "1" || savedPhase === "2") {
+      startCurseKing(savedPhase, true);
+    } else if (localStorage.getItem("bgt_horror_cursed_v4") === "1") {
+      startCurse(true);
+    }
   };
 
-  function updScore() {
-    playClickSound(); let sum = 0, c = 0;
-    QS.forEach(([n]) => { const r = document.querySelector(`input[name="${n}"]:checked`); if (r) { sum += +r.value; c++; } });
-    document.getElementById("totScore").textContent = `📊 ผลคะแนนรวม: ${sum} / 20 (ตอบแล้ว ${c}/4 ข้อ)`;
-    document.getElementById("scoreFill").style.width = ((sum / 20) * 100) + "%";
+  function setEvalTag(t) {
+    playClickSound();
+    curTag = t;
+    filterEvalGames();
   }
+
+  function filterEvalGames() {
+    const q = (document.getElementById("evalSearch").value || "").trim().toLowerCase();
+    document.querySelectorAll("#gameGrid .game-opt").forEach(el => {
+      const title = el.querySelector(".item-title").textContent.toLowerCase();
+      const matchQ = !q || title.includes(q);
+      const matchT = curTag === "all" || el.dataset.tag === curTag;
+      el.style.display = (matchQ && matchT) ? "" : "none";
+    });
+  }
+
+  function updScore() {
+    playClickSound();
+    let sum = 0;
+    let cnt = 0;
+    QS.forEach(([n]) => {
+      const r = document.querySelector(`input[name="${n}"]:checked`);
+      if (r) { sum += +r.value; cnt++; }
+    });
+
+    const box = document.getElementById("scoreBox");
+    const rank = document.getElementById("totRank");
+    const desc = document.getElementById("totDesc");
+    box.className = "score-card-box";
+    document.getElementById("scoreFill").style.width = ((sum / 20) * 100) + "%";
+
+    if (cnt < 4) {
+      document.getElementById("totScore").textContent = `📊 ผลคะแนนรวม: ตอบแล้ว ${cnt} / 4 ข้อ (${sum} คะแนน)`;
+      rank.textContent = "รอให้คะแนนครบ";
+      return;
+    }
+
+    document.getElementById("totScore").textContent = `📊 ผลคะแนนรวม: ${sum} / 20 คะแนน`;
+    if (sum <= 7) {
+      box.classList.add("t-bad");
+      rank.textContent = "แย่สุดๆ 💀";
+      desc.textContent = sum === 4 ? "ให้ 1 ดาวทุกข้อเลยเหรอครับ... ถ้ามีจุดไหนไม่พอใจพิมพ์บอกด้านล่างด้วยนะ..." : "ทีมแปลจะรีบนำไปตรวจสอบและแก้ไขครับ";
+    } else if (sum <= 11) {
+      box.classList.add("t-mid");
+      rank.textContent = "พอใช้ 😢";
+      desc.textContent = "ยังมีจุดที่ต้องปรับปรุงอีกมาก รบกวนแจ้งจุดที่ติดขัดด้านล่างได้เลยครับ";
+    } else if (sum <= 16) {
+      box.classList.add("t-good");
+      rank.textContent = "ดีมาก 😊";
+      desc.textContent = "ขอบคุณสำหรับคำติชมครับ งานแปลอ่านเข้าใจง่ายและน่าติดตาม!";
+    } else {
+      box.classList.add("t-max");
+      rank.textContent = "ยอดเยี่ยม 🎄✨";
+      desc.textContent = "เป็นกำลังใจที่ยิ่งใหญ่ที่สุดสำหรับทีมแปล Ben the Game Translator เลยครับ!";
+    }
+  }
+
   function onEvalSubmit(e) {
     const all1 = QS.every(([n]) => document.querySelector(`input[name="${n}"]:checked`)?.value === "1");
-    if (all1 && !document.getElementById("praise").value.trim() && !document.getElementById("fix").value.trim()) { e.preventDefault(); startCurse(false); return false; }
-    sub = true; return true;
+    if (all1 && !document.getElementById("praise").value.trim() && !document.getElementById("fix").value.trim()) {
+      e.preventDefault();
+      startCurse(false);
+      return false;
+    }
+    sub = true;
+    return true;
   }
+
   function onEvalDone() {
-    if (!sub) return; sub = false; playMilestoneFanfare(); toast("🎄 ส่งแบบประเมินสำเร็จ! ขอบคุณมากครับ!");
+    if (!sub) return;
+    sub = false;
+    playMilestoneFanfare();
+    toast("🎄 ส่งแบบประเมินสำเร็จ! ขอบคุณมากครับ!");
     if (currentUser && db) {
+      unlockAchievement("first_eval");
       const today = todayTH();
       if (!(usersCache[currentUser.id]?.ecoDate === today && usersCache[currentUser.id]?.ecoEvalBonus)) {
-        db.ref("users/" + currentUser.id).update({ ecoDate: today, ecoEvalBonus: true, pawPoints: firebase.database.ServerValue.increment(100) });
+        db.ref("users/" + currentUser.id).update({
+          ecoDate: today,
+          ecoEvalBonus: true,
+          pawPoints: firebase.database.ServerValue.increment(100)
+        });
       }
     }
   }
 
-  function playCryAudio() {
-    const cry = document.getElementById("realCryAudio");
-    if (cry) { cry.volume = Math.max(0.35, musicVolume); cry.play().catch(() => {}); }
+  // =========================================================================
+  // 🩸 ระบบเสียงหลอนสังเคราะห์ & โหมดคำสาป .EXE 4 ด่าน
+  // =========================================================================
+
+  function playShatterAudio() {
+    try {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(150, now);
+      o.frequency.exponentialRampToValueAtTime(26, now + 0.7);
+      g.gain.setValueAtTime(0.32, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start(now);
+      o.stop(now + 0.76);
+    } catch (e) {}
   }
-  document.addEventListener("pointerdown", () => { if (isHorrorTriggered) playCryAudio(); }, { passive: true });
+
+  function startCreepyDrone(isPhase2) {
+    stopCreepyDrone();
+    const cry = document.getElementById("realCryAudio");
+    if (!isPhase2 && cry) {
+      cry.volume = Math.max(0.35, musicVolume);
+      cry.play().catch(() => {});
+    }
+    try {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.01, now);
+      master.gain.linearRampToValueAtTime(isPhase2 ? 0.1 : 0.06, now + 1.2);
+      master.connect(audioCtx.destination);
+      const freqs = isPhase2 ? [38, 41.5, 113] : [44, 46.5];
+      freqs.forEach(f => {
+        const o = audioCtx.createOscillator();
+        const fl = audioCtx.createBiquadFilter();
+        o.type = isPhase2 ? "sawtooth" : "sine";
+        o.frequency.setValueAtTime(f, now);
+        fl.type = "lowpass";
+        fl.frequency.value = isPhase2 ? 260 : 120;
+        o.connect(fl);
+        fl.connect(master);
+        o.start(now);
+        horrorNodes.push(o);
+      });
+      horrorNodes.push(master);
+    } catch (e) {}
+  }
+
+  function stopCreepyDrone() {
+    const cry = document.getElementById("realCryAudio");
+    if (cry) { cry.pause(); cry.currentTime = 0; }
+    horrorNodes.forEach(n => {
+      try { if (typeof n.stop === "function") n.stop(); } catch (e) {}
+      try { if (typeof n.disconnect === "function") n.disconnect(); } catch (e) {}
+    });
+    horrorNodes = [];
+  }
 
   function startCurse(fromReload) {
-    isHorrorTriggered = true; stopChristmasMusic();
+    isHorrorTriggered = true;
+    stopChristmasMusic();
+    document.getElementById("protoBox").style.display = "none";
+
     curseRound = parseInt(localStorage.getItem("bgt_horror_count_v4") || "0", 10) || 0;
-    if (!fromReload) { curseRound = Math.min(4, curseRound + 1); localStorage.setItem("bgt_horror_count_v4", String(curseRound)); }
-    else if (curseRound < 1) curseRound = 1;
+    if (!fromReload) {
+      curseRound = Math.min(4, curseRound + 1);
+      localStorage.setItem("bgt_horror_count_v4", String(curseRound));
+      localStorage.setItem("bgt_horror_tier", String(Math.max(Number(localStorage.getItem("bgt_horror_tier") || 0), curseRound)));
+      localStorage.setItem("bgt_secret_horror_unlocked", "1");
+      if (db && currentUser) {
+        db.ref("users/" + currentUser.id).update({ unlockedHorrorRole: true, horrorTier: curseRound });
+        unlockAchievement("secret_curse_1");
+      }
+    } else if (curseRound < 1) {
+      curseRound = 1;
+    }
     localStorage.setItem("bgt_horror_cursed_v4", "1");
 
     const cfg = ROUNDS[Math.min(3, curseRound - 1)];
-    topTarget = cfg.top; eyeTarget = cfg.eyes; apTop = 0; apBot = 0; confessOk = false; eyesDone = 0;
+    topTarget = cfg.top;
+    eyeTarget = cfg.eyes;
+    apTop = 0;
+    apBot = 0;
+    confessOk = false;
+    eyesDone = 0;
+
+    document.getElementById("curseRoundTag").textContent = `CURSED.EXE • ROUND ${curseRound} / 4`;
+    document.getElementById("curseTitle").textContent = cfg.title;
+    document.getElementById("curseSub").textContent = cfg.sub;
     document.getElementById("curseTargetTxt").textContent = cfg.confess;
-    document.getElementById("curseInp").value = ""; document.getElementById("curseInp").disabled = false;
-    document.body.classList.add("horror-mode");
-    document.getElementById("evalForm").style.display = "none";
-    document.getElementById("curseBox").style.display = "block";
-    playCryAudio();
-    clearInterval(scareT);
-    scareT = setInterval(() => {
-      if (!isHorrorTriggered) return;
-      const ov = document.getElementById("horrorScareOverlay");
-      ov.style.display = "flex"; setTimeout(() => (ov.style.display = "none"), 220);
-    }, 4500);
-    checkCurse();
+    document.getElementById("curseInp").value = "";
+    document.getElementById("curseInp").disabled = false;
+
+    const btn = document.getElementById("evalSubmitBtn");
+    const grave = document.getElementById("destroyedGrave");
+    if (!fromReload) {
+      btn.classList.add("btn-shattering");
+      playShatterAudio();
+      setTimeout(() => { btn.style.display = "none"; grave.style.display = "block"; }, 780);
+    }
+
+    setTimeout(() => {
+      document.body.classList.add("horror-mode");
+      document.getElementById("evalForm").style.display = "none";
+      document.getElementById("curseBox").style.display = "block";
+      startCreepyDrone(false);
+
+      clearInterval(scareT);
+      scareT = setInterval(() => {
+        if (!isHorrorTriggered) return;
+        const ov = document.getElementById("horrorScareOverlay");
+        document.getElementById("horrorScareText").textContent = FLASH_LINES[Math.floor(Math.random() * FLASH_LINES.length)];
+        ov.style.display = "flex";
+        document.body.classList.add("horror-glitch-shake");
+        setTimeout(() => {
+          ov.style.display = "none";
+          document.body.classList.remove("horror-glitch-shake");
+        }, 240);
+      }, Math.max(3000, 5200 - curseRound * 500));
+
+      checkCurse();
+    }, fromReload ? 40 : 820);
   }
 
   function checkCurse() {
-    const val = document.getElementById("curseInp").value.trim();
-    if (val === "ไม่ขอโทษ!") { document.getElementById("curseKingWarnModal").style.display = "flex"; return; }
+    const inp = document.getElementById("curseInp");
+    const val = inp.value.trim();
+    if (val === "ไม่ขอโทษ!") {
+      inp.blur();
+      document.getElementById("curseKingWarnModal").style.display = "flex";
+      return;
+    }
+
     const cfg = ROUNDS[Math.min(3, curseRound - 1)];
     if (!confessOk && val === cfg.confess) {
-      confessOk = true; document.getElementById("curseInp").disabled = true;
-      toast("👁️ ผ่านด่าน 2 แล้ว! ไล่กดปิดดวงตาสีเลือด 👁️!"); spawnEye();
+      confessOk = true;
+      inp.blur();
+      inp.disabled = true;
+      inp.style.borderColor = "#4ade80";
+      toast("👁️ ผ่านด่าน 2 แล้ว! ไล่กดปิดดวงตาสีเลือด 👁️ บนจอ!");
+      setTimeout(spawnEye, 400);
     }
+
     document.getElementById("apTopCnt").textContent = `${Math.min(topTarget, apTop)}/${topTarget}`;
     document.getElementById("apBotCnt").textContent = `${Math.min(3, apBot)}/3`;
     document.getElementById("curseStat").innerHTML = `
       <div>${apTop >= topTarget ? "✅" : "⬜"} ด่าน 1.1 ขอโทษด้านบน: ${Math.min(topTarget, apTop)} / ${topTarget}</div>
       <div>${apBot >= 3 ? "✅" : "⬜"} ด่าน 1.2 ขอโทษด้านล่าง: ${Math.min(3, apBot)} / 3</div>
-      <div>${confessOk ? "✅" : "⬜"} ด่าน 2 พิมพ์คำสารภาพผิด</div>
-      <div>${eyesDone >= eyeTarget ? "✅" : "⬜"} ด่าน 3 ปิดดวงตา 👁️: ${eyesDone} / ${eyeTarget}</div>
-    `;
-    if (apTop >= topTarget && apBot >= 3 && confessOk && eyesDone >= eyeTarget) clearCurse(false);
+      <div>${confessOk ? "✅" : "⬜"} ด่าน 2 พิมพ์คำสารภาพผิด (ห้ามก๊อปวาง)</div>
+      <div>${eyesDone >= eyeTarget ? "✅" : "⬜"} ด่าน 3 ปิดดวงตาสีเลือด 👁️: ${eyesDone} / ${eyeTarget}</div>`;
+
+    if (apTop >= topTarget && apBot >= 3 && confessOk && eyesDone >= eyeTarget) {
+      clearCurse(false);
+    }
   }
 
   function spawnEye() {
-    if (eyeEl) eyeEl.remove();
+    clearTimeout(eyeMoveT);
+    if (eyeEl) { eyeEl.remove(); eyeEl = null; }
     if (!isHorrorTriggered || eyesDone >= eyeTarget) return;
-    eyeEl = document.createElement("div"); eyeEl.className = "cursed-eye-target"; eyeEl.textContent = "👁️";
-    eyeEl.style.left = (25 + Math.random() * (innerWidth - 110)) + "px";
-    eyeEl.style.top = (90 + Math.random() * (innerHeight - 190)) + "px";
-    eyeEl.onclick = () => { eyeEl.remove(); eyeEl = null; eyesDone++; checkCurse(); if (eyesDone < eyeTarget) setTimeout(spawnEye, 350); };
+
+    eyeEl = document.createElement("div");
+    eyeEl.className = "cursed-eye-target";
+    eyeEl.textContent = "👁️";
+    eyeEl.style.left = (25 + Math.random() * Math.max(100, innerWidth - 110)) + "px";
+    eyeEl.style.top = (90 + Math.random() * Math.max(150, innerHeight - 200)) + "px";
+    eyeEl.onclick = e => {
+      e.stopPropagation();
+      playShatterAudio();
+      eyeEl.remove();
+      eyeEl = null;
+      eyesDone++;
+      checkCurse();
+      if (eyesDone < eyeTarget) setTimeout(spawnEye, 360);
+    };
     document.body.appendChild(eyeEl);
+
+    eyeMoveT = setTimeout(() => {
+      if (isHorrorTriggered && eyesDone < eyeTarget) {
+        document.body.classList.add("horror-glitch-shake");
+        setTimeout(() => document.body.classList.remove("horror-glitch-shake"), 200);
+        spawnEye();
+      }
+    }, Math.max(1600, 2600 - curseRound * 220));
   }
 
   function clearCurse(fromKing) {
-    isHorrorTriggered = false; clearInterval(scareT); if (eyeEl) eyeEl.remove();
+    isHorrorTriggered = false;
+    clearInterval(scareT);
+    clearTimeout(eyeMoveT);
+    if (eyeEl) { eyeEl.remove(); eyeEl = null; }
+    stopCreepyDrone();
     localStorage.removeItem("bgt_horror_cursed_v4");
-    const cry = document.getElementById("realCryAudio"); if (cry) { cry.pause(); cry.currentTime = 0; }
-    document.body.classList.remove("horror-mode");
+    document.body.classList.remove("horror-mode", "horror-glitch-shake");
     document.getElementById("curseBox").style.display = "none";
     document.getElementById("evalForm").style.display = "block";
+    document.getElementById("evalSubmitBtn").classList.remove("btn-shattering");
+    document.getElementById("evalSubmitBtn").style.display = "block";
+    document.getElementById("destroyedGrave").style.display = "none";
+    document.getElementById("protoBox").style.display = "block";
     startChristmasMusic();
-    toast(fromKing ? "👑👁️ ปลดล็อกเส้นทางลับราชาคำสาปแล้ว!" : "💖 ผมยกโทษให้แล้วนะครับ UwU");
+    toast(fromKing ? "👑👁️ ปลดล็อกยศและกรอบลับ [ราชาคำสาป] แล้ว!" : "💖 ผมยกโทษให้แล้วนะครับ UwU");
   }
 
-  // ---------- 👑 เส้นทางลับ ราชาคำสาป (BGT.EXE) ----------
-  let ckSeq = [], ckIdx = 0, ckTyping = false, ckTypeT = null, ckTalkT = null;
-  function cancelCurseKing() { document.getElementById("curseKingWarnModal").style.display = "none"; document.getElementById("curseInp").value = ""; }
-  function confirmCurseKing() { document.getElementById("curseKingWarnModal").style.display = "none"; startCurseKing("1"); }
+  // =========================================================================
+  // 👑 เส้นทางลับสูงสุด: ราชาคำสาป (BGT.EXE) + ดักรีเฟรชหนี + จัมป์สแกร์
+  // =========================================================================
 
-  function startCurseKing(phase) {
-    clearInterval(scareT); if (eyeEl) eyeEl.remove();
-    const cry = document.getElementById("realCryAudio"); if (cry) cry.pause();
+  let ckSeq = [];
+  let ckIdx = 0;
+  let ckTyping = false;
+  let ckWaitingClick = false;
+  let ckTypeT = null;
+  let ckTalkT = null;
+  let ckFlyT = null;
+
+  function cancelCurseKing() {
+    document.getElementById("curseKingWarnModal").style.display = "none";
+    document.getElementById("curseInp").value = "";
+  }
+
+  function confirmCurseKing() {
+    document.getElementById("curseKingWarnModal").style.display = "none";
+    startCurseKing("1", false);
+  }
+
+  function playCurseBlip(isHorror) {
+    try {
+      initAudio();
+      if (audioCtx.state !== "running") return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = isHorror ? "sawtooth" : "triangle";
+      const f = isHorror ? (62 + Math.random() * 20) : (320 + Math.random() * 75);
+      o.frequency.setValueAtTime(f, now);
+      o.frequency.exponentialRampToValueAtTime(f * (isHorror ? 0.55 : 1.05), now + 0.08);
+      g.gain.setValueAtTime(isHorror ? 0.16 : 0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start(now);
+      o.stop(now + 0.1);
+    } catch (e) {}
+  }
+
+  function spawnFlyingText() {
+    const st = document.getElementById("curseKingStage");
+    if (!st || st.style.display !== "block") return;
+    const el = document.createElement("div");
+    el.className = "ck-fly-text";
+    el.textContent = CK_FLY_LINES[Math.floor(Math.random() * CK_FLY_LINES.length)];
+    el.style.top = (8 + Math.random() * 68) + "vh";
+    el.style.fontSize = (1.05 + Math.random() * 1.1) + "rem";
+    const dur = (2.4 + Math.random() * 1.5).toFixed(2);
+    el.style.animation = `${Math.random() < 0.5 ? "ckFlyLTR" : "ckFlyRTL"} ${dur}s linear forwards`;
+    st.appendChild(el);
+    setTimeout(() => el.remove(), parseFloat(dur) * 1000 + 100);
+  }
+
+  function startCurseKing(phase, fromReload = false) {
+    clearInterval(scareT);
+    clearTimeout(eyeMoveT);
+    if (eyeEl) { eyeEl.remove(); eyeEl = null; }
     stopChristmasMusic();
-    const st = document.getElementById("curseKingStage"); st.style.display = "block";
-    localStorage.setItem("bgt_ck_active_phase_v1", phase);
-    const bgm1 = document.getElementById("curseBgmAudio"), bgm2 = document.getElementById("curseBgmPhase2Audio");
-    if (phase === "2") {
-      st.classList.add("phase-horror"); bgm1?.pause(); if (bgm2) { bgm2.volume = 0.28; bgm2.play().catch(() => {}); }
+    stopCreepyDrone();
+
+    const st = document.getElementById("curseKingStage");
+    st.style.display = "block";
+
+    let reloadCnt = 0;
+    if (!isAdminTestCk) {
+      if (fromReload) {
+        reloadCnt = (parseInt(localStorage.getItem("bgt_ck_reload_v1") || "0", 10) || 0) + 1;
+        localStorage.setItem("bgt_ck_reload_v1", String(reloadCnt));
+      } else {
+        localStorage.setItem("bgt_ck_active_phase_v1", phase);
+        localStorage.setItem("bgt_ck_reload_v1", "0");
+      }
+    }
+
+    if (fromReload && reloadCnt >= 5) {
+      st.classList.add("phase-horror");
+      ckFlyT = setInterval(spawnFlyingText, 350);
       ckSeq = [
+        { sp: "👁️ BGT.EXE // ราชาคำสาป", txt: "กูเตือนมึงแล้วนะ... เตือนตั้งหลายรอบแล้ว แต่มึงก็ยังดื้อจะหนีกูอยู่ดี", img: "images/curse_6.png", talk: "images/curse_7.png", h: true },
+        { sp: "👁️ BGT.EXE // ราชาคำสาป", txt: "งั้นก็ไม่ต้องไปไหนทั้งนั้น... อยู่กับกูตรงนี้แหละ!!", img: "images/curse_8.png", talk: "images/curse_9.png", h: true, end: true, reload5: true }
+      ];
+      ckIdx = 0;
+      ckAdvance();
+      return;
+    }
+
+    const bgm1 = document.getElementById("curseBgmAudio");
+    const bgm2 = document.getElementById("curseBgmPhase2Audio");
+    const pName = currentUser?.displayName || "คุณ";
+
+    if (phase === "2") {
+      st.classList.add("phase-horror");
+      bgm1?.pause();
+      if (bgm2) { bgm2.volume = 0.25; bgm2.play().catch(() => startCreepyDrone(true)); }
+      else startCreepyDrone(true);
+      clearInterval(ckFlyT);
+      ckFlyT = setInterval(spawnFlyingText, 420);
+
+      ckSeq = [
+        ...(fromReload ? [{ sp: "👁️ BGT.EXE", txt: `กดรีเฟรชหนีอีกแล้วเหรอ ${pName}... หนีไม่พ้นหรอก!`, img: "images/curse_4.png", talk: "images/curse_5.png", h: true }] : []),
         { sp: "👁️ BGT.EXE // ราชาคำสาป", txt: "ทำไมกันนะ... ทั้งที่ผมให้โอกาสคุณกดขอโทษตั้งหลายรอบแล้วแท้ๆ...", img: "images/curse_4.png", talk: "images/curse_5.png", h: true },
-        { sp: "👁️ BGT.EXE // ราชาคำสาป", txt: "ในเมื่อคุณอยากให้ 1 ดาวนัก... งั้นผมขอแลกเป็น 1 ชีวิตของคุณแล้วกันนะ~", img: "images/curse_8.png", talk: "images/curse_9.png", h: true, end: true }
+        { sp: "👁️ BGT.EXE // ราชาคำสาป", txt: "ตอนที่เห็นหน้าเว็บพัง เห็นผมร้องไห้ คุณกำลังนั่งยิ้มอยู่หน้าจอหรือเปล่า?", img: "images/curse_4.png", talk: "images/curse_5.png", h: true, choices: ["ผมขอโทษจริงๆ นะ... ปล่อยผมไปเถอะ", "ผมไม่ได้คิดแบบนั้นเลย..."] }
       ];
     } else {
-      st.classList.remove("phase-horror"); if (bgm1) { bgm1.volume = 0.25; bgm1.play().catch(() => {}); }
+      st.classList.remove("phase-horror");
+      if (bgm1) { bgm1.volume = 0.22; bgm1.play().catch(() => startCreepyDrone(false)); }
+      else startCreepyDrone(false);
+
       ckSeq = [
+        ...(fromReload ? [{ sp: "Ben", txt: `คิดจะกดรีเฟรชหนีเหรอครับ ${pName}? มาคุยกันให้จบก่อนสิ...`, img: "images/curse_1.png", talk: "images/curse_2.png" }] : []),
         { sp: "Ben", txt: "...อ้าว พิมพ์คำว่า 'ไม่ขอโทษ!' เข้ามาจริงๆ ด้วยสินะครับ ทั้งที่ระบบก็เตือนไปแล้วแท้ๆ...", img: "images/curse_1.png", talk: "images/curse_2.png" },
-        { sp: "Ben", txt: "ผมก็อุตส่าห์นั่งแปลเกมพวกนี้ทีละบรรทัดจนดึกดื่น... สรุปแล้วงานแปลของผมมันแย่ขนาดนั้นเลยเหรอ?", img: "images/curse_1.png", talk: "images/curse_3.png", choices: ["ผมไม่ได้ตั้งใจจริงๆ นะ...", "แค่แกล้งหยอกพี่เบนเล่นๆ เอง"] }
+        { sp: "Ben", txt: "ผมนั่งแปลเกมพวกนี้ทีละบรรทัดจนดึกดื่น... สรุปแล้วงานแปลของผมมันแย่ขนาดนั้นเลยเหรอ?", img: "images/curse_1.png", talk: "images/curse_3.png", choices: ["ผมไม่ได้ตั้งใจจริงๆ นะ...", "แค่แกล้งหยอกพี่เบนเล่นๆ เอง", "แค่อยากลองดูว่าจะเกิดอะไรขึ้น..."] }
       ];
     }
-    ckIdx = 0; ckAdvance();
+    ckIdx = 0;
+    ckAdvance();
+  }
+
+  function handleCkBoxClick() {
+    if (ckTyping || !ckWaitingClick) return;
+    playClickSound();
+    ckAdvance();
   }
 
   function ckAdvance() {
-    if (ckTyping) return;
-    if (ckIdx >= ckSeq.length) return;
+    if (ckTyping || ckIdx >= ckSeq.length) return;
     const line = ckSeq[ckIdx++];
+    const el = document.getElementById("ckDialogueText");
+    const chWrap = document.getElementById("ckChoicesWrap");
+    const hint = document.getElementById("ckNextHint");
+
     document.getElementById("ckSpeaker").textContent = line.sp;
-    const el = document.getElementById("ckDialogueText"), chWrap = document.getElementById("ckChoicesWrap");
-    chWrap.innerHTML = ""; el.textContent = ""; ckTyping = true;
-    let m = true;
+    el.classList.toggle("ck-red-slow", !!line.h);
+    chWrap.innerHTML = "";
+    el.textContent = "";
+    hint.style.display = "none";
+    ckTyping = true;
+    ckWaitingClick = false;
+
+    let mouth = true;
     clearInterval(ckTalkT);
-    ckTalkT = setInterval(() => { m = !m; document.getElementById("ckCharImg").src = m ? line.talk : line.img; }, 140);
-    const chars = Array.from(line.txt); let i = 0;
+    ckTalkT = setInterval(() => {
+      mouth = !mouth;
+      document.getElementById("ckCharImg").src = mouth ? line.talk : line.img;
+    }, 150);
+
+    const chars = Array.from(line.txt);
+    let i = 0;
     ckTypeT = setInterval(() => {
-      if (i < chars.length) { el.textContent += chars[i++]; blip(line.h ? 90 : 340); }
-      else {
-        clearInterval(ckTypeT); clearInterval(ckTalkT); ckTyping = false;
+      if (i < chars.length) {
+        const ch = chars[i++];
+        el.textContent += ch;
+        if (ch.trim()) playCurseBlip(!!line.h);
+      } else {
+        clearInterval(ckTypeT);
+        clearInterval(ckTalkT);
+        ckTyping = false;
         document.getElementById("ckCharImg").src = line.img;
+
         if (line.choices) {
           line.choices.forEach(c => {
-            const b = document.createElement("button"); b.type = "button"; b.className = "ck-choice-btn"; b.textContent = "▸ " + c;
-            b.onclick = ev => { ev.stopPropagation(); startCurseKing("2"); }; chWrap.appendChild(b);
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "ck-choice-btn";
+            b.textContent = "▸ " + c;
+            b.onclick = ev => {
+              ev.stopPropagation();
+              playClickSound();
+              if (!document.getElementById("curseKingStage").classList.contains("phase-horror")) {
+                if (!isAdminTestCk) localStorage.setItem("bgt_ck_active_phase_v1", "2");
+                startCurseKing("2", false);
+              } else {
+                enterFinalLie();
+              }
+            };
+            chWrap.appendChild(b);
           });
         } else if (line.end) {
-          setTimeout(triggerCkJumpscare, 650);
+          setTimeout(() => triggerCkJumpscare(!!line.reload5), 550);
+        } else {
+          hint.style.display = "block";
+          ckWaitingClick = true;
         }
       }
-    }, line.h ? 85 : 55);
+    }, line.h ? 105 : 65);
   }
 
-  function triggerCkJumpscare() {
+  function enterFinalLie() {
     document.getElementById("curseBgmPhase2Audio")?.pause();
-    const js = document.getElementById("curseJumpscareAudio"); if (js) { js.volume = 0.45; js.play().catch(() => {}); }
+    stopCreepyDrone();
+    const pop = document.createElement("div");
+    pop.className = "ck-sys-popup";
+    pop.textContent = "🩸 [ERROR]: TRUTH_NOT_FOUND // กำลังปิดระบบ";
+    document.getElementById("curseKingStage").appendChild(pop);
+    setTimeout(() => pop.remove(), 2200);
+
+    ckSeq = [
+      { sp: "Ben", txt: "ฮะๆ... สนุกมากเลยใช่ไหมครับ ที่ได้เห็นความพยายามของคนอื่นพังลงต่อหน้า...", img: "images/curse_6.png", talk: "images/curse_7.png" },
+      { sp: "👁️ BGT.EXE // ราชาคำสาป", txt: "ในเมื่อคุณอยากให้ 1 ดาวนัก... งั้นผมขอแลกเป็น 1 ชีวิตของคุณแล้วกันนะ~", img: "images/curse_8.png", talk: "images/curse_9.png", h: true, end: true }
+    ];
+    ckIdx = 0;
+    ckAdvance();
+  }
+
+  function triggerCkJumpscare(from5Reloads) {
+    clearInterval(ckFlyT);
+    document.getElementById("curseBgmPhase2Audio")?.pause();
+    stopCreepyDrone();
+
+    const js = document.getElementById("curseJumpscareAudio");
+    if (js) { js.volume = 0.45; js.play().catch(() => {}); }
     document.getElementById("ckJumpscareFlash").style.display = "flex";
+
     setTimeout(() => {
       document.getElementById("ckClawOverlay").style.display = "flex";
-      const dmg = document.getElementById("ckDamageOverlay"); dmg.style.display = "block";
-      for (let i = 0; i < 30; i++) {
-        const d = document.createElement("div"); d.className = "ck-dmg-num"; d.textContent = "99999";
-        d.style.left = Math.random() * 88 + "%"; d.style.top = Math.random() * 88 + "%"; d.style.fontSize = (1.6 + Math.random() * 2) + "rem";
+      playShatterAudio();
+
+      const dmg = document.getElementById("ckDamageOverlay");
+      dmg.style.display = "block";
+      dmg.innerHTML = `<div class="ck-dmg-wall">${"<div>9999999999999999999999</div>".repeat(12)}</div>`;
+      for (let i = 0; i < 32; i++) {
+        const d = document.createElement("div");
+        d.className = "ck-dmg-num";
+        d.textContent = "99999";
+        d.style.left = (10 + Math.random() * 78) + "%";
+        d.style.top = (10 + Math.random() * 78) + "%";
+        d.style.fontSize = (1.6 + Math.random() * 2.1) + "rem";
         dmg.appendChild(d);
       }
+
       setTimeout(() => {
+        if (js) { js.pause(); js.currentTime = 0; }
         document.getElementById("ckJumpscareFlash").style.display = "none";
         document.getElementById("ckClawOverlay").style.display = "none";
-        dmg.style.display = "none"; dmg.innerHTML = "";
+        dmg.style.display = "none";
+        dmg.innerHTML = "";
         document.getElementById("curseKingStage").style.display = "none";
+        document.getElementById("curseKingStage").classList.remove("phase-horror");
+
+        if (isAdminTestCk) {
+          isAdminTestCk = false;
+          startChristmasMusic();
+          toast("✅ จบการทดสอบฉากราชาคำสาปแล้วครับ!");
+          return;
+        }
+
         localStorage.removeItem("bgt_ck_active_phase_v1");
-        if (db && currentUser) db.ref("users/" + currentUser.id).update({ unlockedCurseKing: true, unlockedHorrorRole: true, horrorTier: 5 });
+        localStorage.removeItem("bgt_ck_reload_v1");
+        localStorage.setItem("bgt_horror_tier", "5");
+        localStorage.setItem("bgt_curse_king_unlocked", "1");
+
+        if (db && currentUser) {
+          db.ref("users/" + currentUser.id).update({ unlockedCurseKing: true, unlockedHorrorRole: true, horrorTier: 5 });
+          if (from5Reloads) unlockAchievement("secret_reload_5");
+          unlockAchievement("secret_curse_king");
+        }
         clearCurse(true);
-      }, 1300);
+      }, 1350);
     }, 650);
   }
 </script>
