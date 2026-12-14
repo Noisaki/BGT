@@ -1,1 +1,112 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎉 กิจกรรม & กาชาปอง | Ben the Game Translator</title>
+  <link rel="icon" type="image/png" href="images/logo.png?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="bgt.css">
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+</head>
+<body>
+<div class="container">
+  <div class="hero">
+    <span class="pill">🎉 EVENTS & CRYSTAL GACHA</span>
+    <h1>กิจกรรมพิเศษ <span>& ตู้กาชาปองผลึก</span></h1>
+    <p style="font-size:0.86rem; color:#cbd5e1; margin:0 0 10px;">กดส่งหัวใจสะสมเลเวล, ผลิตของขวัญคริสต์มาส และสุ่มกาชาปองลุ้น <strong>100,000 💠</strong>!</p>
+    <span class="pill" id="evPts">💠 แต้มของคุณ: 0</span>
+  </div>
 
+  <div class="card" style="text-align:center;">
+    <h2 class="card-title" style="margin-bottom:10px;">💖 ส่งพลังใจให้ทีมแปล (LIVE)</h2>
+    <button type="button" class="btn btn-primary btn-big" onclick="sendHeart()">❤️ กดส่งหัวใจ! (<span id="totHearts">0</span>)</button>
+    <div id="myHearts" style="margin-top:8px; font-size:0.86rem; color:#fda4af;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">🎄 โรงงานผลิตของขวัญ (15 วิ / กล่อง)</h2><span class="pill" id="bagPill">🎒 0 / 5</span></div>
+    <div id="wsTxt" style="font-size:0.88rem; margin-bottom:6px;">✨ พร้อมผลิตของขวัญ</div>
+    <div class="track"><div class="fill" id="wsFill"></div></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+      <button type="button" class="btn btn-green" style="flex:1;" id="cBtn" onclick="craftGift()">🔨 ผลิตของขวัญ (15 วิ)</button>
+      <button type="button" class="btn btn-primary" style="flex:1;" id="gBtn" onclick="giveGift()" disabled>🎁 แจกของขวัญ (+30 💠)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 class="card-title">🔮 ตู้กาชาปองผลึก BGT (100 💠 / ลูก)</h2><span class="pill">👑 MAX 100,000 💠</span></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+      <button type="button" class="btn btn-blue" style="flex:1;" onclick="spin(1)">🔮 หมุน x1 ลูก (100 💠)</button>
+      <button type="button" class="btn btn-primary" style="flex:1;" onclick="spin(10)">⚡ หมุน x10 ลูก (1,000 💠 • การันตี R!)</button>
+    </div>
+    <div id="gcOut" style="padding:14px; border-radius:14px; background:rgba(15,23,42,0.7); text-align:center; font-size:0.88rem;">👇 กดปุ่มหมุนเพื่อสุ่มผลึก BGT ได้เลย!</div>
+  </div>
+</div>
+
+<script src="bgt.js"></script>
+<script>
+  let bag = Math.min(5, Math.max(0, parseInt(localStorage.getItem("bgt_xmas_bag_v1") || "0", 10) || 0));
+  let endAt = parseInt(localStorage.getItem("bgt_xmas_craft_end_v1") || "0", 10) || 0;
+  const POOL = [
+    { n: "👑 JACKPOT 100K", p: 100000, w: 0.02 }, { n: "🌟 SSR", p: 10000, w: 0.08 },
+    { n: "💜 SR", p: 5000, w: 0.2 }, { n: "💎 R+", p: 300, w: 4.7 },
+    { n: "🟢 R", p: 150, w: 15 }, { n: "🔵 N+", p: 60, w: 25 },
+    { n: "🔵 N", p: 30, w: 25 }, { n: "💨 เกลือ", p: 0, w: 30 }
+  ];
+
+  function sendHeart() {
+    if (!currentUser) return (location.href = "login.html");
+    blip(900);
+    db.ref().update({ bgt_hearts: firebase.database.ServerValue.increment(1), [`users/${currentUser.id}/heartsClicked`]: firebase.database.ServerValue.increment(1), [`users/${currentUser.id}/pawPoints`]: firebase.database.ServerValue.increment(1) });
+  }
+  function craftGift() {
+    if (!currentUser) return (location.href = "login.html");
+    if (bag >= 5 || endAt > Date.now()) return;
+    blip(); endAt = Date.now() + 15000; localStorage.setItem("bgt_xmas_craft_end_v1", String(endAt)); tickWs();
+  }
+  function giveGift() {
+    if (!currentUser || bag <= 0) return;
+    blip(1050); bag--; localStorage.setItem("bgt_xmas_bag_v1", String(bag));
+    db.ref().update({ [`users/${currentUser.id}/xmasGiftCountV2`]: firebase.database.ServerValue.increment(1), [`users/${currentUser.id}/pawPoints`]: firebase.database.ServerValue.increment(30) }).then(() => toast("🎁 แจกของขวัญ +30 💠!"));
+  }
+  function tickWs() {
+    const now = Date.now();
+    if (endAt > 0 && now >= endAt) { endAt = 0; if (bag < 5) bag++; localStorage.setItem("bgt_xmas_bag_v1", String(bag)); localStorage.setItem("bgt_xmas_craft_end_v1", "0"); toast("🎁 ผลิตเสร็จแล้ว!"); }
+    const busy = endAt > now;
+    document.getElementById("bagPill").textContent = `🎒 ${bag} / 5`;
+    document.getElementById("cBtn").disabled = busy || bag >= 5;
+    document.getElementById("gBtn").disabled = bag <= 0;
+    document.getElementById("wsFill").style.width = busy ? (((15000 - (endAt - now)) / 150) + "%") : (bag >= 5 ? "100%" : "0%");
+    document.getElementById("wsTxt").textContent = busy ? `⚙️ กำลังผลิต... เหลือ ${((endAt - now) / 1000).toFixed(1)} วิ` : "✨ พร้อมผลิตของขวัญ";
+  }
+  setInterval(tickWs, 250);
+
+  function spin(n) {
+    if (!currentUser) return (location.href = "login.html");
+    const pts = usersCache[currentUser.id]?.pawPoints || 0, cost = 100 * n;
+    if (pts < cost) return toast(`⚠️ ผลึกไม่พอ (ต้องใช้ ${fmt(cost)} 💠)`);
+    blip(1020);
+    const res = Array.from({ length: n }, () => { let r = Math.random() * 100, a = 0; for (const x of POOL) if (r < (a += x.w)) return x; return POOL[7]; });
+    if (n === 10 && !res.some(x => x.p >= 150)) res[9] = POOL[4];
+    const won = res.reduce((s, x) => s + x.p, 0);
+    db.ref(`users/${currentUser.id}/pawPoints`).set(firebase.database.ServerValue.increment(won - cost)).then(() => {
+      document.getElementById("gcOut").innerHTML = `<div style="color:#fde047; font-weight:700; margin-bottom:8px;">🎉 ได้รับคืน ${fmt(won)} 💠 (สุทธิ ${won - cost >= 0 ? "+" : ""}${fmt(won - cost)} 💠)</div><div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">${res.map(x => `<span class="pill">${x.n} (+${fmt(x.p)})</span>`).join("")}</div>`;
+    });
+  }
+
+  window.onAuthUpdated = u => {
+    if (!u) return;
+    const d = usersCache[u.id] || {};
+    document.getElementById("evPts").textContent = "💠 แต้มของคุณ: " + fmt(d.pawPoints || 0);
+    document.getElementById("myHearts").textContent = "💝 หัวใจที่คุณส่ง: " + fmtShort(d.heartsClicked || 0);
+  };
+  window.onBgtReady = () => {
+    tickWs();
+    db?.ref("bgt_hearts").on("value", s => { document.getElementById("totHearts").textContent = fmtShort(s.val() || 0); });
+  };
+</script>
+</body>
+</html>
