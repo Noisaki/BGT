@@ -63,11 +63,12 @@ function blip(freq = 820) {
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume();
+    if (audioCtx.state !== "running") return;
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
     o.type = "triangle"; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    g.gain.setValueAtTime(0.07, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
-    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.09);
+    g.gain.setValueAtTime(0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.07);
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.08);
   } catch (e) {}
 }
 
@@ -79,7 +80,7 @@ function getTier(baseTier, donateAmt) {
 }
 const roleMeta = t => ROLE_TIERS.find(r => r.tier === t) || ROLE_TIERS[ROLE_TIERS.length - 1];
 
-// Navbar, Snow, Audio, PROTO-AI, Modals
+// ---------- Navbar, Background Orbs, Audio, Modal & PROTO-AI ----------
 function buildShell() {
   document.body.classList.toggle("bgt-dark-mode", darkMode);
   document.body.classList.toggle("bgt-no-fx", !fxOn);
@@ -92,6 +93,11 @@ function buildShell() {
     ["eval", "eval.html", "📝 ประเมินเกม"],
     ["support", "support.html", "🎁 สนับสนุน"]
   ];
+
+  const bg = document.createElement("div");
+  bg.className = "bg-effects";
+  bg.innerHTML = `<div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div>`;
+  document.body.prepend(bg);
 
   const sc = document.createElement("canvas"); sc.id = "snowCanvas"; document.body.prepend(sc);
   const au = document.createElement("audio"); au.id = "bgmAudio"; au.src = "images/bgm1.mp3"; au.loop = true; document.body.prepend(au);
@@ -114,10 +120,10 @@ function buildShell() {
           <img id="navAv" src="" referrerpolicy="no-referrer"><span id="navNm">-</span> ▾
         </button>
         <div class="nav-dropdown" id="navDrop">
-          <button type="button" class="nd-item" onclick="claimCheckin()">📅 เช็กอินรายวัน <span class="pill">+แต้ม</span></button>
-          <button type="button" class="nd-item" onclick="openEditProfile()">✏️ แก้ไขชื่อ/Bio</button>
+          <button type="button" class="nd-item" onclick="claimCheckin()">📅 เช็กอินรายวัน <span class="pill">+200 💠</span></button>
+          <button type="button" class="nd-item" onclick="openEditProfile()">✏️ แต่งโปรไฟล์</button>
           <button type="button" class="nd-item" onclick="toggleTheme()">🌗 สลับธีม (มืด/สว่าง)</button>
-          <button type="button" class="nd-item" onclick="toggleFx()">❄️ เปิด/ปิดหิมะ</button>
+          <button type="button" class="nd-item" onclick="toggleFx()">❄️ เอฟเฟกต์พื้นหลัง</button>
           <button type="button" class="nd-item" style="color:#fca5a5;" onclick="bgtLogout()">🚪 ออกจากระบบ</button>
         </div>
       </div>
@@ -125,28 +131,41 @@ function buildShell() {
   `;
   document.body.prepend(nav);
 
+  const isMob = innerWidth <= 768;
+  const startMin = sessionStorage.getItem("bgt_proto_min") ?? (isMob ? "1" : "0");
+
   const extra = document.createElement("div");
   extra.innerHTML = `
     <div class="toast-msg" id="toastMsg"></div>
     <div class="modal-overlay" id="editModal" onclick="if(event.target===this)this.style.display='none';">
       <div class="modal-box">
-        <h3 style="margin:0 0 10px; color:#fde047;">✏️ แต่งโปรไฟล์</h3>
-        <input id="epName" class="input" maxlength="32" placeholder="ชื่อที่แสดง">
-        <input id="epBio" class="input" maxlength="120" placeholder="คำแนะนำตัวสั้นๆ">
-        <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <h3 style="margin:0 0 12px; color:#fde047; font-family:'Kanit',sans-serif;">✏️ แต่งโปรไฟล์ของคุณ</h3>
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+          <img id="epPreviewAv" src="" style="width:58px; height:58px; border-radius:50%; object-fit:cover; border:2px solid #38bdf8;">
+          <div style="flex:1;"><label style="font-size:0.78rem; color:#94a3b8;">เปลี่ยนรูปโปรไฟล์</label><input type="file" id="epFile" accept="image/*" style="font-size:0.78rem; width:100%;" onchange="previewEpAvatar(this)"></div>
+        </div>
+        <input id="epName" class="input" maxlength="32" placeholder="ชื่อที่แสดง (สูงสุด 32 ตัวอักษร)">
+        <input id="epBio" class="input" maxlength="120" placeholder="คำแนะนำตัวสั้นๆ (สูงสุด 120 ตัวอักษร)">
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
           <button type="button" class="btn btn-dark" onclick="document.getElementById('editModal').style.display='none';">ยกเลิก</button>
           <button type="button" class="btn btn-green" onclick="saveProfile()">💾 บันทึก</button>
         </div>
       </div>
     </div>
-    <div class="proto-box" id="protoBox">
+
+    <div class="proto-box ${startMin === "1" ? "min" : ""}" id="protoBox">
       <div class="proto-card">
-        <button type="button" class="proto-min-btn" onclick="document.getElementById('protoBox').classList.add('min')">−</button>
-        <img src="images/proto_idle.png" onerror="this.src='images/mascot.png'" onclick="blip(980);toast('บี๊บ~ สู้ๆ นะครับเจ้านาย! 🤖💙')">
-        <div class="proto-bubble" id="protoBubble" onclick="blip();nextProtoTip()">ยินดีต้อนรับสู่ BGT! แตะเปลี่ยนหน้าด้านบนได้เลย 🤖✨</div>
+        <span class="proto-tag">PROTO-AI</span>
+        <button type="button" class="proto-min-btn" onclick="setProtoMin(true)" title="พับเก็บ">−</button>
+        <div class="proto-stage" onclick="pokeProto()">
+          <img id="protoImg" src="images/proto_idle.png" onerror="this.src='images/mascot.png'" alt="PROTO-AI">
+        </div>
+        <div class="proto-bubble" onclick="blip();nextProtoLine()">
+          <span id="protoTxt">กำลังเชื่อมต่อผู้ช่วย... 🤖</span>
+        </div>
       </div>
-      <button type="button" class="proto-fab" onclick="document.getElementById('protoBox').classList.remove('min')">
-        <img src="images/proto_idle.png" onerror="this.src='images/mascot.png'">
+      <button type="button" class="proto-fab" onclick="setProtoMin(false)" title="คุยกับ PROTO-AI">
+        <img src="images/proto_idle.png" onerror="this.src='images/mascot.png'" alt="PROTO">
       </button>
     </div>
   `;
@@ -156,12 +175,12 @@ function buildShell() {
   if (c && page !== "login") {
     const f = document.createElement("footer");
     f.className = "bgt-footer";
-    f.innerHTML = `<div>© 2026 Ben the Game Translator • เล่นฟรี 100% 🐾</div><div><a href="index.html">หน้าหลัก</a><a href="games.html">เกม & ขอเกม</a><a href="events.html">กิจกรรม & กาชา</a><a href="support.html">สนับสนุน</a></div>`;
+    f.innerHTML = `<div>© 2026 Ben the Game Translator • เล่นฟรี 100% 🐾</div><div><a href="index.html">หน้าหลัก</a><a href="games.html">เกม & ขอเกม</a><a href="events.html">กิจกรรม & กาชา</a><a href="rank.html">อันดับ</a><a href="support.html">สนับสนุน</a></div>`;
     c.appendChild(f);
   }
 }
 
-function toggleMenu(e) { e.stopPropagation(); blip(); document.getElementById("navDrop").classList.toggle("open"); }
+function toggleMenu(e) { e.stopPropagation(); blip(); document.getElementById("navDrop")?.classList.toggle("open"); }
 document.addEventListener("click", e => { if (!e.target.closest("#navUserBox")) document.getElementById("navDrop")?.classList.remove("open"); });
 function toggleTheme() { darkMode = !darkMode; localStorage.setItem("bgt_dark_mode", darkMode ? "1" : "0"); document.body.classList.toggle("bgt-dark-mode", darkMode); }
 function toggleFx() { fxOn = !fxOn; localStorage.setItem("bgt_genki_fx", fxOn ? "1" : "0"); document.body.classList.toggle("bgt-no-fx", !fxOn); }
@@ -172,16 +191,82 @@ function toggleBgm() {
   else { au.pause(); b.textContent = "🔇"; }
 }
 
-const PROTO_TIPS = ["กดเช็กอินรายวันที่เมนูโปรไฟล์เพื่อรับผลึกฟรีทุกวันนะ! 💠", "แวะไปหมุนกาชาปองที่หน้า 'กิจกรรม & กาชา' ลุ้น 100,000 💠 ได้เลย!", "อยากให้แปลเกมไหน ไปกดขอเกมได้ที่หน้า 'เกม & ขอเกม' ครับ 🎮"];
-let _tipIdx = 0;
-function nextProtoTip() { const el = document.getElementById("protoBubble"); if (el) el.textContent = PROTO_TIPS[_tipIdx++ % PROTO_TIPS.length]; }
+// ---------- 🤖 PROTO-AI System (Blink + Talk + Blush + Page Tips) ----------
+const PROTO_SPRITES = { idle: "images/proto_idle.png", blink: "images/proto_blink.png", talk: "images/proto_talk.png", blush: "images/proto_blush.png" };
+const _protoReady = { idle: false, blink: false, talk: false, blush: false };
+Object.keys(PROTO_SPRITES).forEach(k => { const i = new Image(); i.onload = () => (_protoReady[k] = true); i.src = PROTO_SPRITES[k]; });
 
-// Auth
+const PROTO_SCRIPTS = {
+  index: ["ยินดีต้อนรับสู่ BGT ครับ! กดปุ่มการ์ดด้านล่างเพื่อวาร์ปไปหน้าเกม กิจกรรม หรืออันดับได้เลย~ 🤖💙", "อย่าลืมกดปุ่มเช็กอินรายวันเพื่อรับ +200 💠 ฟรีทุกวันด้วยนะ!"],
+  games: ["หน้านี้รวมเกมแปลไทยฟรีบน itch.io และกระดานขอเกมครับ! 🎮✨", "อยากให้แปลเกมไหน กดปุ่ม '+ ขอเกมใหม่' แล้วใช้ผลึกดันอันดับได้เลย!"],
+  events: ["มาส่งหัวใจ ผลิตของขวัญ และหมุนตู้กาชาปองลุ้น 100,000 💠 กันเถอะครับ! 🔮", "กดหมุน x10 ลูก การันตีได้ระดับ R ขึ้นไปอย่างน้อย 1 ลูกด้วยนะ!"],
+  rank: ["ยินดีต้อนรับสู่ทำเนียบอันดับ Real-time ครับ ใครอยู่อันดับ 1 กันนะ~ 🏆"],
+  eval: ["เล่นเกมจบแล้วมาให้คะแนนและแจ้งคำผิดได้ที่หน้านี้เลยครับ 📝", "กระซิบ... อย่ากด 1 ดาวทุกข้อโดยไม่บอกเหตุผลล่ะ เดี๋ยวเว็บหลอนนะ 👀"],
+  support: ["ทุกเกมเปิดให้เล่นฟรี 100% ครับ หากอยากสนับสนุน แนบสลิปหน้าเว็บได้เลย ☕", "แวะส่งกำลังใจให้ผู้พัฒนาต้นฉบับด้านล่างด้วยนะ! 🤝"],
+  login: ["ล็อกอินครั้งเดียว ใช้งานได้ครบทุกหน้าเลยครับ! 🔐"]
+};
+let _pIdx = 0, _pBusy = false, _pTypeT = null, _pTalkT = null, _pBlushT = null;
+
+function setProtoSprite(mode) {
+  const img = document.getElementById("protoImg");
+  if (!img) return;
+  const m = _protoReady[mode] ? mode : (_protoReady.idle ? "idle" : null);
+  if (m && img.dataset.m !== m) { img.dataset.m = m; img.src = PROTO_SPRITES[m]; }
+}
+function setProtoMin(min) {
+  blip();
+  sessionStorage.setItem("bgt_proto_min", min ? "1" : "0");
+  document.getElementById("protoBox")?.classList.toggle("min", !!min);
+  if (!min) nextProtoLine();
+}
+function speakProto(text) {
+  const box = document.getElementById("protoBox"), txt = document.getElementById("protoTxt");
+  if (!box || !txt || box.classList.contains("min")) return;
+  clearInterval(_pTypeT); clearInterval(_pTalkT); clearTimeout(_pBlushT);
+  _pBusy = true; box.classList.remove("blushing"); box.classList.add("talking"); txt.textContent = "";
+  let open = true; setProtoSprite("talk");
+  _pTalkT = setInterval(() => { open = !open; setProtoSprite(open ? "talk" : "blink"); }, 130);
+  const chars = Array.from(text); let i = 0;
+  _pTypeT = setInterval(() => {
+    if (i < chars.length) {
+      const ch = chars[i++]; txt.textContent += ch;
+      if (ch.trim() && i % 3 === 1) blip(540 + (i % 4) * 90);
+    } else {
+      clearInterval(_pTypeT); clearInterval(_pTalkT); _pBusy = false;
+      box.classList.remove("talking"); setProtoSprite("idle");
+    }
+  }, 36);
+}
+function nextProtoLine() {
+  const list = PROTO_SCRIPTS[getPage()] || PROTO_SCRIPTS.index;
+  speakProto(list[_pIdx++ % list.length]);
+}
+function pokeProto() {
+  blip(980);
+  const box = document.getElementById("protoBox"), txt = document.getElementById("protoTxt");
+  if (!box || !txt) return;
+  clearInterval(_pTypeT); clearInterval(_pTalkT); clearTimeout(_pBlushT);
+  _pBusy = true; box.classList.remove("talking"); box.classList.add("blushing");
+  setProtoSprite("blush");
+  txt.textContent = "บี๊บ—! จิ้มทำไมครับ เขินนะ เซ็นเซอร์ร้อนหมดแล้ว >///< 💙";
+  _pBlushT = setTimeout(() => { _pBusy = false; box.classList.remove("blushing"); setProtoSprite("idle"); }, 2400);
+}
+function initProtoLoop() {
+  if (getPage() === "login") { const b = document.getElementById("protoBox"); if (b) b.style.display = "none"; return; }
+  setTimeout(nextProtoLine, 350);
+  setInterval(() => { if (!_pBusy && !document.getElementById("protoBox")?.classList.contains("min")) nextProtoLine(); }, 10000);
+  setInterval(() => {
+    if (!_pBusy && !document.getElementById("protoBox")?.classList.contains("min")) {
+      setProtoSprite("blink"); setTimeout(() => { if (!_pBusy) setProtoSprite("idle"); }, 170);
+    }
+  }, 3800);
+}
+
+// ---------- Auth & Profile ----------
 function startDiscordLogin() {
   const cur = getPage();
   sessionStorage.setItem("bgt_ret", cur !== "login" ? location.href : "index.html");
-  const st = Math.random().toString(36).slice(2);
-  location.href = `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: DISCORD_CLIENT_ID, redirect_uri: DISCORD_REDIRECT_URI, response_type: "token", scope: "identify guilds.members.read", state: st })}`;
+  location.href = `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: DISCORD_CLIENT_ID, redirect_uri: DISCORD_REDIRECT_URI, response_type: "token", scope: "identify guilds.members.read", state: Math.random().toString(36).slice(2) })}`;
 }
 async function startGoogleLogin() {
   try {
@@ -241,32 +326,53 @@ function setAuthUser(profile, redirectHome = false) {
   if (redirectHome && getPage() === "login") location.href = "index.html";
 }
 
+let _draftAv = null;
 function openEditProfile() {
   if (!currentUser) return (location.href = "login.html");
   const u = usersCache[currentUser.id] || {};
+  _draftAv = u.customAvatar || null;
+  document.getElementById("epPreviewAv").src = currentUser.displayAvatar;
   document.getElementById("epName").value = u.customName || currentUser.name;
   document.getElementById("epBio").value = u.bio || "";
   document.getElementById("editModal").style.display = "flex";
+}
+function previewEpAvatar(inp) {
+  const f = inp.files?.[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = 128; c.height = 128;
+      const sc = Math.max(128 / img.width, 128 / img.height);
+      c.getContext("2d").drawImage(img, (128 - img.width * sc) / 2, (128 - img.height * sc) / 2, img.width * sc, img.height * sc);
+      _draftAv = c.toDataURL("image/jpeg", 0.78);
+      document.getElementById("epPreviewAv").src = _draftAv;
+    };
+    img.src = ev.target.result;
+  };
+  r.readAsDataURL(f);
 }
 function saveProfile() {
   if (!db || !currentUser) return;
   const customName = document.getElementById("epName").value.trim().slice(0, 32) || null;
   const bio = document.getElementById("epBio").value.trim().slice(0, 120) || null;
-  db.ref("users/" + currentUser.id).update({ customName, bio }).then(() => {
+  const up = { customName, bio };
+  if (_draftAv !== null) up.customAvatar = _draftAv || null;
+  db.ref("users/" + currentUser.id).update(up).then(() => {
     document.getElementById("editModal").style.display = "none";
-    toast("💾 บันทึกโปรไฟล์แล้ว!");
+    toast("💾 บันทึกโปรไฟล์เรียบร้อยแล้ว!");
   });
 }
 function claimCheckin() {
   if (!currentUser) return (location.href = "login.html");
   const u = usersCache[currentUser.id] || {}, today = todayTH();
   if (u.lastCheckinDate === today) return toast("✅ วันนี้เช็กอินแล้วครับ!");
-  const up = {};
-  up[`users/${currentUser.id}/lastCheckinDate`] = today;
-  up[`users/${currentUser.id}/pawPoints`] = firebase.database.ServerValue.increment(200);
-  up[`users/${currentUser.id}/heartsClicked`] = firebase.database.ServerValue.increment(50);
-  up["bgt_hearts"] = firebase.database.ServerValue.increment(50);
-  db.ref().update(up).then(() => { blip(1040); toast("🎉 เช็กอินสำเร็จ รับ +200 💠 และ +50 ❤️!"); });
+  db.ref().update({
+    [`users/${currentUser.id}/lastCheckinDate`]: today,
+    [`users/${currentUser.id}/pawPoints`]: firebase.database.ServerValue.increment(200),
+    [`users/${currentUser.id}/heartsClicked`]: firebase.database.ServerValue.increment(50),
+    bgt_hearts: firebase.database.ServerValue.increment(50)
+  }).then(() => { blip(1040); toast("🎉 เช็กอินสำเร็จ รับ +200 💠 และ +50 ❤️!"); });
 }
 
 function startSnow() {
@@ -274,12 +380,19 @@ function startSnow() {
   if (!c) return;
   const ctx = c.getContext("2d"), res = () => { c.width = innerWidth; c.height = innerHeight; };
   res(); addEventListener("resize", res);
-  const f = Array.from({ length: innerWidth < 768 ? 22 : 55 }, () => ({ x: Math.random() * c.width, y: Math.random() * c.height, r: Math.random() * 2.5 + 1, v: Math.random() + 0.4 }));
+  const f = Array.from({ length: innerWidth < 768 ? 22 : 60 }, () => ({
+    x: Math.random() * c.width, y: Math.random() * c.height,
+    r: Math.random() * 2.4 + 1, v: Math.random() * 0.9 + 0.35, gold: Math.random() < 0.25
+  }));
   (function loop() {
     if (!document.hidden && fxOn) {
       ctx.clearRect(0, 0, c.width, c.height);
-      ctx.fillStyle = "rgba(255,255,255,0.75)";
-      for (const p of f) { p.y += p.v; if (p.y > c.height) { p.y = -5; p.x = Math.random() * c.width; } ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
+      for (const p of f) {
+        p.y += p.v; if (p.y > c.height) { p.y = -5; p.x = Math.random() * c.width; }
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28);
+        ctx.fillStyle = p.gold ? "rgba(253,224,71,0.85)" : "rgba(255,255,255,0.75)";
+        ctx.fill();
+      }
     }
     requestAnimationFrame(loop);
   })();
@@ -288,6 +401,7 @@ function startSnow() {
 window.addEventListener("DOMContentLoaded", async () => {
   buildShell();
   startSnow();
+  initProtoLoop();
   if (typeof firebase !== "undefined") {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     db = firebase.database();
@@ -299,7 +413,6 @@ window.addEventListener("DOMContentLoaded", async () => {
     db.ref("itch_stats").on("value", s => { itchCache = s.val(); window.onItchUpdated?.(itchCache); });
   }
 
-  // รับ Discord OAuth Token (เด้งกลับมายัง index.html)
   if (location.hash.includes("access_token=")) {
     const p = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, "", location.pathname);
