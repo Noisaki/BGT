@@ -1,0 +1,884 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Award,
+  CalendarCheck,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  Eye,
+  Gamepad2,
+  Gift,
+  Heart,
+  Search,
+  Sparkles,
+  Trophy,
+  UserCog,
+  Users,
+  Zap,
+} from 'lucide-react';
+import { useApp } from '../contexts/AppContext';
+import { BGT_ACHIEVEMENTS, GAMES_LIST, OFFICIAL_LINKS, POINT_UNIT, WORKSHOP_CONSTANTS } from '../lib/constants';
+import {
+  formatCompact,
+  formatNum,
+  getBangkokDateStr,
+  getLevelData,
+  getRoleTierMeta,
+  getWorkshopRankMeta,
+} from '../lib/rules';
+import { AvatarFrame } from '../components/AvatarFrame';
+import { SmartImage } from '../components/SmartImage';
+
+type ShowcaseTab = 'downloads' | 'views' | 'likes' | 'all';
+
+export function HomePage() {
+  const {
+    currentUser,
+    myUserRecord,
+    myEco,
+    effectiveTier,
+    globalHearts,
+    usersCache,
+    itchStats,
+    projects,
+    genkiCharge,
+    genkiStage,
+    clickCheerHeart,
+    claimDailyCheckin,
+    setEditProfileOpen,
+    setAchievementsOpen,
+    openLoginGate,
+    setPage,
+    setHoverUser,
+    hypeProject,
+    isXmasActive,
+    xmasBagCount,
+    xmasCraftEndAt,
+    xmasStats,
+    claimCraftedGift,
+    buyXmasUpgrade,
+    sendXmasGift,
+    openInboxGift,
+    openConfirm,
+    lkArchive,
+  } = useApp();
+
+  const [showcaseTab, setShowcaseTab] = useState<ShowcaseTab>('downloads');
+  const [showcaseSearch, setShowcaseSearch] = useState('');
+  const [podiumPage, setPodiumPage] = useState(0);
+  const [heartPulse, setHeartPulse] = useState(false);
+  const [floaters, setFloaters] = useState<{ id: number; text: string; x: number }[]>([]);
+  const [craftRemainSec, setCraftRemainSec] = useState(0);
+  const [giftPickerOpen, setGiftPickerOpen] = useState(false);
+  const [giftSearch, setGiftSearch] = useState('');
+
+  // Workshop craft countdown ticker
+  useEffect(() => {
+    const tick = () => {
+      const diff = Math.max(0, xmasCraftEndAt - Date.now());
+      setCraftRemainSec(Math.ceil(diff / 1000));
+    };
+    tick();
+    const id = setInterval(tick, 400);
+    return () => clearInterval(id);
+  }, [xmasCraftEndAt]);
+
+  // Showcase games (uses live itch_stats if present, else fallback catalog of 12 GAMES_LIST)
+  const showcaseItems = useMemo(() => {
+    const rawGames =
+      itchStats?.games && itchStats.games.length > 0
+        ? itchStats.games.map((g) => {
+            const proj = projects.find((p) => p.id === `itch_${g.id}`);
+            return {
+              id: `itch_${g.id}`,
+              title: g.title,
+              url: g.url,
+              cover: g.cover || '',
+              downloads: Number(g.downloads) || 0,
+              views: Number(g.views) || 0,
+              likes: Number(proj?.hypeCount) || Number(g.likes) || 0,
+              tag: g.tag || 'TH',
+            };
+          })
+        : GAMES_LIST.map((g, i) => ({
+            id: `local_${i}`,
+            title: g.name.replace(/^\[.*?\]\s*/, ''),
+            url: OFFICIAL_LINKS.itch,
+            cover: g.img,
+            downloads: 0,
+            views: 0,
+            likes: 0,
+            tag: g.tag,
+          }));
+
+    const q = showcaseSearch.trim().toLowerCase();
+    const filtered = q ? rawGames.filter((g) => g.title.toLowerCase().includes(q)) : rawGames;
+    const sorted = [...filtered];
+    if (showcaseTab === 'downloads') sorted.sort((a, b) => b.downloads - a.downloads);
+    else if (showcaseTab === 'views') sorted.sort((a, b) => b.views - a.views);
+    else if (showcaseTab === 'likes') sorted.sort((a, b) => b.likes - a.likes);
+    return sorted;
+  }, [itchStats, projects, showcaseSearch, showcaseTab]);
+
+  // Profile metrics
+  const myHearts = Number(myUserRecord.heartsClicked) || 0;
+  const lvData = useMemo(() => getLevelData(myHearts), [myHearts]);
+  const roleMeta = getRoleTierMeta(effectiveTier);
+  const checkedInToday = myUserRecord.lastCheckinDate === getBangkokDateStr(0);
+  const displayName = myUserRecord.customName || currentUser?.name || 'ผู้เยี่ยมชม BGT';
+  const displayAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
+  const pinnedAchs = myEco.achPinned
+    .map((id) => BGT_ACHIEVEMENTS.find((a) => a.id === id))
+    .filter(Boolean);
+
+  // Podium Top 3 categories
+  const userEntries = useMemo(() => {
+    return Object.entries(usersCache).map(([uid, u]) => ({
+      uid,
+      name: u.customName || u.name || 'สมาชิก BGT',
+      avatar: u.customAvatar || u.avatar || '',
+      decoration: u.decoration || 'none',
+      donate: Number(u.donateAmount) || 0,
+      hearts: Number(u.heartsClicked) || 0,
+      vote: Number(u.votePoints) || 0,
+      devHearts: Number(u.devHeartsGiven) || 0,
+      xmasGifts: Number(u.xmasGiftCountV2) || 0,
+    }));
+  }, [usersCache]);
+
+  const podiums = useMemo(() => {
+    const list = [
+      {
+        key: 'donate',
+        title: '👑 ผู้สนับสนุนสูงสุด',
+        unit: '฿',
+        rows: [...userEntries].filter((x) => x.donate > 0).sort((a, b) => b.donate - a.donate).slice(0, 3).map((x) => ({ ...x, val: x.donate })),
+      },
+      {
+        key: 'hearts',
+        title: '❤️ กองกำลังส่งหัวใจ',
+        unit: 'ดวง',
+        rows: [...userEntries].filter((x) => x.hearts > 0).sort((a, b) => b.hearts - a.hearts).slice(0, 3).map((x) => ({ ...x, val: x.hearts })),
+      },
+      {
+        key: 'vote',
+        title: '🔥 สายเปย์ดันเกม',
+        unit: POINT_UNIT,
+        rows: [...userEntries].filter((x) => x.vote > 0).sort((a, b) => b.vote - a.vote).slice(0, 3).map((x) => ({ ...x, val: x.vote })),
+      },
+      {
+        key: 'dev',
+        title: '🤝 ผู้พิทักษ์ผู้สร้าง',
+        unit: 'ครั้ง',
+        rows: [...userEntries].filter((x) => x.devHearts > 0).sort((a, b) => b.devHearts - a.devHearts).slice(0, 3).map((x) => ({ ...x, val: x.devHearts })),
+      },
+    ];
+    if (isXmasActive) {
+      list.push({
+        key: 'xmas',
+        title: '🎅 ซานต้าคริสต์มาส',
+        unit: 'กล่อง',
+        rows: [...userEntries].filter((x) => x.xmasGifts > 0).sort((a, b) => b.xmasGifts - a.xmasGifts).slice(0, 3).map((x) => ({ ...x, val: x.xmasGifts })),
+      });
+    }
+    if (lkArchive.length > 0) {
+      list.push({
+        key: 'lk',
+        title: '🪷 ตำนานลอยกระทง 2026',
+        unit: 'คะแนน',
+        rows: lkArchive.slice(0, 3).map((x) => ({
+          uid: x.id,
+          name: x.name,
+          avatar: x.avatar || '',
+          decoration: 'krathong_supreme',
+          val: x.score,
+          donate: 0,
+          hearts: 0,
+          vote: 0,
+          devHearts: 0,
+          xmasGifts: 0,
+        })),
+      });
+    }
+    return list;
+  }, [isXmasActive, lkArchive, userEntries]);
+
+  const totalPodiumPages = Math.max(1, Math.ceil(podiums.length / 4));
+  const visiblePodiums = podiums.slice(podiumPage * 4, podiumPage * 4 + 4);
+
+  const handleHeartPress = () => {
+    clickCheerHeart();
+    setHeartPulse(true);
+    setTimeout(() => setHeartPulse(false), 180);
+    const id = Date.now() + Math.random();
+    const x = 35 + Math.random() * 30;
+    const text = genkiStage.stage >= 3 ? `+1 ⚡${genkiStage.label}` : '+1 ❤️';
+    setFloaters((prev) => [...prev.slice(-6), { id, text, x }]);
+    setTimeout(() => setFloaters((prev) => prev.filter((f) => f.id !== id)), 900);
+  };
+
+  const wsRank = getWorkshopRankMeta(xmasStats.exp);
+  const inboxList = Object.entries(myUserRecord.xmasInbox || {})
+    .map(([id, g]) => ({ ...g, id }))
+    .filter((g) => !g.opened)
+    .slice(0, 6);
+
+  const filteredGiftTargets = userEntries
+    .filter((u) => u.uid !== currentUser?.id)
+    .filter((u) => u.name.toLowerCase().includes(giftSearch.trim().toLowerCase()))
+    .slice(0, 24);
+
+  const memberCount = itchStats?.memberCount || Object.keys(usersCache).length;
+  const totalGames = itchStats?.totalGames || GAMES_LIST.length;
+
+  return (
+    <div className="space-y-8">
+      {/* 1. Hero + KPI Strip */}
+      <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-xs font-semibold mb-3">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>BGT COMMUNITY HUB</span>
+            </div>
+            <h1 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-white leading-tight">
+              Ben the Game Translator
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+              ศูนย์รวมเกมแปลไทยคุณภาพจากนักแปลอิสระ เปิดให้เล่นฟรี 100% พร้อมระบบติดตามงานแปล กระดานโหวตขอเกม และผลึก BGT ประจำชุมชน
+            </p>
+            <div className="flex flex-wrap gap-2.5 mt-5">
+              <button
+                type="button"
+                onClick={() => setPage('projects')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <Gamepad2 className="w-4 h-4" />
+                <span>ดูโปรเจกต์ทั้งหมด</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage('vote')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <span>โหวตขอเกมใหม่</span>
+              </button>
+              <a
+                href={OFFICIAL_LINKS.itch}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium transition-colors"
+              >
+                <span>itch.io</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
+
+          {/* 4-stat KPI strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 shrink-0 lg:w-[320px]">
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <Gamepad2 className="w-3.5 h-3.5 text-emerald-500" /> เกมที่แปล
+              </div>
+              <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
+                {formatNum(totalGames)}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <Download className="w-3.5 h-3.5 text-sky-500" /> ดาวน์โหลด
+              </div>
+              <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
+                {itchStats?.totalDownloads ? formatCompact(itchStats.totalDownloads) : '—'}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <Eye className="w-3.5 h-3.5 text-indigo-400" /> ยอดเข้าชม
+              </div>
+              <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
+                {itchStats?.totalViews ? formatCompact(itchStats.totalViews) : '—'}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <Users className="w-3.5 h-3.5 text-amber-500" /> สมาชิกเว็บ
+              </div>
+              <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
+                {memberCount > 0 ? formatNum(memberCount) : '—'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Profile Card + Heart Cheer Spotlight */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Profile Card */}
+        <div className="lg:col-span-7 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col">
+          {/* Banner */}
+          <div className="relative h-28 sm:h-32 overflow-hidden bg-slate-800">
+            <SmartImage
+              src={myUserRecord.banner}
+              alt="Profile Banner"
+              fallbackLabel={displayName}
+              variant="banner"
+              className="w-full h-full object-cover"
+            />
+            {currentUser && (
+              <button
+                type="button"
+                onClick={() => setEditProfileOpen(true)}
+                className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950/65 hover:bg-slate-950/85 text-white text-xs font-medium backdrop-blur-sm cursor-pointer"
+              >
+                <UserCog className="w-3.5 h-3.5" />
+                <span>แก้ไขโปรไฟล์</span>
+              </button>
+            )}
+          </div>
+
+          <div className="px-5 sm:px-6 pb-6 flex-1 flex flex-col">
+            <div className="flex items-start justify-between gap-4 pt-3 mb-4 relative z-10">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="-mt-11 shrink-0">
+                  <AvatarFrame
+                    src={displayAvatar}
+                    name={displayName}
+                    decorationId={myUserRecord.decoration}
+                    size="lg"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white leading-tight truncate">
+                    {displayName}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    {currentUser ? roleMeta?.name || currentUser.roleName : 'เข้าสู่ระบบเพื่อบันทึกเลเวลและรับผลึก BGT'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Steam-style Level Circle */}
+              <div className="flex flex-col items-center shrink-0">
+                <div className="w-12 h-12 rounded-full border-2 border-emerald-500 bg-emerald-500/10 flex flex-col items-center justify-center leading-none">
+                  <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400">LV</span>
+                  <span className="font-num font-bold text-base text-slate-900 dark:text-white">
+                    {lvData.level}
+                  </span>
+                </div>
+                <span className={`mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${lvData.rarity.cls}`}>
+                  {lvData.rarity.name}
+                </span>
+              </div>
+            </div>
+
+            {currentUser ? (
+              <>
+                <div className="text-xs text-slate-600 dark:text-slate-300 mb-3">
+                  {myUserRecord.bio || lvData.badge}
+                </div>
+
+                {/* Level Progress */}
+                <div className="mb-4">
+                  <div className="flex items-center justify-between text-[11px] mb-1">
+                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                      {myUserRecord.equippedTitle || lvData.title}
+                    </span>
+                    <span className="font-num text-slate-500 dark:text-slate-400">
+                      {formatNum(myHearts)} / {formatNum(lvData.nextMin)} ({lvData.progress}%)
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-500 transition-all duration-300"
+                      style={{ width: `${lvData.progress}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Crystal HUD + Quick Actions */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-auto">
+                  <div className="rounded-xl border border-sky-500/25 bg-sky-500/8 px-3.5 py-2.5 flex items-center justify-between">
+                    <span className="text-xs text-sky-700 dark:text-sky-300 font-medium">ผลึก BGT</span>
+                    <span className="font-num font-bold text-base text-sky-700 dark:text-sky-300">
+                      {POINT_UNIT} {formatNum(myEco.points)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={claimDailyCheckin}
+                    className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      checkedInToday
+                        ? 'border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    <CalendarCheck className="w-4 h-4" />
+                    <span>{checkedInToday ? 'เช็กอินแล้ว ✓' : 'เช็กอินรายวัน'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAchievementsOpen(true)}
+                    className="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 px-3.5 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Award className="w-4 h-4" />
+                    <span>อชีฟเม้น ({Object.keys(myEco.achUnlocked).length}/{BGT_ACHIEVEMENTS.length})</span>
+                  </button>
+                </div>
+
+                {pinnedAchs.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
+                    {pinnedAchs.map((ach) => (
+                      <span
+                        key={ach!.id}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                      >
+                        <span>{ach!.icon}</span>
+                        <span>{ach!.title}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="mt-auto pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  ล็อกอินด้วย Discord, Google หรือ Facebook เพื่อรับโบนัสเช็กอินรายวันและเก็บสะสมกรอบรูปสุดเท่
+                </p>
+                <button
+                  type="button"
+                  onClick={openLoginGate}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  เข้าสู่ระบบทันที
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Heart Cheer Spotlight */}
+        <div className="lg:col-span-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 flex flex-col items-center justify-center text-center relative overflow-hidden">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 mb-2">
+            <Heart className="w-3.5 h-3.5 fill-current" />
+            <span>ส่งหัวใจให้กำลังใจทีมแปล</span>
+          </div>
+          <div className="font-num font-bold text-3xl sm:text-4xl text-slate-900 dark:text-white tracking-tight">
+            {formatNum(globalHearts)}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-5">
+            หัวใจรวมจากสมาชิกทั่วประเทศ
+          </div>
+
+          <div className="relative">
+            {floaters.map((f) => (
+              <span
+                key={f.id}
+                style={{ left: `${f.x}%` }}
+                className="pointer-events-none absolute -top-2 font-display font-bold text-sm text-rose-500 animate-float-up whitespace-nowrap"
+              >
+                {f.text}
+              </span>
+            ))}
+            <button
+              type="button"
+              id="btnCheerHeart"
+              onClick={handleHeartPress}
+              className={`w-28 h-28 rounded-full bg-gradient-to-br from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white shadow-xl shadow-rose-500/30 flex flex-col items-center justify-center gap-1 transition-transform active:scale-90 cursor-pointer ${
+                heartPulse ? 'animate-heart-pop' : ''
+              }`}
+              style={
+                genkiCharge > 20
+                  ? { boxShadow: `0 0 ${Math.min(48, 16 + genkiCharge / 8)}px ${genkiStage.hex}` }
+                  : undefined
+              }
+            >
+              <Heart className="w-10 h-10 fill-current" />
+              <span className="font-display text-xs font-bold">กดส่งใจ</span>
+            </button>
+          </div>
+
+          <div className="w-full max-w-xs mt-5">
+            <div className="flex items-center justify-between text-[11px] font-semibold mb-1">
+              <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                <Zap className="w-3.5 h-3.5" style={{ color: genkiStage.hex }} />
+                พลังคอมโบ
+              </span>
+              <span className="font-num" style={{ color: genkiStage.hex }}>
+                {genkiStage.label}
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-150"
+                style={{
+                  width: `${Math.min(100, (genkiCharge / 300) * 100)}%`,
+                  backgroundColor: genkiStage.hex,
+                }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+              กดรัวๆ เพื่อชาร์จตัวคูณผลึก BGT สูงสุด x2.0 และกระตุ้น PROTO-AI เชียร์!
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Christmas 2026 Gift Workshop V3.1 (Seasonal) */}
+      {isXmasActive && (
+        <section className="rounded-3xl border border-emerald-500/25 bg-white dark:bg-[#111A2E] p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">
+                <Gift className="w-4 h-4" />
+                <span>SEASONAL EVENT • CHRISTMAS 2026 WORKSHOP</span>
+              </div>
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
+                โรงงานผลิตของขวัญซานต้า (Lv.{xmasStats.lv})
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {wsRank ? wsRank.name : 'ผลิตและแจกของขวัญให้เพื่อนๆ เพื่อรับผลึก BGT & ยศพิเศษ'} • เวลาผลิต {xmasStats.craftSec} วิ • โอกาส Rare {xmasStats.rareChance}%
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={claimCraftedGift}
+                disabled={craftRemainSec > 0 || xmasBagCount >= xmasStats.maxBag}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              >
+                {xmasBagCount >= xmasStats.maxBag
+                  ? `กระเป๋าเต็ม (${xmasBagCount}/${xmasStats.maxBag})`
+                  : craftRemainSec > 0
+                    ? `กำลังห่อกล่อง... ${craftRemainSec}วิ`
+                    : `🎁 เก็บกล่อง (+1)`}
+              </button>
+              <button
+                type="button"
+                onClick={() => sendXmasGift(null, 1)}
+                disabled={xmasBagCount <= 0}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              >
+                สุ่มแจก 1 กล่อง ({xmasBagCount}/{xmasStats.maxBag})
+              </button>
+              <button
+                type="button"
+                onClick={() => setGiftPickerOpen(true)}
+                disabled={xmasBagCount <= 0}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer"
+              >
+                เลือกผู้รับ
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <button
+              type="button"
+              onClick={() => buyXmasUpgrade('exp')}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
+            >
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">เร่งความเร็ว</div>
+              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.craftSec} วิ</div>
+              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
+                {xmasStats.exp >= 500 ? 'MAX' : `+20 EXP (${WORKSHOP_CONSTANTS.EXP_BUY_COST} 💠)`}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => buyXmasUpgrade('bag')}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
+            >
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">ขยายกระเป๋า</div>
+              <div className="font-num font-bold text-sm mt-0.5">จุ {xmasStats.maxBag} กล่อง</div>
+              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
+                {xmasStats.bagLv >= 5 ? 'MAX' : `Lv.${xmasStats.bagLv + 1} (${WORKSHOP_CONSTANTS.BAG_COSTS[xmasStats.bagLv]} 💠)`}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => buyXmasUpgrade('luck')}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
+            >
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">เครื่องรางดวง</div>
+              <div className="font-num font-bold text-sm mt-0.5">Epic {xmasStats.epicChance}%</div>
+              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
+                {xmasStats.luckLv >= 5 ? 'MAX' : `Lv.${xmasStats.luckLv + 1} (${WORKSHOP_CONSTANTS.LUCK_COSTS[xmasStats.luckLv]} 💠)`}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => buyXmasUpgrade('elfSpeed')}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
+            >
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">ความเร็วเอลฟ์</div>
+              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.elfIntervalSec} วิ</div>
+              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
+                {xmasStats.elfSpeedLv >= 5 ? 'MAX' : `Lv.${xmasStats.elfSpeedLv + 1} (${WORKSHOP_CONSTANTS.ELF_SPEED_COSTS[xmasStats.elfSpeedLv]} 💠)`}
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => buyXmasUpgrade('elfCount')}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
+            >
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">จำนวนเอลฟ์</div>
+              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.elfBatch} ตัว</div>
+              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
+                {xmasStats.elfCountLv >= 5 ? 'MAX' : `Lv.${xmasStats.elfCountLv + 1} (${WORKSHOP_CONSTANTS.ELF_COUNT_COSTS[xmasStats.elfCountLv]} 💠)`}
+              </div>
+            </button>
+          </div>
+
+          {inboxList.length > 0 && (
+            <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-slate-800">
+              <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
+                📬 กล่องของขวัญจากเพื่อนรอเปิด ({inboxList.length})
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {inboxList.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => g.id && openInboxGift(g.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-800 dark:text-amber-300 cursor-pointer"
+                  >
+                    <Gift className="w-3.5 h-3.5" />
+                    <span>จาก {g.fromName} (+{g.pts} 💠)</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 4. Game Showcase */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
+              คลังเกมแปลไทยบน itch.io
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              กดเลือกเรียงลำดับตามยอดดาวน์โหลด ยอดเข้าชม หรือกดถูกใจเกมที่ชอบ
+            </p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={showcaseSearch}
+              onChange={(e) => setShowcaseSearch(e.target.value)}
+              placeholder="ค้นหาเกมแปลไทย..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {([
+            ['downloads', '🔥 ยอดดาวน์โหลด'],
+            ['views', '👀 ยอดเข้าชม'],
+            ['likes', '❤️ ยอดถูกใจ'],
+            ['all', '🌟 ทั้งหมด'],
+          ] as [ShowcaseTab, string][]).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setShowcaseTab(key)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                showcaseTab === key
+                  ? 'bg-emerald-600 text-white'
+                  : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {showcaseItems.slice(0, 8).map((g) => (
+            <div
+              key={g.id}
+              className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col hover:border-emerald-500/40 transition-colors"
+            >
+              <a href={g.url} target="_blank" rel="noopener noreferrer" className="block aspect-[4/3] overflow-hidden">
+                <SmartImage
+                  src={g.cover}
+                  alt={g.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              </a>
+              <div className="p-3 flex-1 flex flex-col">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                    {g.tag}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (g.id.startsWith('itch_')) hypeProject(g.id);
+                      else clickCheerHeart();
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-num font-semibold text-rose-500 hover:text-rose-600 cursor-pointer"
+                  >
+                    <Heart className="w-3.5 h-3.5 fill-current" />
+                    <span>{formatCompact(g.likes)}</span>
+                  </button>
+                </div>
+                <a
+                  href={g.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-display font-semibold text-sm text-slate-900 dark:text-white line-clamp-1 hover:text-emerald-600 dark:hover:text-emerald-400"
+                >
+                  {g.title}
+                </a>
+                {(g.downloads > 0 || g.views > 0) && (
+                  <div className="mt-auto pt-2 flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 font-num">
+                    <span className="inline-flex items-center gap-1">
+                      <Download className="w-3 h-3" /> {formatCompact(g.downloads)}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Eye className="w-3 h-3" /> {formatCompact(g.views)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. Top 3 Podiums Carousel */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-amber-500" />
+              <span>แท่นเกียรติยศ Top 3 ประจำเว็บ</span>
+            </h2>
+          </div>
+          {totalPodiumPages > 1 && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPodiumPage((p) => (p - 1 + totalPodiumPages) % totalPodiumPages)}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Previous podium page"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="font-num text-xs text-slate-500 px-1">
+                {podiumPage + 1}/{totalPodiumPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPodiumPage((p) => (p + 1) % totalPodiumPages)}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Next podium page"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {visiblePodiums.map((pod) => (
+            <div
+              key={pod.key}
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-4"
+            >
+              <div className="font-display font-bold text-sm text-slate-900 dark:text-white mb-3">
+                {pod.title}
+              </div>
+              {pod.rows.length === 0 ? (
+                <div className="text-xs text-slate-400 py-4 text-center">ยังไม่มีข้อมูลอันดับ</div>
+              ) : (
+                <div className="space-y-2.5">
+                  {pod.rows.map((r, i) => (
+                    <button
+                      key={r.uid}
+                      type="button"
+                      onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
+                      className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors text-left cursor-pointer"
+                    >
+                      <span className={`font-num font-bold text-xs w-5 text-center ${i === 0 ? 'text-amber-500' : i === 1 ? 'text-slate-400' : 'text-orange-600'}`}>
+                        #{i + 1}
+                      </span>
+                      <AvatarFrame src={r.avatar} name={r.name} decorationId={r.decoration} size="xs" />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                          {r.name}
+                        </div>
+                        <div className="font-num text-[11px] text-slate-500 dark:text-slate-400">
+                          {formatCompact(r.val)} {pod.unit}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Xmas Gift Target Picker Modal */}
+      {giftPickerOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-5 shadow-2xl">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-display font-bold text-lg">เลือกผู้รับของขวัญ</h3>
+              <button
+                type="button"
+                onClick={() => setGiftPickerOpen(false)}
+                className="text-xs font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                ปิด
+              </button>
+            </div>
+            <input
+              type="text"
+              value={giftSearch}
+              onChange={(e) => setGiftSearch(e.target.value)}
+              placeholder="ค้นหาชื่อเพื่อน..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs mb-3"
+            />
+            <div className="max-h-64 overflow-y-auto space-y-1.5 bgt-scroll">
+              {filteredGiftTargets.map((u) => (
+                <button
+                  key={u.uid}
+                  type="button"
+                  onClick={() => {
+                    setGiftPickerOpen(false);
+                    openConfirm({
+                      title: 'ส่งของขวัญคริสต์มาส',
+                      message: `ยืนยันส่งของขวัญ 1 กล่องให้ "${u.name}" ใช่ไหมครับ?`,
+                      confirmText: 'ส่งของขวัญ',
+                      onConfirm: () => {
+                        sendXmasGift(u.uid, 1);
+                      },
+                    });
+                  }}
+                  className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-emerald-500/10 text-left cursor-pointer"
+                >
+                  <AvatarFrame src={u.avatar} name={u.name} decorationId={u.decoration} size="xs" />
+                  <span className="text-xs font-semibold truncate">{u.name}</span>
+                </button>
+              ))}
+              {filteredGiftTargets.length === 0 && (
+                <div className="text-center text-xs text-slate-400 py-6">ไม่พบรายชื่อสมาชิก</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

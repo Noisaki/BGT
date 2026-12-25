@@ -1,0 +1,507 @@
+import type {
+  AchievementItem,
+  AvatarDecoration,
+  CapsuleItem,
+  EvalGame,
+  PageId,
+  ProjectStatus,
+  RoleTier,
+} from './types';
+
+export const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyCROagwknWFSWuQen0zva0WEa_gb3vPlNU',
+  authDomain: 'benzie-e1cee.firebaseapp.com',
+  databaseURL: 'https://benzie-e1cee-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'benzie-e1cee',
+  storageBucket: 'benzie-e1cee.firebasestorage.app',
+  messagingSenderId: '571478413749',
+  appId: '1:571478413749:web:cf4d53483669cd81f7c9fc',
+};
+
+export const DISCORD_CLIENT_ID = '1333105049286606950';
+export const DISCORD_REDIRECT_URI = 'https://noisaki.github.io/BGT/';
+export const DISCORD_SCOPE = 'identify guilds.members.read';
+export const DISCORD_GUILD_ID = '561512623116386304';
+export const DISCORD_API = 'https://discord.com/api/v10';
+export const VOTE_ADMIN_ROLE_ID = '1388417035842748506';
+
+export const GOOGLE_FORM_ACTION =
+  'https://docs.google.com/forms/d/e/1FAIpQLSfsO1BKiFPDVUhSJo-LrsCPP7I0bTSEHRPAiCO3qQA_3k7u6Q/formResponse';
+export const GOOGLE_FORM_ENTRIES = {
+  game: 'entry.1291974658',
+  q1: 'entry.1009499701',
+  q2: 'entry.1063055141',
+  q3: 'entry.1066530576',
+  q4: 'entry.1917282137',
+  praise: 'entry.1323886645',
+  fix: 'entry.1758010456',
+} as const;
+
+export const OFFICIAL_LINKS = {
+  itch: 'https://ben-the-game-translator.itch.io/',
+  x: 'https://x.com/Benzielovely',
+  discord: 'https://discord.gg/xCvMpAcR74',
+  promptPayName: 'นาย เบญจพล',
+} as const;
+
+// Exact localStorage keys preserved from original BGT app
+export const STORAGE_KEYS = {
+  cursed: 'bgt_horror_cursed_v4',
+  curseCount: 'bgt_horror_count_v4',
+  horrorTier: 'bgt_horror_tier',
+  secretHorrorUnlocked: 'bgt_secret_horror_unlocked',
+  curseKingUnlocked: 'bgt_curse_king_unlocked',
+  cheerCount: 'bgt_cheer_hearts_v2',
+  discordToken: 'bgt_discord_token_v1',
+  discordState: 'bgt_discord_oauth_state',
+  discordMemberCachePrefix: 'bgt_discord_member_cache_v1_',
+  darkMode: 'bgt_dark_mode',
+  genkiFx: 'bgt_genki_fx',
+  genkiSfx: 'bgt_genki_sfx',
+  siteLang: 'bgt_site_lang_v1',
+  xmasBag: 'bgt_xmas_bag_v1',
+  xmasCraftEnd: 'bgt_xmas_craft_end_v1',
+  xmasElfTsPrefix: 'bgt_xmas_elf_ts_',
+  acMysteryPrefix: 'bgt_ac_mystery_tier_',
+  ckReloads: 'bgt_ck_reloads_v1',
+} as const;
+
+export const POINT_UNIT = '💠';
+export const POINT_NAME = 'ผลึก BGT';
+export const DAILY_FARM_CAP = 2000;
+export const GACHA_COIN_COST = 100;
+export const DEV_HEART_COST = 25;
+
+export const LOY_KRATHONG_END_MS = new Date('2026-12-01T23:59:59+07:00').getTime();
+export const XMAS_START_MS = LOY_KRATHONG_END_MS + 1;
+export const XMAS_END_MS = new Date('2027-01-05T23:59:59+07:00').getTime();
+
+export const ROLE_TIERS: RoleTier[] = [
+  { tier: 99, id: VOTE_ADMIN_ROLE_ID, name: '🌌👑 『 ผู้สร้างจักรวาล BGT 』 ✨', short: 'ผู้สร้างจักรวาล BGT (Admin)', need: 'ผู้ดูแลสูงสุด' },
+  { tier: 4, id: '1548678245992628315', name: '👑 『 ภาคีผู้พิทักษ์นิรันดร์ 』', short: 'ภาคีผู้พิทักษ์นิรันดร์', need: '1,000 บาท' },
+  { tier: 3, id: '1418677630202286253', name: '💖 『 ผู้พิทักษ์หัวใจ 』', short: 'ผู้พิทักษ์หัวใจ', need: '500 บาท' },
+  { tier: 2, id: '1484865657467043941', name: '📜 『 ผู้ร่วมจารึก 』', short: 'ผู้ร่วมจารึก', need: '300 บาท' },
+  { tier: 1, id: '1388418421959561220', name: '🦴 『 ผู้สนับสนุนทั่วไป 』', short: 'ผู้สนับสนุนทั่วไป', need: 'ไม่มีขั้นต่ำ' },
+  { tier: -1, id: '1388418227524079841', name: '『🦊』สมาชิก', short: 'สมาชิก', need: 'สมาชิกทั่วไป' },
+  { tier: 0, id: '', name: '✨ สมาชิกชุมชน BGT', short: 'สมาชิกชุมชน BGT', need: 'ล็อกอินผ่าน Google / Facebook' },
+];
+
+export const GAMES_LIST: EvalGame[] = [
+  { name: '[VN] Tavern of Spear', tag: 'VN', img: 'images/tavern.jpg' },
+  { name: '[VN] Promises to Keep', tag: 'VN', img: 'images/promises.jpg' },
+  { name: '[RPG] Grove', tag: 'RPG', img: 'images/grove.jpg' },
+  { name: '[VN] Arches', tag: 'VN', img: 'images/arches.jpg' },
+  { name: '[VN] Echo', tag: 'VN', img: 'images/echo.jpg' },
+  { name: '[VN] 2 Hours', tag: 'VN', img: 'images/2hours.jpg' },
+  { name: "[VN] Temptation's Ballad", tag: 'VN', img: 'images/temptation.jpg' },
+  { name: '[VN] Repeat', tag: 'VN', img: 'images/repeat.jpg' },
+  { name: '[VN] Do Not Kill Me Jacob Extra', tag: 'VN', img: 'images/jacob.jpg' },
+  { name: '[VN] After Class', tag: 'VN', img: 'images/afterclass.jpg' },
+  { name: '[VN] Flaming Flagon', tag: 'VN', img: 'images/flagon.jpg' },
+  { name: '[VN] The Smoke Room', tag: 'VN', img: 'images/smoke.jpg' },
+];
+
+export const LEVEL_TITLES: { minLv: number; title: string }[] = [
+  { minLv: 1, title: '🌱 ลูกจิ้งจอกฝึกหัด' },
+  { minLv: 3, title: '🍂 นักสำรวจป่าน้อย' },
+  { minLv: 5, title: '🐾 นักเดินทางอุ้งเท้านุ่ม' },
+  { minLv: 8, title: '📖 นักอ่านหน้าใหม่' },
+  { minLv: 10, title: '☕ นักชงกาแฟยามดึก' },
+  { minLv: 15, title: '🌙 ผู้เฝ้าหน้าจอยามค่ำคืน' },
+  { minLv: 20, title: '🕯️ ผู้จุดไฟแห่งแรงบันดาลใจ' },
+  { minLv: 25, title: '🪶 ผู้ช่วยตรวจอักษร' },
+  { minLv: 30, title: '⚔️ ทหารอาสาแห่ง BGT' },
+  { minLv: 35, title: '🏹 พลธนูส่งกำลังใจ' },
+  { minLv: 40, title: '🛡️ อัศวินผู้พิทักษ์คำแปล' },
+  { minLv: 45, title: '⚜️ อัศวินเกียรติยศ' },
+  { minLv: 50, title: '🎖️ แม่ทัพกองกำลังหัวใจ' },
+  { minLv: 60, title: '🌊 ผู้คุมกระแสแห่งศรัทธา' },
+  { minLv: 70, title: '💎 ขุนนางแห่งวิหารอักษร' },
+  { minLv: 75, title: '🔮 จอมเวทแห่งถ้อยคำ' },
+  { minLv: 80, title: '🌌 นักปราชญ์ใต้แสงดาว' },
+  { minLv: 90, title: '🦅 ผู้พิทักษ์หอคอยนิรันดร์' },
+  { minLv: 100, title: '👑 ราชวงศ์แห่งกำลังใจ' },
+  { minLv: 110, title: '💜 อัครมหาเสนาบดี' },
+  { minLv: 120, title: '🗡️ ราชองครักษ์อเมทิสต์' },
+  { minLv: 130, title: '🌸 จักรพรรดินี/จักรพรรดิซากุระ' },
+  { minLv: 140, title: '🎀 ผู้ร่ายมนต์สีชมพู' },
+  { minLv: 150, title: '🏰 ราชาแห่งอาณาจักร' },
+  { minLv: 160, title: '🌹 ขุนศึกกุหลาบเพลิง' },
+  { minLv: 170, title: '🩸 ราชันทับทิมสีชาด' },
+  { minLv: 185, title: '🔥 เจ้าแห่งเปลวเพลิงหัวใจ' },
+  { minLv: 200, title: '👑 จักรพรรดิทองคำ' },
+  { minLv: 225, title: '☀️ มหาราชาแห่งรุ่งอรุณ' },
+  { minLv: 250, title: '⚡ มหาจักรพรรดิอัสนี' },
+  { minLv: 275, title: '🐉 ราชันมังกรทองคำ' },
+  { minLv: 300, title: '🌟 เทพพิทักษ์แห่งดวงดาว' },
+  { minLv: 350, title: '🌋 เทพเพลิงโลกันตร์' },
+  { minLv: 400, title: '☄️ มหาเทพอุกกาบาต' },
+  { minLv: 450, title: '🔱 จ้าวแห่งตำนานโบราณ' },
+  { minLv: 500, title: '🌌 เทพเจ้าผู้สร้างกาแล็กซี' },
+  { minLv: 600, title: '🏆 ราชันแห่งเอกภพ' },
+  { minLv: 700, title: '🌀 ผู้บัญชาการมิติ' },
+  { minLv: 800, title: '🪐 เจ้าแห่งพหุจักรวาล' },
+  { minLv: 900, title: '🌠 มหาเทพนิรันดร์' },
+  { minLv: 1000, title: '✨ ผู้รังสรรค์กฎแห่งจักรวาล' },
+  { minLv: 1250, title: '🌈 จิตวิญญาณแห่งแสงรุ้ง' },
+  { minLv: 1500, title: '♾️ ตัวตนเหนือกาลเวลา' },
+  { minLv: 1750, title: '👁️ ผู้เฝ้ามองทุกสรรพสิ่ง' },
+  { minLv: 2000, title: '👑🔥 พระเจ้าสูงสุดแห่ง BGT' },
+];
+
+export const AVATAR_DECORATIONS: AvatarDecoration[] = [
+  { id: 'none', name: 'ไม่ใส่กรอบ', rarity: 'common', rarityLabel: 'BASIC', reqText: 'ปลดล็อกเริ่มต้น', svg: '' },
+  {
+    id: 'fox_ears',
+    name: '🦊 หูจิ้งจอก BGT',
+    rarity: 'common',
+    rarityLabel: 'COMMON',
+    reqText: 'เช็กอินครบ 1 วัน',
+    svg: `<svg viewBox="0 0 100 100"><g class="deco-wiggle"><polygon points="15,35 20,6 39,23" fill="#fb923c" stroke="#9a3412" stroke-width="2.2" stroke-linejoin="round"/><polygon points="20,30 22,12 34,23" fill="#ffedd5"/><polygon points="85,35 80,6 61,23" fill="#fb923c" stroke="#9a3412" stroke-width="2.2" stroke-linejoin="round"/><polygon points="80,30 78,12 66,23" fill="#ffedd5"/></g><circle cx="50" cy="50" r="41" fill="none" stroke="#fdba74" stroke-width="2.5"/></svg>`,
+  },
+  {
+    id: 'sakura',
+    name: '🌸 กลีบซากุระ',
+    rarity: 'common',
+    rarityLabel: 'COMMON',
+    reqText: 'เช็กอินสะสม 3 วัน',
+    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41" fill="none" stroke="#f9a8d4" stroke-width="2.6"/><g class="deco-spin"><path d="M50,4 Q55,9 50,14 Q45,9 50,4 Z" fill="#fbcfe8" stroke="#ec4899" stroke-width="1"/><path d="M96,50 Q91,55 86,50 Q91,45 96,50 Z" fill="#fbcfe8" stroke="#ec4899" stroke-width="1"/><path d="M50,96 Q45,91 50,86 Q55,91 50,96 Z" fill="#fbcfe8" stroke="#ec4899" stroke-width="1"/><path d="M4,50 Q9,45 14,50 Q9,55 4,50 Z" fill="#fbcfe8" stroke="#ec4899" stroke-width="1"/></g></svg>`,
+  },
+  {
+    id: 'xmas',
+    name: '🎄 พวงมาลัยคริสต์มาส',
+    rarity: 'rare',
+    rarityLabel: 'RARE',
+    reqText: 'เช็กอินสะสม 5 วัน',
+    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#15803d" stroke-width="4.5" stroke-dasharray="10 3"/><circle cx="50" cy="50" r="41.5" fill="none" stroke="#22c55e" stroke-width="2" stroke-dasharray="4 9"/><polygon class="deco-float" points="50,1 53.5,9.5 62,9.5 55,14.5 57.5,23 50,18 42.5,23 45,14.5 38,9.5 46.5,9.5" fill="#fde047" stroke="#b45309" stroke-width="1.2"/><circle cx="21" cy="79" r="3.8" fill="#ef4444" stroke="#fef08a" stroke-width="1"/><circle cx="79" cy="79" r="3.8" fill="#ef4444" stroke="#fef08a" stroke-width="1"/><circle cx="50" cy="91.5" r="4.2" fill="#dc2626" stroke="#fde047" stroke-width="1.2"/></svg>`,
+  },
+  {
+    id: 'cyber',
+    name: '⚡ ไซเบอร์นีออน',
+    rarity: 'epic',
+    rarityLabel: 'EPIC',
+    reqText: 'เช็กอินสะสม 7 วัน',
+    svg: `<svg viewBox="0 0 100 100"><g class="deco-cosmic"><circle cx="50" cy="50" r="41" fill="none" stroke="#38bdf8" stroke-width="2.6"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="45.5" fill="none" stroke="#a855f7" stroke-width="2.8" stroke-dasharray="22 10 6 10"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="38" fill="none" stroke="#22d3ee" stroke-width="1.4" stroke-dasharray="8 16"/></g></g></svg>`,
+  },
+  {
+    id: 'fire',
+    name: '🔥 เพลิงโลกันตร์',
+    rarity: 'epic',
+    rarityLabel: 'EPIC',
+    reqText: 'ถึง Lv.20 ขึ้นไป',
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="fireGrad" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#dc2626"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs><g class="deco-fire"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#fireGrad)" stroke-width="4"/><path d="M12,64 Q4,46 17,32 Q14,48 23,55 Z" fill="#ef4444"/><path d="M88,64 Q96,46 83,32 Q86,48 77,55 Z" fill="#ef4444"/><path d="M38,93 Q50,76 62,93 Q50,87 38,93 Z" fill="#facc15"/><g class="deco-spin"><circle cx="22" cy="18" r="2.2" fill="#fde047"/><circle cx="78" cy="20" r="2" fill="#fb923c"/><circle cx="84" cy="74" r="2.2" fill="#fde047"/></g></g></svg>`,
+  },
+  {
+    id: 'cursed',
+    name: '🩸 คำสาป 1 ดาว',
+    rarity: 'epic',
+    rarityLabel: 'SECRET',
+    reqText: 'ปลดล็อกยศลับ',
+    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#991b1b" stroke-width="4"/><g class="deco-spin-rev"><circle cx="50" cy="50" r="45.5" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="10 6 3 6"/></g><path d="M22,82 Q22,98 25.5,98 Q29,98 29,82 Z" fill="#dc2626"/><path d="M72,80 Q72,99 75.5,99 Q79,99 79,80 Z" fill="#991b1b"/><ellipse cx="50" cy="9" rx="9" ry="5" fill="#090000" stroke="#ef4444" stroke-width="1.5"/><circle cx="50" cy="9" r="2.5" fill="#ef4444"/></svg>`,
+  },
+  {
+    id: 'cursed_2',
+    name: '👁️‍🗨️ เนตรอาฆาต 2 ดาว',
+    rarity: 'legendary',
+    rarityLabel: 'CURSED II',
+    reqText: 'ปลดล็อกคำสาปขั้น 2',
+    isSecret: true,
+    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#450a0a" stroke-width="5"/><g class="deco-spin-rev"><circle cx="50" cy="50" r="45.5" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="12 5 3 5"/></g><ellipse cx="50" cy="7" rx="11" ry="6" fill="#000" stroke="#ef4444" stroke-width="1.6"/><circle cx="50" cy="7" r="3" fill="#ef4444"/><ellipse cx="50" cy="93" rx="11" ry="6" fill="#000" stroke="#ef4444" stroke-width="1.6"/><circle cx="50" cy="93" r="3" fill="#ef4444"/></svg>`,
+  },
+  {
+    id: 'cursed_3',
+    name: '💀🩸 โซ่ตรวนวิญญาณ 3 ดาว',
+    rarity: 'limited',
+    rarityLabel: 'CURSED III',
+    reqText: 'ปลดล็อกคำสาปขั้น 3',
+    isSecret: true,
+    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#090000" stroke-width="6"/><g class="deco-spin"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 4"/></g><g class="deco-spin-fast"><circle cx="50" cy="50" r="46" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="16 10"/></g><path d="M18,78 Q18,98 22,98 Q26,98 26,78 Z" fill="#dc2626"/><path d="M74,76 Q74,99 78,99 Q82,99 82,76 Z" fill="#991b1b"/><polygon points="50,0 56,11 44,11" fill="#ef4444" stroke="#000" stroke-width="1.2"/></svg>`,
+  },
+  {
+    id: 'cursed_4',
+    name: '🩸👁️‍🗨️ BGT.EXE 4 ดาว (MAX)',
+    rarity: 'mythic',
+    rarityLabel: 'CURSED.EXE',
+    reqText: 'ผ่านคำสาปครบทั้ง 4 ขั้น',
+    isSecret: true,
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="exeRed" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#000000"/><stop offset="45%" stop-color="#dc2626"/><stop offset="75%" stop-color="#ef4444"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs><g class="deco-fire"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#exeRed)" stroke-width="4.8"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="14 6 3 6"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="37.5" fill="none" stroke="#06b6d4" stroke-width="1.3" stroke-dasharray="6 12"/></g><ellipse cx="50" cy="6" rx="13" ry="7" fill="#000" stroke="#ef4444" stroke-width="1.8"/><circle cx="50" cy="6" r="3.4" fill="#ff0000"/><path d="M22,82 Q22,99 25.5,99 Q29,99 29,82 Z" fill="#dc2626"/><path d="M71,82 Q71,99 74.5,99 Q78,99 78,82 Z" fill="#dc2626"/></g></svg>`,
+  },
+  {
+    id: 'curse_king',
+    name: '👑👁️ ราชาคำสาป (TRUE)',
+    rarity: 'mythic',
+    rarityLabel: 'TRUE CURSE',
+    reqText: '???',
+    isSecret: true,
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="ckGoldRed" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#000000"/><stop offset="35%" stop-color="#dc2626"/><stop offset="70%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ef4444"/></linearGradient></defs><g class="deco-fire"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#ckGoldRed)" stroke-width="5"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#fde047" stroke-width="1.8" stroke-dasharray="14 6 3 6"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="37" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="8 10"/></g><polygon points="32,14 38,2 45,10 50,0 55,10 62,2 68,14" fill="url(#ckGoldRed)" stroke="#fde047" stroke-width="1.3"/><g class="curse-king-eye"><ellipse cx="50" cy="91" rx="13" ry="7" fill="#090000" stroke="#fde047" stroke-width="1.6"/><circle cx="50" cy="91" r="4.2" fill="#dc2626"/><circle cx="50" cy="91" r="1.8" fill="#000000"/><circle cx="51.4" cy="89.6" r="0.9" fill="#ffffff"/></g><g class="curse-king-eye"><ellipse cx="10" cy="50" rx="5.5" ry="9" fill="#090000" stroke="#ef4444" stroke-width="1.3"/><circle cx="10" cy="50" r="2.6" fill="#dc2626"/></g><g class="curse-king-eye"><ellipse cx="90" cy="50" rx="5.5" ry="9" fill="#090000" stroke="#ef4444" stroke-width="1.3"/><circle cx="90" cy="50" r="2.6" fill="#dc2626"/></g></g></svg>`,
+  },
+  {
+    id: 'celestial',
+    name: '👑 มงกุฎผู้พิทักษ์ VIP',
+    rarity: 'legendary',
+    rarityLabel: 'VIP LEGEND',
+    reqText: 'ผู้สนับสนุน / VIP',
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="vipGold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffbeb"/><stop offset="35%" stop-color="#fde047"/><stop offset="70%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><g class="deco-divine"><path d="M12,56 Q-2,44 6,28 Q12,38 18,40 Q8,30 16,20 Q18,32 24,36" fill="url(#vipGold)" stroke="#92400e" stroke-width="1.1"/><path d="M88,56 Q102,44 94,28 Q88,38 82,40 Q92,30 84,20 Q82,32 76,36" fill="url(#vipGold)" stroke="#92400e" stroke-width="1.1"/><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#vipGold)" stroke-width="3.8"/><g class="deco-spin"><circle cx="50" cy="50" r="46" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-dasharray="5 7"/><polygon points="50,1 53,5 50,9 47,5" fill="#fffbeb"/><polygon points="50,91 53,95 50,99 47,95" fill="#fde047"/></g><g class="deco-float"><polygon points="31,17 37,4 45,12 50,2 55,12 63,4 69,17" fill="url(#vipGold)" stroke="#92400e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="50" cy="11" r="2.6" fill="#38bdf8" stroke="#fff" stroke-width="0.8"/><circle cx="39" cy="13" r="1.8" fill="#f43f5e"/><circle cx="61" cy="13" r="1.8" fill="#f43f5e"/></g></g></svg>`,
+  },
+  {
+    id: 'krathong_supreme',
+    name: '🪷✨ มหาบัวกระทงทอง 2026',
+    rarity: 'limited',
+    rarityLabel: 'LIMITED 2026',
+    reqText: 'Top 3 ลอยกระทง 2026 (จำกัดเวลา)',
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="lkSuperGold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffbeb"/><stop offset="30%" stop-color="#fde047"/><stop offset="65%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ec4899"/></linearGradient></defs><g class="deco-divine"><circle cx="50" cy="50" r="42" fill="none" stroke="url(#lkSuperGold)" stroke-width="4.2"/><g class="deco-spin"><circle cx="50" cy="50" r="47" fill="none" stroke="#fde047" stroke-width="1.6" stroke-dasharray="4 6"/><path d="M50,0 Q56,9 50,15 Q44,9 50,0 Z" fill="#f472b6" stroke="#fef08a" stroke-width="1"/><path d="M50,100 Q56,91 50,85 Q44,91 50,100 Z" fill="#f472b6" stroke="#fef08a" stroke-width="1"/><path d="M0,50 Q9,44 15,50 Q9,56 0,50 Z" fill="#f472b6" stroke="#fef08a" stroke-width="1"/><path d="M100,50 Q91,44 85,50 Q91,56 100,50 Z" fill="#f472b6" stroke="#fef08a" stroke-width="1"/></g><g class="deco-float"><path d="M33,17 L41,8 L50,14 L59,8 L67,17 Q50,22 33,17 Z" fill="#16a34a" stroke="#fef08a" stroke-width="1.2"/><path d="M39,16 L45,6 L50,13 L55,6 L61,16 Z" fill="#ec4899" stroke="#fbcfe8" stroke-width="0.9"/><rect x="48.2" y="4" width="3.6" height="10" rx="1.2" fill="#fffbeb"/><path class="lk-flame" d="M50,-4 Q55,2 50,7 Q45,2 50,-4 Z" fill="#fde047"/></g></g></svg>`,
+  },
+  {
+    id: 'admin_cosmic',
+    name: '🌌👑 จักรพรรดิจักรวาล BGT',
+    rarity: 'mythic',
+    rarityLabel: 'ADMIN ONLY',
+    reqText: 'เฉพาะแอดมินผู้ดูแลสูงสุด',
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="admGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="33%" stop-color="#a855f7"/><stop offset="66%" stop-color="#ec4899"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs><g class="deco-cosmic"><circle cx="50" cy="50" r="42" fill="none" stroke="url(#admGrad)" stroke-width="4.5"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="16 8 4 8"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="38" fill="none" stroke="#f472b6" stroke-width="1.6" stroke-dasharray="6 10"/></g><g class="deco-float"><polygon points="29,16 36,2 44,11 50,0 56,11 64,2 71,16" fill="url(#admGrad)" stroke="#fef08a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="50" cy="10" r="3" fill="#ffffff" stroke="#38bdf8" stroke-width="1"/></g></g></svg>`,
+  },
+  {
+    id: 'ac_frame_1',
+    name: '🖱️ นีออนคลิกเกอร์',
+    rarity: 'rare',
+    rarityLabel: 'SECRET',
+    reqText: '???',
+    isSecret: true,
+    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41" fill="none" stroke="#22c55e" stroke-width="2.8" stroke-dasharray="10 4"/><g class="deco-spin"><circle cx="50" cy="50" r="45.5" fill="none" stroke="#4ade80" stroke-width="1.4" stroke-dasharray="4 10"/></g><polygon points="75,70 88,75 82,79 86,86 82,88 78,81 74,85" fill="#4ade80" stroke="#052e16" stroke-width="1.4"/></svg>`,
+  },
+  {
+    id: 'ac_frame_2',
+    name: '🦾 พลาสมาโฮโลแกรม',
+    rarity: 'epic',
+    rarityLabel: 'SECRET',
+    reqText: '???',
+    isSecret: true,
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="acHoloGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#22d3ee"/></linearGradient></defs><g class="deco-spin-fast"><circle cx="50" cy="50" r="42" fill="none" stroke="url(#acHoloGrad)" stroke-width="3.2" stroke-dasharray="22 8 6 8"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="46" fill="none" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="14 14"/></g></svg>`,
+  },
+  {
+    id: 'ac_frame_3',
+    name: '💸 วงแหวนทองออบซิเดียน',
+    rarity: 'legendary',
+    rarityLabel: 'SECRET',
+    reqText: '???',
+    isSecret: true,
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="acGoldObs" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#78350f"/></linearGradient></defs><circle cx="50" cy="50" r="41.5" fill="none" stroke="#18181b" stroke-width="5"/><g class="deco-pulse"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#acGoldObs)" stroke-width="2.6"/></g><g class="deco-spin"><circle cx="50" cy="50" r="46" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3 7"/></g></svg>`,
+  },
+  {
+    id: 'ac_frame_4',
+    name: '💎👑 จักรพรรดินิ้วเพชร',
+    rarity: 'mythic',
+    rarityLabel: 'SECRET',
+    reqText: '???',
+    isSecret: true,
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="acGodGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="30%" stop-color="#ec4899"/><stop offset="65%" stop-color="#8b5cf6"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs><g class="deco-pulse"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#acGodGrad)" stroke-width="4"/></g><g class="deco-spin"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#fef08a" stroke-width="1.6" stroke-dasharray="5 5"/></g><polygon points="34,15 40,4 50,12 60,4 66,15" fill="url(#acGodGrad)" stroke="#fef08a" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
+  },
+];
+
+export const BGT_ACHIEVEMENTS: AchievementItem[] = [
+  { id: 'first_checkin', icon: '🐾', title: 'ก้าวแรกสู่บ้าน BGT', desc: 'เช็กอินรายวันครบ 1 วัน', reward: 100, rarity: 'common', secret: false },
+  { id: 'streak_7', icon: '🌟', title: 'แฟนพันธุ์แท้ 7 วัน', desc: 'เช็กอินสะสมครบ 7 วัน', reward: 300, rarity: 'rare', secret: false },
+  { id: 'streak_30', icon: '🗓️', title: 'ตำนานผู้เฝ้าบ้าน 30 วัน', desc: 'เช็กอินสะสมครบ 30 วัน', reward: 800, rarity: 'epic', secret: false },
+  { id: 'lv_20', icon: '🕯️', title: 'ผู้จุดไฟแห่งแรงบันดาลใจ', desc: 'สะสมหัวใจจนถึง Lv.20 ขึ้นไป', reward: 150, rarity: 'common', secret: false },
+  { id: 'lv_50', icon: '🎖️', title: 'แม่ทัพกองกำลังหัวใจ', desc: 'สะสมหัวใจจนถึง Lv.50 ขึ้นไป', reward: 300, rarity: 'rare', secret: false },
+  { id: 'lv_100', icon: '👑', title: 'ราชวงศ์แห่งกำลังใจ', desc: 'สะสมหัวใจจนถึง Lv.100 ขึ้นไป', reward: 600, rarity: 'epic', secret: false },
+  { id: 'softcap_farmer', icon: '⚡', title: 'ฟาร์มจนนิ้วล็อก', desc: 'ฟาร์มแต้มกดหัวใจแตะขีดจำกัดสูงสุดของวัน (2,000+)', reward: 200, rarity: 'epic', secret: false },
+  { id: 'first_eval', icon: '📝', title: 'นักวิจารณ์มือใหม่', desc: 'ส่งแบบประเมินคุณภาพเกมแปลไทยครั้งแรก', reward: 150, rarity: 'common', secret: false },
+  { id: 'first_vote', icon: '🔥', title: 'เสียงนี้เพื่อเกมที่รัก', desc: 'ใช้ผลึก BGT โหวตเกมหรือขอเกมครั้งแรก', reward: 100, rarity: 'common', secret: false },
+  { id: 'wish_maker', icon: '✨', title: 'นักล่าเกมแปลไทย', desc: 'เสนอชื่อเกมที่อยากให้แปลใน Wish Board', reward: 150, rarity: 'common', secret: false },
+  { id: 'dev_supporter', icon: '🤝', title: 'ผู้ส่งพลังใจผู้สร้าง', desc: 'ส่งกำลังใจหรือคอมเมนต์ให้ผู้พัฒนาต้นฉบับ', reward: 150, rarity: 'common', secret: false },
+  { id: 'over_quota_vote', icon: '💎', title: 'สายเปย์แต้มตัวจริง', desc: 'ทุ่มโหวตเกมเกินโควต้าราคาปกติในวันเดียว (6+)', reward: 150, rarity: 'rare', secret: false },
+  { id: 'event_loykrathong', icon: '🪷', title: 'ผู้ร่วมลอยกระทง 2026', desc: 'เข้าร่วมกิจกรรมลอยกระทง 2026', reward: 200, rarity: 'rare', secret: false },
+  { id: 'event_xmas', icon: '🎄', title: 'ซานต้าแห่ง BGT 2026', desc: 'เข้าร่วมกิจกรรมคริสต์มาส 2026', reward: 200, rarity: 'rare', secret: false },
+  { id: 'vip_patron', icon: '🎁', title: 'ผู้พิทักษ์แห่ง BGT', desc: 'สนับสนุนทีมแปลหรือผู้พัฒนาต้นฉบับ', reward: 500, rarity: 'epic', secret: false },
+  { id: 'ws_craft_10', icon: '🧝', title: 'เอลฟ์ขยันขันแข็ง', desc: 'ผลิตและแจกของขวัญคริสต์มาสครบ 10 กล่อง', reward: 150, rarity: 'common', secret: false },
+  { id: 'ws_craft_100', icon: '🏭', title: 'ผู้จัดการโรงงานของขวัญ', desc: 'ผลิตและแจกของขวัญคริสต์มาสครบ 100 กล่อง', reward: 400, rarity: 'rare', secret: false },
+  { id: 'ws_max_speed', icon: '⚡', title: 'มือไวระดับ 3 วินาที!', desc: 'อัปเกรดโรงงานจนเวลาผลิตตันที่ 3 วินาที (Lv.25)', reward: 1200, rarity: 'epic', secret: false },
+  { id: 'ws_hit_epic', icon: '💜', title: 'กล่องคริสตัลนำโชค', desc: 'สุ่มแจกได้กล่องคุณภาพ EPIC (+400 💠)', reward: 300, rarity: 'rare', secret: false },
+  { id: 'ws_hit_leg', icon: '👑', title: 'ซานต้าทองคำมาโปรด', desc: 'สุ่มแจกได้กล่องคุณภาพ LEGENDARY (+2,000 💠)', reward: 800, rarity: 'epic', secret: false },
+  { id: 'ws_hit_myth', icon: '🌈', title: 'ปาฏิหาริย์ 0.01% (MYTHIC)', desc: 'สุ่มได้กล่องจักรวาลทองคำ 0.01% (+10,000 💠)!', reward: 3000, rarity: 'secret', secret: false },
+  { id: 'secret_curse_1', icon: '🩸', title: 'ผู้ต้องคำสาป 1 ดาว', desc: 'ค้นพบความลับต้องห้ามในแบบประเมิน', reward: 200, rarity: 'secret', secret: true },
+  { id: 'secret_reload_5', icon: '👁️', title: 'หนีไม่พ้นหรอกนะ...', desc: 'พยายามกดรีเฟรชหนีราชาคำสาปครบ 5 รอบ', reward: 300, rarity: 'secret', secret: true },
+  { id: 'secret_curse_king', icon: '👑', title: 'ผู้พิชิตราชาคำสาป', desc: 'เล่นเส้นทางลับราชาคำสาปจนจบ', reward: 500, rarity: 'secret', secret: true },
+];
+
+export const CAPSULE_POOL: CapsuleItem[] = [
+  { id: 'jackpot', group: 'more', ballCls: 'rainbow', badge: '100K', name: 'ลูกบอลจักรวาล JACKPOT', pts: 100000, weight: 0.02 },
+  { id: 'ssr', group: 'more', ballCls: 'gold', badge: 'SSR', name: 'ลูกบอลทองคำ SSR', pts: 10000, weight: 0.08 },
+  { id: 'sr', group: 'more', ballCls: 'purple', badge: 'SR', name: 'ลูกบอลอเมทิสต์ SR', pts: 5000, weight: 0.2 },
+  { id: 'r_plus', group: 'more', ballCls: 'cyan', badge: 'R+', name: 'ลูกบอลคริสตัล R+', pts: 300, weight: 4.7 },
+  { id: 'r', group: 'more', ballCls: 'green', badge: 'R', name: 'ลูกบอลมรกต R', pts: 150, weight: 15.0 },
+  { id: 'n_60', group: 'less', ballCls: 'blue', badge: 'N+', name: 'ลูกบอลคืนทุน 60%', pts: 60, weight: 25.0 },
+  { id: 'n_30', group: 'less', ballCls: 'blue', badge: 'N', name: 'ลูกบอลคืนทุน 30%', pts: 30, weight: 25.0 },
+  { id: 'salt', group: 'lose', ballCls: 'gray', badge: 'SALT', name: 'ลูกบอลผงเกลือ', pts: 0, weight: 30.0 },
+];
+
+export const PROFIT_TIER_IDS = ['jackpot', 'ssr', 'sr', 'r_plus', 'r'];
+
+export const BANNED_WORDS = [
+  'ควย', 'เหี้ย', 'สัส', 'เย็ด', 'หี', 'แตด', 'มึง', 'กู',
+  'ฆ่าตัวตาย', 'ข่มขืน', 'นาซี', 'nazi', 'porn',
+];
+
+export const WORKSHOP_CONSTANTS = {
+  MAX_EXP_FOR_3S: 500,
+  EXP_BUY_STEP: 20,
+  EXP_BUY_COST: 400,
+  BAG_COSTS: [300, 500, 800, 1200, 1800],
+  LUCK_COSTS: [400, 700, 1100, 1600, 2200],
+  ELF_SPEED_COSTS: [500, 900, 1500, 2200, 3200],
+  ELF_COUNT_COSTS: [600, 1100, 1800, 2600, 3800],
+  INBOX_DAILY_CAP: 20,
+};
+
+export const HORROR_ROLE_TIERS = [
+  { tier: 1, cls: '', name: '🩸 คำสาป 1 ดาว • ผู้หลงผิด' },
+  { tier: 2, cls: 'horror-t2', name: '👁️‍🗨️ คำสาป 2 ดาว • เหยื่อความอาฆาต' },
+  { tier: 3, cls: 'horror-t3', name: '💀🩸 คำสาป 3 ดาว • วิญญาณต้องสาป' },
+  { tier: 4, cls: 'horror-t4', name: '👁️🩸 คำสาป 4 ดาว • BGT.EXE' },
+  { tier: 5, cls: 'horror-t5', name: '👑👁️ ราชาคำสาป • TRUE CURSE' },
+];
+
+export const HORROR_ROUNDS_CONFIG = [
+  {
+    round: 1,
+    eyes: 3,
+    title: 'นี่ผมดูแย่ขนาดนั้นเลยเหรอ...',
+    sub: 'ให้ 1 ดาวทุกข้อโดยไม่บอกเหตุผลสักคำ... ผมตั้งใจแปลแทบตายเลยนะ',
+    confess: 'ผมขอโทษที่ให้ 1 ดาว',
+  },
+  {
+    round: 2,
+    eyes: 5,
+    title: 'คุณกลับมาทำร้ายผมอีกแล้ว...',
+    sub: 'ครั้งที่แล้วยังไม่พอใจอีกเหรอครับ... ทำไมถึงใจร้ายกับผมจัง',
+    confess: 'ผมผิดไปแล้วครับ จะไม่ทำอีกแล้ว',
+  },
+  {
+    round: 3,
+    eyes: 7,
+    title: 'BGT.EXE // ความพยายามของผมมันไร้ค่าสินะ',
+    sub: 'คุณตั้งใจแกล้งผมใช่ไหม... เสียงในหัวผมมันเริ่มดังขึ้นเรื่อยๆ แล้วนะ',
+    confess: 'ผมเสียใจที่ทำให้คนแปลต้องเสียใจ',
+  },
+  {
+    round: 4,
+    eyes: 9,
+    title: 'FINAL_CURSE.EXE // ครั้งที่ 4 แล้วนะ...',
+    sub: 'ไม่เหลืออะไรให้พังแล้วครับ... กดปิดดวงตาทั้งหมดแล้วสารภาพผิดเป็นครั้งสุดท้ายซะ',
+    confess: 'ผมขอโทษจากใจจริง ยกโทษให้ผมด้วยเถอะนะ',
+  },
+];
+
+export const HORROR_FLASH_LINES = [
+  '👁️ ผมยังมองคุณอยู่...',
+  '🩸 1 ดาว... แค่นี้เองเหรอ',
+  'ทำไมไม่บอกผมดีๆ ล่ะครับ...',
+  'BGT.EXE // NOT RESPONDING',
+  'ผมตั้งใจแปลตั้งหลายคืนนะ...',
+  'คุณไม่รู้สึกผิดบ้างเลยเหรอ...',
+  '...ถ้าปฏิเสธคำสารภาพ แล้วตะโกนออกมา (!)',
+  '👁️ !ทษโขอไม่ ...',
+];
+
+export const PROTO_SPRITES = {
+  idle: 'images/proto_idle.png',
+  blink: 'images/proto_blink.png',
+  talk: 'images/proto_talk.png',
+  blush: 'images/proto_blush.png',
+  cheer: 'images/proto_cheer.png',
+} as const;
+
+export const PROTO_PAGE_SCRIPTS: Record<PageId, { role: string; lines: string[] }> = {
+  home: {
+    role: 'ผู้ช่วยหน้าหลัก',
+    lines: [
+      'ยินดีต้อนรับสู่ BGT ครับ! เลื่อนลงไปกดเช็กอินรายวันและกดหัวใจสะสม 💠 ผลึก BGT ได้เลย~',
+      'ด้านบนมีคลังเกมแปลไทยฟรีบน itch.io กดสลับแท็บดูเกมยอดนิยมหรือกดถูกใจได้เลยนะ!',
+      'ลองดูแท่นเกียรติยศ Top 3 ด้านล่างสิครับ ใครจะเป็นอันดับ 1 ประจำเว็บกันนะ~ 🤖✨',
+      'จิ้มที่ตัวผมได้นะ แต่... อย่าจิ้มบ่อยล่ะ เดี๋ยวระบบระบายความร้อนทำงานหนัก! 💙',
+      'ยิ่งลงทุน 💠 ผลึก BGT ดันเกมเยอะ ยิ่งมีสิทธิ์ขึ้นแท่น Top 3 สายเปย์ดันเกมประจำเว็บด้วยนะ! 🔥🤖',
+    ],
+  },
+  projects: {
+    role: 'ฝ่ายติดตามงานแปล',
+    lines: [
+      'หน้านี้คือสถานะงานแปลไทยทั้งหมดครับ ดูเปอร์เซ็นต์ความคืบหน้าได้แบบเรียลไทม์เลย!',
+      "กดปุ่ม '🔥 รอเล่น!' เพื่อส่งกำลังใจให้ทีมแปล หรือกดดูตัวอย่างคำแปลกับใบอนุญาตได้นะ",
+      'ใช้ช่องค้นหาหรือปุ่มกรองด้านบนเพื่อหาเกมที่ปล่อยแล้ว (100%) ได้ทันทีครับ 📚✨',
+    ],
+  },
+  vote: {
+    role: 'พิธีกรกระดานขอเกม',
+    lines: [
+      'เกมพวกนี้คะแนนนำอยู่ครับ~! อยากให้เกมไหนขึ้นมาติด Top 3 กดโหวตดันอันดับได้เลย!',
+      "ไม่เจอเกมที่อยากเล่น กดปุ่ม '+ ขอเกมใหม่' ด้านบนได้เลย ใส่แค่ชื่อกับรูปปกก็โพสต์ได้แล้ว",
+      'ยิ่งลงทุน 💠 ผลึก BGT ดันเกมเยอะ ยิ่งมีสิทธิ์ขึ้นแท่น Top 3 สายเปย์ดันเกมประจำเว็บด้วยนะ! 🔥🤖',
+    ],
+  },
+  rank: {
+    role: 'ผู้ประกาศอันดับ',
+    lines: [
+      'ยินดีต้อนรับสู่กระดานจัดอันดับ Real-time! รวมสุดยอดผู้สนับสนุนและนักส่งหัวใจไว้ที่นี่ครับ',
+      'ลองเอาเมาส์ชี้หรือแตะที่ชื่อเพื่อนๆ เพื่อดูการ์ดโปรไฟล์ กรอบรูป และตู้โชว์อชีฟเม้นได้นะ!',
+      'มีบันทึกผลอันดับกิจกรรมลอยกระทง 2026 เก็บไว้เป็นเกียรติยศถาวรด้วยครับ 🏆✨',
+    ],
+  },
+  eval: {
+    role: 'ฝ่ายรับแบบประเมิน',
+    lines: [
+      'เล่นเกมแปลไทยจบแล้ว มาให้คะแนนและติชมได้ที่หน้านี้เลยครับ ทุกความเห็นมีค่ามาก!',
+      'ส่งแบบประเมินครั้งแรกปลดล็อกอชีฟเม้นและรับโบนัส +100 💠 ผลึก BGT ด้วยนะ 📝',
+      'กระซิบเบาๆ... อย่าเผลอกด 1 ดาวทุกข้อโดยไม่พิมพ์เหตุผลล่ะ เดี๋ยวระบบจะแปลกๆ นะ... 👀',
+    ],
+  },
+  donate: {
+    role: 'ฝ่ายดูแลผู้สนับสนุน',
+    lines: [
+      'เกมแปลไทยทุกเกมเปิดให้เล่นฟรี 100% ครับ หากอยากเลี้ยงกาแฟทีมแปลสแกน QR ด้านข้างได้เลย',
+      'ไม่ต้องมี Discord ก็รับยศได้! แค่กดปุ่มแนบสลิปหน้าเว็บ แอดมินตรวจแล้วรับยศอัตโนมัติทันที 🎁',
+      'ยอดโดเนทสะสมทบกันได้เรื่อยๆ เพื่อเลื่อนยศถาวรและรับโบนัสผลึก BGT รายวันเพิ่มด้วยนะ!',
+    ],
+  },
+  dev: {
+    role: 'ทูตสัมพันธ์ผู้พัฒนา',
+    lines: [
+      'หน้านี้รวมรายชื่อผู้พัฒนาเกมต้นฉบับที่อนุญาตให้แปลไทยครับ แวะไปกดใจหรือคอมเมนต์ให้กำลังใจได้นะ!',
+      'คอมเมนต์ให้กำลังใจผู้พัฒนาครั้งแรกของวัน รับโบนัส +100 💠 ผลึก BGT ฟรีเลยครับ 🤝',
+      'ถ้าโดเนทสนับสนุนผู้พัฒนาต้นฉบับแล้วส่งสลิปใน Discord จะได้รับยศพิเศษสุดอลังการด้วยนะ ✨',
+    ],
+  },
+  gacha: {
+    role: 'เจ้ามือตู้กาชาปอง',
+    lines: [
+      'ยินดีต้อนรับสู่ตู้กาชาปองผลึก BGT ครับ! หมุน x10 การันตี R+ อย่างน้อย 1 ลูกแน่นอน 🎰',
+      'ลุ้นแจ็กพอตลูกบอลจักรวาล +100,000 💠 ได้ทุกครั้งที่หมุนเลยนะ!',
+      'เล่นพอสนุกนะครับ ผลึก BGT ฟาร์มฟรีได้ทุกวันจากเช็กอินและกดหัวใจ 💙',
+    ],
+  },
+};
+
+export const PROTO_BLUSH_LINES = [
+  'บี๊บ—! จิ้มทำไมครับ เขินนะ เซ็นเซอร์ร้อนหมดแล้ว >///< 💙',
+  'งื้ออ~ อย่าจิ้มแก้มสิครับ หน้าจอผมขึ้นสีชมพูแล้วนะ! 😳✨',
+  'ระบบตรวจพบการแกล้ง! ฮะๆ จักจี้นะครับ ไปดูเนื้อหาต่อเร็ว~ ///>///<///',
+];
+
+export const PROTO_CHEER_LINES = [
+  'กดเลย! กดเลย! พลังกำลังพุ่งปรี๊ดเลยครับ! ⚡🔥',
+  'รัวอีก! รัวอีก! แว่น LED ผมสว่างจ้าแล้ว! 😎✨',
+  'สู้เขาครับ! นิ้วเทพมาก อย่าเพิ่งหยุดนะ! 🦾💥',
+  'โอ้โห คอมโบเดือดจัด! อัดพลังเข้าไปอีกครับ! 🚀💙',
+];
+
+export const PROJECT_STATUS_META: Record<
+  ProjectStatus,
+  { label: string; badgeCls: string }
+> = {
+  translating: { label: '✍️ กำลังแปล', badgeCls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
+  qc: { label: '🔍 ตรวจคำ / QC', badgeCls: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30' },
+  testing: { label: '🧪 ทดสอบบั๊ก', badgeCls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' },
+  updating: { label: '🔄 กำลังอัปเดต', badgeCls: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30' },
+  paused: { label: '⏸️ พักชั่วคราว', badgeCls: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30' },
+  released: { label: '✅ เสร็จแล้ว 100%', badgeCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
+  updated: { label: '✨ อัปเดตล่าสุด', badgeCls: 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30' },
+};

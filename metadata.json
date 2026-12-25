@@ -1,0 +1,6 @@
+{
+  "name": "Ben the Game Translator",
+  "description": "ศูนย์รวมชุมชนเกมแปลไทยฟรี BGT ติดตามสถานะงานแปล กระดานขอเกม ประเมินคุณภาพ จัดอันดับ ตู้กาชาปองผลึก และผู้ช่วย PROTO-AI",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

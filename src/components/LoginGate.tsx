@@ -1,0 +1,340 @@
+import { useEffect, useState } from 'react';
+import { ArrowRight, Languages, Moon, ShieldCheck, Sparkles, Sun } from 'lucide-react';
+import { useApp } from '../contexts/AppContext';
+import { GAMES_LIST } from '../lib/constants';
+import { SmartImage } from './SmartImage';
+
+const MASCOT_LINES = [
+  'ยินดีต้อนรับสู่บ้านเกมแปลไทย BGT ฮะ! เข้าสู่ระบบเพื่อสะสมผลึกและรับยศสมาชิกได้เลย 🦊',
+  'เกมแปลไทยทุกเกมฟรี 100% ได้รับอนุญาตจากผู้พัฒนาต้นฉบับอย่างถูกต้องครับ ✨',
+  'ล็อกอินด้วย Discord จะซิงค์ยศ VIP และยศแอดมินให้อัตโนมัติทันทีเลยนะ!',
+];
+
+function MascotGraphic({ talking, blinking }: { talking: boolean; blinking: boolean }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const src = talking
+    ? 'images/mascot_talk.png'
+    : blinking
+      ? 'images/mascot_blink.png'
+      : 'images/mascot.png';
+
+  if (!imgFailed) {
+    return (
+      <img
+        src={src}
+        alt="BGT Mascot"
+        referrerPolicy="no-referrer"
+        onError={() => setImgFailed(true)}
+        className="w-40 h-40 sm:w-48 sm:h-48 object-contain drop-shadow-2xl animate-mascot-bob select-none"
+      />
+    );
+  }
+
+  // Crisp inline SVG Fox Mascot fallback (ensures zero broken image!)
+  return (
+    <svg
+      viewBox="0 0 180 180"
+      className="w-40 h-40 sm:w-48 sm:h-48 drop-shadow-xl animate-mascot-bob select-none"
+      aria-label="BGT Fox Mascot"
+    >
+      <defs>
+        <linearGradient id="foxFur" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#fb923c" />
+          <stop offset="100%" stopColor="#ea580c" />
+        </linearGradient>
+      </defs>
+      {/* Ears */}
+      <polygon points="36,78 44,18 82,58" fill="url(#foxFur)" stroke="#9a3412" strokeWidth="3" strokeLinejoin="round" />
+      <polygon points="46,66 50,34 72,56" fill="#ffedd5" />
+      <polygon points="144,78 136,18 98,58" fill="url(#foxFur)" stroke="#9a3412" strokeWidth="3" strokeLinejoin="round" />
+      <polygon points="134,66 130,34 108,56" fill="#ffedd5" />
+      {/* Head */}
+      <ellipse cx="90" cy="102" rx="58" ry="50" fill="url(#foxFur)" stroke="#9a3412" strokeWidth="3" />
+      {/* Cheeks */}
+      <path d="M38,108 Q62,148 90,148 Q118,148 142,108 Q122,94 90,114 Q58,94 38,108 Z" fill="#fff7ed" />
+      {/* Scarf */}
+      <path d="M48,142 Q90,164 132,142 L136,162 Q90,178 44,162 Z" fill="#10b981" stroke="#065f46" strokeWidth="2.5" />
+      {/* Eyes */}
+      {blinking ? (
+        <>
+          <path d="M58,94 Q68,100 78,94" fill="none" stroke="#1e293b" strokeWidth="4" strokeLinecap="round" />
+          <path d="M102,94 Q112,100 122,94" fill="none" stroke="#1e293b" strokeWidth="4" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <circle cx="68" cy="94" r="7.5" fill="#1e293b" />
+          <circle cx="65.5" cy="91.5" r="2.6" fill="#ffffff" />
+          <circle cx="112" cy="94" r="7.5" fill="#1e293b" />
+          <circle cx="109.5" cy="91.5" r="2.6" fill="#ffffff" />
+        </>
+      )}
+      {/* Blush */}
+      <ellipse cx="52" cy="108" rx="8" ry="4.5" fill="#fb7185" opacity="0.45" />
+      <ellipse cx="128" cy="108" rx="8" ry="4.5" fill="#fb7185" opacity="0.45" />
+      {/* Nose */}
+      <polygon points="84,108 96,108 90,116" fill="#1e293b" />
+      {/* Mouth */}
+      {talking ? (
+        <ellipse cx="90" cy="126" rx="8" ry="6" fill="#be123c" />
+      ) : (
+        <path d="M78,122 Q84,129 90,122 Q96,129 102,122" fill="none" stroke="#7c2d12" strokeWidth="2.8" strokeLinecap="round" />
+      )}
+    </svg>
+  );
+}
+
+export function LoginGate() {
+  const {
+    loginGateOpen,
+    dismissLoginGate,
+    loginWithDiscord,
+    loginWithGoogle,
+    loginWithFacebook,
+    darkMode,
+    toggleDarkMode,
+    siteLang,
+    toggleSiteLang,
+    itchStats,
+  } = useApp();
+
+  const [lineIdx, setLineIdx] = useState(0);
+  const [talking, setTalking] = useState(true);
+  const [blinking, setBlinking] = useState(false);
+  const [busyProvider, setBusyProvider] = useState<'google' | 'facebook' | null>(null);
+  const [slideIdx, setSlideIdx] = useState(0);
+
+  const carouselGames = GAMES_LIST.map((g) => {
+    const clean = g.name.replace(/^\[.*?\]\s*/, '').toLowerCase();
+    const matched = itchStats?.games?.find((ig) => {
+      const t = (ig.title || '').toLowerCase();
+      return t.includes(clean.slice(0, 8)) || clean.includes(t.slice(0, 8));
+    });
+    return { ...g, img: matched?.cover || g.img };
+  });
+
+  useEffect(() => {
+    if (!loginGateOpen) return;
+    const talkTimer = setTimeout(() => setTalking(false), 1800);
+    const rotate = setInterval(() => {
+      setLineIdx((i) => (i + 1) % MASCOT_LINES.length);
+      setTalking(true);
+      setTimeout(() => setTalking(false), 1600);
+    }, 5200);
+    const blink = setInterval(() => {
+      setBlinking(true);
+      setTimeout(() => setBlinking(false), 180);
+    }, 3600);
+    const slide = setInterval(() => {
+      setSlideIdx((s) => (s + 1) % carouselGames.length);
+    }, 3400);
+    return () => {
+      clearTimeout(talkTimer);
+      clearInterval(rotate);
+      clearInterval(blink);
+      clearInterval(slide);
+    };
+  }, [carouselGames.length, loginGateOpen]);
+
+  if (!loginGateOpen) return null;
+
+  const currentSlide = carouselGames[slideIdx % carouselGames.length];
+  const marqueeGames = [...carouselGames, ...carouselGames];
+
+  return (
+    <div
+      id="loginGateOverlay"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-50 dark:bg-[#070D1B] text-slate-900 dark:text-slate-100 flex flex-col"
+    >
+      {/* Top minimal controls */}
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl overflow-hidden border border-emerald-500/30 bg-emerald-500/10">
+            <SmartImage src="images/logo.png" alt="BGT" variant="avatar" fallbackLabel="B" className="w-full h-full object-cover" />
+          </div>
+          <div>
+            <div className="font-display font-bold text-sm leading-none">Ben the Game Translator</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">BGT Community Hub</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleSiteLang}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer"
+          >
+            <Languages className="w-3.5 h-3.5" />
+            {siteLang === 'en' ? 'EN' : 'TH'}
+          </button>
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            aria-label="Toggle theme"
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer"
+          >
+            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Main split hero */}
+      <div className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        {/* Left: Showcase & Mascot */}
+        <div className="lg:col-span-7 flex flex-col gap-5">
+          <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{siteLang === 'en' ? '100% Free Licensed Thai Translations' : 'คลังเกมแปลไทยลิขสิทธิ์แท้ ฟรี 100%'}</span>
+          </div>
+
+          <h1 className="font-display font-bold text-3xl sm:text-5xl leading-[1.15] tracking-tight">
+            บ้านของคนรัก
+            <span className="text-emerald-600 dark:text-emerald-400"> เกมแปลไทย</span>
+            <br />
+            ครบจบในที่เดียว
+          </h1>
+
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed">
+            ติดตามสถานะงานแปลแบบเรียลไทม์ โหวตขอเกมที่อยากเล่น ประเมินคุณภาพงานแปล หมุนกาชาปองผลึก BGT และพูดคุยกับผู้ช่วย PROTO-AI ประจำเว็บ
+          </p>
+
+          {/* Featured Carousel + Mascot dialogue */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            <div className="sm:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden shadow-sm">
+              <div className="aspect-[16/9] relative">
+                <SmartImage
+                  src={currentSlide.img}
+                  alt={currentSlide.name}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
+                <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 text-white">
+                  <div>
+                    <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-500 text-[10px] font-bold uppercase mb-1">
+                      {currentSlide.tag}
+                    </span>
+                    <div className="font-display font-semibold text-sm truncate">
+                      {currentSlide.name.replace(/^\[.*?\]\s*/, '')}
+                    </div>
+                  </div>
+                  <span className="font-num text-[11px] opacity-80">
+                    {slideIdx + 1}/{GAMES_LIST.length}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="sm:col-span-5 flex flex-col items-center text-center">
+              <MascotGraphic talking={talking} blinking={blinking} />
+              <div className="relative -mt-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] px-3.5 py-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200 shadow-sm">
+                {MASCOT_LINES[lineIdx]}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Login Card */}
+        <div className="lg:col-span-5">
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8 shadow-xl shadow-slate-900/5 dark:shadow-black/30">
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2">
+              <ShieldCheck className="w-4 h-4" />
+              <span>เข้าสู่ระบบอย่างปลอดภัย</span>
+            </div>
+            <h2 className="font-display font-bold text-2xl text-slate-900 dark:text-white">
+              ยินดีต้อนรับสู่ BGT
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 mb-6">
+              เลือกช่องทางเข้าสู่ระบบเพื่อบันทึกผลึก BGT, ยศ VIP, กรอบรูป และตู้โชว์อชีฟเม้นของคุณ
+            </p>
+
+            <div className="flex flex-col gap-3">
+              {/* Discord OAuth2 */}
+              <button
+                type="button"
+                id="btnGateDiscord"
+                onClick={loginWithDiscord}
+                className="w-full h-12 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+                </svg>
+                <span>เข้าสู่ระบบด้วย Discord (ซิงค์ยศอัตโนมัติ)</span>
+              </button>
+
+              {/* Google */}
+              <button
+                type="button"
+                id="btnGateGoogle"
+                disabled={busyProvider !== null}
+                onClick={async () => {
+                  setBusyProvider('google');
+                  await loginWithGoogle();
+                  setBusyProvider(null);
+                }}
+                className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <span className="font-bold text-base text-rose-500">G</span>
+                <span>{busyProvider === 'google' ? 'กำลังเชื่อมต่อ...' : 'เข้าสู่ระบบด้วย Google'}</span>
+              </button>
+
+              {/* Facebook */}
+              <button
+                type="button"
+                id="btnGateFacebook"
+                disabled={busyProvider !== null}
+                onClick={async () => {
+                  setBusyProvider('facebook');
+                  await loginWithFacebook();
+                  setBusyProvider(null);
+                }}
+                className="w-full h-11 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <span className="font-bold text-base">f</span>
+                <span>{busyProvider === 'facebook' ? 'กำลังเชื่อมต่อ...' : 'เข้าสู่ระบบด้วย Facebook'}</span>
+              </button>
+
+              <div className="relative my-2">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+                </div>
+                <div className="relative flex justify-center text-[11px]">
+                  <span className="bg-white dark:bg-[#111A2E] px-2 text-slate-400">หรือ</span>
+                </div>
+              </div>
+
+              {/* Guest Preview */}
+              <button
+                type="button"
+                id="btnGateGuest"
+                onClick={dismissLoginGate}
+                className="w-full h-11 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <span>เข้าชมเว็บไซต์แบบผู้เยี่ยมชม (Guest)</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-[11px] text-slate-400 text-center mt-5 leading-relaxed">
+              ระบบใช้ OAuth2 ของ Discord / Firebase Auth โดยไม่จัดเก็บรหัสผ่านของคุณไว้บนเซิร์ฟเวอร์ BGT
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Game Marquee */}
+      <div className="border-t border-slate-200/80 dark:border-slate-800/80 py-3 overflow-hidden bg-white/60 dark:bg-slate-950/60">
+        <div className="animate-marquee flex gap-4">
+          {marqueeGames.map((g, i) => (
+            <div
+              key={`${g.name}-${i}`}
+              className="flex items-center gap-2 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
+            >
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                {g.tag}
+              </span>
+              <span>{g.name.replace(/^\[.*?\]\s*/, '')}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

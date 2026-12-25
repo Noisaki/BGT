@@ -1,0 +1,211 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Kanit', 'Prompt', system-ui, sans-serif;
+    --font-body: 'Prompt', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --bgt-surface: #ffffff;
+    --bgt-surface-2: #f1f5f9;
+    --bgt-border: #e2e8f0;
+    --bgt-accent: #10b981;
+  }
+
+  .dark {
+    --bgt-surface: #111a2e;
+    --bgt-surface-2: #0f172a;
+    --bgt-border: rgba(148, 163, 184, 0.16);
+    --bgt-accent: #34d399;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-body);
+  }
+
+  body {
+    font-family: var(--font-body);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom subtle scrollbars */
+.bgt-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.bgt-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.bgt-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+}
+.bgt-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}
+
+/* Avatar Decoration Keyframes */
+@keyframes decoSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes decoSpinRev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes decoFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes decoWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-2.5deg); }
+  75% { transform: rotate(2.5deg); }
+}
+@keyframes decoPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.78; transform: scale(1.03); }
+}
+@keyframes lkFlame {
+  0%, 100% { transform: scaleY(1) translateY(0); opacity: 1; }
+  50% { transform: scaleY(1.22) translateY(-1px); opacity: 0.86; }
+}
+@keyframes eyeBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.12); }
+}
+
+.deco-spin { transform-origin: 50% 50%; animation: decoSpin 10s linear infinite; }
+.deco-spin-fast { transform-origin: 50% 50%; animation: decoSpin 4.5s linear infinite; }
+.deco-spin-rev { transform-origin: 50% 50%; animation: decoSpinRev 8s linear infinite; }
+.deco-float { transform-origin: 50% 50%; animation: decoFloat 2.8s ease-in-out infinite; }
+.deco-wiggle { transform-origin: 50% 50%; animation: decoWiggle 3.2s ease-in-out infinite; }
+.deco-pulse { transform-origin: 50% 50%; animation: decoPulse 2.4s ease-in-out infinite; }
+.deco-fire { transform-origin: 50% 50%; animation: decoPulse 1.6s ease-in-out infinite; }
+.deco-divine { transform-origin: 50% 50%; animation: decoFloat 3.4s ease-in-out infinite; }
+.deco-cosmic { transform-origin: 50% 50%; animation: decoPulse 3s ease-in-out infinite; }
+.lk-flame { transform-origin: 50% 6px; animation: lkFlame 0.75s ease-in-out infinite; }
+.curse-king-eye { transform-origin: 50% 50%; animation: eyeBlink 4.2s ease-in-out infinite; }
+
+/* Mascot & PROTO-AI animations */
+@keyframes mascotBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes protoCheerBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-9px) scale(1.06); }
+}
+@keyframes heartPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes floatUpFade {
+  0% { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
+  100% { opacity: 0; transform: translate(-50%, -68px) scale(1.22); }
+}
+@keyframes marqueeScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-mascot-bob { animation: mascotBob 3.4s ease-in-out infinite; }
+.animate-proto-cheer { animation: protoCheerBounce 0.42s ease-in-out infinite; }
+.animate-heart-pop { animation: heartPop 0.25s ease-out; }
+.animate-float-up { animation: floatUpFade 0.9s ease-out forwards; }
+.animate-marquee { display: flex; width: max-content; animation: marqueeScroll 28s linear infinite; }
+.animate-marquee:hover { animation-play-state: paused; }
+
+/* Gachapon Arcade Animations */
+@keyframes gcCabShake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(-4px, 1px) rotate(-0.6deg); }
+  50% { transform: translate(4px, -1px) rotate(0.6deg); }
+  75% { transform: translate(-3px, 1px) rotate(-0.4deg); }
+}
+@keyframes gcTumble {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(8px, -22px) rotate(120deg); }
+  50% { transform: translate(-10px, -30px) rotate(240deg); }
+  75% { transform: translate(6px, -12px) rotate(320deg); }
+  100% { transform: translate(0, 0) rotate(360deg); }
+}
+@keyframes gcDialSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes gcDropBounce {
+  0% { transform: translateY(-48px) scale(0.7) rotate(-140deg); opacity: 0; }
+  55% { transform: translateY(4px) scale(1.06) rotate(20deg); opacity: 1; }
+  78% { transform: translateY(-8px) scale(0.98) rotate(-8deg); opacity: 1; }
+  100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+}
+.gc-shaking { animation: gcCabShake 0.28s ease-in-out 3; }
+.gc-tumble { animation: gcTumble 0.55s ease-in-out infinite; }
+.gc-dial-spin { animation: gcDialSpin 0.85s cubic-bezier(0.35, 0.05, 0.2, 1) forwards; }
+.gc-drop { animation: gcDropBounce 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+/* Horror Mode Visuals */
+body.horror-mode {
+  background: #070000 !important;
+  color: #fecaca !important;
+}
+@keyframes horrorFlicker {
+  0%, 94%, 100% { opacity: 1; }
+  95% { opacity: 0.72; }
+  97% { opacity: 0.94; }
+  98% { opacity: 0.45; }
+}
+@keyframes horrorSlash {
+  0% { stroke-dashoffset: 400; opacity: 1; }
+  70% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+.horror-flicker { animation: horrorFlicker 2.6s infinite; }
+.horror-slash { stroke-dasharray: 400; animation: horrorSlash 0.55s ease-out forwards; }
+
+/* Level Rarity Badges */
+.rarity-common { background: #64748b; color: #f8fafc; }
+.rarity-uncommon { background: #16a34a; color: #ffffff; }
+.rarity-teal { background: #0d9488; color: #ffffff; }
+.rarity-rare { background: #0284c7; color: #ffffff; }
+.rarity-indigo { background: #4f46e5; color: #ffffff; }
+.rarity-epic { background: #9333ea; color: #ffffff; }
+.rarity-magenta { background: #db2777; color: #ffffff; }
+.rarity-crimson { background: #dc2626; color: #ffffff; }
+.rarity-legendary { background: linear-gradient(90deg, #f59e0b, #eab308); color: #1c1917; }
+.rarity-mythic { background: linear-gradient(90deg, #ec4899, #8b5cf6, #06b6d4); color: #ffffff; }
+.rarity-cosmic { background: linear-gradient(90deg, #0ea5e9, #6366f1, #d946ef); color: #ffffff; }
+.rarity-god { background: linear-gradient(90deg, #fde047, #f43f5e, #a855f7, #38bdf8); color: #0f172a; }
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-mascot-bob,
+  .animate-proto-cheer,
+  .animate-marquee,
+  .deco-spin,
+  .deco-spin-fast,
+  .deco-spin-rev,
+  .deco-float,
+  .deco-wiggle,
+  .deco-pulse,
+  .deco-fire,
+  .deco-divine,
+  .deco-cosmic,
+  .lk-flame,
+  .curse-king-eye {
+    animation: none !important;
+  }
+}

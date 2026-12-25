@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { CAPSULE_POOL } from './constants.ts';
+import {
+  checkHorrorEasterEggCondition,
+  formatCompact,
+  getBangkokDateStr,
+  getDonateDailyPointBonus,
+  getDonateTierFromAmount,
+  getEffectiveRoleTier,
+  getEvalScoreTier,
+  getFarmStepInfo,
+  getHeartsForLevel,
+  getLevelFromHearts,
+  getNextVoteCost,
+  getRarityByLevel,
+  getTopApologyRequirement,
+  getWorkshopStats,
+  hasBannedText,
+  isDecorationUnlocked,
+  rollGiftQuality,
+  rollOneCapsule,
+  sanitizeTrustedGameUrl,
+} from './rules.ts';
+
+describe('BGT Level & Rarity Math', () => {
+  it('returns level 1 for zero or negative hearts', () => {
+    assert.equal(getLevelFromHearts(0), 1);
+    assert.equal(getLevelFromHearts(-50), 1);
+    assert.equal(getHeartsForLevel(1), 0);
+  });
+
+  it('keeps level threshold round-trip strictly consistent', () => {
+    for (const lv of [1, 2, 5, 10, 20, 50, 100, 200]) {
+      const minH = getHeartsForLevel(lv);
+      assert.equal(getLevelFromHearts(minH), lv);
+      if (lv > 1) {
+        assert.equal(getLevelFromHearts(minH - 1), lv - 1);
+      }
+    }
+  });
+
+  it('assigns expected rarity tiers', () => {
+    assert.equal(getRarityByLevel(1).name, 'COMMON');
+    assert.equal(getRarityByLevel(20).name, 'UNCOMMON');
+    assert.equal(getRarityByLevel(100).name, 'EPIC');
+    assert.equal(getRarityByLevel(500).name, 'COSMIC');
+    assert.equal(getRarityByLevel(1000).name, 'GOD');
+  });
+});
+
+describe('Donate Tiers & Daily Crystal Bonuses', () => {
+  it('maps donation amounts to tiers', () => {
+    assert.equal(getDonateTierFromAmount(0), 0);
+    assert.equal(getDonateTierFromAmount(50), 1);
+    assert.equal(getDonateTierFromAmount(300), 2);
+    assert.equal(getDonateTierFromAmount(500), 3);
+    assert.equal(getDonateTierFromAmount(1200), 4);
+  });
+
+  it('preserves admin tier 99 over donation amount', () => {
+    assert.equal(getEffectiveRoleTier(99, 0), 99);
+    assert.equal(getEffectiveRoleTier(1, 500), 3);
+  });
+
+  it('computes daily bonus accurately', () => {
+    assert.equal(getDonateDailyPointBonus(0), 0);
+    assert.equal(getDonateDailyPointBonus(1), 100);
+    assert.equal(getDonateDailyPointBonus(2), 200);
+    assert.equal(getDonateDailyPointBonus(3), 350);
+    assert.equal(getDonateDailyPointBonus(4), 500);
+  });
+});
+
+describe('Soft-Cap Farming & Progressive Vote Costs', () => {
+  it('steps down farm rate across daily brackets', () => {
+    assert.equal(getFarmStepInfo(0).rate, 1.0);
+    assert.equal(getFarmStepInfo(500).rate, 0.5);
+    assert.equal(getFarmStepInfo(1000).rate, 0.25);
+    assert.equal(getFarmStepInfo(1500).rate, 0.1);
+    assert.equal(getFarmStepInfo(2000).rate, 0.02);
+  });
+
+  it('scales vote cost progressively', () => {
+    assert.equal(getNextVoteCost(0).cost, 50);
+    assert.equal(getNextVoteCost(4).cost, 50);
+    assert.equal(getNextVoteCost(5).cost, 100);
+    assert.equal(getNextVoteCost(10).cost, 250);
+    assert.equal(getNextVoteCost(15).cost, 500);
+  });
+});
+
+describe('Security: Trusted URL Whitelist & Banned Words', () => {
+  it('allows trusted game store domains and upgrades to https', () => {
+    const itch = sanitizeTrustedGameUrl('http://ben-the-game-translator.itch.io/echo');
+    assert.equal(itch.ok, true);
+    assert.equal(itch.hostLabel, 'itch.io');
+    assert.ok(itch.url.startsWith('https://'));
+
+    const steam = sanitizeTrustedGameUrl('store.steampowered.com/app/123');
+    assert.equal(steam.ok, true);
+    assert.equal(steam.hostLabel, 'Steam');
+
+    const vndb = sanitizeTrustedGameUrl('https://vndb.org/v1');
+    assert.equal(vndb.ok, true);
+    assert.equal(vndb.hostLabel, 'VNDB');
+  });
+
+  it('rejects untrusted hosts and user:pass@ spoofing attacks', () => {
+    assert.equal(sanitizeTrustedGameUrl('https://itch.io@evil.example/game').ok, false);
+    assert.equal(sanitizeTrustedGameUrl('https://evil.example/game').ok, false);
+    assert.equal(sanitizeTrustedGameUrl('javascript:alert(1)').ok, false);
+  });
+
+  it('detects banned words ignoring whitespace and case', () => {
+    assert.equal(hasBannedText('สวัสดีครับผม'), false);
+    assert.equal(hasBannedText('N A Z I'), true);
+  });
+});
+
+describe('Gacha Pool & Workshop V3 Rules', () => {
+  it('sums gacha weights to exactly 100%', () => {
+    const total = CAPSULE_POOL.reduce((acc, c) => acc + c.weight, 0);
+    assert.ok(Math.abs(total - 100) < 1e-6);
+  });
+
+  it('guarantees R+ or higher on guaranteed pulls', () => {
+    const res = rollOneCapsule(true, 0.999);
+    assert.ok(['jackpot', 'ssr', 'sr', 'r_plus'].includes(res.id));
+  });
+
+  it('caps workshop speed at 3.0s and upgrades bag/luck correctly', () => {
+    const base = getWorkshopStats({});
+    assert.equal(base.lv, 1);
+    assert.equal(base.craftSec, '15.0');
+    assert.equal(base.maxBag, 5);
+
+    const maxed = getWorkshopStats({
+      xmasGiftCountV2: 500,
+      xmasBagLv: 5,
+      xmasLuckLv: 5,
+      xmasElfSpeedLv: 5,
+      xmasElfCountLv: 5,
+    });
+    assert.equal(maxed.lv, 25);
+    assert.equal(maxed.craftSec, '3.0');
+    assert.equal(maxed.maxBag, 15);
+    assert.equal(maxed.elfIntervalSec, 30);
+    assert.equal(maxed.elfBatch, 6);
+
+    const mythic = rollGiftQuality(maxed, 0.00005);
+    assert.equal(mythic.tier, 'mythic');
+    assert.equal(mythic.pts, 10000);
+  });
+});
+
+describe('Horror Easter Egg, Formatting & Unlocks', () => {
+  it('triggers curse only when all 4 ratings are 1 and both comments empty', () => {
+    assert.equal(checkHorrorEasterEggCondition([1, 1, 1, 1], '', '   '), true);
+    assert.equal(checkHorrorEasterEggCondition([1, 1, 1, 1], 'ok', ''), false);
+    assert.equal(checkHorrorEasterEggCondition([1, 2, 1, 1], '', ''), false);
+  });
+
+  it('scales top apology clicks across rounds', () => {
+    assert.equal(getTopApologyRequirement(1), 5);
+    assert.equal(getTopApologyRequirement(2), 7);
+    assert.equal(getTopApologyRequirement(4), 11);
+  });
+
+  it('computes eval score tiers and Thai compact formatting', () => {
+    assert.equal(getEvalScoreTier(20).badge, 'S+');
+    assert.equal(getEvalScoreTier(15).badge, 'A');
+    assert.equal(getEvalScoreTier(10).badge, 'B');
+    assert.equal(getEvalScoreTier(4).badge, 'C');
+    assert.equal(formatCompact(1500), '1.5 พัน');
+    assert.equal(getBangkokDateStr(0, Date.UTC(2026, 11, 24, 20, 0, 0)), '2026-12-25');
+  });
+
+  it('checks avatar decoration unlock rules', () => {
+    assert.equal(isDecorationUnlocked('none', {}), true);
+    assert.equal(isDecorationUnlocked('fox_ears', { totalCheckins: 1 }), true);
+    assert.equal(isDecorationUnlocked('cyber', { totalCheckins: 6 }), false);
+    assert.equal(isDecorationUnlocked('cyber', { totalCheckins: 7 }), true);
+    assert.equal(isDecorationUnlocked('admin_cosmic', {}, { isVoteAdmin: true }), true);
+  });
+});

@@ -1,0 +1,257 @@
+import { useMemo, useState } from 'react';
+import { Award, Shield, Trophy } from 'lucide-react';
+import { useApp } from '../contexts/AppContext';
+import { BGT_ACHIEVEMENTS, POINT_UNIT } from '../lib/constants';
+import { formatNum, getEffectiveRoleTier, getLevelData, getRoleTierMeta } from '../lib/rules';
+import { AvatarFrame } from '../components/AvatarFrame';
+
+type RankTab = 'all' | 'donate' | 'hearts' | 'vote' | 'devHearts' | 'lkArchive';
+
+export function RankPage() {
+  const { usersCache, lkArchive, setHoverUser, currentUser, adminUpdateDonate } = useApp();
+  const [tab, setTab] = useState<RankTab>('donate');
+  const [pageIdx, setPageIdx] = useState(0);
+  const [admUid, setAdmUid] = useState('');
+  const [admAmt, setAdmAmt] = useState(100);
+  const [admMode, setAdmMode] = useState<'add' | 'set'>('add');
+
+  const rows = useMemo(() => {
+    if (tab === 'lkArchive') {
+      return lkArchive.map((e) => ({
+        uid: e.id,
+        name: e.name,
+        avatar: e.avatar || '',
+        decoration: 'krathong_supreme',
+        score: e.score,
+        unit: 'คะแนน',
+        roleShort: 'ผู้ร่วมลอยกระทง 2026',
+        lv: 1,
+        pinned: [] as string[],
+      }));
+    }
+
+    const mapped = Object.entries(usersCache).map(([uid, u]) => {
+      const hearts = Number(u.heartsClicked) || 0;
+      const donate = Number(u.donateAmount) || 0;
+      const vote = Number(u.votePoints) || 0;
+      const devHearts = Number(u.devHeartsGiven) || 0;
+      const effTier = getEffectiveRoleTier(u.roleTier, donate);
+      const roleMeta = getRoleTierMeta(effTier);
+      const score =
+        tab === 'donate'
+          ? donate
+          : tab === 'hearts'
+            ? hearts
+            : tab === 'vote'
+              ? vote
+              : tab === 'devHearts'
+                ? devHearts
+                : hearts + vote + donate * 2;
+      const unit =
+        tab === 'donate'
+          ? '฿'
+          : tab === 'hearts'
+            ? 'ดวง'
+            : tab === 'vote'
+              ? POINT_UNIT
+              : tab === 'devHearts'
+                ? 'ครั้ง'
+                : 'pts';
+      return {
+        uid,
+        name: u.customName || u.name || 'สมาชิก BGT',
+        avatar: u.customAvatar || u.avatar || '',
+        decoration: u.decoration || 'none',
+        score,
+        unit,
+        roleShort: roleMeta?.short || 'สมาชิก',
+        lv: getLevelData(hearts).level,
+        pinned: Array.isArray(u.achievements?.pinned) ? u.achievements!.pinned! : [],
+      };
+    });
+
+    return mapped.filter((r) => r.score > 0).sort((a, b) => b.score - a.score);
+  }, [lkArchive, tab, usersCache]);
+
+  const PER_PAGE = 15;
+  const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+  const paged = rows.slice(pageIdx * PER_PAGE, pageIdx * PER_PAGE + PER_PAGE);
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 mb-1">
+              <Trophy className="w-3.5 h-3.5" />
+              <span>REAL-TIME LEADERBOARDS</span>
+            </div>
+            <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
+              กระดานจัดอันดับชุมชน BGT
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+              แตะที่ชื่อสมาชิกเพื่อเปิดดูการ์ดโปรไฟล์ กรอบรูป และตู้โชว์อชีฟเม้น
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {([
+              ['donate', '👑 โดเนท'],
+              ['hearts', '❤️ กดหัวใจ'],
+              ['vote', '🔥 โหวตเกม'],
+              ['devHearts', '🤝 ใจผู้สร้าง'],
+              ['all', '🌟 รวม'],
+              ['lkArchive', '🪷 ลอยกระทง 2026'],
+            ] as [RankTab, string][]).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setTab(key);
+                  setPageIdx(0);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  tab === key
+                    ? 'bg-emerald-600 text-white'
+                    : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Admin Donate Panel */}
+      {currentUser?.isVoteAdmin && (
+        <section className="rounded-2xl border border-amber-500/35 bg-amber-500/5 p-5">
+          <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300 mb-3">
+            <Shield className="w-4 h-4" />
+            <span>[Admin] อัปเดตยอดสนับสนุนผู้ใช้</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={admUid}
+              onChange={(e) => setAdmUid(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs min-w-[200px]"
+            >
+              <option value="">-- เลือกสมาชิก --</option>
+              {Object.entries(usersCache).map(([uid, u]) => (
+                <option key={uid} value={uid}>
+                  {u.customName || u.name || uid} ({Number(u.donateAmount) || 0}฿)
+                </option>
+              ))}
+            </select>
+            <select
+              value={admMode}
+              onChange={(e) => setAdmMode(e.target.value as 'add' | 'set')}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+            >
+              <option value="add">บวกเพิ่ม (+)</option>
+              <option value="set">ตั้งค่าใหม่ (=)</option>
+            </select>
+            <input
+              type="number"
+              value={admAmt}
+              onChange={(e) => setAdmAmt(Number(e.target.value))}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-num w-28"
+            />
+            <button
+              type="button"
+              disabled={!admUid}
+              onClick={() => adminUpdateDonate(admUid, admAmt, admMode)}
+              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+            >
+              บันทึกยอด
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Table */}
+      <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden">
+        {paged.length === 0 ? (
+          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            ยังไม่มีข้อมูลอันดับในหมวดนี้
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {paged.map((r, i) => {
+              const rankNum = pageIdx * PER_PAGE + i + 1;
+              return (
+                <button
+                  key={r.uid}
+                  type="button"
+                  onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
+                  className="w-full px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`font-num font-bold text-sm w-7 text-center shrink-0 ${
+                        rankNum === 1
+                          ? 'text-amber-500'
+                          : rankNum === 2
+                            ? 'text-slate-400'
+                            : rankNum === 3
+                              ? 'text-orange-600'
+                              : 'text-slate-500'
+                      }`}
+                    >
+                      #{rankNum}
+                    </span>
+                    <AvatarFrame src={r.avatar} name={r.name} decorationId={r.decoration} size="sm" />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-sm text-slate-900 dark:text-white truncate flex items-center gap-2">
+                        <span className="truncate">{r.name}</span>
+                        <span className="font-num text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 shrink-0">
+                          Lv.{r.lv}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1.5">
+                        <span>{r.roleShort}</span>
+                        {r.pinned.length > 0 && (
+                          <span className="inline-flex items-center gap-0.5 text-amber-500">
+                            <Award className="w-3 h-3" />
+                            {r.pinned.map((aid) => BGT_ACHIEVEMENTS.find((a) => a.id === aid)?.icon).join('')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="font-num font-bold text-sm text-slate-900 dark:text-white shrink-0">
+                    {formatNum(r.score)}{' '}
+                    <span className="text-xs font-medium text-slate-500">{r.unit}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {totalPages > 1 && (
+        <div className="flex justify-center gap-2">
+          <button
+            type="button"
+            disabled={pageIdx === 0}
+            onClick={() => setPageIdx((p) => p - 1)}
+            className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+          >
+            ก่อนหน้า
+          </button>
+          <span className="font-num text-xs self-center text-slate-500">
+            {pageIdx + 1} / {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={pageIdx >= totalPages - 1}
+            onClick={() => setPageIdx((p) => p + 1)}
+            className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+          >
+            ถัดไป
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

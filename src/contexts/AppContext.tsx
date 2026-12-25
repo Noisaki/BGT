@@ -1,0 +1,1662 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { onValue, ref, update, set, remove, push, increment } from 'firebase/database';
+import { onAuthStateChanged } from 'firebase/auth';
+import {
+  BGT_ACHIEVEMENTS,
+  DAILY_FARM_CAP,
+  POINT_NAME,
+  POINT_UNIT,
+  ROLE_TIERS,
+  STORAGE_KEYS,
+  XMAS_END_MS,
+  XMAS_START_MS,
+} from '../lib/constants';
+import {
+  clearDiscordToken,
+  extractDiscordTokenFromHash,
+  fetchDiscordProfile,
+  getSavedDiscordToken,
+  signInWithFacebookBGT,
+  signInWithGoogleBGT,
+  signOutAll,
+  startDiscordOAuth,
+} from '../lib/auth';
+import { audioEngine } from '../lib/audio';
+import { auth, db } from '../lib/firebase';
+import {
+  getBangkokDateStr,
+  getDonateDailyPointBonus,
+  getEffectiveRoleTier,
+  getFarmStepInfo,
+  getGenkiStageData,
+  getHorrorRoundConfig,
+  getLevelFromHearts,
+  getTopApologyRequirement,
+  getWorkshopStats,
+  hasBannedText,
+  rollGiftQuality,
+} from '../lib/rules';
+import type {
+  ConfirmDialogState,
+  CurrentUser,
+  DeveloperItem,
+  DonateSlip,
+  GameWishItem,
+  ItchStats,
+  PageId,
+  TranslationProject,
+  UserRecord,
+} from '../lib/types';
+
+export interface ToastItem {
+  id: number;
+  message: string;
+}
+
+interface AppContextValue {
+  // Navigation & Theme
+  page: PageId;
+  setPage: (p: PageId) => void;
+  darkMode: boolean;
+  toggleDarkMode: () => void;
+  siteLang: 'th' | 'en';
+  toggleSiteLang: () => void;
+  genkiFx: boolean;
+  toggleGenkiFx: () => void;
+  soundOn: boolean;
+  toggleSound: () => void;
+
+  // Login Gate
+  loginGateOpen: boolean;
+  dismissLoginGate: () => void;
+  openLoginGate: () => void;
+  loginInfoMsg: string | null;
+  openLoginInfo: (msg?: string) => void;
+  closeLoginInfo: () => void;
+
+  // Auth
+  currentUser: CurrentUser | null;
+  authLoading: boolean;
+  loginWithDiscord: () => void;
+  loginWithGoogle: () => Promise<void>;
+  loginWithFacebook: () => Promise<void>;
+  refreshRoles: () => Promise<void>;
+  logout: () => Promise<void>;
+
+  // Data from Firebase RTDB
+  globalHearts: number;
+  usersCache: Record<string, UserRecord>;
+  itchStats: ItchStats | null;
+  projects: TranslationProject[];
+  wishes: GameWishItem[];
+  developers: DeveloperItem[];
+  donateSlips: DonateSlip[];
+  lkArchive: { id: string; name: string; avatar?: string; score: number }[];
+  dbConnected: boolean;
+
+  // Economy & Genki
+  genkiCharge: number;
+  genkiStage: ReturnType<typeof getGenkiStageData>;
+  myEco: {
+    points: number;
+    farmedToday: number;
+    votesToday: number;
+    commentBonusToday: boolean;
+    evalBonusToday: boolean;
+    achUnlocked: Record<string, boolean | number>;
+    achClaimed: Record<string, boolean | number>;
+    achPinned: string[];
+  };
+  myUserRecord: UserRecord;
+  effectiveTier: number;
+  clickCheerHeart: () => void;
+  claimDailyCheckin: () => void;
+  unlockAchievement: (achId: string) => void;
+  claimAchievement: (achId: string) => void;
+  togglePinAchievement: (achId: string) => void;
+  spendPoints: (amount: number, extraUpdates?: Record<string, unknown>) => Promise<boolean>;
+  addPoints: (amount: number, extraUpdates?: Record<string, unknown>) => Promise<void>;
+  saveProfileChanges: (payload: {
+    customName: string;
+    bio: string;
+    customAvatar: string;
+    banner: string;
+    bannerPosX: number;
+    bannerPosY: number;
+    bannerZoom: number;
+    decoration: string;
+    equippedTitle: string;
+  }) => Promise<boolean>;
+  hypeProject: (projectId: string) => void;
+
+  // Christmas Workshop V3.1
+  isXmasActive: boolean;
+  xmasBagCount: number;
+  xmasCraftEndAt: number;
+  xmasStats: ReturnType<typeof getWorkshopStats>;
+  claimCraftedGift: () => void;
+  buyXmasUpgrade: (type: 'exp' | 'bag' | 'luck' | 'elfSpeed' | 'elfCount') => Promise<void>;
+  sendXmasGift: (targetUid: string | null, qty?: number) => Promise<{
+    sentCount: number;
+    results: { toName: string; tier: string; label: string; pts: number }[];
+  } | null>;
+  openInboxGift: (giftId: string) => Promise<void>;
+
+  // Modals
+  editProfileOpen: boolean;
+  setEditProfileOpen: (v: boolean) => void;
+  achievementsOpen: boolean;
+  setAchievementsOpen: (v: boolean) => void;
+  slipModalOpen: boolean;
+  setSlipModalOpen: (v: boolean) => void;
+  wishModalOpen: boolean;
+  setWishModalOpen: (v: boolean) => void;
+  hoverUser: { uid: string; anchorRect?: DOMRect | null } | null;
+  setHoverUser: (v: { uid: string; anchorRect?: DOMRect | null } | null) => void;
+  confirmDialog: ConfirmDialogState | null;
+  openConfirm: (cfg: Omit<ConfirmDialogState, 'open'>) => void;
+  closeConfirm: () => void;
+  thankYouModal: { open: boolean; gameName: string; totalScore: number; bonus: number } | null;
+  setThankYouModal: (v: { open: boolean; gameName: string; totalScore: number; bonus: number } | null) => void;
+
+  // Horror & Curse King Easter Egg
+  isHorrorTriggered: boolean;
+  curseCount: number;
+  horrorEyesClosed: number;
+  horrorEyesTarget: number;
+  horrorConfessDone: boolean;
+  topApologyClicks: number;
+  topApologyTarget: number;
+  bottomApologyClicks: number;
+  curseKingWarningOpen: boolean;
+  curseKingStageOpen: boolean;
+  triggerHorrorMode: (forceRound?: number) => void;
+  recordHorrorEyeClick: () => void;
+  recordHorrorConfess: () => void;
+  recordTopApology: () => void;
+  recordBottomApology: () => void;
+  forgiveAndResetHorror: () => void;
+  openCurseKingWarning: () => void;
+  closeCurseKingWarning: () => void;
+  startCurseKingRoute: () => void;
+  finishCurseKingRoute: () => void;
+
+  // PROTO-AI shared trigger
+  protoCheerTick: number;
+  protoHintMessage: string | null;
+  pushProtoHint: (msg: string) => void;
+
+  // Toasts
+  toasts: ToastItem[];
+  showToast: (msg: string) => void;
+
+  // Admin helpers
+  adminResetProfile: (uid: string) => Promise<void>;
+  adminToggleBanProfile: (uid: string) => Promise<void>;
+  adminApproveSlip: (slip: DonateSlip) => Promise<void>;
+  adminDeleteSlip: (slip: DonateSlip) => Promise<void>;
+  adminUpdateDonate: (uid: string, amount: number, mode: 'add' | 'set') => Promise<void>;
+  adminSaveProject: (proj: Partial<TranslationProject> & { id?: string }) => Promise<void>;
+  adminDeleteProject: (id: string) => Promise<void>;
+  adminSaveDeveloper: (dev: Partial<DeveloperItem> & { id?: string }) => Promise<void>;
+  adminDeleteDeveloper: (id: string) => Promise<void>;
+  adminAddWish: (wish: { title: string; url?: string; hostLabel?: string; cover?: string; note?: string; genre?: string }) => Promise<void>;
+  voteWish: (wishId: string) => Promise<boolean>;
+  sendDevHeart: (devId: string) => Promise<boolean>;
+  addDevComment: (devId: string, text: string) => Promise<boolean>;
+  submitSlip: (amount: number, note: string, imageData: string) => Promise<boolean>;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export const useApp = () => {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+};
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [page, setPageState] = useState<PageId>('home');
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.darkMode);
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [siteLang, setSiteLang] = useState<'th' | 'en'>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.siteLang) === 'en' ? 'en' : 'th';
+    } catch {
+      return 'th';
+    }
+  });
+  const [genkiFx, setGenkiFx] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.genkiFx) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [soundOn, setSoundOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.genkiSfx) !== '0';
+    } catch {
+      return true;
+    }
+  });
+
+  // Skip login gate automatically only if ?autostart=1 (handy for previews/tests)
+  const [loginGateOpen, setLoginGateOpen] = useState<boolean>(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get('autostart') === '1') {
+        return false;
+      }
+      if (window.location.hash && window.location.hash.includes('access_token=')) {
+        return false;
+      }
+    } catch {
+      // ignore
+    }
+    return true;
+  });
+
+  const [loginInfoMsg, setLoginInfoMsg] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  // Realtime DB states
+  const [dbConnected, setDbConnected] = useState(false);
+  const [globalHearts, setGlobalHearts] = useState(0);
+  const [usersCache, setUsersCache] = useState<Record<string, UserRecord>>({});
+  const [itchStats, setItchStats] = useState<ItchStats | null>(null);
+  const [projects, setProjects] = useState<TranslationProject[]>([]);
+  const [wishes, setWishes] = useState<GameWishItem[]>([]);
+  const [developers, setDevelopers] = useState<DeveloperItem[]>([]);
+  const [donateSlips, setDonateSlips] = useState<DonateSlip[]>([]);
+  const [lkArchive, setLkArchive] = useState<{ id: string; name: string; avatar?: string; score: number }[]>([]);
+
+  // Local optimistic fallback state for guests / offline mode
+  const [pendingFarmPts, setPendingFarmPts] = useState(0);
+  const farmClickBufRef = useRef(0);
+  const pendingFarmPtsRef = useRef(0);
+  const farmFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Genkidama Charge
+  const [genkiCharge, setGenkiCharge] = useState(0);
+  const genkiChargeRef = useRef(0);
+
+  // Workshop state
+  const [xmasBagCount, setXmasBagCount] = useState<number>(() => {
+    try {
+      return Math.min(15, parseInt(localStorage.getItem(STORAGE_KEYS.xmasBag) || '1', 10) || 1);
+    } catch {
+      return 1;
+    }
+  });
+  const [xmasCraftEndAt, setXmasCraftEndAt] = useState<number>(() => {
+    try {
+      return parseInt(localStorage.getItem(STORAGE_KEYS.xmasCraftEnd) || '0', 10) || 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  // Modals
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const [slipModalOpen, setSlipModalOpen] = useState(false);
+  const [wishModalOpen, setWishModalOpen] = useState(false);
+  const [hoverUser, setHoverUser] = useState<{ uid: string; anchorRect?: DOMRect | null } | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [thankYouModal, setThankYouModal] = useState<{
+    open: boolean;
+    gameName: string;
+    totalScore: number;
+    bonus: number;
+  } | null>(null);
+
+  // Horror state
+  const [isHorrorTriggered, setIsHorrorTriggered] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.cursed) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [curseCount, setCurseCount] = useState<number>(() => {
+    try {
+      return Math.max(0, Number(localStorage.getItem(STORAGE_KEYS.curseCount) || 0));
+    } catch {
+      return 0;
+    }
+  });
+  const [horrorEyesClosed, setHorrorEyesClosed] = useState(0);
+  const [horrorConfessDone, setHorrorConfessDone] = useState(false);
+  const [topApologyClicks, setTopApologyClicks] = useState(0);
+  const [bottomApologyClicks, setBottomApologyClicks] = useState(0);
+  const [curseKingWarningOpen, setCurseKingWarningOpen] = useState(false);
+  const [curseKingStageOpen, setCurseKingStageOpen] = useState(false);
+
+  // PROTO-AI
+  const [protoCheerTick, setProtoCheerTick] = useState(0);
+  const [protoHintMessage, setProtoHintMessage] = useState<string | null>(null);
+  const protoHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Toasts
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastIdRef = useRef(1);
+
+  const showToast = useCallback((message: string) => {
+    const id = toastIdRef.current++;
+    setToasts((prev) => [...prev.slice(-2), { id, message }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3200);
+  }, []);
+
+  const pushProtoHint = useCallback((msg: string) => {
+    setProtoHintMessage(msg);
+    if (protoHintTimerRef.current) clearTimeout(protoHintTimerRef.current);
+    protoHintTimerRef.current = setTimeout(() => setProtoHintMessage(null), 4800);
+  }, []);
+
+  // Apply dark mode & horror mode classes on document element
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem(STORAGE_KEYS.darkMode, darkMode ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [darkMode]);
+
+  useEffect(() => {
+    document.body.classList.toggle('horror-mode', isHorrorTriggered);
+    audioEngine.isHorror = isHorrorTriggered;
+  }, [isHorrorTriggered]);
+
+  useEffect(() => {
+    audioEngine.soundEnabled = soundOn;
+    audioEngine.genkiSfxEnabled = soundOn;
+    try {
+      localStorage.setItem(STORAGE_KEYS.genkiSfx, soundOn ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [soundOn]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.genkiFx, genkiFx ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [genkiFx]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.siteLang, siteLang);
+    } catch {
+      // ignore
+    }
+  }, [siteLang]);
+
+  // Smooth Genkidama decay loop
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (genkiChargeRef.current > 0) {
+        genkiChargeRef.current = Math.max(0, genkiChargeRef.current - 3.5);
+        setGenkiCharge(genkiChargeRef.current);
+      }
+    }, 120);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Sync user to Firebase RTDB on login
+  const syncUserToFirebase = useCallback(async (u: CurrentUser) => {
+    if (!db) return;
+    try {
+      const updates: Record<string, unknown> = {
+        [`users/${u.id}/name`]: u.name,
+        [`users/${u.id}/avatar`]: u.avatar,
+        [`users/${u.id}/provider`]: u.provider,
+        [`users/${u.id}/lastSeen`]: Date.now(),
+      };
+      if (u.provider === 'discord') {
+        updates[`users/${u.id}/roleTier`] = u.roleTier;
+        updates[`users/${u.id}/roles`] = u.roles || [];
+      }
+      await update(ref(db), updates);
+    } catch (err) {
+      console.warn('[BGT] Failed to sync user profile:', err);
+    }
+  }, []);
+
+  // Restore Auth Session (Discord hash / saved token / Firebase Google or Facebook)
+  useEffect(() => {
+    let active = true;
+    const initAuth = async () => {
+      const hashToken = extractDiscordTokenFromHash();
+      const token = hashToken || getSavedDiscordToken();
+      if (token) {
+        try {
+          const discordUser = await fetchDiscordProfile(token);
+          if (active && discordUser) {
+            setCurrentUser(discordUser);
+            setLoginGateOpen(false);
+            await syncUserToFirebase(discordUser);
+            if (hashToken) {
+              showToast(`ยินดีต้อนรับ ${discordUser.name} (Discord) 🦊`);
+            }
+            setAuthLoading(false);
+            return;
+          }
+        } catch (err) {
+          console.warn('[BGT] Discord session restore failed:', err);
+        }
+      }
+      if (active) setAuthLoading(false);
+    };
+    initAuth();
+
+    let unsubFb: (() => void) | undefined;
+    if (auth) {
+      unsubFb = onAuthStateChanged(auth, (fbUser) => {
+        if (!active || !fbUser) return;
+        setCurrentUser((prev) => {
+          if (prev?.provider === 'discord') return prev;
+          const providerId = fbUser.providerData?.[0]?.providerId || '';
+          const isFb = providerId.includes('facebook');
+          const mapped: CurrentUser = {
+            id: `${isFb ? 'fb' : 'g'}_${fbUser.uid}`,
+            provider: isFb ? 'facebook' : 'google',
+            name: fbUser.displayName || (isFb ? 'สมาชิก Facebook' : 'สมาชิก Google'),
+            avatar: fbUser.photoURL || '',
+            roleTier: 0,
+            roleName: '✨ สมาชิกชุมชน BGT',
+            roleShort: 'สมาชิกชุมชน BGT',
+            isVoteAdmin: false,
+          };
+          syncUserToFirebase(mapped);
+          return mapped;
+        });
+      });
+    }
+
+    return () => {
+      active = false;
+      if (unsubFb) unsubFb();
+    };
+  }, [showToast, syncUserToFirebase]);
+
+  // Subscribe to Firebase Realtime Database paths (exact schema compatibility)
+  useEffect(() => {
+    if (!db) return;
+    const unsubs: (() => void)[] = [];
+
+    unsubs.push(
+      onValue(ref(db, '.info/connected'), (snap) => {
+        setDbConnected(Boolean(snap.val()));
+      })
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'bgt_hearts'),
+        (snap) => {
+          const val = snap.val();
+          setGlobalHearts(typeof val === 'number' ? val : Number(val?.count) || 0);
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'users'),
+        (snap) => {
+          setUsersCache((snap.val() as Record<string, UserRecord>) || {});
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'itch_stats'),
+        (snap) => {
+          setItchStats((snap.val() as ItchStats) || null);
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'translation_projects'),
+        (snap) => {
+          const raw = (snap.val() as Record<string, Partial<TranslationProject>>) || {};
+          const list: TranslationProject[] = Object.entries(raw).map(([id, v]) => ({
+            id,
+            title: v.title || id,
+            status: v.status || 'translating',
+            progress: Math.min(100, Math.max(0, Number(v.progress) || 0)),
+            cover: v.cover || '',
+            url: v.url || '',
+            devName: v.devName || '',
+            pinned: Boolean(v.pinned),
+            hypeCount: Number(v.hypeCount) || 0,
+            note: v.note || '',
+            licenseImg: v.licenseImg || '',
+            previewImgs: Array.isArray(v.previewImgs) ? v.previewImgs : [],
+            updatedAt: Number(v.updatedAt) || 0,
+            genre: v.genre || 'VN',
+          }));
+          list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.updatedAt || 0) - (a.updatedAt || 0));
+          setProjects(list);
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'game_requests'),
+        (snap) => {
+          const raw = (snap.val() as Record<string, Partial<GameWishItem>>) || {};
+          const list: GameWishItem[] = Object.entries(raw).map(([id, v]) => ({
+            id,
+            title: v.title || 'เกมไม่ระบุชื่อ',
+            cover: v.cover || '',
+            url: v.url || '',
+            hostLabel: v.hostLabel || '',
+            note: v.note || '',
+            genre: v.genre || 'VN',
+            votes: Number(v.votes) || 0,
+            byUid: v.byUid || '',
+            byName: v.byName || 'สมาชิกชุมชน',
+            createdAt: Number(v.createdAt) || 0,
+          }));
+          list.sort((a, b) => b.votes - a.votes || (b.createdAt || 0) - (a.createdAt || 0));
+          setWishes(list);
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'developers'),
+        (snap) => {
+          const raw = (snap.val() as Record<string, Partial<DeveloperItem>>) || {};
+          const list: DeveloperItem[] = Object.entries(raw).map(([id, v]) => ({
+            id,
+            name: v.name || 'ผู้พัฒนาต้นฉบับ',
+            role: v.role || 'Original Creator',
+            bio: v.bio || '',
+            avatar: v.avatar || '',
+            banner: v.banner || '',
+            url: v.url || '',
+            xUrl: v.xUrl || '',
+            hearts: Number(v.hearts) || 0,
+            comments: v.comments || {},
+          }));
+          list.sort((a, b) => b.hearts - a.hearts);
+          setDevelopers(list);
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'donate_slips'),
+        (snap) => {
+          const raw = (snap.val() as Record<string, Partial<DonateSlip>>) || {};
+          const list: DonateSlip[] = Object.entries(raw).map(([id, v]) => ({
+            id,
+            uid: v.uid || '',
+            name: v.name || 'ผู้สนับสนุน',
+            amount: Number(v.amount) || 0,
+            note: v.note || '',
+            imageData: v.imageData || '',
+            status: v.status || 'pending',
+            createdAt: Number(v.createdAt) || 0,
+          }));
+          list.sort((a, b) => b.createdAt - a.createdAt);
+          setDonateSlips(list);
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'event_archives/loykrathong_2026'),
+        (snap) => {
+          const val = snap.val();
+          if (Array.isArray(val?.entries)) {
+            setLkArchive(val.entries);
+          } else if (val && typeof val === 'object') {
+            const arr = Object.entries(val as Record<string, { name?: string; avatar?: string; score?: number; lkPoints?: number }>)
+              .map(([id, v]) => ({
+                id,
+                name: v?.name || id,
+                avatar: v?.avatar,
+                score: Number(v?.score ?? v?.lkPoints) || 0,
+              }))
+              .filter((x) => x.score > 0)
+              .sort((a, b) => b.score - a.score);
+            setLkArchive(arr);
+          }
+        },
+        () => {}
+      )
+    );
+
+    return () => {
+      unsubs.forEach((fn) => fn());
+    };
+  }, []);
+
+  const myUserRecord: UserRecord = useMemo(() => {
+    if (!currentUser) return {};
+    return usersCache[currentUser.id] || {};
+  }, [currentUser, usersCache]);
+
+  const effectiveTier = useMemo(() => {
+    if (!currentUser) return 0;
+    return getEffectiveRoleTier(currentUser.roleTier, myUserRecord.donateAmount);
+  }, [currentUser, myUserRecord.donateAmount]);
+
+  const myEco = useMemo(() => {
+    const today = getBangkokDateStr(0);
+    const sameDay = myUserRecord.ecoDate === today;
+    return {
+      points: Math.max(0, (Number(myUserRecord.pawPoints) || 0) + pendingFarmPts),
+      farmedToday: (sameDay ? Number(myUserRecord.ecoFarmToday) || 0 : 0) + pendingFarmPts,
+      votesToday: sameDay ? Number(myUserRecord.ecoVotesToday) || 0 : 0,
+      commentBonusToday: sameDay && Boolean(myUserRecord.ecoCommentBonus),
+      evalBonusToday: sameDay && Boolean(myUserRecord.ecoEvalBonus),
+      achUnlocked: myUserRecord.achievements?.unlocked || {},
+      achClaimed: myUserRecord.achievements?.claimed || {},
+      achPinned: Array.isArray(myUserRecord.achievements?.pinned) ? myUserRecord.achievements.pinned : [],
+    };
+  }, [myUserRecord, pendingFarmPts]);
+
+  const genkiStage = useMemo(() => getGenkiStageData(Math.min(1, genkiCharge / 300)), [genkiCharge]);
+  const xmasStats = useMemo(() => getWorkshopStats(myUserRecord), [myUserRecord]);
+  const isXmasActive = Date.now() >= XMAS_START_MS && Date.now() <= XMAS_END_MS;
+
+  // Persist Xmas bag & craft end locally
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.xmasBag, String(xmasBagCount));
+    } catch {
+      // ignore
+    }
+  }, [xmasBagCount]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.xmasCraftEnd, String(xmasCraftEndAt));
+    } catch {
+      // ignore
+    }
+  }, [xmasCraftEndAt]);
+
+  const setPage = useCallback((p: PageId) => {
+    audioEngine.playClick();
+    setPageState(p);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const unlockAchievement = useCallback(
+    (achId: string) => {
+      if (!currentUser || !db) return;
+      const existing = usersCache[currentUser.id]?.achievements?.unlocked?.[achId];
+      if (existing) return;
+      const meta = BGT_ACHIEVEMENTS.find((a) => a.id === achId);
+      if (!meta) return;
+      update(ref(db), {
+        [`users/${currentUser.id}/achievements/unlocked/${achId}`]: Date.now(),
+      })
+        .then(() => {
+          audioEngine.playCoin();
+          showToast(`🏆 ปลดล็อกอชีฟเม้น: ${meta.title}!`);
+        })
+        .catch(() => {});
+    },
+    [currentUser, showToast, usersCache]
+  );
+
+  const claimAchievement = useCallback(
+    (achId: string) => {
+      if (!currentUser || !db) return;
+      const u = usersCache[currentUser.id];
+      if (!u?.achievements?.unlocked?.[achId] || u?.achievements?.claimed?.[achId]) return;
+      const meta = BGT_ACHIEVEMENTS.find((a) => a.id === achId);
+      if (!meta) return;
+      update(ref(db), {
+        [`users/${currentUser.id}/achievements/claimed/${achId}`]: Date.now(),
+        [`users/${currentUser.id}/pawPoints`]: increment(meta.reward),
+      })
+        .then(() => {
+          audioEngine.playCoin();
+          showToast(`${POINT_UNIT} รับรางวัลอชีฟเม้น +${meta.reward} ${POINT_NAME}!`);
+        })
+        .catch(() => showToast('ไม่สามารถรับรางวัลได้ในขณะนี้'));
+    },
+    [currentUser, showToast, usersCache]
+  );
+
+  const togglePinAchievement = useCallback(
+    (achId: string) => {
+      if (!currentUser || !db) return;
+      const currentPinned = Array.isArray(myEco.achPinned) ? [...myEco.achPinned] : [];
+      const idx = currentPinned.indexOf(achId);
+      if (idx >= 0) {
+        currentPinned.splice(idx, 1);
+      } else {
+        if (currentPinned.length >= 3) {
+          showToast('ปักหมุดตู้โชว์ได้สูงสุด 3 เหรียญครับ');
+          return;
+        }
+        currentPinned.push(achId);
+      }
+      set(ref(db, `users/${currentUser.id}/achievements/pinned`), currentPinned).catch(() => {});
+    },
+    [currentUser, myEco.achPinned, showToast]
+  );
+
+  const flushFarmPoints = useCallback(() => {
+    if (!db || !currentUser || pendingFarmPtsRef.current <= 0) return;
+    const batch = pendingFarmPtsRef.current;
+    pendingFarmPtsRef.current = 0;
+    setPendingFarmPts(0);
+
+    const uid = currentUser.id;
+    const today = getBangkokDateStr(0);
+    const isNewDay = usersCache[uid]?.ecoDate !== today;
+    const updates: Record<string, unknown> = {
+      [`users/${uid}/pawPoints`]: increment(batch),
+      [`users/${uid}/ecoDate`]: today,
+      [`users/${uid}/ecoFarmToday`]: isNewDay ? batch : increment(batch),
+    };
+    if (isNewDay) {
+      updates[`users/${uid}/ecoVotesToday`] = 0;
+      updates[`users/${uid}/ecoCommentBonus`] = false;
+      updates[`users/${uid}/ecoEvalBonus`] = false;
+    }
+    update(ref(db), updates).catch(() => {
+      pendingFarmPtsRef.current += batch;
+      setPendingFarmPts(pendingFarmPtsRef.current);
+    });
+  }, [currentUser, usersCache]);
+
+  const clickCheerHeart = useCallback(() => {
+    genkiChargeRef.current = Math.min(300, genkiChargeRef.current + 14);
+    setGenkiCharge(genkiChargeRef.current);
+    const stage = getGenkiStageData(Math.min(1, genkiChargeRef.current / 300));
+    audioEngine.playHeartPop(stage.stage);
+
+    if (genkiChargeRef.current >= 10) {
+      setProtoCheerTick((t) => t + 1);
+    }
+
+    setGlobalHearts((h) => h + 1);
+
+    if (db) {
+      set(ref(db, 'bgt_hearts'), increment(1)).catch(() => {});
+    }
+
+    if (!currentUser) return;
+
+    const uid = currentUser.id;
+    if (db) {
+      set(ref(db, `users/${uid}/heartsClicked`), increment(1)).catch(() => {});
+    }
+
+    const step = getFarmStepInfo(myEco.farmedToday);
+    farmClickBufRef.current += step.rate * stage.mult;
+    const gain = Math.floor(farmClickBufRef.current);
+    if (gain > 0) {
+      farmClickBufRef.current -= gain;
+      pendingFarmPtsRef.current += gain;
+      setPendingFarmPts(pendingFarmPtsRef.current);
+      if (farmFlushTimerRef.current) clearTimeout(farmFlushTimerRef.current);
+      farmFlushTimerRef.current = setTimeout(flushFarmPoints, 950);
+
+      if (myEco.farmedToday + gain >= DAILY_FARM_CAP) {
+        unlockAchievement('softcap_farmer');
+      }
+    }
+
+    const newLv = getLevelFromHearts((Number(myUserRecord.heartsClicked) || 0) + 1);
+    if (newLv >= 20) unlockAchievement('lv_20');
+    if (newLv >= 50) unlockAchievement('lv_50');
+    if (newLv >= 100) unlockAchievement('lv_100');
+  }, [currentUser, flushFarmPoints, myEco.farmedToday, myUserRecord.heartsClicked, unlockAchievement]);
+
+  const claimDailyCheckin = useCallback(() => {
+    if (!currentUser) {
+      setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนเช็กอินรายวันนะครับ');
+      return;
+    }
+    const today = getBangkokDateStr(0);
+    if (myUserRecord.lastCheckinDate === today) {
+      showToast('วันนี้คุณเช็กอินรับผลึกไปแล้วนะครับ เจอกันพรุ่งนี้! 🐾');
+      return;
+    }
+    const yesterday = getBangkokDateStr(-1);
+    const prevStreak = myUserRecord.lastCheckinDate === yesterday ? Number(myUserRecord.checkinStreak) || 0 : 0;
+    const nextStreak = prevStreak + 1;
+    const nextTotal = (Number(myUserRecord.totalCheckins) || 0) + 1;
+    const baseBonus = 200 + Math.min(nextStreak, 10) * 10;
+    const donateBonus = getDonateDailyPointBonus(effectiveTier);
+    const totalPts = baseBonus + donateBonus;
+
+    if (!db) return;
+    update(ref(db), {
+      [`users/${currentUser.id}/lastCheckinDate`]: today,
+      [`users/${currentUser.id}/checkinStreak`]: nextStreak,
+      [`users/${currentUser.id}/totalCheckins`]: nextTotal,
+      [`users/${currentUser.id}/pawPoints`]: increment(totalPts),
+    })
+      .then(() => {
+        audioEngine.playCoin();
+        const extra = donateBonus > 0 ? ` (รวมโบนัสยศ +${donateBonus})` : '';
+        showToast(`${POINT_UNIT} เช็กอินวันที่ ${nextTotal}! รับ +${totalPts} ${POINT_NAME}${extra}`);
+        if (nextTotal >= 1) unlockAchievement('first_checkin');
+        if (nextTotal >= 7) unlockAchievement('streak_7');
+        if (nextTotal >= 30) unlockAchievement('streak_30');
+      })
+      .catch(() => showToast('เช็กอินไม่สำเร็จ กรุณาลองใหม่'));
+  }, [currentUser, effectiveTier, myUserRecord, showToast, unlockAchievement]);
+
+  const spendPoints = useCallback(
+    async (amount: number, extraUpdates?: Record<string, unknown>) => {
+      if (!currentUser) {
+        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนใช้ผลึก BGT นะครับ');
+        return false;
+      }
+      if (myEco.points < amount) {
+        showToast(`⚠️ ผลึก BGT ไม่พอ (ต้องการ ${amount} ${POINT_UNIT})`);
+        return false;
+      }
+      if (!db) return false;
+      const updates: Record<string, unknown> = {
+        [`users/${currentUser.id}/pawPoints`]: increment(-amount),
+        ...(extraUpdates || {}),
+      };
+      await update(ref(db), updates);
+      return true;
+    },
+    [currentUser, myEco.points, showToast]
+  );
+
+  const addPoints = useCallback(
+    async (amount: number, extraUpdates?: Record<string, unknown>) => {
+      if (!currentUser || !db) return;
+      const updates: Record<string, unknown> = {
+        [`users/${currentUser.id}/pawPoints`]: increment(amount),
+        ...(extraUpdates || {}),
+      };
+      await update(ref(db), updates);
+    },
+    [currentUser]
+  );
+
+  const saveProfileChanges = useCallback(
+    async (payload: {
+      customName: string;
+      bio: string;
+      customAvatar: string;
+      banner: string;
+      bannerPosX: number;
+      bannerPosY: number;
+      bannerZoom: number;
+      decoration: string;
+      equippedTitle: string;
+    }) => {
+      if (!currentUser) return false;
+      if (myUserRecord.profileBanned) {
+        showToast('🚫 บัญชีนี้ถูกจำกัดสิทธิ์การแก้ไขชื่อและรูปโปรไฟล์โดยแอดมิน');
+        return false;
+      }
+      if (hasBannedText(payload.customName) || hasBannedText(payload.bio)) {
+        showToast('⚠️ พบคำไม่เหมาะสมในชื่อหรือข้อความแนะนำตัว กรุณาแก้ไขก่อนบันทึกครับ');
+        return false;
+      }
+      if (!db) return false;
+      await update(ref(db), {
+        [`users/${currentUser.id}/customName`]: payload.customName.trim(),
+        [`users/${currentUser.id}/bio`]: payload.bio.trim(),
+        [`users/${currentUser.id}/customAvatar`]: payload.customAvatar,
+        [`users/${currentUser.id}/banner`]: payload.banner,
+        [`users/${currentUser.id}/bannerPosX`]: payload.bannerPosX,
+        [`users/${currentUser.id}/bannerPosY`]: payload.bannerPosY,
+        [`users/${currentUser.id}/bannerZoom`]: payload.bannerZoom,
+        [`users/${currentUser.id}/decoration`]: payload.decoration,
+        [`users/${currentUser.id}/equippedTitle`]: payload.equippedTitle,
+      });
+      audioEngine.playCoin();
+      showToast('✨ บันทึกโปรไฟล์เรียบร้อยแล้ว!');
+      return true;
+    },
+    [currentUser, myUserRecord.profileBanned, showToast]
+  );
+
+  const hypeProject = useCallback(
+    (projectId: string) => {
+      audioEngine.playHeartPop(1);
+      if (!db) return;
+      set(ref(db, `translation_projects/${projectId}/hypeCount`), increment(1)).catch(() => {});
+      showToast('🔥 ส่งกำลังใจรอเล่นเรียบร้อย!');
+    },
+    [showToast]
+  );
+
+  // Xmas Workshop actions
+  const claimCraftedGift = useCallback(() => {
+    if (xmasBagCount >= xmasStats.maxBag) {
+      showToast('กระเป๋าเต็มแล้ว! กดแจกของขวัญให้เพื่อนก่อนนะครับ 🎁');
+      return;
+    }
+    if (Date.now() < xmasCraftEndAt) {
+      return;
+    }
+    audioEngine.playCoin();
+    setXmasBagCount((prev) => Math.min(xmasStats.maxBag, prev + 1));
+    setXmasCraftEndAt(Date.now() + xmasStats.craftMs);
+    showToast(`🎁 ผลิตของขวัญสำเร็จ! (${xmasBagCount + 1}/${xmasStats.maxBag})`);
+  }, [showToast, xmasBagCount, xmasCraftEndAt, xmasStats.craftMs, xmasStats.maxBag]);
+
+  const buyXmasUpgrade = useCallback(
+    async (type: 'exp' | 'bag' | 'luck' | 'elfSpeed' | 'elfCount') => {
+      if (!currentUser) {
+        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนซื้ออัปเกรดโรงงานนะครับ 🏭');
+        return;
+      }
+      const uid = currentUser.id;
+      let cost = 0;
+      let updates: Record<string, unknown> = {};
+      if (type === 'exp') {
+        if (xmasStats.exp >= 500) {
+          showToast('⚡ ความเร็วผลิตถึงระดับสูงสุด (3.0 วินาที) แล้วครับ!');
+          return;
+        }
+        cost = 400;
+        updates = { [`users/${uid}/xmasWorkshopBonusExp`]: increment(20) };
+      } else if (type === 'bag') {
+        const costs = [300, 500, 800, 1200, 1800];
+        if (xmasStats.bagLv >= 5) return;
+        cost = costs[xmasStats.bagLv];
+        updates = { [`users/${uid}/xmasBagLv`]: xmasStats.bagLv + 1 };
+      } else if (type === 'luck') {
+        const costs = [400, 700, 1100, 1600, 2200];
+        if (xmasStats.luckLv >= 5) return;
+        cost = costs[xmasStats.luckLv];
+        updates = { [`users/${uid}/xmasLuckLv`]: xmasStats.luckLv + 1 };
+      } else if (type === 'elfSpeed') {
+        const costs = [500, 900, 1500, 2200, 3200];
+        if (xmasStats.elfSpeedLv >= 5) return;
+        cost = costs[xmasStats.elfSpeedLv];
+        updates = { [`users/${uid}/xmasElfSpeedLv`]: xmasStats.elfSpeedLv + 1 };
+      } else if (type === 'elfCount') {
+        const costs = [600, 1100, 1800, 2600, 3800];
+        if (xmasStats.elfCountLv >= 5) return;
+        cost = costs[xmasStats.elfCountLv];
+        updates = { [`users/${uid}/xmasElfCountLv`]: xmasStats.elfCountLv + 1 };
+      }
+      const ok = await spendPoints(cost, updates);
+      if (ok) {
+        audioEngine.playCoin();
+        showToast('🏭 อัปเกรดโรงงานสำเร็จแล้ว!');
+      }
+    },
+    [currentUser, showToast, spendPoints, xmasStats]
+  );
+
+  const sendXmasGift = useCallback(
+    async (targetUid: string | null, qty = 1) => {
+      if (!currentUser) {
+        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนแจกของขวัญคริสต์มาสนะครับ');
+        return null;
+      }
+      const sendQty = Math.min(xmasBagCount, Math.max(1, qty));
+      if (sendQty <= 0) {
+        showToast('ยังไม่มีกล่องในกระเป๋า กดผลิตก่อนนะครับ 🎁');
+        return null;
+      }
+      const userIds = Object.keys(usersCache).filter((id) => id !== currentUser.id);
+      if (!db) return null;
+
+      let totalPts = 0;
+      const results: { toName: string; tier: string; label: string; pts: number }[] = [];
+      const updates: Record<string, unknown> = {};
+      const fromName = myUserRecord.customName || currentUser.name;
+
+      for (let i = 0; i < sendQty; i++) {
+        const roll = rollGiftQuality(xmasStats);
+        totalPts += roll.pts;
+        const pickedUid =
+          targetUid ||
+          (userIds.length > 0 ? userIds[Math.floor(Math.random() * userIds.length)] : null);
+        const pickedName = pickedUid
+          ? usersCache[pickedUid]?.customName || usersCache[pickedUid]?.name || 'สมาชิก BGT'
+          : 'ชุมชน BGT';
+        results.push({ toName: pickedName, tier: roll.tier, label: roll.label, pts: roll.pts });
+        if (roll.ach) unlockAchievement(roll.ach);
+        if (pickedUid && pickedUid !== currentUser.id) {
+          const giftId = `${Date.now()}_${i}`;
+          updates[`users/${pickedUid}/xmasInbox/${giftId}`] = {
+            fromUid: currentUser.id,
+            fromName,
+            tier: roll.tier,
+            label: roll.label,
+            pts: Math.max(25, Math.round(roll.pts * 0.4)),
+            ts: Date.now(),
+            opened: false,
+          };
+        }
+      }
+
+      updates[`users/${currentUser.id}/xmasGiftCountV2`] = increment(sendQty);
+      updates[`users/${currentUser.id}/pawPoints`] = increment(totalPts);
+      await update(ref(db), updates);
+
+      setXmasBagCount((prev) => Math.max(0, prev - sendQty));
+      unlockAchievement('event_xmas');
+      if (xmasStats.realGifts + sendQty >= 10) unlockAchievement('ws_craft_10');
+      if (xmasStats.realGifts + sendQty >= 100) unlockAchievement('ws_craft_100');
+      if (xmasStats.lv >= 25) unlockAchievement('ws_max_speed');
+      audioEngine.playCoin();
+      showToast(`🎅 แจก ${sendQty} กล่องสำเร็จ! รับรวม +${totalPts.toLocaleString()} ${POINT_UNIT}`);
+      return { sentCount: sendQty, results };
+    },
+    [currentUser, myUserRecord.customName, showToast, unlockAchievement, usersCache, xmasBagCount, xmasStats]
+  );
+
+  const openInboxGift = useCallback(
+    async (giftId: string) => {
+      if (!currentUser || !db) return;
+      const gift = myUserRecord.xmasInbox?.[giftId];
+      if (!gift || gift.opened) return;
+      await update(ref(db), {
+        [`users/${currentUser.id}/xmasInbox/${giftId}/opened`]: true,
+        [`users/${currentUser.id}/pawPoints`]: increment(gift.pts || 25),
+      });
+      audioEngine.playCoin();
+      showToast(`🎁 แกะกล่องของขวัญจาก ${gift.fromName} รับ +${gift.pts || 25} ${POINT_UNIT}!`);
+    },
+    [currentUser, myUserRecord.xmasInbox, showToast]
+  );
+
+  // Horror & Curse King actions
+  const triggerHorrorMode = useCallback(
+    (forceRound?: number) => {
+      const nextRound = forceRound || Math.min(4, curseCount + 1);
+      setCurseCount(nextRound);
+      setIsHorrorTriggered(true);
+      setHorrorEyesClosed(0);
+      setHorrorConfessDone(false);
+      setTopApologyClicks(0);
+      setBottomApologyClicks(0);
+      audioEngine.playHorrorScare();
+      try {
+        localStorage.setItem(STORAGE_KEYS.cursed, '1');
+        localStorage.setItem(STORAGE_KEYS.curseCount, String(nextRound));
+        localStorage.setItem(STORAGE_KEYS.secretHorrorUnlocked, '1');
+        const prevTier = Number(localStorage.getItem(STORAGE_KEYS.horrorTier) || 0);
+        localStorage.setItem(STORAGE_KEYS.horrorTier, String(Math.max(prevTier, nextRound)));
+      } catch {
+        // ignore
+      }
+      if (currentUser && db) {
+        const nextTier = Math.max(Number(myUserRecord.horrorTier) || 0, nextRound);
+        update(ref(db), {
+          [`users/${currentUser.id}/unlockedHorrorRole`]: true,
+          [`users/${currentUser.id}/horrorTier`]: nextTier,
+        }).catch(() => {});
+        unlockAchievement('secret_curse_1');
+      }
+    },
+    [curseCount, currentUser, myUserRecord.horrorTier, unlockAchievement]
+  );
+
+  const recordHorrorEyeClick = useCallback(() => {
+    audioEngine.playHorrorScare();
+    setHorrorEyesClosed((c) => c + 1);
+  }, []);
+
+  const recordHorrorConfess = useCallback(() => {
+    setHorrorConfessDone(true);
+    audioEngine.playClick();
+  }, []);
+
+  const recordTopApology = useCallback(() => {
+    audioEngine.playClick();
+    setTopApologyClicks((c) => c + 1);
+  }, []);
+
+  const recordBottomApology = useCallback(() => {
+    audioEngine.playClick();
+    setBottomApologyClicks((c) => c + 1);
+  }, []);
+
+  const forgiveAndResetHorror = useCallback(() => {
+    setIsHorrorTriggered(false);
+    setCurseKingWarningOpen(false);
+    setCurseKingStageOpen(false);
+    try {
+      localStorage.removeItem(STORAGE_KEYS.cursed);
+    } catch {
+      // ignore
+    }
+    audioEngine.playCoin();
+    showToast('✨ ผมยกโทษให้แล้วนะครับ... ขอบคุณที่ใจดีกับผมนะ 🐾');
+  }, [showToast]);
+
+  const openCurseKingWarning = useCallback(() => {
+    audioEngine.playHorrorScare();
+    setCurseKingWarningOpen(true);
+  }, []);
+
+  const closeCurseKingWarning = useCallback(() => {
+    setCurseKingWarningOpen(false);
+  }, []);
+
+  const startCurseKingRoute = useCallback(() => {
+    setCurseKingWarningOpen(false);
+    setCurseKingStageOpen(true);
+    audioEngine.playHorrorScare();
+  }, []);
+
+  const finishCurseKingRoute = useCallback(() => {
+    setCurseKingStageOpen(false);
+    setIsHorrorTriggered(false);
+    try {
+      localStorage.removeItem(STORAGE_KEYS.cursed);
+      localStorage.setItem(STORAGE_KEYS.curseKingUnlocked, '1');
+      localStorage.setItem(STORAGE_KEYS.horrorTier, '5');
+    } catch {
+      // ignore
+    }
+    if (currentUser && db) {
+      update(ref(db), {
+        [`users/${currentUser.id}/unlockedCurseKing`]: true,
+        [`users/${currentUser.id}/unlockedHorrorRole`]: true,
+        [`users/${currentUser.id}/horrorTier`]: 5,
+      }).catch(() => {});
+      unlockAchievement('secret_curse_king');
+    }
+    audioEngine.playCoin();
+    showToast('👑👁️ ปลดล็อกยศ & กรอบลับ "ราชาคำสาป (TRUE CURSE)" แล้ว!');
+  }, [currentUser, unlockAchievement]);
+
+  // Auth Actions
+  const loginWithDiscord = useCallback(() => {
+    audioEngine.playClick();
+    startDiscordOAuth();
+  }, []);
+
+  const loginWithGoogle = useCallback(async () => {
+    audioEngine.playClick();
+    try {
+      const u = await signInWithGoogleBGT();
+      setCurrentUser(u);
+      setLoginGateOpen(false);
+      await syncUserToFirebase(u);
+      showToast(`ยินดีต้อนรับ ${u.name} (Google) 🦊`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'เข้าสู่ระบบ Google ไม่สำเร็จ';
+      showToast(`⚠️ ${msg}`);
+    }
+  }, [showToast, syncUserToFirebase]);
+
+  const loginWithFacebook = useCallback(async () => {
+    audioEngine.playClick();
+    try {
+      const u = await signInWithFacebookBGT();
+      setCurrentUser(u);
+      setLoginGateOpen(false);
+      await syncUserToFirebase(u);
+      showToast(`ยินดีต้อนรับ ${u.name} (Facebook) 🦊`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'เข้าสู่ระบบ Facebook ไม่สำเร็จ';
+      showToast(`⚠️ ${msg}`);
+    }
+  }, [showToast, syncUserToFirebase]);
+
+  const refreshRoles = useCallback(async () => {
+    if (!currentUser) return;
+    if (currentUser.provider === 'discord') {
+      const token = getSavedDiscordToken();
+      if (!token) {
+        showToast('กรุณาล็อกอิน Discord ใหม่เพื่อรีเฟรชยศ');
+        return;
+      }
+      try {
+        const refreshed = await fetchDiscordProfile(token);
+        if (refreshed) {
+          setCurrentUser(refreshed);
+          await syncUserToFirebase(refreshed);
+          showToast(`🔄 อัปเดตยศแล้ว: ${refreshed.roleShort}`);
+        } else {
+          clearDiscordToken();
+          showToast('เซสชัน Discord หมดอายุ กรุณาล็อกอินใหม่');
+        }
+      } catch {
+        showToast('ไม่สามารถเช็กยศได้ชั่วคราว ลองใหม่อีกครั้งนะครับ');
+      }
+    } else {
+      const meta = ROLE_TIERS.find((r) => r.tier === effectiveTier);
+      showToast(`ยศปัจจุบันของคุณ: ${meta?.short || 'สมาชิกชุมชน BGT'}`);
+    }
+  }, [currentUser, effectiveTier, showToast, syncUserToFirebase]);
+
+  const logout = useCallback(async () => {
+    await signOutAll();
+    setCurrentUser(null);
+    setLoginGateOpen(true);
+    showToast('ออกจากระบบเรียบร้อยแล้วครับ 👋');
+  }, [showToast]);
+
+  // Admin & Community mutation helpers
+  const adminResetProfile = useCallback(
+    async (uid: string) => {
+      if (!currentUser?.isVoteAdmin || !db) return;
+      await update(ref(db), {
+        [`users/${uid}/customName`]: '',
+        [`users/${uid}/customAvatar`]: '',
+        [`users/${uid}/banner`]: '',
+        [`users/${uid}/bio`]: '',
+      });
+      showToast('ล้างชื่อ รูป และประวัติของผู้ใช้เรียบร้อย');
+    },
+    [currentUser?.isVoteAdmin, showToast]
+  );
+
+  const adminToggleBanProfile = useCallback(
+    async (uid: string) => {
+      if (!currentUser?.isVoteAdmin || !db) return;
+      const next = !usersCache[uid]?.profileBanned;
+      await set(ref(db, `users/${uid}/profileBanned`), next);
+      showToast(next ? 'แบนการแก้ไขโปรไฟล์ผู้ใช้แล้ว' : 'ปลดแบนการแก้ไขโปรไฟล์แล้ว');
+    },
+    [currentUser?.isVoteAdmin, showToast, usersCache]
+  );
+
+  const adminApproveSlip = useCallback(
+    async (slip: DonateSlip) => {
+      if (!currentUser?.isVoteAdmin || !db) return;
+      await update(ref(db), {
+        [`donate_slips/${slip.id}/status`]: 'approved',
+        [`users/${slip.uid}/donateAmount`]: increment(slip.amount),
+      });
+      showToast(`อนุมัติยอด +${slip.amount.toLocaleString()}฿ ให้ ${slip.name} เรียบร้อย!`);
+    },
+    [currentUser?.isVoteAdmin, showToast]
+  );
+
+  const adminDeleteSlip = useCallback(
+    async (slip: DonateSlip) => {
+      if (!currentUser?.isVoteAdmin || !db) return;
+      // Backup download before deletion
+      if (slip.imageData && slip.imageData.startsWith('data:image')) {
+        try {
+          const a = document.createElement('a');
+          a.href = slip.imageData;
+          a.download = `slip_${slip.name}_${slip.amount}thb_${slip.id}.jpg`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } catch {
+          // ignore
+        }
+      }
+      await remove(ref(db, `donate_slips/${slip.id}`));
+      showToast('สำรองไฟล์และลบสลิปเรียบร้อย');
+    },
+    [currentUser?.isVoteAdmin, showToast]
+  );
+
+  const adminUpdateDonate = useCallback(
+    async (uid: string, amount: number, mode: 'add' | 'set') => {
+      if (!currentUser?.isVoteAdmin || !db) return;
+      await set(
+        ref(db, `users/${uid}/donateAmount`),
+        mode === 'add' ? increment(amount) : Math.max(0, amount)
+      );
+      showToast('อัปเดตยอดสนับสนุนเรียบร้อยแล้ว');
+    },
+    [currentUser?.isVoteAdmin, showToast]
+  );
+
+  const adminSaveProject = useCallback(
+    async (proj: Partial<TranslationProject> & { id?: string }) => {
+      if (!currentUser?.isVoteAdmin || !db) return;
+      const targetId = proj.id || `proj_${Date.now()}`;
+      await update(ref(db, `translation_projects/${targetId}`), {
+        title: proj.title || 'โปรเจกต์ใหม่',
+        status: proj.status || 'translating',
+        progress: Math.min(100, Math.max(0, Number(proj.progress) || 0)),
+        cover: proj.cover || '',
+        url: proj.url || '',
+        devName: proj.devName || '',
+        pinned: Boolean(proj.pinned),
+        note: proj.note || '',
+        genre: proj.genre || 'VN',
+        updatedAt: Date.now(),
+      });
+      showToast('บันทึกโปรเจกต์เรียบร้อยแล้ว');
+    },
+    [currentUser?.isVoteAdmin, showToast]
+  );
+
+  const adminDeleteProject = useCallback(
+    async (id: string) => {
+      if (!currentUser?.isVoteAdmin || !db) return;
+      await remove(ref(db, `translation_projects/${id}`));
+      showToast('ลบโปรเจกต์เรียบร้อยแล้ว');
+    },
+    [currentUser?.isVoteAdmin, showToast]
+  );
+
+  const adminSaveDeveloper = useCallback(
+    async (dev: Partial<DeveloperItem> & { id?: string }) => {
+      if (!currentUser?.isVoteAdmin || !db) return;
+      const targetId = dev.id || `dev_${Date.now()}`;
+      await update(ref(db, `developers/${targetId}`), {
+        name: dev.name || 'ผู้พัฒนาใหม่',
+        role: dev.role || 'Original Creator',
+        bio: dev.bio || '',
+        avatar: dev.avatar || '',
+        banner: dev.banner || '',
+        url: dev.url || '',
+        xUrl: dev.xUrl || '',
+      });
+      showToast('บันทึกข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
+    },
+    [currentUser?.isVoteAdmin, showToast]
+  );
+
+  const adminDeleteDeveloper = useCallback(
+    async (id: string) => {
+      if (!currentUser?.isVoteAdmin || !db) return;
+      await remove(ref(db, `developers/${id}`));
+      showToast('ลบข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
+    },
+    [currentUser?.isVoteAdmin, showToast]
+  );
+
+  const adminAddWish = useCallback(
+    async (wish: { title: string; url?: string; hostLabel?: string; cover?: string; note?: string; genre?: string }) => {
+      if (!currentUser) {
+        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนเสนอชื่อเกมนะครับ');
+        return;
+      }
+      if (!db) return;
+      const newRef = push(ref(db, 'game_requests'));
+      await set(newRef, {
+        ...wish,
+        votes: 1,
+        byUid: currentUser.id,
+        byName: myUserRecord.customName || currentUser.name,
+        createdAt: Date.now(),
+      });
+      unlockAchievement('wish_maker');
+      audioEngine.playCoin();
+      showToast('✨ ส่งคำขอเกมขึ้น Wish Board เรียบร้อยแล้ว!');
+    },
+    [currentUser, myUserRecord.customName, showToast, unlockAchievement]
+  );
+
+  const voteWish = useCallback(
+    async (wishId: string) => {
+      if (!currentUser) {
+        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนโหวตเกมนะครับ');
+        return false;
+      }
+      const nextVotesToday = myEco.votesToday + 1;
+      const cost =
+        myEco.votesToday < 5 ? 50 : myEco.votesToday < 10 ? 100 : myEco.votesToday < 15 ? 250 : 500;
+      const today = getBangkokDateStr(0);
+      const isNewDay = myUserRecord.ecoDate !== today;
+      const ok = await spendPoints(cost, {
+        [`game_requests/${wishId}/votes`]: increment(1),
+        [`users/${currentUser.id}/votePoints`]: increment(cost),
+        [`users/${currentUser.id}/ecoDate`]: today,
+        [`users/${currentUser.id}/ecoVotesToday`]: isNewDay ? 1 : increment(1),
+      });
+      if (ok) {
+        audioEngine.playCoin();
+        unlockAchievement('first_vote');
+        if (nextVotesToday >= 6) unlockAchievement('over_quota_vote');
+        showToast(`🔥 โหวตดันเกมสำเร็จ! (-${cost} ${POINT_UNIT})`);
+      }
+      return ok;
+    },
+    [currentUser, myEco.votesToday, myUserRecord.ecoDate, showToast, spendPoints, unlockAchievement]
+  );
+
+  const sendDevHeart = useCallback(
+    async (devId: string) => {
+      if (!currentUser) {
+        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนส่งหัวใจให้ผู้พัฒนานะครับ');
+        return false;
+      }
+      const ok = await spendPoints(25, {
+        [`developers/${devId}/hearts`]: increment(1),
+        [`users/${currentUser.id}/devHeartsGiven`]: increment(1),
+      });
+      if (ok) {
+        audioEngine.playHeartPop(2);
+        unlockAchievement('dev_supporter');
+        showToast('💖 ส่งกำลังใจให้ผู้พัฒนาสำเร็จ! (-25 💠)');
+      }
+      return ok;
+    },
+    [currentUser, showToast, spendPoints, unlockAchievement]
+  );
+
+  const addDevComment = useCallback(
+    async (devId: string, text: string) => {
+      if (!currentUser) {
+        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนคอมเมนต์นะครับ');
+        return false;
+      }
+      if (hasBannedText(text)) {
+        showToast('⚠️ พบคำไม่เหมาะสม กรุณาใช้ถ้อยคำสุภาพนะครับ');
+        return false;
+      }
+      if (!db) return false;
+      const cRef = push(ref(db, `developers/${devId}/comments`));
+      const today = getBangkokDateStr(0);
+      const isFirstToday = !myEco.commentBonusToday;
+      const updates: Record<string, unknown> = {
+        [`developers/${devId}/comments/${cRef.key}`]: {
+          uid: currentUser.id,
+          name: myUserRecord.customName || currentUser.name,
+          avatar: myUserRecord.customAvatar || currentUser.avatar,
+          text: text.trim(),
+          ts: Date.now(),
+        },
+      };
+      if (isFirstToday) {
+        updates[`users/${currentUser.id}/pawPoints`] = increment(100);
+        updates[`users/${currentUser.id}/ecoDate`] = today;
+        updates[`users/${currentUser.id}/ecoCommentBonus`] = true;
+      }
+      await update(ref(db), updates);
+      unlockAchievement('dev_supporter');
+      audioEngine.playCoin();
+      showToast(
+        isFirstToday
+          ? '💬 ส่งคอมเมนต์สำเร็จ! รับโบนัสแรกของวัน +100 💠'
+          : '💬 ส่งคอมเมนต์ให้กำลังใจเรียบร้อย!'
+      );
+      return true;
+    },
+    [currentUser, myEco.commentBonusToday, myUserRecord.customAvatar, myUserRecord.customName, showToast, unlockAchievement]
+  );
+
+  const submitSlip = useCallback(
+    async (amount: number, note: string, imageData: string) => {
+      if (!currentUser || !db) {
+        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนแนบสลิปนะครับ');
+        return false;
+      }
+      const sRef = push(ref(db, 'donate_slips'));
+      await set(sRef, {
+        uid: currentUser.id,
+        name: myUserRecord.customName || currentUser.name,
+        amount: Math.max(1, Number(amount) || 0),
+        note: note.trim(),
+        imageData,
+        status: 'pending',
+        createdAt: Date.now(),
+      });
+      unlockAchievement('vip_patron');
+      audioEngine.playCoin();
+      showToast('✅ ส่งสลิปสำเร็จ! รอแอดมินตรวจสอบและอัปยศให้นะครับ 🎁');
+      return true;
+    },
+    [currentUser, myUserRecord.customName, showToast, unlockAchievement]
+  );
+
+  const roundCfg = getHorrorRoundConfig(curseCount || 1);
+  const topApologyTarget = getTopApologyRequirement(curseCount || 1);
+
+  const value: AppContextValue = {
+    page,
+    setPage,
+    darkMode,
+    toggleDarkMode: () => setDarkMode((d) => !d),
+    siteLang,
+    toggleSiteLang: () => setSiteLang((l) => (l === 'th' ? 'en' : 'th')),
+    genkiFx,
+    toggleGenkiFx: () => setGenkiFx((v) => !v),
+    soundOn,
+    toggleSound: () => setSoundOn((v) => !v),
+
+    loginGateOpen,
+    dismissLoginGate: () => {
+      audioEngine.playClick();
+      setLoginGateOpen(false);
+    },
+    openLoginGate: () => {
+      audioEngine.playClick();
+      setLoginGateOpen(true);
+    },
+    loginInfoMsg,
+    openLoginInfo: (msg) => setLoginInfoMsg(msg || 'กรุณาเข้าสู่ระบบเพื่อบันทึกความคืบหน้าและรับรางวัลผลึก BGT'),
+    closeLoginInfo: () => setLoginInfoMsg(null),
+
+    currentUser,
+    authLoading,
+    loginWithDiscord,
+    loginWithGoogle,
+    loginWithFacebook,
+    refreshRoles,
+    logout,
+
+    globalHearts,
+    usersCache,
+    itchStats,
+    projects,
+    wishes,
+    developers,
+    donateSlips,
+    lkArchive,
+    dbConnected,
+
+    genkiCharge,
+    genkiStage,
+    myEco,
+    myUserRecord,
+    effectiveTier,
+    clickCheerHeart,
+    claimDailyCheckin,
+    unlockAchievement,
+    claimAchievement,
+    togglePinAchievement,
+    spendPoints,
+    addPoints,
+    saveProfileChanges,
+    hypeProject,
+
+    isXmasActive,
+    xmasBagCount,
+    xmasCraftEndAt,
+    xmasStats,
+    claimCraftedGift,
+    buyXmasUpgrade,
+    sendXmasGift,
+    openInboxGift,
+
+    editProfileOpen,
+    setEditProfileOpen,
+    achievementsOpen,
+    setAchievementsOpen,
+    slipModalOpen,
+    setSlipModalOpen,
+    wishModalOpen,
+    setWishModalOpen,
+    hoverUser,
+    setHoverUser,
+    confirmDialog,
+    openConfirm: (cfg) => setConfirmDialog({ ...cfg, open: true }),
+    closeConfirm: () => setConfirmDialog(null),
+    thankYouModal,
+    setThankYouModal,
+
+    isHorrorTriggered,
+    curseCount,
+    horrorEyesClosed,
+    horrorEyesTarget: roundCfg.eyes,
+    horrorConfessDone,
+    topApologyClicks,
+    topApologyTarget,
+    bottomApologyClicks,
+    curseKingWarningOpen,
+    curseKingStageOpen,
+    triggerHorrorMode,
+    recordHorrorEyeClick,
+    recordHorrorConfess,
+    recordTopApology,
+    recordBottomApology,
+    forgiveAndResetHorror,
+    openCurseKingWarning,
+    closeCurseKingWarning,
+    startCurseKingRoute,
+    finishCurseKingRoute,
+
+    protoCheerTick,
+    protoHintMessage,
+    pushProtoHint,
+
+    toasts,
+    showToast,
+
+    adminResetProfile,
+    adminToggleBanProfile,
+    adminApproveSlip,
+    adminDeleteSlip,
+    adminUpdateDonate,
+    adminSaveProject,
+    adminDeleteProject,
+    adminSaveDeveloper,
+    adminDeleteDeveloper,
+    adminAddWish,
+    voteWish,
+    sendDevHeart,
+    addDevComment,
+    submitSlip,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}

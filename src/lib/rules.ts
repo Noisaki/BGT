@@ -1,0 +1,400 @@
+import {
+  BANNED_WORDS,
+  CAPSULE_POOL,
+  HORROR_ROUNDS_CONFIG,
+  LEVEL_TITLES,
+  ROLE_TIERS,
+  WORKSHOP_CONSTANTS,
+} from './constants';
+import type { CapsuleItem, RoleTier, UserRecord, WorkshopStats } from './types';
+
+export function formatNum(n: number | undefined | null): string {
+  return (Number(n) || 0).toLocaleString();
+}
+
+export function formatCompact(n: number | undefined | null): string {
+  const num = Number(n) || 0;
+  if (num < 1000) return num.toLocaleString();
+  const units = [
+    { v: 1e15, s: ' พันล้านล้าน' },
+    { v: 1e12, s: ' ล้านล้าน' },
+    { v: 1e9, s: ' พันล้าน' },
+    { v: 1e6, s: ' ล้าน' },
+    { v: 1e5, s: ' แสน' },
+    { v: 1e4, s: ' หมื่น' },
+    { v: 1e3, s: ' พัน' },
+  ];
+  for (const u of units) {
+    if (num >= u.v) {
+      const val = num / u.v;
+      const str = val >= 100 ? Math.floor(val).toString() : val.toFixed(1).replace(/\.0$/, '');
+      return `${str}${u.s}`;
+    }
+  }
+  return num.toLocaleString();
+}
+
+export function getBangkokDateStr(offsetDays = 0, nowMs = Date.now()): string {
+  const d = new Date(nowMs + 7 * 3600 * 1000 + offsetDays * 86400 * 1000);
+  return d.toISOString().slice(0, 10);
+}
+
+// Level formula preserved verbatim from original BGT site
+export function getHeartsForLevel(lv: number): number {
+  if (lv <= 1) return 0;
+  const n = lv - 1;
+  return Math.floor(8 * n + 0.45 * Math.pow(n, 2.35) + 0.000004 * Math.pow(n, 4.3));
+}
+
+export function getLevelFromHearts(hearts: number): number {
+  const h = Math.max(0, Number(hearts) || 0);
+  if (h < 8) return 1;
+  let lv = Math.floor(Math.pow(h / 12, 0.42)) + 1;
+  while (getHeartsForLevel(lv + 1) <= h) lv++;
+  while (lv > 1 && getHeartsForLevel(lv) > h) lv--;
+  return lv;
+}
+
+export function getRarityByLevel(lv: number): { cls: string; name: string } {
+  if (lv >= 1000) return { cls: 'rarity-god', name: 'GOD' };
+  if (lv >= 500) return { cls: 'rarity-cosmic', name: 'COSMIC' };
+  if (lv >= 300) return { cls: 'rarity-mythic', name: 'MYTHIC' };
+  if (lv >= 200) return { cls: 'rarity-legendary', name: 'LEGENDARY' };
+  if (lv >= 160) return { cls: 'rarity-crimson', name: 'CRIMSON' };
+  if (lv >= 130) return { cls: 'rarity-magenta', name: 'MAGENTA' };
+  if (lv >= 100) return { cls: 'rarity-epic', name: 'EPIC' };
+  if (lv >= 75) return { cls: 'rarity-indigo', name: 'INDIGO' };
+  if (lv >= 50) return { cls: 'rarity-rare', name: 'RARE' };
+  if (lv >= 25) return { cls: 'rarity-teal', name: 'TEAL' };
+  if (lv >= 10) return { cls: 'rarity-uncommon', name: 'UNCOMMON' };
+  return { cls: 'rarity-common', name: 'COMMON' };
+}
+
+export function getLevelData(hearts: number) {
+  const safeH = Math.max(0, Number(hearts) || 0);
+  const lv = getLevelFromHearts(safeH);
+  let titleObj = LEVEL_TITLES[0];
+  for (let i = LEVEL_TITLES.length - 1; i >= 0; i--) {
+    if (lv >= LEVEL_TITLES[i].minLv) {
+      titleObj = LEVEL_TITLES[i];
+      break;
+    }
+  }
+  const rarity = getRarityByLevel(lv);
+  const curMin = getHeartsForLevel(lv);
+  const nextMin = getHeartsForLevel(lv + 1);
+  const span = Math.max(1, nextMin - curMin);
+  const progress = Math.min(100, Math.floor(((safeH - curMin) / span) * 100));
+  return {
+    level: lv,
+    title: titleObj.title,
+    badge: `Lv.${formatNum(lv)} ${titleObj.title}`,
+    rarity,
+    curMin,
+    nextMin,
+    progress,
+  };
+}
+
+export function getRoleTierMeta(tier: number): RoleTier | null {
+  return ROLE_TIERS.find((r) => r.tier === tier) || null;
+}
+
+export function getDonateTierFromAmount(amount: number): number {
+  const a = Number(amount) || 0;
+  if (a >= 1000) return 4;
+  if (a >= 500) return 3;
+  if (a >= 300) return 2;
+  if (a > 0) return 1;
+  return 0;
+}
+
+export function getEffectiveRoleTier(roleTier?: number, donateAmount?: number): number {
+  const r = Number(roleTier) || 0;
+  if (r === 99) return 99;
+  return Math.max(r, getDonateTierFromAmount(Number(donateAmount) || 0));
+}
+
+export function getDonateDailyPointBonus(tier: number): number {
+  const t = Number(tier) || 0;
+  if (t >= 4) return 500;
+  if (t === 3) return 350;
+  if (t === 2) return 200;
+  if (t === 1) return 100;
+  return 0;
+}
+
+export function getGenkiStageData(norm: number) {
+  if (norm >= 0.95) return { stage: 5, mult: 2.0, r: 168, g: 85, b: 247, hex: '#a855f7', bolt: '#f3e8ff', label: 'MAX x2.0' };
+  if (norm >= 0.78) return { stage: 4, mult: 1.8, r: 239, g: 68, b: 68, hex: '#ef4444', bolt: '#fecaca', label: 'x1.8' };
+  if (norm >= 0.58) return { stage: 3, mult: 1.6, r: 245, g: 158, b: 11, hex: '#f59e0b', bolt: '#fef08a', label: 'x1.6' };
+  if (norm >= 0.38) return { stage: 2, mult: 1.4, r: 16, g: 185, b: 129, hex: '#10b981', bolt: '#a7f3d0', label: 'x1.4' };
+  if (norm >= 0.18) return { stage: 1, mult: 1.2, r: 37, g: 99, b: 235, hex: '#2563eb', bolt: '#93c5fd', label: 'x1.2' };
+  return { stage: 0, mult: 1.0, r: 56, g: 189, b: 248, hex: '#38bdf8', bolt: '#bae6fd', label: 'x1.0' };
+}
+
+export function getFarmStepInfo(farmedToday: number): { rate: number; rateText: string } {
+  if (farmedToday < 500) return { rate: 1.0, rateText: '100%' };
+  if (farmedToday < 1000) return { rate: 0.5, rateText: '50%' };
+  if (farmedToday < 1500) return { rate: 0.25, rateText: '25%' };
+  if (farmedToday < 2000) return { rate: 0.1, rateText: '10%' };
+  return { rate: 0.02, rateText: '2%' };
+}
+
+export function getNextVoteCost(votesToday: number): { cost: number; tierLabel: string } {
+  if (votesToday < 5) return { cost: 50, tierLabel: 'ราคาปกติ' };
+  if (votesToday < 10) return { cost: 100, tierLabel: 'เกินโควต้า x2' };
+  if (votesToday < 15) return { cost: 250, tierLabel: 'ทุ่มหนัก x5' };
+  return { cost: 500, tierLabel: 'โซนสุลต่าน x10' };
+}
+
+export function sanitizeTrustedGameUrl(raw: string): {
+  ok: boolean;
+  url: string;
+  hostLabel: string;
+} {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return { ok: true, url: '', hostLabel: '' };
+
+  let candidate = trimmed;
+  if (!/^https?:\/\//i.test(candidate)) {
+    candidate = `https://${candidate}`;
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return { ok: false, url: '', hostLabel: '' };
+    }
+    if (parsed.username || parsed.password) {
+      return { ok: false, url: '', hostLabel: '' };
+    }
+
+    const host = parsed.hostname.toLowerCase();
+    const isItch = host === 'itch.io' || /^[a-z0-9-]+\.itch\.io$/.test(host);
+    const isSteam = host === 'store.steampowered.com' || host === 'steamcommunity.com';
+    const isVndb = host === 'vndb.org';
+    const isBooth = host === 'booth.pm' || /^[a-z0-9-]+\.booth\.pm$/.test(host);
+    const isDlsite = host === 'www.dlsite.com' || host === 'dlsite.com';
+    const isGameJolt = host === 'gamejolt.com' || host === 'www.gamejolt.com';
+
+    if (!isItch && !isSteam && !isVndb && !isBooth && !isDlsite && !isGameJolt) {
+      return { ok: false, url: '', hostLabel: '' };
+    }
+
+    parsed.protocol = 'https:';
+    const hostLabel = isItch
+      ? 'itch.io'
+      : isSteam
+        ? 'Steam'
+        : isVndb
+          ? 'VNDB'
+          : isBooth
+            ? 'BOOTH'
+            : isDlsite
+              ? 'DLsite'
+              : 'Game Jolt';
+
+    return { ok: true, url: parsed.href, hostLabel };
+  } catch {
+    return { ok: false, url: '', hostLabel: '' };
+  }
+}
+
+export function hasBannedText(str: string): boolean {
+  const s = String(str || '').toLowerCase().replace(/\s+/g, '');
+  return BANNED_WORDS.some((w) => s.includes(w.toLowerCase()));
+}
+
+export function getWorkshopStats(uData?: UserRecord | null): WorkshopStats {
+  const u = uData || {};
+  const realGifts = Math.max(0, Number(u.xmasGiftCountV2) || 0);
+  const bonusExp = Math.max(0, Number(u.xmasWorkshopBonusExp) || 0);
+  const totalExp = realGifts + bonusExp;
+
+  const lv = Math.min(25, Math.floor(totalExp / 20) + 1);
+  const ratio = Math.min(1, totalExp / WORKSHOP_CONSTANTS.MAX_EXP_FOR_3S);
+  const craftMs = Math.max(3000, Math.round(15000 - ratio * 12000));
+  const rareChance = Math.min(45, Math.round(10 + ratio * 35));
+  const commonPts = Math.round(25 + ratio * 35);
+
+  const bagLv = Math.min(5, Math.max(0, Number(u.xmasBagLv) || 0));
+  const maxBag = 5 + bagLv * 2;
+
+  const luckLv = Math.min(5, Math.max(0, Number(u.xmasLuckLv) || 0));
+  const epicChance = +(3.0 + luckLv * 0.5).toFixed(1);
+  const legChance = +(0.5 + luckLv * 0.1).toFixed(1);
+
+  const elfSpeedLv = Math.min(5, Math.max(0, Number(u.xmasElfSpeedLv) || 0));
+  const elfCountLv = Math.min(5, Math.max(0, Number(u.xmasElfCountLv) || 0));
+  const elfIntervalSec = Math.max(30, 120 - elfSpeedLv * 18);
+  const elfBatch = 1 + elfCountLv;
+
+  return {
+    realGifts,
+    bonusExp,
+    exp: totalExp,
+    lv,
+    craftMs,
+    craftSec: (craftMs / 1000).toFixed(1),
+    rareChance,
+    commonPts,
+    bagLv,
+    maxBag,
+    luckLv,
+    epicChance,
+    legChance,
+    elfSpeedLv,
+    elfCountLv,
+    elfIntervalSec,
+    elfBatch,
+  };
+}
+
+export function getWorkshopRankMeta(exp: number) {
+  const n = Number(exp) || 0;
+  if (n >= 500) return { tier: 5, cls: 'ws-5', name: '🎅👑 จักรพรรดิโรงงานซานต้า (MAX)' };
+  if (n >= 250) return { tier: 4, cls: 'ws-4', name: '🏭✨ เจ้าสัวโรงงานของขวัญ' };
+  if (n >= 100) return { tier: 3, cls: 'ws-3', name: '🎁💜 ปรมาจารย์ห่อของขวัญ' };
+  if (n >= 30) return { tier: 2, cls: 'ws-2', name: '🧝‍♂️💙 เอลฟ์ช่างฝีมือ' };
+  if (n >= 1) return { tier: 1, cls: 'ws-1', name: '🎄🌱 เอลฟ์ฝึกหัด' };
+  return null;
+}
+
+export function rollGiftQuality(st: WorkshopStats, rng = Math.random()) {
+  const r = rng * 100;
+  const cMythic = 0.01;
+  const cLeg = cMythic + st.legChance;
+  const cEpic = cLeg + st.epicChance;
+  const cRare = cEpic + st.rareChance;
+
+  if (r < cMythic) {
+    return { tier: 'mythic' as const, label: '🌈 MYTHIC จักรวาลทองคำ (0.01%!)', pts: 10000, ach: 'ws_hit_myth' };
+  }
+  if (r < cLeg) {
+    return { tier: 'legend' as const, label: `👑 LEGENDARY ทองคำซานต้า (${st.legChance}%)`, pts: 2000, ach: 'ws_hit_leg' };
+  }
+  if (r < cEpic) {
+    return { tier: 'epic' as const, label: `💜 EPIC คริสตัลหิมะ (${st.epicChance}%)`, pts: 400, ach: 'ws_hit_epic' };
+  }
+  if (r < cRare) {
+    return { tier: 'rare' as const, label: `💙 RARE ริบบิ้นเงิน (${st.rareChance}%)`, pts: 100, ach: null };
+  }
+  return { tier: 'common' as const, label: '🎁 กล่องธรรมดา', pts: st.commonPts, ach: null };
+}
+
+export function rollOneCapsule(guaranteedRPlus = false, rng = Math.random()): CapsuleItem {
+  const pool = guaranteedRPlus
+    ? CAPSULE_POOL.filter((c) => ['jackpot', 'ssr', 'sr', 'r_plus'].includes(c.id))
+    : CAPSULE_POOL;
+  const totalWeight = pool.reduce((sum, item) => sum + item.weight, 0);
+  let target = rng * totalWeight;
+  for (const item of pool) {
+    target -= item.weight;
+    if (target <= 0) return item;
+  }
+  return pool[pool.length - 1];
+}
+
+export function checkHorrorEasterEggCondition(
+  ratings: number[],
+  praise: string,
+  fix: string
+): boolean {
+  if (ratings.length !== 4) return false;
+  const allOne = ratings.every((v) => Number(v) === 1);
+  return allOne && praise.trim() === '' && fix.trim() === '';
+}
+
+export function getHorrorRoundConfig(curseCount: number) {
+  const idx = Math.min(3, Math.max(0, (Number(curseCount) || 1) - 1));
+  return HORROR_ROUNDS_CONFIG[idx];
+}
+
+export function getTopApologyRequirement(curseCount: number): number {
+  const c = Math.max(1, Number(curseCount) || 1);
+  return 5 + (c - 1) * 2;
+}
+
+export function getEvalScoreTier(total: number) {
+  if (total >= 18) {
+    return {
+      label: 'ยอดเยี่ยมไร้ที่ติ',
+      colorClass: 'text-emerald-600 dark:text-emerald-400',
+      badge: 'S+',
+      message: 'ขอบคุณสำหรับกำลังใจสุดอบอุ่นครับ ทีมแปลมีไฟสุดๆ เลย! 🐾',
+    };
+  }
+  if (total >= 14) {
+    return {
+      label: 'ดีมาก น่าประทับใจ',
+      colorClass: 'text-sky-600 dark:text-sky-400',
+      badge: 'A',
+      message: 'ดีใจที่ชอบงานแปลนะครับ จะพัฒนาให้ดียิ่งขึ้นไปอีก!',
+    };
+  }
+  if (total >= 9) {
+    return {
+      label: 'พอใช้ ยังพัฒนาได้อีก',
+      colorClass: 'text-amber-600 dark:text-amber-400',
+      badge: 'B',
+      message: 'ขอบคุณสำหรับคำติชมครับ ช่วยเขียนจุดที่ควรแก้เพิ่มได้นะ',
+    };
+  }
+  return {
+    label: 'ต้องปรับปรุงเร่งด่วน',
+    colorClass: 'text-rose-600 dark:text-rose-400',
+    badge: 'C',
+    message: 'โปรดบอกจุดที่พบปัญหาเพื่อให้ทีมแปลแก้ไขได้อย่างตรงจุดนะครับ...',
+  };
+}
+
+export function isDecorationUnlocked(
+  decoId: string,
+  uData: UserRecord | null | undefined,
+  opts?: {
+    uid?: string;
+    isVoteAdmin?: boolean;
+    localHorrorUnlocked?: boolean;
+    localHorrorTier?: number;
+    localCurseKingUnlocked?: boolean;
+    localAcTier?: number;
+    hasLkFrame?: boolean;
+  }
+): boolean {
+  if (!decoId || decoId === 'none') return true;
+  const u = uData || {};
+  const totalDays = Number(u.totalCheckins) || 0;
+  const clicks = Number(u.heartsClicked) || 0;
+  const lv = getLevelFromHearts(clicks);
+  const hasHorror = !!(u.unlockedHorrorRole || opts?.localHorrorUnlocked);
+  const isVip = !!(Number(u.donateAmount) > 0 || u.devSupporter || Number(u.roleTier) > 0);
+  const hTier = Math.max(
+    Number(u.horrorTier) || (u.unlockedHorrorRole ? 1 : 0),
+    opts?.localHorrorTier || 0,
+    hasHorror ? 1 : 0
+  );
+
+  switch (decoId) {
+    case 'fox_ears': return totalDays >= 1;
+    case 'sakura': return totalDays >= 3;
+    case 'xmas': return totalDays >= 5;
+    case 'cyber': return totalDays >= 7;
+    case 'fire': return lv >= 20;
+    case 'cursed': return hasHorror;
+    case 'cursed_2': return hTier >= 2;
+    case 'cursed_3': return hTier >= 3;
+    case 'cursed_4': return hTier >= 4;
+    case 'curse_king': return hTier >= 5 || !!(u.unlockedCurseKing || opts?.localCurseKingUnlocked);
+    case 'celestial': return isVip;
+    case 'admin_cosmic': return Number(u.roleTier) === 99 || !!opts?.isVoteAdmin;
+    case 'krathong_supreme': return !!opts?.hasLkFrame;
+    default:
+      if (decoId.startsWith('ac_frame_')) {
+        const needTier = Number(decoId.replace('ac_frame_', '')) || 1;
+        const acTier = Math.max(Number(u.autoClickTier) || 0, opts?.localAcTier || 0);
+        return acTier >= needTier;
+      }
+      return false;
+  }
+}
