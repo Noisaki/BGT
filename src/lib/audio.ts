@@ -353,6 +353,31 @@ class BgtAudioEngine {
     }
   }
 
+  /** Web Audio API countdown Tick-Tock SFX for Quiz Minigame (no external audio needed) */
+  public playQuizTick(isHighTick: boolean, urgent = false, critical = false): void {
+    if (!this.soundEnabled) return;
+    const ctx = this.unlock();
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = critical ? 'square' : 'triangle';
+      const freq = critical ? (isHighTick ? 1180 : 960) : urgent ? (isHighTick ? 940 : 720) : isHighTick ? 760 : 540;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.6, now + 0.045);
+      const peak = critical ? 0.1 : urgent ? 0.08 : 0.055;
+      gain.gain.setValueAtTime(peak, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    } catch {
+      // ignore
+    }
+  }
+
   public playHorrorScare(): void {
     this.playHorrorJumpscare();
   }

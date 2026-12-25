@@ -111,7 +111,7 @@
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 220"
         },
         "timeLimitSec": {
-          ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 180"
+          ".validate": "newData.isNumber() && newData.val() >= 3 && newData.val() <= 180"
         },
         "baseScore": {
           ".validate": "newData.isNumber() && newData.val() >= 10 && newData.val() <= 10000"
@@ -126,6 +126,15 @@
       },
       "closedMessage": {
         ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 200)"
+      },
+      "maintenanceMode": {
+        ".validate": "!newData.exists() || newData.isBoolean()"
+      },
+      "maintenanceMessage": {
+        ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 200)"
+      },
+      "hintPenaltyPoints": {
+        ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 500)"
       }
     },
     "quizLeaderboard": {

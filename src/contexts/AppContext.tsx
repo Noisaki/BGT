@@ -63,6 +63,7 @@ import type {
 } from '../lib/types';
 import {
   DEFAULT_QUIZ_SETTINGS,
+  cloneQuizQuestion,
   sanitizeQuizQuestion,
   sanitizeQuizSettings,
   sortQuizLeaderboard,
@@ -131,6 +132,8 @@ interface AppContextValue {
   quizQuestions: QuizQuestion[];
   quizLeaderboard: QuizLeaderboardEntry[];
   quizSettings: QuizSettings;
+  quizTestMode: boolean;
+  setQuizTestMode: (v: boolean) => void;
   lkArchive: { id: string; name: string; avatar?: string; score: number }[];
   dbConnected: boolean;
 
@@ -265,6 +268,7 @@ interface AppContextValue {
   adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<void>;
   adminDeletePost: (id: string) => Promise<void>;
   adminSaveQuizQuestion: (q: Partial<QuizQuestion> & { id?: string }) => Promise<void>;
+  adminDuplicateQuizQuestion: (q: QuizQuestion) => Promise<void>;
   adminSaveQuizSettings: (patch: Partial<QuizSettings>) => Promise<void>;
   adminDeleteQuizQuestion: (id: string) => Promise<void>;
   submitQuizScore: (entry: Omit<QuizLeaderboardEntry, 'id' | 'ts'>) => Promise<void>;
@@ -463,6 +467,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [adminEditDevId, setAdminEditDevId] = useState<string | null>(null);
   const [adminEditPostId, setAdminEditPostId] = useState<string | null>(null);
   const [adminEditQuizId, setAdminEditQuizId] = useState<string | null>(null);
+  const [quizTestMode, setQuizTestMode] = useState(false);
   const [hoverUser, setHoverUser] = useState<{ uid: string; anchorRect?: DOMRect | null } | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [thankYouModal, setThankYouModal] = useState<{
@@ -1973,13 +1978,55 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           // local fallback updated
         }
       }
-      showToast(
-        next.enabled
-          ? '✅ เปิดให้ผู้เล่นเข้าเล่นมินิเกมทายปริศนาแล้ว'
-          : '🔒 ปิดมินิเกมชั่วคราวแล้ว ผู้เล่นจะยังไม่สามารถเริ่มเล่นได้'
-      );
+      const maintChanged =
+        patch.maintenanceMode !== undefined && patch.maintenanceMode !== quizSettings.maintenanceMode;
+      const enabledChanged =
+        patch.enabled !== undefined && patch.enabled !== quizSettings.enabled;
+      if (maintChanged) {
+        showToast(
+          next.maintenanceMode
+            ? '🛠️ เปิดโหมดปิดปรับปรุง (Maintenance Mode) แล้ว'
+            : '✅ ปิดโหมดปิดปรับปรุงแล้ว ผู้เล่นเข้าใช้งานได้ตามปกติ'
+        );
+      } else if (enabledChanged) {
+        showToast(
+          next.enabled
+            ? '✅ เปิดให้ผู้เล่นเข้าเล่นมินิเกมทายปริศนาแล้ว'
+            : '🔒 ปิดมินิเกมชั่วคราวแล้ว ผู้เล่นจะยังไม่สามารถเริ่มเล่นได้'
+        );
+      } else if (patch.answerPool !== undefined) {
+        showToast(`✅ บันทึกคลังคำตอบรวมแล้ว (${next.answerPool.length} รายการ)`);
+      } else {
+        showToast('✅ บันทึกการตั้งค่ามินิเกมเรียบร้อยแล้ว');
+      }
     },
     [currentUser, quizSettings, showToast]
+  );
+
+  const adminDuplicateQuizQuestion = useCallback(
+    async (q: QuizQuestion) => {
+      if (!isVerifiedVoteAdmin(currentUser)) return;
+      const cloned = cloneQuizQuestion(q);
+      setQuizQuestions((prev) => {
+        const next = [cloned, ...prev];
+        try {
+          localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      if (db) {
+        try {
+          await set(ref(db, `quizQuestions/${cloned.id}`), cloned);
+        } catch {
+          // local fallback updated
+        }
+      }
+      setAdminEditQuizId(cloned.id);
+      showToast('📋 โคลนคำถามเรียบร้อยแล้ว! สามารถแก้ไขข้อสำเนาได้ทันที');
+    },
+    [currentUser, showToast]
   );
 
   const adminDeleteQuizQuestion = useCallback(
@@ -2299,6 +2346,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     quizQuestions,
     quizLeaderboard,
     quizSettings,
+    quizTestMode,
+    setQuizTestMode,
     lkArchive,
     dbConnected,
 
@@ -2399,6 +2448,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminSavePost,
     adminDeletePost,
     adminSaveQuizQuestion,
+    adminDuplicateQuizQuestion,
     adminSaveQuizSettings,
     adminDeleteQuizQuestion,
     submitQuizScore,

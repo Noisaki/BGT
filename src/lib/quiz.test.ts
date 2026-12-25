@@ -5,10 +5,16 @@ import {
   QUIZ_DIFFICULTY_META,
   buildRandomizedQuizDeck,
   calculateQuizScore,
+  cloneQuizQuestion,
   getCgBlurPx,
   getCharacterRevealClipPath,
   getCharacterRevealProgress,
+  getEffectiveHintText,
+  getProgressiveRevealedTileCount,
   getRevealedTileIndices,
+  getTickIntervalMs,
+  parseAnswerPoolText,
+  resolveQuestionChoices,
   sanitizeQuizQuestion,
   sanitizeQuizSettings,
   sanitizeSafeAudioSrc,
@@ -192,5 +198,121 @@ describe('randomization helpers', () => {
     assert.equal(deck[0].difficulty, 'medium');
     assert.equal(deck[1].difficulty, 'medium');
     assert.ok(deck.every((q) => q.choices[q.correctIndex] === 'ถูกแน่นอน'));
+  });
+});
+
+describe('v2 upgrade: timers, snippets, jigsaw reveal, answer pool, duplicate & hint penalty', () => {
+  it('scales timer downward and audio snippet shorter from easy to hard', () => {
+    assert.equal(QUIZ_DIFFICULTY_META.easy.defaultTimeSec, 20);
+    assert.equal(QUIZ_DIFFICULTY_META.medium.defaultTimeSec, 10);
+    assert.equal(QUIZ_DIFFICULTY_META.hard.defaultTimeSec, 5);
+    assert.ok(QUIZ_DIFFICULTY_META.easy.audioSnippetSec > QUIZ_DIFFICULTY_META.medium.audioSnippetSec);
+    assert.ok(QUIZ_DIFFICULTY_META.medium.audioSnippetSec > QUIZ_DIFFICULTY_META.hard.audioSnippetSec);
+  });
+
+  it('accelerates tick-tock interval during the last 5 seconds and last 3 seconds', () => {
+    assert.equal(getTickIntervalMs(12), 1000);
+    assert.equal(getTickIntervalMs(5), 500);
+    assert.equal(getTickIntervalMs(2.4), 250);
+  });
+
+  it('progressively opens jigsaw tiles over time while keeping character silhouette pitch-black at start', () => {
+    assert.equal(
+      getProgressiveRevealedTileCount({
+        totalTiles: 16,
+        difficulty: 'medium',
+        elapsedSec: 0,
+        timeLimitSec: 10,
+        hintsUsed: 0,
+        maxHints: 2,
+        revealed: false,
+        isCharacterMode: true,
+      }),
+      0
+    );
+    const midEasy = getProgressiveRevealedTileCount({
+      totalTiles: 36,
+      difficulty: 'easy',
+      elapsedSec: 10,
+      timeLimitSec: 20,
+      hintsUsed: 0,
+      maxHints: 2,
+      revealed: false,
+    });
+    const midHard = getProgressiveRevealedTileCount({
+      totalTiles: 36,
+      difficulty: 'hard',
+      elapsedSec: 2.5,
+      timeLimitSec: 5,
+      hintsUsed: 0,
+      maxHints: 1,
+      revealed: false,
+    });
+    assert.ok(midEasy > midHard);
+  });
+
+  it('parses deduplicated Master Answer Pool and mixes unique auto-distractors', () => {
+    const pool = parseAnswerPoolText('Echo\nArches\necho\n  Repeat  \nTavern of Spear\n');
+    assert.deepEqual(pool, ['Echo', 'Arches', 'Repeat', 'Tavern of Spear']);
+    const q: QuizQuestion = {
+      id: 'pool_1',
+      mode: 'background',
+      difficulty: 'medium',
+      prompt: 'เกมอะไร?',
+      mediaUrl: 'images/quiz/bg/bg_01.webp',
+      timeLimitSec: 10,
+      baseScore: 200,
+      useAnswerPool: true,
+      correctAnswer: 'Echo',
+      choiceCount: 4,
+      choices: ['Echo'],
+      correctIndex: 0,
+      createdAt: 1,
+    };
+    const resolved = resolveQuestionChoices(q, pool, () => 0.42);
+    assert.equal(resolved.choices.length, 4);
+    assert.equal(new Set(resolved.choices).size, 4);
+    assert.equal(resolved.choices[resolved.correctIndex], 'Echo');
+  });
+
+  it('deducts configured flat hint penalty, falls back to category hint, and clones cleanly', () => {
+    const noHint = calculateQuizScore({
+      isCorrect: true,
+      baseScore: 200,
+      difficulty: 'medium',
+      timeLeftSec: 8,
+      timeLimitSec: 10,
+      hintsUsed: 0,
+      maxHints: 2,
+      hintPenaltyPoints: 35,
+    });
+    const oneHint = calculateQuizScore({
+      isCorrect: true,
+      baseScore: 200,
+      difficulty: 'medium',
+      timeLeftSec: 8,
+      timeLimitSec: 10,
+      hintsUsed: 1,
+      maxHints: 2,
+      hintPenaltyPoints: 35,
+    });
+    assert.equal(oneHint.hintPenaltyApplied, 35);
+    assert.equal(noHint.total - oneHint.total, 35);
+    assert.ok(getEffectiveHintText({ mode: 'audio', hintText: '' }).includes('หมวด:'));
+
+    const cloned = cloneQuizQuestion({
+      id: 'orig_1',
+      mode: 'cg',
+      difficulty: 'hard',
+      prompt: 'ฉากนี้คือเกมอะไร',
+      mediaUrl: 'images/quiz/cg/cg_01.webp',
+      timeLimitSec: 5,
+      baseScore: 300,
+      choices: ['A', 'B'],
+      correctIndex: 0,
+      createdAt: 1,
+    });
+    assert.notEqual(cloned.id, 'orig_1');
+    assert.ok(cloned.prompt.includes('(สำเนา)'));
   });
 });

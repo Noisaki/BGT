@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  FlaskConical,
   Grid,
   HelpCircle,
   Image as ImageIcon,
@@ -19,6 +20,8 @@ import {
   Unlock,
   UserCircle2,
   Volume2,
+  VolumeX,
+  Wrench,
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
@@ -29,8 +32,10 @@ import {
   buildRandomizedQuizDeck,
   calculateQuizScore,
   getCgBlurPx,
-  getCharacterRevealClipPath,
+  getEffectiveHintText,
+  getProgressiveRevealedTileCount,
   getRevealedTileIndices,
+  getTickIntervalMs,
   sortQuizLeaderboard,
   type QuizDifficulty,
   type QuizMode,
@@ -47,6 +52,7 @@ interface RoundRecord {
   isCorrect: boolean;
   timeUsedSec: number;
   hintsUsed: number;
+  hintPenaltyApplied: number;
   scoreEarned: number;
 }
 
@@ -69,16 +75,38 @@ function ModeIcon({ mode, className = 'w-4 h-4' }: { mode: QuizMode; className?:
 function AudioQuizPlayer({
   src,
   autoPauseKey,
+  snippetSec,
+  startOffsetSec = 0,
 }: {
   src: string;
   autoPauseKey: string;
+  snippetSec: number;
+  startOffsetSec?: number;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const snippetTimerRef = useRef<number | null>(null);
+  const actualStartRef = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [audioErr, setAudioErr] = useState(false);
 
+  const clearSnippetTimer = () => {
+    if (snippetTimerRef.current !== null) {
+      window.clearTimeout(snippetTimerRef.current);
+      snippetTimerRef.current = null;
+    }
+  };
+
+  const stopSnippet = (markComplete = false) => {
+    clearSnippetTimer();
+    const el = audioRef.current;
+    if (el) el.pause();
+    setPlaying(false);
+    if (markComplete) setProgress(100);
+  };
+
   useEffect(() => {
+    clearSnippetTimer();
     setPlaying(false);
     setProgress(0);
     setAudioErr(false);
@@ -86,80 +114,108 @@ function AudioQuizPlayer({
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
-  }, [autoPauseKey, src]);
+  }, [autoPauseKey, src, snippetSec, startOffsetSec]);
 
   useEffect(() => {
     return () => {
+      clearSnippetTimer();
       audioRef.current?.pause();
     };
   }, []);
 
-  const togglePlay = () => {
+  const playSnippet = (restart: boolean) => {
     const el = audioRef.current;
     if (!el || !src) return;
-    if (playing) {
-      el.pause();
-      setPlaying(false);
-    } else {
-      // Prevent overlapping with website BGM while listening to quiz audio
-      audioEngine.stopBgm();
-      el.play()
-        .then(() => {
-          setPlaying(true);
-          setAudioErr(false);
-        })
-        .catch(() => {
-          setPlaying(false);
-          setAudioErr(true);
-        });
-    }
-  };
-
-  const replay = () => {
-    const el = audioRef.current;
-    if (!el || !src) return;
+    clearSnippetTimer();
+    // Prevent overlapping with website BGM while listening to quiz audio snippet
     audioEngine.stopBgm();
-    el.currentTime = 0;
+
+    const safeSnippet = Math.max(0.5, snippetSec);
+    const desiredStart = Math.max(0, startOffsetSec || 0);
+    const validStart =
+      el.duration > 0 && desiredStart >= el.duration - 0.5 ? 0 : desiredStart;
+    actualStartRef.current = validStart;
+
+    if (
+      restart ||
+      el.currentTime < validStart ||
+      el.currentTime >= validStart + safeSnippet - 0.08
+    ) {
+      try {
+        el.currentTime = validStart;
+      } catch {
+        // Ignore seek error before metadata loads
+      }
+      setProgress(0);
+    }
+
     el.play()
       .then(() => {
         setPlaying(true);
         setAudioErr(false);
+        const elapsed = Math.max(0, el.currentTime - validStart);
+        const remainingMs = Math.max(120, (safeSnippet - elapsed) * 1000);
+        snippetTimerRef.current = window.setTimeout(() => {
+          stopSnippet(true);
+        }, remainingMs);
       })
       .catch(() => {
+        setPlaying(false);
         setAudioErr(true);
       });
   };
 
+  const togglePlay = () => {
+    if (playing) {
+      stopSnippet(false);
+    } else {
+      playSnippet(false);
+    }
+  };
+
+  const replay = () => {
+    playSnippet(true);
+  };
+
   return (
-    <div className="w-full h-[240px] sm:h-[268px] flex flex-col items-center justify-center p-5 bg-gradient-to-br from-slate-900 via-sky-950/80 to-indigo-950 text-white rounded-2xl border border-sky-500/30">
+    <div className="w-full h-[240px] sm:h-[272px] flex flex-col items-center justify-center p-5 bg-gradient-to-br from-slate-900 via-sky-950/80 to-indigo-950 text-white rounded-2xl border border-sky-500/30">
       <audio
         ref={audioRef}
         src={src}
         preload="auto"
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
-          if (el.duration > 0) setProgress((el.currentTime / el.duration) * 100);
+          const safeSnippet = Math.max(0.5, snippetSec);
+          const elapsed = Math.max(0, el.currentTime - actualStartRef.current);
+          setProgress(Math.min(100, (elapsed / safeSnippet) * 100));
+          if (playing && elapsed >= safeSnippet) {
+            stopSnippet(true);
+          }
         }}
-        onEnded={() => {
-          setPlaying(false);
-          setProgress(100);
-        }}
+        onEnded={() => stopSnippet(true)}
         onError={() => {
+          clearSnippetTimer();
           setPlaying(false);
           setAudioErr(true);
         }}
       />
 
+      {/* Snippet length badge */}
+      <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-200 text-[11px] font-semibold font-num">
+        <span>ตัดเล่นท่อนสั้น {snippetSec.toFixed(1)} วินาที</span>
+        {startOffsetSec > 0 && <span>• เริ่ม {startOffsetSec}s</span>}
+      </div>
+
       {/* Equalizer visual */}
-      <div className="flex items-end gap-1.5 h-16 mb-5" aria-hidden="true">
-        {[28, 52, 36, 60, 44, 58, 30, 48, 26].map((h, idx) => (
+      <div className="flex items-end gap-1.5 h-14 mb-4" aria-hidden="true">
+        {[24, 48, 32, 54, 40, 52, 26, 44, 22].map((h, idx) => (
           <span
             key={idx}
             className={`w-2.5 rounded-full transition-all duration-300 ${
               playing ? 'bg-sky-400 animate-pulse' : 'bg-sky-500/35'
             }`}
             style={{
-              height: playing ? `${h}px` : '14px',
+              height: playing ? `${h}px` : '12px',
               animationDelay: `${idx * 90}ms`,
             }}
           />
@@ -167,17 +223,17 @@ function AudioQuizPlayer({
       </div>
 
       <div className="text-sm font-semibold mb-1">
-        {src ? 'ฟังเสียงเพลง / ซาวด์เอฟเฟกต์แล้วทายเลย!' : 'ข้อนี้ยังไม่ได้ใส่ไฟล์เสียง'}
+        {src ? 'ฟังท่อนสั้นๆ ของเพลง / ซาวด์เอฟเฟกต์แล้วทายเลย!' : 'ข้อนี้ยังไม่ได้ใส่ไฟล์เสียง'}
       </div>
-      <div className="text-[11px] text-sky-200/75 mb-4">
+      <div className="text-[11px] text-sky-200/75 mb-3">
         ระบบหยุดเพลงพื้นหลังเว็บชั่วคราวขณะเล่นเสียงโจทย์เพื่อไม่ให้เสียงซ้อน
       </div>
 
       {src && (
         <>
-          <div className="w-full max-w-xs h-2 rounded-full bg-white/15 overflow-hidden mb-4">
+          <div className="w-full max-w-xs h-2 rounded-full bg-white/15 overflow-hidden mb-3.5">
             <div
-              className="h-full bg-sky-400 transition-all duration-150"
+              className="h-full bg-sky-400 transition-all duration-100"
               style={{ width: `${Math.min(100, progress)}%` }}
             />
           </div>
@@ -185,15 +241,15 @@ function AudioQuizPlayer({
             <button
               type="button"
               onClick={togglePlay}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm cursor-pointer transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm cursor-pointer transition-colors"
             >
               {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              <span>{playing ? 'หยุดชั่วคราว' : 'เล่นเสียงโจทย์'}</span>
+              <span>{playing ? 'หยุดชั่วคราว' : 'เล่นท่อนเสียง'}</span>
             </button>
             <button
               type="button"
               onClick={replay}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-sky-400/40 bg-white/10 hover:bg-white/20 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-sky-400/40 bg-white/10 hover:bg-white/20 text-xs font-semibold cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>ฟังซ้ำ</span>
@@ -203,7 +259,7 @@ function AudioQuizPlayer({
       )}
 
       {audioErr && (
-        <div className="mt-3 text-[11px] text-amber-300 text-center max-w-sm">
+        <div className="mt-2.5 text-[11px] text-amber-300 text-center max-w-sm">
           ยังไม่พบไฟล์เสียงนี้ในหน้าทดสอบปัจจุบัน (บนเว็บจริงที่มีไฟล์ใน <span className="font-mono">images/</span> จะเล่นเสียงได้ทันที)
         </div>
       )}
@@ -217,12 +273,16 @@ function QuizVisualStage({
   hintsUsed,
   revealed,
   roundSeed,
+  elapsedSec,
+  timeLimitSec,
 }: {
   question: QuizQuestion;
   difficulty: QuizDifficulty;
   hintsUsed: number;
   revealed: boolean;
   roundSeed: number;
+  elapsedSec: number;
+  timeLimitSec: number;
 }) {
   const diffMeta = QUIZ_DIFFICULTY_META[difficulty];
   const [imgFailed, setImgFailed] = useState(false);
@@ -232,44 +292,53 @@ function QuizVisualStage({
   }, [question.id, question.mediaUrl]);
 
   if (question.mode === 'audio') {
-    return <AudioQuizPlayer src={question.mediaUrl} autoPauseKey={question.id} />;
+    return (
+      <AudioQuizPlayer
+        src={question.mediaUrl}
+        autoPauseKey={question.id}
+        snippetSec={diffMeta.audioSnippetSec}
+        startOffsetSec={question.audioStartSec || 0}
+      />
+    );
   }
 
   const safeSrc = sanitizeSafeImageSrc(question.mediaUrl);
+  const isCharMode = question.mode === 'character';
   const useGridMask =
-    question.mode === 'background' || (question.mode === 'cg' && question.revealStyle === 'grid');
+    question.mode === 'background' || (question.mode === 'cg' && question.revealStyle !== 'blur');
+  const showJigsawCount = isCharMode || useGridMask;
   const gridSize = diffMeta.gridSize;
   const totalTiles = diffMeta.tileCount;
 
-  // Progressive tile count revealed automatically based on hintsUsed (+1 starter tile so players always have a clue)
-  const revealedTileCount = revealed
-    ? totalTiles
-    : Math.min(
-        totalTiles,
-        Math.max(1, Math.round(((hintsUsed + 1) / (diffMeta.maxHints + 1)) * (totalTiles * 0.65)))
-      );
+  // Progressive jigsaw reveal linked to elapsed time, difficulty, and hints
+  const revealedTileCount = getProgressiveRevealedTileCount({
+    totalTiles,
+    difficulty,
+    elapsedSec,
+    timeLimitSec,
+    hintsUsed,
+    maxHints: diffMeta.maxHints,
+    revealed,
+    isCharacterMode: isCharMode,
+  });
 
   const revealedSet = useMemo(
     () => new Set(getRevealedTileIndices(totalTiles, `${question.id}_${roundSeed}`, revealedTileCount)),
     [totalTiles, question.id, roundSeed, revealedTileCount]
   );
 
-  // Character Silhouette: 100% solid pitch-black (#000000) base with clipped peek window ONLY after hints
-  const charClipPath =
-    question.mode === 'character'
-      ? getCharacterRevealClipPath(hintsUsed, diffMeta.maxHints, revealed)
-      : 'none';
   const blurPx =
-    question.mode === 'cg' && question.revealStyle !== 'grid'
+    question.mode === 'cg' && question.revealStyle === 'blur'
       ? getCgBlurPx(difficulty, hintsUsed, diffMeta.maxHints, revealed)
       : 0;
+
+  const maskId = `quiz_char_mask_${question.id.replace(/[^a-zA-Z0-9_-]/g, '')}_${roundSeed}`;
+  const cellSize = 100 / gridSize;
 
   return (
     <div
       className={`relative w-full h-[240px] sm:h-[272px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 flex items-center justify-center ${
-        question.mode === 'character' && !revealed
-          ? 'bg-slate-200'
-          : 'bg-slate-900'
+        isCharMode && !revealed ? 'bg-slate-200' : 'bg-slate-900'
       }`}
     >
       {!safeSrc || imgFailed ? (
@@ -288,6 +357,97 @@ function QuizVisualStage({
               : 'ข้อนี้ยังไม่ได้ใส่รูปภาพ'}
           </div>
         </div>
+      ) : isCharMode ? (
+        <>
+          {/* Hidden image loader to trigger fallback gracefully if asset fails */}
+          <img
+            key={`preload_${question.id}`}
+            src={safeSrc}
+            alt=""
+            className="hidden"
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+          />
+          {/* Pixel-aligned SVG Silhouette + Jigsaw reveal mask (100% solid #000000 where unrevealed) */}
+          <svg
+            key={question.id}
+            viewBox="0 0 100 100"
+            preserveAspectRatio="xMidYMid meet"
+            className="w-full h-full p-4 select-none"
+            role="img"
+            aria-label="Quiz character silhouette challenge"
+          >
+            <defs>
+              <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+                <rect x="0" y="0" width="100" height="100" fill="black" />
+                {revealed && <rect x="0" y="0" width="100" height="100" fill="white" />}
+                {!revealed &&
+                  Array.from({ length: totalTiles }, (_, idx) => {
+                    if (!revealedSet.has(idx)) return null;
+                    const row = Math.floor(idx / gridSize);
+                    const col = idx % gridSize;
+                    return (
+                      <rect
+                        key={idx}
+                        x={col * cellSize}
+                        y={row * cellSize}
+                        width={cellSize + 0.15}
+                        height={cellSize + 0.15}
+                        fill="white"
+                      />
+                    );
+                  })}
+              </mask>
+            </defs>
+
+            {/* Base pure pitch-black (#000000) silhouette */}
+            <image
+              href={safeSrc}
+              x="0"
+              y="0"
+              width="100"
+              height="100"
+              preserveAspectRatio="xMidYMid meet"
+              style={{ filter: revealed ? 'none' : 'brightness(0) saturate(0)' }}
+            />
+
+            {/* Full-color sprite revealed strictly inside opened jigsaw cells */}
+            {!revealed && revealedTileCount > 0 && (
+              <image
+                href={safeSrc}
+                x="0"
+                y="0"
+                width="100"
+                height="100"
+                preserveAspectRatio="xMidYMid meet"
+                mask={`url(#${maskId})`}
+              />
+            )}
+
+            {/* Subtle jigsaw grid lines when playing */}
+            {!revealed && (
+              <g pointerEvents="none">
+                {Array.from({ length: totalTiles }, (_, idx) => {
+                  const row = Math.floor(idx / gridSize);
+                  const col = idx % gridSize;
+                  const isOpen = revealedSet.has(idx);
+                  return (
+                    <rect
+                      key={`g_${idx}`}
+                      x={col * cellSize}
+                      y={row * cellSize}
+                      width={cellSize}
+                      height={cellSize}
+                      fill="none"
+                      stroke={isOpen ? 'rgba(16,185,129,0.55)' : 'rgba(100,116,139,0.28)'}
+                      strokeWidth={isOpen ? '0.6' : '0.35'}
+                    />
+                  );
+                })}
+              </g>
+            )}
+          </svg>
+        </>
       ) : (
         <>
           <img
@@ -296,40 +456,18 @@ function QuizVisualStage({
             alt="Quiz challenge"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className={`w-full h-full select-none ${
-              question.mode === 'character'
-                ? 'object-contain p-4'
-                : 'object-cover transition-all duration-500'
-            }`}
+            className="w-full h-full object-cover select-none transition-all duration-500"
             style={
-              question.mode === 'character'
+              question.mode === 'cg' && question.revealStyle === 'blur'
                 ? {
-                    filter: revealed ? 'none' : 'brightness(0) saturate(0)',
+                    filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
+                    transform: blurPx > 0 ? 'scale(1.08)' : 'scale(1)',
                   }
-                : question.mode === 'cg' && question.revealStyle !== 'grid'
-                  ? {
-                      filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
-                      transform: blurPx > 0 ? 'scale(1.08)' : 'scale(1)',
-                    }
-                  : undefined
+                : undefined
             }
           />
 
-          {/* Hint-only clipped reveal layer for Character Silhouette (keeps unrevealed pixels 100% pitch black) */}
-          {question.mode === 'character' && !revealed && hintsUsed > 0 && (
-            <img
-              src={safeSrc}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="pointer-events-none absolute inset-0 w-full h-full object-contain p-4 select-none transition-all duration-500"
-              style={{
-                clipPath: charClipPath,
-              }}
-            />
-          )}
-
-          {/* Grid Cover Mask for Background & Event CG (Grid mode) */}
+          {/* Progressive Jigsaw Grid Cover Mask for Background & Event CG (Grid mode) */}
           {useGridMask && !revealed && (
             <div
               className="absolute inset-0 grid"
@@ -343,9 +481,9 @@ function QuizVisualStage({
                 return (
                   <div
                     key={idx}
-                    className={`border border-slate-700/40 flex items-center justify-center transition-all duration-300 ${
+                    className={`border border-slate-700/45 flex items-center justify-center transition-all duration-300 ${
                       isOpen
-                        ? 'opacity-0 pointer-events-none'
+                        ? 'opacity-0 pointer-events-none scale-95'
                         : 'bg-slate-950/95 text-slate-600'
                     }`}
                   >
@@ -366,17 +504,17 @@ function QuizVisualStage({
           <ModeIcon mode={question.mode} className="w-3.5 h-3.5" />
           <span>{QUIZ_MODE_META[question.mode].shortLabel}</span>
         </span>
-        {useGridMask && !revealed && (
+        {showJigsawCount && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-emerald-300 text-[11px] font-num font-semibold">
             {gridSize}×{gridSize} • เปิด {revealedTileCount}/{totalTiles}
           </span>
         )}
-        {question.mode === 'character' && !revealed && (
+        {isCharMode && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-fuchsia-300 text-[11px] font-semibold">
             เงาดำ Silhouette
           </span>
         )}
-        {question.mode === 'cg' && question.revealStyle !== 'grid' && !revealed && (
+        {question.mode === 'cg' && question.revealStyle === 'blur' && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-amber-300 text-[11px] font-semibold">
             เบลอ {blurPx}px
           </span>
@@ -393,6 +531,8 @@ export function QuizPage() {
     quizQuestions,
     quizLeaderboard,
     quizSettings,
+    quizTestMode,
+    setQuizTestMode,
     submitQuizScore,
     adminSaveQuizSettings,
     openAdminEditor,
@@ -400,18 +540,22 @@ export function QuizPage() {
   } = useApp();
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
-  const quizOpen = quizSettings.enabled;
+  const isMaintenance = quizSettings.maintenanceMode;
+  const isTestActive = isAdmin && quizTestMode;
+  const quizOpen = quizSettings.enabled && !isMaintenance;
 
   const [view, setView] = useState<ViewMode>('lobby');
   const [selectedMode, setSelectedMode] = useState<'all' | QuizMode>('all');
   const [selectedDiff, setSelectedDiff] = useState<QuizDifficulty>('medium');
   const [lbFilter, setLbFilter] = useState<'all' | QuizDifficulty>('all');
+  const [tickSfxEnabled, setTickSfxEnabled] = useState(true);
 
   // Active game state
   const [deck, setDeck] = useState<QuizQuestion[]>([]);
   const [roundSeed, setRoundSeed] = useState(0);
   const [qIdx, setQIdx] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(30);
+  const [timeLeft, setTimeLeft] = useState(QUIZ_DIFFICULTY_META.medium.defaultTimeSec);
+  const [roundTimeLimit, setRoundTimeLimit] = useState(QUIZ_DIFFICULTY_META.medium.defaultTimeSec);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [answered, setAnswered] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
@@ -419,6 +563,12 @@ export function QuizPage() {
   const [records, setRecords] = useState<RoundRecord[]>([]);
   const [guestName, setGuestName] = useState('');
   const [scoreSaved, setScoreSaved] = useState(false);
+
+  const timeLeftRef = useRef(timeLeft);
+  const tickBeatRef = useRef(true);
+  useEffect(() => {
+    timeLeftRef.current = timeLeft;
+  }, [timeLeft]);
 
   const currentQuestion = deck[qIdx] || null;
   const diffMeta = QUIZ_DIFFICULTY_META[selectedDiff];
@@ -431,20 +581,33 @@ export function QuizPage() {
     return byMode;
   }, [quizQuestions, selectedMode]);
 
-  const canStart = quizOpen && availablePool.length > 0;
+  const canStart = (quizOpen || isTestActive) && availablePool.length > 0;
 
   const startGame = () => {
-    if (!quizOpen) {
-      showToast(quizSettings.closedMessage || 'มินิเกมยังไม่เปิดให้เล่นครับ');
-      return;
+    if (!isTestActive) {
+      if (isMaintenance) {
+        showToast(quizSettings.maintenanceMessage || 'มินิเกมปิดปรับปรุงชั่วคราวครับ');
+        return;
+      }
+      if (!quizSettings.enabled) {
+        showToast(quizSettings.closedMessage || 'มินิเกมยังไม่เปิดให้เล่นครับ');
+        return;
+      }
     }
     if (availablePool.length === 0) {
       showToast('ยังไม่มีโจทย์ในหมวดนี้ครับ');
       return;
     }
     audioEngine.playClick();
-    // Randomize both question order (prioritizing selected difficulty) and A/B/C/D choice positions
-    const ordered = buildRandomizedQuizDeck(availablePool, selectedDiff, 8);
+    // Randomize question order, resolve Master Answer Pool auto-distractors, and shuffle A/B/C/D positions
+    const ordered = buildRandomizedQuizDeck(
+      availablePool,
+      selectedDiff,
+      8,
+      Math.random,
+      quizSettings.answerPool
+    );
+    const limitSec = diffMeta.defaultTimeSec;
     setRoundSeed(Date.now());
     setDeck(ordered);
     setQIdx(0);
@@ -454,7 +617,9 @@ export function QuizPage() {
     setLastScoreInfo(null);
     setRecords([]);
     setScoreSaved(false);
-    setTimeLeft(ordered[0].timeLimitSec || diffMeta.defaultTimeSec);
+    setRoundTimeLimit(limitSec);
+    setTimeLeft(limitSec);
+    tickBeatRef.current = true;
     setView('playing');
   };
 
@@ -463,7 +628,7 @@ export function QuizPage() {
     if (view !== 'playing' || answered || !currentQuestion) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
-        if (prev <= 0.2) {
+        if (prev <= 0.15) {
           clearInterval(timer);
           return 0;
         }
@@ -472,6 +637,28 @@ export function QuizPage() {
     }, 100);
     return () => clearInterval(timer);
   }, [view, answered, currentQuestion]);
+
+  // Web Audio API Tick-Tock countdown SFX (accelerates in final 5s and 3s)
+  useEffect(() => {
+    if (view !== 'playing' || answered || !tickSfxEnabled || !currentQuestion) return;
+    let cancelled = false;
+    let timeoutId: number | null = null;
+
+    const scheduleTick = () => {
+      if (cancelled) return;
+      const t = timeLeftRef.current;
+      if (t <= 0) return;
+      audioEngine.playQuizTick(tickBeatRef.current, t <= 5, t <= 3);
+      tickBeatRef.current = !tickBeatRef.current;
+      timeoutId = window.setTimeout(scheduleTick, getTickIntervalMs(t));
+    };
+
+    scheduleTick();
+    return () => {
+      cancelled = true;
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+    };
+  }, [view, answered, tickSfxEnabled, currentQuestion?.id]);
 
   // Auto-submit when time hits 0
   useEffect(() => {
@@ -484,7 +671,7 @@ export function QuizPage() {
   const handleAnswer = (choiceIdx: number | null) => {
     if (answered || !currentQuestion) return;
     const isCorrect = choiceIdx !== null && choiceIdx === currentQuestion.correctIndex;
-    const limit = currentQuestion.timeLimitSec || diffMeta.defaultTimeSec;
+    const limit = roundTimeLimit;
     const timeUsed = Math.max(0.1, +(limit - timeLeft).toFixed(1));
     const scoreInfo = calculateQuizScore({
       isCorrect,
@@ -494,6 +681,7 @@ export function QuizPage() {
       timeLimitSec: limit,
       hintsUsed,
       maxHints: diffMeta.maxHints,
+      hintPenaltyPoints: quizSettings.hintPenaltyPoints,
     });
 
     setAnswered(true);
@@ -507,6 +695,7 @@ export function QuizPage() {
         isCorrect,
         timeUsedSec: timeUsed,
         hintsUsed,
+        hintPenaltyApplied: scoreInfo.hintPenaltyApplied,
         scoreEarned: scoreInfo.total,
       },
     ]);
@@ -528,12 +717,15 @@ export function QuizPage() {
     audioEngine.playClick();
     if (qIdx + 1 < deck.length) {
       const nextIdx = qIdx + 1;
+      const limitSec = diffMeta.defaultTimeSec;
       setQIdx(nextIdx);
       setHintsUsed(0);
       setAnswered(false);
       setSelectedChoice(null);
       setLastScoreInfo(null);
-      setTimeLeft(deck[nextIdx].timeLimitSec || diffMeta.defaultTimeSec);
+      setRoundTimeLimit(limitSec);
+      setTimeLeft(limitSec);
+      tickBeatRef.current = true;
     } else {
       setView('summary');
     }
@@ -544,7 +736,7 @@ export function QuizPage() {
   const correctCount = records.filter((r) => r.isCorrect).length;
 
   const handleSaveScore = async () => {
-    if (scoreSaved) return;
+    if (scoreSaved || isTestActive) return;
     const playerName =
       myUserRecord.customName || currentUser?.name || guestName.trim() || 'ผู้เยี่ยมชม BGT';
     const playerAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
@@ -573,14 +765,38 @@ export function QuizPage() {
         baseScore: currentQuestion.baseScore,
         difficulty: selectedDiff,
         timeLeftSec: timeLeft,
-        timeLimitSec: currentQuestion.timeLimitSec || diffMeta.defaultTimeSec,
+        timeLimitSec: roundTimeLimit,
         hintsUsed,
         maxHints: diffMeta.maxHints,
+        hintPenaltyPoints: quizSettings.hintPenaltyPoints,
       })
     : null;
 
+  const elapsedSec = Math.max(0, +(roundTimeLimit - timeLeft).toFixed(2));
+
   return (
     <div className="space-y-4 pb-20 sm:pb-10">
+      {/* Sticky Admin Test Mode Banner */}
+      {isTestActive && (
+        <div className="sticky top-2 z-30 rounded-2xl border border-sky-500/50 bg-sky-500/15 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900 dark:text-sky-100 shadow-sm">
+          <div className="flex items-center gap-2 font-semibold">
+            <FlaskConical className="w-4 h-4 text-sky-600 dark:text-sky-300 shrink-0" />
+            <span>โหมดทดสอบ (Test Mode) — เล่นทดสอบได้แม้ปิดปรับปรุง และไม่บันทึกลงตารางคะแนนจริง</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.playClick();
+              setQuizTestMode(false);
+              if (view === 'playing' || view === 'summary') setView('lobby');
+            }}
+            className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] cursor-pointer shrink-0"
+          >
+            ออกจากการทดสอบ
+          </button>
+        </div>
+      )}
+
       {/* Header Banner */}
       <section className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 xmas-snow-cap">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -629,8 +845,52 @@ export function QuizPage() {
       {/* LOBBY VIEW */}
       {view === 'lobby' && (
         <div className="space-y-4">
+          {/* Maintenance Mode Banner */}
+          {isMaintenance && (
+            <section className="rounded-3xl border border-orange-500/45 bg-orange-500/12 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-orange-500/20 border border-orange-500/35 flex items-center justify-center shrink-0">
+                  <Wrench className="w-5 h-5 text-orange-600 dark:text-orange-300" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
+                    กำลังปิดปรับปรุงระบบมินิเกม (Maintenance Mode)
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                    {quizSettings.maintenanceMessage}
+                  </p>
+                </div>
+              </div>
+              {isAdmin && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {!isTestActive && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playClick();
+                        setQuizTestMode(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
+                    >
+                      <FlaskConical className="w-3.5 h-3.5" />
+                      <span>เข้าสู่โหมดทดสอบ</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => adminSaveQuizSettings({ maintenanceMode: false })}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>ปิดโหมดปรับปรุง</span>
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
           {/* Closed / Waiting for Admin Banner */}
-          {(!quizOpen || quizQuestions.length === 0) && (
+          {!isMaintenance && (!quizSettings.enabled || quizQuestions.length === 0) && (
             <section className="rounded-3xl border border-amber-500/40 bg-amber-500/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/35 flex items-center justify-center shrink-0">
@@ -638,12 +898,12 @@ export function QuizPage() {
                 </div>
                 <div className="space-y-1">
                   <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
-                    {!quizOpen
+                    {!quizSettings.enabled
                       ? 'มินิเกมยังไม่เปิดให้เล่นในขณะนี้'
                       : 'ยังไม่มีโจทย์มินิเกมพร้อมเล่น'}
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                    {!quizOpen
+                    {!quizSettings.enabled
                       ? quizSettings.closedMessage
                       : 'แอดมินกำลังเตรียมชุดโจทย์ใหม่ กรุณากลับมาลองเล่นภายหลังครับ'}
                   </p>
@@ -651,17 +911,30 @@ export function QuizPage() {
               </div>
               {isAdmin && (
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {!isTestActive && quizQuestions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playClick();
+                        setQuizTestMode(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
+                    >
+                      <FlaskConical className="w-3.5 h-3.5" />
+                      <span>โหมดทดสอบ</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => adminSaveQuizSettings({ enabled: !quizOpen })}
+                    onClick={() => adminSaveQuizSettings({ enabled: !quizSettings.enabled })}
                     className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-                      quizOpen
+                      quizSettings.enabled
                         ? 'bg-rose-600 hover:bg-rose-500 text-white'
                         : 'bg-emerald-600 hover:bg-emerald-500 text-white'
                     }`}
                   >
-                    {quizOpen ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-                    <span>{quizOpen ? 'ปิดชั่วคราว' : 'เปิดให้เล่นเลย'}</span>
+                    {quizSettings.enabled ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                    <span>{quizSettings.enabled ? 'ปิดชั่วคราว' : 'เปิดให้เล่นเลย'}</span>
                   </button>
                   <button
                     type="button"
@@ -677,7 +950,7 @@ export function QuizPage() {
           )}
 
           {/* 1. Select Play Mode (4 types + All) */}
-          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen ? 'opacity-70' : ''}`}>
+          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Layers className="w-5 h-5 text-emerald-500" />
@@ -736,11 +1009,11 @@ export function QuizPage() {
             </div>
           </section>
 
-          {/* 2. Select Difficulty (linked to Grid & Multiplier) */}
-          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen ? 'opacity-70' : ''}`}>
+          {/* 2. Select Difficulty (linked to Grid, Timer, Audio Snippet & Multiplier) */}
+          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
             <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
               <Grid className="w-5 h-5 text-sky-500" />
-              <span>2. เลือกระดับความยาก (เชื่อมกับขนาดตาราง & คะแนน)</span>
+              <span>2. เลือกระดับความยาก (เวลา • ตารางจิ๊กซอว์ • ท่อนเสียง)</span>
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {DIFF_ORDER.map((diffId) => {
@@ -769,10 +1042,13 @@ export function QuizPage() {
                       </span>
                     </div>
                     <div className="text-xs text-slate-600 dark:text-slate-300 pt-1">
-                      ตารางปิดภาพ: <strong>{d.gridSize}×{d.gridSize} ({d.tileCount} ช่อง)</strong>
+                      เวลา <strong>{d.defaultTimeSec} วิ</strong> • เสียง <strong>{d.audioSnippetSec} วิ</strong> • ตาราง <strong>{d.gridSize}×{d.gridSize}</strong>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      คำใบ้สูงสุด {d.maxHints} ครั้ง • เปิดทีละช่องยิ่งยากยิ่งเห็นรายละเอียดแคบลง
+                      คำใบ้สูงสุด {d.maxHints} ครั้ง
+                      {quizSettings.hintPenaltyPoints > 0
+                        ? ` (หักครั้งละ -${quizSettings.hintPenaltyPoints} แต้ม)`
+                        : ''}
                     </div>
                   </button>
                 );
@@ -790,23 +1066,29 @@ export function QuizPage() {
                 {canStart ? (
                   <>
                     <Play className="w-4 h-4 fill-current" />
-                    <span>เริ่มเล่นทายปริศนา!</span>
+                    <span>{isTestActive ? 'เริ่มทดสอบโจทย์!' : 'เริ่มเล่นทายปริศนา!'}</span>
                   </>
                 ) : (
                   <>
                     <Lock className="w-4 h-4" />
-                    <span>{!quizOpen ? 'รอแอดมินเปิดให้เล่น' : 'ยังไม่มีโจทย์ในโหมดนี้'}</span>
+                    <span>
+                      {isMaintenance
+                        ? 'กำลังปิดปรับปรุง'
+                        : !quizSettings.enabled
+                          ? 'รอแอดมินเปิดให้เล่น'
+                          : 'ยังไม่มีโจทย์ในโหมดนี้'}
+                    </span>
                   </>
                 )}
               </button>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                {quizOpen ? (
+                {quizOpen || isTestActive ? (
                   <>
                     จำนวนโจทย์ที่พร้อมเล่นในโหมดนี้:{' '}
                     <strong className="text-slate-900 dark:text-white font-num">
                       {Math.min(8, availablePool.length)} ข้อ
                     </strong>{' '}
-                    (ยิ่งตอบไวและเปิดคำใบ้น้อย ยิ่งได้โบนัสสูง!)
+                    (สุ่มข้อ + สุ่มตำแหน่งตัวเลือกใหม่ทุกรอบ!)
                   </>
                 ) : (
                   'สามารถดูตารางคะแนนด้านบนได้ระหว่างรอแอดมินเปิดให้เล่นครับ'
@@ -831,14 +1113,26 @@ export function QuizPage() {
               </span>
             </div>
 
-            <div className="flex items-center gap-3 text-xs">
+            <div className="flex items-center gap-2.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setTickSfxEnabled((v) => !v)}
+                title={tickSfxEnabled ? 'ปิดเสียงนาฬิกานับถอยหลัง' : 'เปิดเสียงนาฬิกานับถอยหลัง'}
+                className={`inline-flex items-center justify-center w-8 h-8 rounded-xl border cursor-pointer transition-colors ${
+                  tickSfxEnabled
+                    ? 'border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400'
+                }`}
+              >
+                {tickSfxEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              </button>
               <div className="inline-flex items-center gap-1.5 font-num font-bold text-emerald-600 dark:text-emerald-400">
                 <Trophy className="w-4 h-4" />
                 <span>{totalScore.toLocaleString()} แต้ม</span>
               </div>
               <div
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-num font-bold border ${
-                  timeLeft <= 6
+                  timeLeft <= 5
                     ? 'border-rose-500/50 bg-rose-500/15 text-rose-600 dark:text-rose-300 animate-pulse'
                     : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800'
                 }`}
@@ -853,10 +1147,10 @@ export function QuizPage() {
           <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
             <div
               className={`h-full transition-all duration-100 ${
-                timeLeft <= 6 ? 'bg-rose-500' : 'bg-emerald-500'
+                timeLeft <= 5 ? 'bg-rose-500' : 'bg-emerald-500'
               }`}
               style={{
-                width: `${Math.min(100, (timeLeft / Math.max(1, currentQuestion.timeLimitSec || diffMeta.defaultTimeSec)) * 100)}%`,
+                width: `${Math.min(100, (timeLeft / Math.max(1, roundTimeLimit)) * 100)}%`,
               }}
             />
           </div>
@@ -868,6 +1162,8 @@ export function QuizPage() {
             hintsUsed={hintsUsed}
             revealed={answered}
             roundSeed={roundSeed}
+            elapsedSec={elapsedSec}
+            timeLimitSec={roundTimeLimit}
           />
 
           {/* Prompt + Hint Controls */}
@@ -876,10 +1172,10 @@ export function QuizPage() {
               <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white">
                 {currentQuestion.prompt}
               </h2>
-              {hintsUsed > 0 && currentQuestion.hintText && (
+              {hintsUsed > 0 && (
                 <div className="inline-flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-300 font-medium">
                   <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-                  <span>คำใบ้: {currentQuestion.hintText}</span>
+                  <span>คำใบ้: {getEffectiveHintText(currentQuestion)}</span>
                 </div>
               )}
             </div>
@@ -893,7 +1189,12 @@ export function QuizPage() {
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 disabled:opacity-45 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
-                  <span>เปิดคำใบ้ ({hintsUsed}/{diffMeta.maxHints})</span>
+                  <span>
+                    ขอคำใบ้ ({hintsUsed}/{diffMeta.maxHints})
+                    {quizSettings.hintPenaltyPoints > 0
+                      ? ` • -${quizSettings.hintPenaltyPoints} แต้ม`
+                      : ''}
+                  </span>
                 </button>
               </div>
             )}
@@ -943,18 +1244,24 @@ export function QuizPage() {
 
           {/* Live Potential Speed Score / Answer Feedback */}
           {!answered && potentialScore && (
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 border-t border-slate-100 dark:border-slate-800">
               <span>
                 ถ้าตอบถูกตอนนี้จะได้ประมาณ{' '}
                 <strong className="text-emerald-600 dark:text-emerald-400 font-num">
                   +{potentialScore.total.toLocaleString()} แต้ม
                 </strong>{' '}
-                (ฐาน {potentialScore.basePart} + โบนัสความเร็ว {potentialScore.speedBonus} × {potentialScore.multiplier} × สัดส่วนคำใบ้ {Math.round(potentialScore.hintFactor * 100)}%)
+                (ฐาน {potentialScore.basePart} + ความเร็ว {potentialScore.speedBonus} × {potentialScore.multiplier}
+                {potentialScore.hintPenaltyApplied > 0
+                  ? ` − คำใบ้ ${potentialScore.hintPenaltyApplied}`
+                  : potentialScore.hintFactor < 1
+                    ? ` × ${Math.round(potentialScore.hintFactor * 100)}%`
+                    : ''}
+                )
               </span>
               <button
                 type="button"
                 onClick={() => setView('lobby')}
-                className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                className="text-slate-400 hover:text-rose-500 underline-offset-2 hover:underline cursor-pointer"
               >
                 ออกจากการเล่น
               </button>
@@ -972,7 +1279,11 @@ export function QuizPage() {
               <div className="space-y-0.5 text-xs">
                 <div className="font-bold text-sm text-slate-900 dark:text-white">
                   {selectedChoice === currentQuestion.correctIndex
-                    ? `ถูกต้อง! +${lastScoreInfo.total.toLocaleString()} แต้ม (โบนัสความเร็ว +${lastScoreInfo.speedBonus})`
+                    ? `ถูกต้อง! +${lastScoreInfo.total.toLocaleString()} แต้ม (โบนัสความเร็ว +${lastScoreInfo.speedBonus}${
+                        lastScoreInfo.hintPenaltyApplied > 0
+                          ? ` • หักคำใบ้ -${lastScoreInfo.hintPenaltyApplied} แต้ม`
+                          : ''
+                      })`
                     : selectedChoice === null
                       ? `หมดเวลา! คำตอบคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`
                       : `เสียดาย! คำตอบที่ถูกคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`}
@@ -1007,47 +1318,75 @@ export function QuizPage() {
             </p>
           </div>
 
-          {/* Save to Leaderboard */}
-          <div className="max-w-md mx-auto rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
-            {!currentUser && !scoreSaved && (
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  ชื่อที่แสดงบนตารางคะแนน
-                </label>
-                <input
-                  value={guestName}
-                  onChange={(e) => setGuestName(e.target.value)}
-                  placeholder="กรอกชื่อเล่นของคุณ..."
-                  maxLength={40}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                />
+          {/* Save to Leaderboard (disabled during Admin Test Mode) */}
+          {isTestActive ? (
+            <div className="max-w-md mx-auto rounded-2xl border border-sky-500/40 bg-sky-500/10 p-4 text-center space-y-3">
+              <div className="flex items-center justify-center gap-2 text-sky-700 dark:text-sky-200 text-xs font-bold">
+                <FlaskConical className="w-4 h-4" />
+                <span>ผลรอบนี้เป็นโหมดทดสอบ — ไม่บันทึกลงตารางคะแนนจริง</span>
               </div>
-            )}
-            <div className="flex flex-wrap gap-2 justify-center">
-              <button
-                type="button"
-                disabled={scoreSaved}
-                onClick={handleSaveScore}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs cursor-pointer"
-              >
-                {scoreSaved ? 'บันทึกอันดับเรียบร้อยแล้ว ✓' : 'บันทึกคะแนนลงตารางอันดับ'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('leaderboard')}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
-              >
-                ดูตารางคะแนน
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('lobby')}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
-              >
-                เล่นอีกครั้ง
-              </button>
+              <div className="flex flex-wrap gap-2 justify-center">
+                <button
+                  type="button"
+                  onClick={() => setView('lobby')}
+                  className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
+                >
+                  ทดสอบอีกครั้ง
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuizTestMode(false);
+                    setView('lobby');
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+                >
+                  ออกจากการทดสอบ
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="max-w-md mx-auto rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
+              {!currentUser && !scoreSaved && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    ชื่อที่แสดงบนตารางคะแนน
+                  </label>
+                  <input
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    placeholder="กรอกชื่อเล่นของคุณ..."
+                    maxLength={40}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                  />
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2 justify-center">
+                <button
+                  type="button"
+                  disabled={scoreSaved}
+                  onClick={handleSaveScore}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs cursor-pointer"
+                >
+                  {scoreSaved ? 'บันทึกอันดับเรียบร้อยแล้ว ✓' : 'บันทึกคะแนนลงตารางอันดับ'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('leaderboard')}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+                >
+                  ดูตารางคะแนน
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('lobby')}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+                >
+                  เล่นอีกครั้ง
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Breakdown per question */}
           <div className="space-y-2">
@@ -1066,6 +1405,7 @@ export function QuizPage() {
                     </div>
                     <div className="text-[11px] text-slate-500">
                       เฉลย: {r.question.choices[r.question.correctIndex]} • ใช้เวลา {r.timeUsedSec} วิ • คำใบ้ {r.hintsUsed}
+                      {r.hintPenaltyApplied > 0 ? ` (-${r.hintPenaltyApplied} แต้ม)` : ''}
                     </div>
                   </div>
                   <div className={`shrink-0 font-num font-bold ${r.isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
