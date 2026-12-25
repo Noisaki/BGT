@@ -448,18 +448,7 @@ function QuizVisualStage({
     setImgFailed(false);
   }, [question.id, question.mediaUrl]);
 
-  if (question.mode === 'audio') {
-    return (
-      <AudioQuizPlayer
-        src={question.mediaUrl}
-        autoPauseKey={questionKey}
-        snippetSec={+(diffMeta.audioSnippetSec + audioBonusSec).toFixed(1)}
-        difficulty={difficulty}
-        startOffsetSec={question.audioStartSec || 0}
-      />
-    );
-  }
-
+  const isAudioMode = question.mode === 'audio';
   const safeSrc = sanitizeSafeImageSrc(question.mediaUrl);
   const isCharMode = question.mode === 'character';
   const charMode = diffMeta.charSilhouetteMode;
@@ -473,43 +462,45 @@ function QuizVisualStage({
   const gridSize = diffMeta.gridSize;
   const totalGridCells = diffMeta.tileCount;
 
-  // For character mode, ONLY reveal opaque sprite cells (Alpha > 0 > 5%),
-  // picking the very 1st tile from the densest region (>= 40% opaque or Top 5 densest).
+  // All hooks MUST run unconditionally before any early return (fixes black-screen React Error #310)
   const orderedPool = useMemo(() => {
+    if (isAudioMode) return [];
     const seedKey = `${question.id}_${roundSeed}_${difficulty}`;
     if (isCharMode && opaqueCells.length > 0) {
       return orderCharacterRevealPool(opaqueCells, seedKey);
     }
     return getRevealedTileIndices(totalGridCells, seedKey, totalGridCells);
-  }, [isCharMode, opaqueCells, totalGridCells, question.id, roundSeed, difficulty]);
+  }, [isAudioMode, isCharMode, opaqueCells, totalGridCells, question.id, roundSeed, difficulty]);
 
   const activePool = orderedPool;
   const revealableCount = activePool.length;
   const skippedTransparentCount = Math.max(0, totalGridCells - revealableCount);
 
   // Auto-reveal starts immediately at 1 tile (1/N) on all visual modes & difficulties
-  const rawRevealedTileCount = getProgressiveRevealedTileCount({
-    totalTiles: revealableCount,
-    difficulty,
-    elapsedSec,
-    timeLimitSec,
-    hintsUsed,
-    bonusTilesFromHint,
-    maxHints: diffMeta.maxHints,
-    revealed,
-    isCharacterMode: isCharMode,
-  });
+  const rawRevealedTileCount = isAudioMode
+    ? 0
+    : getProgressiveRevealedTileCount({
+        totalTiles: revealableCount,
+        difficulty,
+        elapsedSec,
+        timeLimitSec,
+        hintsUsed,
+        bonusTilesFromHint,
+        maxHints: diffMeta.maxHints,
+        revealed,
+        isCharacterMode: isCharMode,
+      });
 
   // Avoid flashing an arbitrary corner tile during the brief (~15ms) pixel density scan on character mode
   const revealedTileCount = isCharMode && !revealed && !cellsReady ? 0 : rawRevealedTileCount;
 
   const revealedSet = useMemo(
-    () => new Set(activePool.slice(0, revealedTileCount)),
-    [activePool, revealedTileCount]
+    () => (isAudioMode ? new Set<number>() : new Set(activePool.slice(0, revealedTileCount))),
+    [isAudioMode, activePool, revealedTileCount]
   );
 
   const mediumHiddenSilhouetteSet = useMemo(() => {
-    if (!isMediumCharPartial) return new Set<number>();
+    if (isAudioMode || !isMediumCharPartial) return new Set<number>();
     const hiddenCount = Math.ceil(totalGridCells * 0.5);
     return new Set(
       getRevealedTileIndices(
@@ -518,7 +509,19 @@ function QuizVisualStage({
         hiddenCount
       )
     );
-  }, [isMediumCharPartial, totalGridCells, question.id, roundSeed]);
+  }, [isAudioMode, isMediumCharPartial, totalGridCells, question.id, roundSeed]);
+
+  if (isAudioMode) {
+    return (
+      <AudioQuizPlayer
+        src={question.mediaUrl}
+        autoPauseKey={questionKey}
+        snippetSec={+(diffMeta.audioSnippetSec + audioBonusSec).toFixed(1)}
+        difficulty={difficulty}
+        startOffsetSec={question.audioStartSec || 0}
+      />
+    );
+  }
 
   const charZoomTransform =
     !revealed && isMediumCharPartial

@@ -614,6 +614,7 @@ export function AdminModal() {
     setQuizTestMode,
     adminSaveQuizQuestion,
     adminImportQuizQuestions,
+    adminSyncPendingQuizQuestions,
     adminDuplicateQuizQuestion,
     adminSaveQuizSettings,
     adminDeleteQuizQuestion,
@@ -743,9 +744,15 @@ export function AdminModal() {
       }
       const res = await adminImportQuizQuestions(parsed.valid);
       const totalSkipped = parsed.skippedCount + res.failed;
-      showToast(
-        `✅ นำเข้าโจทย์สำเร็จ ${res.imported} ข้อ${totalSkipped > 0 ? ` / ข้าม ${totalSkipped} ข้อ` : ''} (ไม่ลบโจทย์เดิม)`
-      );
+      if (res.syncError) {
+        showToast(
+          `⚠️ นำเข้าในเครื่อง ${res.imported} ข้อ แต่ซิงก์ขึ้น Firebase ได้ ${res.synced} ข้อ: ${res.syncError}`
+        );
+      } else {
+        showToast(
+          `✅ นำเข้าและซิงก์ขึ้น Firebase สำเร็จ ${res.synced}/${res.imported} ข้อ${totalSkipped > 0 ? ` / ข้าม ${totalSkipped} ข้อ` : ''}`
+        );
+      }
     } catch {
       showToast('⚠️ อ่านไฟล์ JSON ไม่สำเร็จ กรุณาตรวจสอบไฟล์แล้วลองใหม่');
     } finally {
@@ -2184,14 +2191,14 @@ export function AdminModal() {
                         showToast('กรุณากรอกคำถามก่อนบันทึก');
                         return;
                       }
+                      const safeModUrl = sanitizeSafeHref(quizModUrl);
                       const sharedMeta = {
-                        gameId: quizGameId || undefined,
+                        ...(quizGameId ? { gameId: quizGameId } : {}),
                         answerType: quizAnswerType,
-                        characterTier:
-                          quizAnswerType === 'character' || quizMode === 'character'
-                            ? quizCharTier
-                            : undefined,
-                        modDownloadUrl: sanitizeSafeHref(quizModUrl) || undefined,
+                        ...(quizAnswerType === 'character' || quizMode === 'character'
+                          ? { characterTier: quizCharTier }
+                          : {}),
+                        ...(safeModUrl ? { modDownloadUrl: safeModUrl } : {}),
                       };
                       if (quizUsePool) {
                         const ans = quizCorrectAnswer.trim();
@@ -2202,10 +2209,10 @@ export function AdminModal() {
                         const parsedHints = parseHintsText(quizHint);
                         const saveMode = normalizeQuizMode(quizMode);
                         await adminSaveQuizQuestion({
-                          id: adminEditQuizId || undefined,
+                          ...(adminEditQuizId ? { id: adminEditQuizId } : {}),
                           mode: saveMode,
                           difficulty: quizDiff,
-                          revealStyle: saveMode === 'background' ? quizRevealStyle : undefined,
+                          ...(saveMode === 'background' ? { revealStyle: quizRevealStyle } : {}),
                           prompt: quizPrompt,
                           mediaUrl: quizMedia,
                           hints: parsedHints,
@@ -2213,7 +2220,7 @@ export function AdminModal() {
                           answerNote: quizNote,
                           timeLimitSec: quizTime,
                           baseScore: quizBaseScore,
-                          audioStartSec: saveMode === 'audio' ? quizAudioStart : undefined,
+                          ...(saveMode === 'audio' ? { audioStartSec: quizAudioStart } : {}),
                           useAnswerPool: true,
                           correctAnswer: ans,
                           choiceCount: quizChoiceCount,
@@ -2234,10 +2241,10 @@ export function AdminModal() {
                       const parsedHints = parseHintsText(quizHint);
                       const saveMode = normalizeQuizMode(quizMode);
                       await adminSaveQuizQuestion({
-                        id: adminEditQuizId || undefined,
+                        ...(adminEditQuizId ? { id: adminEditQuizId } : {}),
                         mode: saveMode,
                         difficulty: quizDiff,
-                        revealStyle: saveMode === 'background' ? quizRevealStyle : undefined,
+                        ...(saveMode === 'background' ? { revealStyle: quizRevealStyle } : {}),
                         prompt: quizPrompt,
                         mediaUrl: quizMedia,
                         hints: parsedHints,
@@ -2245,7 +2252,7 @@ export function AdminModal() {
                         answerNote: quizNote,
                         timeLimitSec: quizTime,
                         baseScore: quizBaseScore,
-                        audioStartSec: saveMode === 'audio' ? quizAudioStart : undefined,
+                        ...(saveMode === 'audio' ? { audioStartSec: quizAudioStart } : {}),
                         useAnswerPool: false,
                         correctAnswer: validChoices[mappedCorrect],
                         choices: validChoices,
@@ -2359,6 +2366,40 @@ export function AdminModal() {
                   </div>
                 )}
 
+                {/* Firebase Sync Error / Unsynced Local Questions Banner */}
+                {(quizLoadDiagnostics.unsyncedIds.length > 0 || quizLoadDiagnostics.syncError) && (
+                  <div className="rounded-xl border border-rose-500/45 bg-rose-500/10 p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-start gap-2 text-rose-800 dark:text-rose-200">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+                      <div className="space-y-0.5">
+                        <div className="font-bold">
+                          {quizLoadDiagnostics.unsyncedIds.length > 0
+                            ? `มีโจทย์ ${quizLoadDiagnostics.unsyncedIds.length} ข้อที่บันทึกไว้ในเครื่องเท่านั้น (ยังไม่ขึ้น Firebase)`
+                            : 'เกิดข้อผิดพลาดในการซิงก์กับ Firebase'}
+                        </div>
+                        {quizLoadDiagnostics.syncError && (
+                          <div className="text-[11px] font-normal break-words">
+                            {quizLoadDiagnostics.syncError}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {quizLoadDiagnostics.unsyncedIds.length > 0 && (
+                      <button
+                        type="button"
+                        id="btnRetrySyncQuizFirebase"
+                        onClick={() => {
+                          void adminSyncPendingQuizQuestions();
+                        }}
+                        className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>ซิงก์ขึ้น Firebase ตอนนี้</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {quizQuestions.length === 0 && (
                   <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500">
                     ยังไม่มีโจทย์ในระบบ — กรุณาสร้างโจทย์ใหม่ด้านบนก่อนเปิดให้ผู้เล่นเริ่มเกมครับ
@@ -2367,14 +2408,24 @@ export function AdminModal() {
                 {quizQuestions.map((q) => {
                   const qGame = getGameById(q.gameId, quizSettings.gamePool || DEFAULT_GAME_POOL);
                   const qTier = q.characterTier ? QUIZ_CHARACTER_TIER_META[q.characterTier] : undefined;
+                  const isUnsynced = quizLoadDiagnostics.unsyncedIds.includes(q.id);
                   return (
                     <div
                       key={q.id}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-2 text-xs"
+                      className={`rounded-xl border p-3 flex items-center justify-between gap-2 text-xs ${
+                        isUnsynced
+                          ? 'border-amber-500/50 bg-amber-500/5'
+                          : 'border-slate-200 dark:border-slate-800'
+                      }`}
                     >
                       <div className="min-w-0">
-                        <div className="font-semibold truncate text-slate-900 dark:text-white">
-                          {q.prompt}
+                        <div className="font-semibold truncate text-slate-900 dark:text-white flex items-center gap-1.5">
+                          <span className="truncate">{q.prompt}</span>
+                          {isUnsynced && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                              รอซิงก์ Firebase
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
                           <span>{QUIZ_MODE_META[normalizeQuizMode(q.mode)].shortLabel}</span>

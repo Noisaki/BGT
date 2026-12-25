@@ -70,11 +70,43 @@ import {
   sanitizeQuizReport,
   sanitizeQuizSettings,
   sortQuizLeaderboard,
+  stripUndefinedDeep,
   type QuizLeaderboardEntry,
   type QuizQuestion,
   type QuizReportItem,
   type QuizSettings,
 } from '../lib/quiz';
+
+const STORAGE_KEY_QUIZ_UNSYNCED = 'bgt_quiz_unsynced_v1';
+
+function readUnsyncedQuizIds(): string[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_QUIZ_UNSYNCED);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeUnsyncedQuizIds(ids: readonly string[]) {
+  try {
+    const unique = Array.from(new Set(ids.filter(Boolean)));
+    if (unique.length === 0) localStorage.removeItem(STORAGE_KEY_QUIZ_UNSYNCED);
+    else localStorage.setItem(STORAGE_KEY_QUIZ_UNSYNCED, JSON.stringify(unique));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function formatFirebaseError(err: unknown): string {
+  if (err && typeof err === 'object') {
+    const msg = (err as { message?: unknown }).message;
+    if (typeof msg === 'string' && msg.trim()) return msg.trim().slice(0, 180);
+  }
+  return String(err || 'ไม่ทราบสาเหตุ').slice(0, 180);
+}
 
 export interface QuizLoadDiagnostics {
   source: 'firebase' | 'cache' | 'none';
@@ -83,6 +115,8 @@ export interface QuizLoadDiagnostics {
   skipped: { id: string; reason: string; preview: string }[];
   legacyCacheCount: number;
   legacyCacheKeys: string[];
+  unsyncedIds: string[];
+  syncError: string;
 }
 
 function scanLegacyQuizLocalStorage(): { count: number; keys: string[] } {
@@ -325,7 +359,8 @@ interface AppContextValue {
   adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<void>;
   adminDeletePost: (id: string) => Promise<void>;
   adminSaveQuizQuestion: (q: Partial<QuizQuestion> & { id?: string }) => Promise<void>;
-  adminImportQuizQuestions: (questions: QuizQuestion[]) => Promise<{ imported: number; failed: number }>;
+  adminImportQuizQuestions: (questions: QuizQuestion[]) => Promise<{ imported: number; failed: number; synced: number; syncError?: string }>;
+  adminSyncPendingQuizQuestions: () => Promise<void>;
   adminDuplicateQuizQuestion: (q: QuizQuestion) => Promise<void>;
   adminSaveQuizSettings: (patch: Partial<QuizSettings>) => Promise<void>;
   adminDeleteQuizQuestion: (id: string) => Promise<void>;
@@ -486,6 +521,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       skipped: [],
       legacyCacheCount: legacy.count,
       legacyCacheKeys: legacy.keys,
+      unsyncedIds: readUnsyncedQuizIds(),
+      syncError: '',
     };
   });
   const [quizSettings, setQuizSettings] = useState<QuizSettings>(() => {
@@ -1092,25 +1129,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
           }
           const legacy = scanLegacyQuizLocalStorage();
-          setQuizQuestions(list);
-          setQuizLoadDiagnostics({
+          const unsyncedIds = readUnsyncedQuizIds();
+          let mergedList = list;
+          let stillUnsynced: string[] = [];
+          if (unsyncedIds.length > 0) {
+            const remoteIds = new Set(list.map((item) => item.id));
+            stillUnsynced = unsyncedIds.filter((id) => !remoteIds.has(id));
+            writeUnsyncedQuizIds(stillUnsynced);
+            if (stillUnsynced.length > 0) {
+              try {
+                const cachedRaw = localStorage.getItem(STORAGE_KEYS.quizQuestions);
+                const cached = cachedRaw ? (JSON.parse(cachedRaw) as QuizQuestion[]) : [];
+                if (Array.isArray(cached)) {
+                  const byId = new Map<string, QuizQuestion>(list.map((q) => [q.id, q]));
+                  for (const id of stillUnsynced) {
+                    const localItem = cached.find((c) => c && c.id === id);
+                    if (localItem) byId.set(id, localItem);
+                  }
+                  mergedList = Array.from(byId.values()).sort(
+                    (a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
+                  );
+                }
+              } catch {
+                // ignore
+              }
+            }
+          }
+          setQuizQuestions(mergedList);
+          setQuizLoadDiagnostics((prev) => ({
             source: 'firebase',
             rawCount,
             loadedCount: list.length,
             skipped,
             legacyCacheCount: legacy.count,
             legacyCacheKeys: legacy.keys,
-          });
+            unsyncedIds: stillUnsynced,
+            syncError: stillUnsynced.length > 0 ? prev.syncError : '',
+          }));
           // Only update local cache when no raw Firebase records were skipped so we never silently strip cached entries
           if (skipped.length === 0) {
             try {
-              localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(list));
+              localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(mergedList));
             } catch {
               // ignore
             }
           }
         },
-        () => {}
+        (err) => {
+          setQuizLoadDiagnostics((prev) => ({
+            ...prev,
+            syncError: `อ่านข้อมูล Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`,
+          }));
+        }
       )
     );
 
@@ -2094,11 +2164,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const adminSaveQuizQuestion = useCallback(
     async (q: Partial<QuizQuestion> & { id?: string }) => {
       if (!isVerifiedVoteAdmin(currentUser)) return;
-      const clean = sanitizeQuizQuestion(q);
-      if (!clean) {
+      const rawClean = sanitizeQuizQuestion(q);
+      if (!rawClean) {
         showToast('⚠️ กรุณากรอกคำถามและตัวเลือกอย่างน้อย 2 ข้อ');
         return;
       }
+      const clean = stripUndefinedDeep(rawClean);
       setQuizQuestions((prev) => {
         const exists = prev.some((item) => item.id === clean.id);
         const next = exists ? prev.map((item) => (item.id === clean.id ? clean : item)) : [clean, ...prev];
@@ -2109,32 +2180,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
-      if (db) {
-        try {
-          await set(ref(db, `quizQuestions/${clean.id}`), clean);
-        } catch {
-          // local state already saved as fallback
-        }
+      if (!db) {
+        const nextUnsynced = Array.from(new Set([...readUnsyncedQuizIds(), clean.id]));
+        writeUnsyncedQuizIds(nextUnsynced);
+        setQuizLoadDiagnostics((prev) => ({
+          ...prev,
+          unsyncedIds: nextUnsynced,
+          syncError: 'ยังไม่ได้เชื่อมต่อ Firebase — บันทึกไว้เฉพาะในเครื่องนี้',
+        }));
+        showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase (บันทึกไว้ในเครื่องนี้เท่านั้น)');
+        return;
       }
-      showToast('✅ บันทึกโจทย์ทายปริศนาเรียบร้อยแล้ว');
+      try {
+        await set(ref(db, `quizQuestions/${clean.id}`), clean);
+        const nextUnsynced = readUnsyncedQuizIds().filter((id) => id !== clean.id);
+        writeUnsyncedQuizIds(nextUnsynced);
+        setQuizLoadDiagnostics((prev) => ({
+          ...prev,
+          unsyncedIds: nextUnsynced,
+          syncError: nextUnsynced.length === 0 ? '' : prev.syncError,
+        }));
+        showToast('✅ บันทึกโจทย์ขึ้น Firebase เรียบร้อยแล้ว');
+      } catch (err) {
+        const reason = formatFirebaseError(err);
+        const nextUnsynced = Array.from(new Set([...readUnsyncedQuizIds(), clean.id]));
+        writeUnsyncedQuizIds(nextUnsynced);
+        setQuizLoadDiagnostics((prev) => ({
+          ...prev,
+          unsyncedIds: nextUnsynced,
+          syncError: `บันทึกขึ้น Firebase ไม่สำเร็จ: ${reason}`,
+        }));
+        showToast(`⚠️ บันทึกไว้ในเครื่องชั่วคราวเท่านั้น — Firebase ปฏิเสธ: ${reason}`);
+      }
     },
     [currentUser, showToast]
   );
 
   const adminImportQuizQuestions = useCallback(
-    async (questions: QuizQuestion[]): Promise<{ imported: number; failed: number }> => {
+    async (
+      questions: QuizQuestion[]
+    ): Promise<{ imported: number; failed: number; synced: number; syncError?: string }> => {
       if (!isVerifiedVoteAdmin(currentUser) || questions.length === 0) {
-        return { imported: 0, failed: 0 };
+        return { imported: 0, failed: 0, synced: 0 };
       }
       const sanitized: QuizQuestion[] = [];
       let failed = 0;
       for (const item of questions) {
         const clean = sanitizeQuizQuestion(item);
-        if (clean) sanitized.push(clean);
+        if (clean) sanitized.push(stripUndefinedDeep(clean));
         else failed += 1;
       }
       if (sanitized.length === 0) {
-        return { imported: 0, failed };
+        return { imported: 0, failed, synced: 0 };
       }
       setQuizQuestions((prev) => {
         const byId = new Map<string, QuizQuestion>(prev.map((p) => [p.id, p]));
@@ -2149,28 +2246,87 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return merged;
       });
-      if (db) {
+      let synced = 0;
+      let syncError = '';
+      const unsyncedSet = new Set(readUnsyncedQuizIds());
+      if (!db) {
+        for (const q of sanitized) unsyncedSet.add(q.id);
+        syncError = 'ยังไม่ได้เชื่อมต่อ Firebase — บันทึกไว้เฉพาะในเครื่องนี้';
+      } else {
         for (const q of sanitized) {
           try {
-            await set(ref(db, `quizQuestions/${q.id}`), q);
-          } catch {
-            // local state already merged as fallback
+            await set(ref(db, `quizQuestions/${q.id}`), stripUndefinedDeep(q));
+            unsyncedSet.delete(q.id);
+            synced += 1;
+          } catch (err) {
+            unsyncedSet.add(q.id);
+            if (!syncError) syncError = formatFirebaseError(err);
           }
         }
       }
-      return { imported: sanitized.length, failed };
+      const nextUnsynced = Array.from(unsyncedSet);
+      writeUnsyncedQuizIds(nextUnsynced);
+      setQuizLoadDiagnostics((prev) => ({
+        ...prev,
+        unsyncedIds: nextUnsynced,
+        syncError: syncError ? `ซิงก์ขึ้น Firebase ไม่สำเร็จ: ${syncError}` : nextUnsynced.length === 0 ? '' : prev.syncError,
+      }));
+      return { imported: sanitized.length, failed, synced, ...(syncError ? { syncError } : {}) };
     },
     [currentUser]
   );
 
+  const adminSyncPendingQuizQuestions = useCallback(async () => {
+    if (!isVerifiedVoteAdmin(currentUser)) return;
+    if (!db) {
+      showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
+      return;
+    }
+    const pendingIds = readUnsyncedQuizIds();
+    if (pendingIds.length === 0) {
+      showToast('✅ ไม่มีโจทย์ที่รอซิงก์แล้ว');
+      return;
+    }
+    const byId = new Map<string, QuizQuestion>(quizQuestions.map((q) => [q.id, q]));
+    const stillPending: string[] = [];
+    let okCount = 0;
+    let firstErr = '';
+    for (const id of pendingIds) {
+      const item = byId.get(id);
+      if (!item) continue;
+      const rawClean = sanitizeQuizQuestion(item);
+      if (!rawClean) continue;
+      try {
+        await set(ref(db, `quizQuestions/${rawClean.id}`), stripUndefinedDeep(rawClean));
+        okCount += 1;
+      } catch (err) {
+        stillPending.push(id);
+        if (!firstErr) firstErr = formatFirebaseError(err);
+      }
+    }
+    writeUnsyncedQuizIds(stillPending);
+    setQuizLoadDiagnostics((prev) => ({
+      ...prev,
+      unsyncedIds: stillPending,
+      syncError: firstErr ? `ซิงก์ขึ้น Firebase ไม่สำเร็จ: ${firstErr}` : '',
+    }));
+    if (stillPending.length === 0) {
+      showToast(`✅ ซิงก์โจทย์ขึ้น Firebase สำเร็จครบ ${okCount} ข้อแล้ว`);
+    } else {
+      showToast(`⚠️ ซิงก์ได้ ${okCount} ข้อ • เหลือ ${stillPending.length} ข้อ: ${firstErr}`);
+    }
+  }, [currentUser, quizQuestions, showToast]);
+
   const adminSaveQuizSettings = useCallback(
     async (patch: Partial<QuizSettings>) => {
       if (!isVerifiedVoteAdmin(currentUser)) return;
-      const next = sanitizeQuizSettings({
-        ...quizSettings,
-        ...patch,
-        updatedAt: Date.now(),
-      });
+      const next = stripUndefinedDeep(
+        sanitizeQuizSettings({
+          ...quizSettings,
+          ...patch,
+          updatedAt: Date.now(),
+        })
+      );
       setQuizSettings(next);
       try {
         localStorage.setItem(STORAGE_KEYS.quizSettings, JSON.stringify(next));
@@ -2180,8 +2336,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (db) {
         try {
           await set(ref(db, 'quizSettings'), next);
-        } catch {
-          // local fallback updated
+        } catch (err) {
+          showToast(`⚠️ บันทึกการตั้งค่าขึ้น Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+          return;
         }
       }
       const maintChanged =
@@ -2216,7 +2373,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const adminDuplicateQuizQuestion = useCallback(
     async (q: QuizQuestion) => {
       if (!isVerifiedVoteAdmin(currentUser)) return;
-      const cloned = cloneQuizQuestion(q);
+      const cloned = stripUndefinedDeep(cloneQuizQuestion(q));
       setQuizQuestions((prev) => {
         const next = [cloned, ...prev];
         try {
@@ -2226,15 +2383,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
-      if (db) {
-        try {
-          await set(ref(db, `quizQuestions/${cloned.id}`), cloned);
-        } catch {
-          // local fallback updated
-        }
-      }
       setAdminEditQuizId(cloned.id);
-      showToast('📋 โคลนคำถามเรียบร้อยแล้ว! สามารถแก้ไขข้อสำเนาได้ทันที');
+      if (!db) {
+        const nextUnsynced = Array.from(new Set([...readUnsyncedQuizIds(), cloned.id]));
+        writeUnsyncedQuizIds(nextUnsynced);
+        setQuizLoadDiagnostics((prev) => ({
+          ...prev,
+          unsyncedIds: nextUnsynced,
+          syncError: 'ยังไม่ได้เชื่อมต่อ Firebase — บันทึกสำเนาไว้เฉพาะในเครื่องนี้',
+        }));
+        showToast('⚠️ โคลนไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมต่อ Firebase)');
+        return;
+      }
+      try {
+        await set(ref(db, `quizQuestions/${cloned.id}`), cloned);
+        showToast('📋 โคลนและบันทึกขึ้น Firebase เรียบร้อยแล้ว!');
+      } catch (err) {
+        const reason = formatFirebaseError(err);
+        const nextUnsynced = Array.from(new Set([...readUnsyncedQuizIds(), cloned.id]));
+        writeUnsyncedQuizIds(nextUnsynced);
+        setQuizLoadDiagnostics((prev) => ({
+          ...prev,
+          unsyncedIds: nextUnsynced,
+          syncError: `บันทึกสำเนาขึ้น Firebase ไม่สำเร็จ: ${reason}`,
+        }));
+        showToast(`⚠️ โคลนไว้ในเครื่องชั่วคราว — Firebase ปฏิเสธ: ${reason}`);
+      }
     },
     [currentUser, showToast]
   );
@@ -2251,11 +2425,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
+      const nextUnsynced = readUnsyncedQuizIds().filter((u) => u !== id);
+      writeUnsyncedQuizIds(nextUnsynced);
+      setQuizLoadDiagnostics((prev) => ({ ...prev, unsyncedIds: nextUnsynced }));
       if (db) {
         try {
           await remove(ref(db, `quizQuestions/${id}`));
-        } catch {
-          // ignore
+        } catch (err) {
+          showToast(`⚠️ ลบออกจาก Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+          return;
         }
       }
       showToast('ลบโจทย์เรียบร้อยแล้ว');
@@ -2318,7 +2496,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       if (db) {
         try {
-          await set(ref(db, `quizReports/${clean.id}`), clean);
+          await set(ref(db, `quizReports/${clean.id}`), stripUndefinedDeep(clean));
         } catch {
           // local fallback preserved
         }
@@ -2745,6 +2923,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminDeletePost,
     adminSaveQuizQuestion,
     adminImportQuizQuestions,
+    adminSyncPendingQuizQuestions,
     adminDuplicateQuizQuestion,
     adminSaveQuizSettings,
     adminDeleteQuizQuestion,

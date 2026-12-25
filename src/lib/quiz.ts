@@ -82,6 +82,22 @@ function toStringArray(value: unknown): string[] {
   return [];
 }
 
+/** ลบคีย์ที่มีค่า undefined แบบ recursive เพื่อป้องกัน Firebase RTDB set() throw error */
+export function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v === undefined) continue;
+      out[k] = stripUndefinedDeep(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 export type QuizPowerUpType = 'reveal' | 'cut' | 'freeze';
 export type QuizPowerUpInventory = Record<QuizPowerUpType, number>;
 
@@ -1343,6 +1359,7 @@ export function sanitizeQuizReport(raw: Partial<QuizReportItem> & { id?: string 
   const reason: QuizReportReason = validReasons.includes(raw.reason as QuizReportReason)
     ? (raw.reason as QuizReportReason)
     : 'other';
+  const reporterUid = raw.reporterUid ? String(raw.reporterUid).slice(0, 80) : '';
   return {
     id: String(raw.id || `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`).slice(0, 80),
     questionId,
@@ -1350,7 +1367,7 @@ export function sanitizeQuizReport(raw: Partial<QuizReportItem> & { id?: string 
     reason,
     detail: String(raw.detail || '').trim().slice(0, 300),
     reporterName: String(raw.reporterName || 'ผู้เล่น').trim().slice(0, 60) || 'ผู้เล่น',
-    reporterUid: raw.reporterUid ? String(raw.reporterUid).slice(0, 80) : undefined,
+    ...(reporterUid ? { reporterUid } : {}),
     ts: Number(raw.ts) || Date.now(),
   };
 }
@@ -1359,14 +1376,14 @@ export function sanitizeQuizReport(raw: Partial<QuizReportItem> & { id?: string 
 export function cloneQuizQuestion(question: QuizQuestion): QuizQuestion {
   const basePrompt = question.prompt.replace(/\s*\(สำเนา\)\s*$/, '').trim();
   const nextPrompt = `${basePrompt} (สำเนา)`.slice(0, 220);
-  return {
+  return stripUndefinedDeep({
     ...question,
     id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     prompt: nextPrompt,
     choices: [...question.choices],
     createdAt: Date.now(),
     updatedAt: Date.now(),
-  };
+  });
 }
 
 /** คำนวณค่าความเบลอของโหมด Event CG ตามระดับความยากและคำใบ้ที่ใช้ */
@@ -1536,13 +1553,13 @@ export function diagnoseQuizQuestion(
       difficulty,
       prompt,
       mediaUrl,
-      revealStyle: mode === 'background' ? revealStyle : undefined,
+      ...(mode === 'background' ? { revealStyle } : {}),
       hints: hintsList,
       hintText: hintsList[0] || '',
       answerNote: String(raw.answerNote || '').trim().slice(0, 220),
       timeLimitSec,
       baseScore,
-      audioStartSec: mode === 'audio' ? audioStartSec : undefined,
+      ...(mode === 'audio' ? { audioStartSec } : {}),
       useAnswerPool,
       correctAnswer: correctAnswer || choices[correctIndex],
       choiceCount,

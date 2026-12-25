@@ -55,6 +55,7 @@ import {
   shouldEnforceGameCooldown,
   shuffleQuestionChoices,
   sortQuizLeaderboard,
+  stripUndefinedDeep,
   type QuizQuestion,
 } from './quiz';
 
@@ -890,5 +891,76 @@ describe('Endless Challenge speed escalation & Power-ups', () => {
 
     const parsedInvalid = parseQuizBackupJson('{not valid json');
     assert.ok(parsedInvalid.error);
+  });
+
+  it('never emits undefined own-properties so Firebase RTDB set() cannot throw', () => {
+    const assertNoUndefined = (obj: Record<string, unknown>, label: string) => {
+      for (const [k, v] of Object.entries(obj)) {
+        assert.notEqual(v, undefined, `${label}.${k} must not be undefined`);
+      }
+    };
+
+    const charQ = sanitizeQuizQuestion({
+      mode: 'character',
+      gameId: 'after_class',
+      answerType: 'character',
+      characterTier: 'main',
+      prompt: 'ตัวละคร After Class?',
+      mediaUrl: 'images/mascot.png',
+      useAnswerPool: true,
+      correctAnswer: 'Riku',
+      choices: ['Riku'],
+    });
+    assert.ok(charQ);
+    assertNoUndefined(charQ as unknown as Record<string, unknown>, 'character');
+    assert.equal('revealStyle' in charQ, false);
+    assert.equal('audioStartSec' in charQ, false);
+
+    const bgQ = sanitizeQuizQuestion({
+      mode: 'background',
+      prompt: 'ฉาก?',
+      choices: ['A', 'B'],
+      correctIndex: 0,
+    });
+    assert.ok(bgQ);
+    assertNoUndefined(bgQ as unknown as Record<string, unknown>, 'background');
+    assert.equal('audioStartSec' in bgQ, false);
+
+    const audioQ = sanitizeQuizQuestion({
+      mode: 'audio',
+      prompt: 'เสียง?',
+      mediaUrl: 'images/bgm1.mp3',
+      choices: ['A', 'B'],
+      correctIndex: 0,
+    });
+    assert.ok(audioQ);
+    assertNoUndefined(audioQ as unknown as Record<string, unknown>, 'audio');
+    assert.equal('revealStyle' in audioQ, false);
+
+    const cloned = cloneQuizQuestion({
+      ...charQ,
+      revealStyle: undefined,
+      audioStartSec: undefined,
+    });
+    assertNoUndefined(cloned as unknown as Record<string, unknown>, 'cloned');
+
+    const report = sanitizeQuizReport({
+      questionId: 'q1',
+      prompt: 'test',
+      reason: 'other',
+      detail: 'note',
+      reporterUid: undefined,
+    });
+    assert.ok(report);
+    assertNoUndefined(report as unknown as Record<string, unknown>, 'report');
+
+    const stripped = stripUndefinedDeep({
+      a: 0,
+      b: false,
+      c: '',
+      d: undefined,
+      nested: { keep: 'ok', drop: undefined },
+    });
+    assert.deepEqual(stripped, { a: 0, b: false, c: '', nested: { keep: 'ok' } });
   });
 });
