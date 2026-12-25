@@ -2,28 +2,40 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   AUDIO_HINT_EXTEND_SEC,
+  CHALLENGE_MULTIPLIER_ALL_MIX,
+  DEFAULT_CHARACTER_POOL,
+  DEFAULT_GAME_POOL,
   DEFAULT_HINT_PENALTY,
   DEFAULT_QUIZ_SETTINGS,
   QUIZ_BASE_SCORE,
   QUIZ_DIFFICULTY_META,
   QUIZ_MIN_SCORE,
+  buildDailyQuizDeck,
+  buildQuizShareEmojiGrid,
+  buildQuizShareText,
   buildRandomizedQuizDeck,
   calculateQuizScore,
   cloneQuizQuestion,
   detectOpaqueGridCells,
+  formatCharLabel,
+  getAllowedCharacterTiersForDifficulty,
   getCgBlurPx,
+  getChallengeModeMultiplier,
   getCharacterRevealClipPath,
   getCharacterRevealProgress,
   getEffectiveHintText,
   getProgressiveRevealedTileCount,
   getQuestionHintsList,
+  getRandomAudioStartSec,
   getRevealedTileIndices,
+  getStreakMultiplier,
   getTickIntervalMs,
   parseAnswerPoolText,
   parseHintsText,
   resolveModeHintAction,
   resolveQuestionChoices,
   sanitizeQuizQuestion,
+  sanitizeQuizReport,
   sanitizeQuizSettings,
   sanitizeSafeAudioSrc,
   shuffleQuestionChoices,
@@ -31,7 +43,7 @@ import {
   type QuizQuestion,
 } from './quiz';
 
-describe('v3 difficulty config & unified pool rules', () => {
+describe('v4 difficulty config & unified pool rules', () => {
   it('matches exact Easy / Medium / Hard timers, grids, audio snippets, hints, and character modes', () => {
     assert.equal(QUIZ_DIFFICULTY_META.easy.multiplier, 1.0);
     assert.equal(QUIZ_DIFFICULTY_META.easy.defaultTimeSec, 20);
@@ -57,9 +69,15 @@ describe('v3 difficulty config & unified pool rules', () => {
     assert.equal(QUIZ_DIFFICULTY_META.hard.maxHints, 4);
     assert.equal(QUIZ_DIFFICULTY_META.hard.charSilhouetteMode, 'silhouette_strict');
   });
+
+  it('maps character tiers strictly to difficulty levels', () => {
+    assert.deepEqual(getAllowedCharacterTiersForDifficulty('easy'), ['main']);
+    assert.deepEqual(getAllowedCharacterTiersForDifficulty('medium'), ['main', 'supporting']);
+    assert.deepEqual(getAllowedCharacterTiersForDifficulty('hard'), ['main', 'supporting', 'minor']);
+  });
 });
 
-describe('v3 dynamic real-time score formula', () => {
+describe('v4 dynamic real-time score formula (rawScore floor, All-Mix ×1.3, Streak)', () => {
   it('returns 0 when answer is incorrect', () => {
     const res = calculateQuizScore({
       isCorrect: false,
@@ -67,14 +85,17 @@ describe('v3 dynamic real-time score formula', () => {
       timeLeftSec: 9,
       timeLimitSec: 10,
       hintsUsed: 0,
+      challengeMode: 'all_mix',
+      streakCount: 5,
     });
     assert.equal(res.total, 0);
   });
 
-  it('computes Math.max(20, Math.round(((100 * (timeLeft / timeLimit)) - (hints * penalty)) * mult))', () => {
+  it('computes floor(20) on rawScore BEFORE applying diff × challenge × streak multipliers', () => {
     assert.equal(QUIZ_BASE_SCORE, 100);
     assert.equal(QUIZ_MIN_SCORE, 20);
     assert.equal(DEFAULT_HINT_PENALTY, 15);
+    assert.equal(CHALLENGE_MULTIPLIER_ALL_MIX, 1.3);
 
     const medHalfTimeOneHint = calculateQuizScore({
       isCorrect: true,
@@ -83,62 +104,291 @@ describe('v3 dynamic real-time score formula', () => {
       timeLimitSec: 15,
       hintsUsed: 1,
       hintPenaltyPoints: 15,
+      challengeMode: 'selected_games',
     });
-    // ((100 * 0.5) - 15) * 1.5 = 35 * 1.5 = 52.5 -> 53
-    assert.equal(medHalfTimeOneHint.total, Math.max(20, Math.round((100 * 0.5 - 15) * 1.5)));
+    // raw = Math.max(20, 50 - 15) = 35 -> 35 * 1.5 = 52.5 -> 53
+    assert.equal(medHalfTimeOneHint.rawScore, 35);
+    assert.equal(medHalfTimeOneHint.total, 53);
 
-    const hardFullNoHint = calculateQuizScore({
+    // Floor at 20 happens BEFORE multipliers (hard ×2.0, all_mix ×1.3, streak 4 ×1.2)
+    const flooredBeforeMult = calculateQuizScore({
       isCorrect: true,
       difficulty: 'hard',
-      timeLeftSec: 10,
+      timeLeftSec: 0.2,
       timeLimitSec: 10,
-      hintsUsed: 0,
+      hintsUsed: 2,
+      hintPenaltyPoints: 15,
+      challengeMode: 'all_mix',
+      streakCount: 4,
     });
-    assert.equal(hardFullNoHint.total, 200);
+    assert.equal(flooredBeforeMult.rawScore, 20);
+    assert.equal(flooredBeforeMult.challengeMultiplier, 1.3);
+    assert.equal(flooredBeforeMult.streakMultiplier, 1.2);
+    // 20 * 2.0 * 1.3 * 1.2 = 62.4 -> 62
+    assert.equal(flooredBeforeMult.total, Math.round(20 * 2.0 * 1.3 * 1.2));
 
-    // Floor protection at 20 points even at the very last second with multiple hints
-    const lastSecondFloor = calculateQuizScore({
+    // Easy floor with selected_games stays at 20
+    const lastSecondEasy = calculateQuizScore({
       isCorrect: true,
       difficulty: 'easy',
       timeLeftSec: 0.1,
       timeLimitSec: 20,
       hintsUsed: 2,
       hintPenaltyPoints: 15,
+      challengeMode: 'selected_games',
     });
-    assert.equal(lastSecondFloor.total, 20);
+    assert.equal(lastSecondEasy.total, 20);
   });
 
-  it('respects custom admin hintPenaltyPoints', () => {
-    const res = calculateQuizScore({
+  it('applies exact streak curve only in all_mix mode and supports custom baseScore', () => {
+    assert.equal(getChallengeModeMultiplier('all_mix'), 1.3);
+    assert.equal(getChallengeModeMultiplier('selected_games'), 1.0);
+    assert.equal(getChallengeModeMultiplier('daily'), 1.0);
+
+    assert.equal(getStreakMultiplier(0, 'all_mix'), 1.0);
+    assert.equal(getStreakMultiplier(2, 'all_mix'), 1.0);
+    assert.equal(getStreakMultiplier(3, 'all_mix'), 1.1);
+    assert.equal(getStreakMultiplier(4, 'all_mix'), 1.2);
+    assert.equal(getStreakMultiplier(5, 'all_mix'), 1.3);
+    assert.equal(getStreakMultiplier(6, 'all_mix'), 1.4);
+    assert.equal(getStreakMultiplier(7, 'all_mix'), 1.5);
+    assert.equal(getStreakMultiplier(12, 'all_mix'), 1.5);
+
+    // Disabled in selected_games / daily
+    assert.equal(getStreakMultiplier(8, 'selected_games'), 1.0);
+    assert.equal(getStreakMultiplier(8, 'daily'), 1.0);
+
+    const customBase = calculateQuizScore({
       isCorrect: true,
+      baseScore: 200,
       difficulty: 'easy',
       timeLeftSec: 20,
       timeLimitSec: 20,
       hintsUsed: 1,
       hintPenaltyPoints: 35,
+      challengeMode: 'selected_games',
     });
-    assert.equal(res.hintPenaltyApplied, 35);
-    assert.equal(res.total, 65);
+    assert.equal(customBase.hintPenaltyApplied, 35);
+    assert.equal(customBase.total, 165);
+  });
+});
+
+describe('v4 11-game database & separate answer pools with cross-game fallback', () => {
+  it('ships exact 11 BGT games and expected character tier distributions', () => {
+    assert.equal(DEFAULT_GAME_POOL.length, 11);
+    const ids = DEFAULT_GAME_POOL.map((g) => g.id);
+    assert.equal(new Set(ids).size, 11);
+    for (const req of [
+      'flaming_flagon',
+      'after_class',
+      'the_smoke_room',
+      'tavern_of_spear',
+      'arches',
+      'echo',
+      'two_hours',
+      'promises_to_keep',
+      'temptations_ballad',
+      'repeat',
+      'do_not_kill_me_jacob',
+    ]) {
+      assert.ok(ids.includes(req), `missing game ${req}`);
+    }
+
+    // Games with no minor tier characters
+    for (const gameId of ['two_hours', 'promises_to_keep', 'do_not_kill_me_jacob']) {
+      const minors = DEFAULT_CHARACTER_POOL.filter((c) => c.gameId === gameId && c.tier === 'minor');
+      assert.equal(minors.length, 0, `${gameId} should have no minor tier characters`);
+    }
+
+    // Every character maps to a valid gameId in DEFAULT_GAME_POOL
+    const gameSet = new Set(ids);
+    assert.ok(DEFAULT_CHARACTER_POOL.every((c) => gameSet.has(c.gameId)));
+    assert.equal(
+      DEFAULT_CHARACTER_POOL.filter((c) => c.gameId === 'two_hours').length,
+      2
+    );
+  });
+
+  it('draws cross-game character distractors when a game has fewer than 4 characters', () => {
+    const jordan = DEFAULT_CHARACTER_POOL.find((c) => c.gameId === 'two_hours' && c.en === 'Jordan')!;
+    const correctLabel = formatCharLabel(jordan);
+    const q: QuizQuestion = {
+      id: 'char_two_hours',
+      mode: 'character',
+      gameId: 'two_hours',
+      answerType: 'character',
+      characterTier: 'main',
+      difficulty: 'easy',
+      prompt: 'ตัวละครนี้คือใคร?',
+      mediaUrl: 'images/mascot.png',
+      timeLimitSec: 20,
+      baseScore: 100,
+      useAnswerPool: true,
+      correctAnswer: correctLabel,
+      choiceCount: 4,
+      choices: [correctLabel],
+      correctIndex: 0,
+      createdAt: 1,
+    };
+
+    const resolved = resolveQuestionChoices(q, [], () => 0.31, {
+      gamePool: DEFAULT_GAME_POOL,
+      characterPool: DEFAULT_CHARACTER_POOL,
+      difficulty: 'easy',
+    });
+
+    assert.equal(resolved.choices.length, 4);
+    assert.equal(new Set(resolved.choices).size, 4);
+    assert.equal(resolved.choices[resolved.correctIndex], correctLabel);
+  });
+
+  it('draws distractors from gamePool when answerType is game', () => {
+    const q: QuizQuestion = {
+      id: 'game_echo',
+      mode: 'cg',
+      gameId: 'echo',
+      answerType: 'game',
+      difficulty: 'medium',
+      prompt: 'ฉากนี้มาจากเกมใด?',
+      mediaUrl: 'images/echo.jpg',
+      timeLimitSec: 15,
+      baseScore: 100,
+      useAnswerPool: true,
+      correctAnswer: 'Echo',
+      choiceCount: 4,
+      choices: ['Echo'],
+      correctIndex: 0,
+      createdAt: 1,
+    };
+
+    const resolved = resolveQuestionChoices(q, [], () => 0.17, {
+      gamePool: DEFAULT_GAME_POOL,
+      characterPool: DEFAULT_CHARACTER_POOL,
+      difficulty: 'medium',
+    });
+
+    const validNames = new Set(DEFAULT_GAME_POOL.map((g) => g.en));
+    assert.equal(resolved.choices.length, 4);
+    assert.equal(new Set(resolved.choices).size, 4);
+    assert.equal(resolved.choices[resolved.correctIndex], 'Echo');
+    assert.ok(resolved.choices.every((c) => validNames.has(c)));
+  });
+});
+
+describe('v4 random audio start timestamp, Daily Quiz, Share Card & Reports', () => {
+  it('keeps easy audio at explicit start and randomizes medium/hard strictly within 10%-80%', () => {
+    assert.equal(getRandomAudioStartSec(120, 'easy', 12, () => 0.9), 12);
+    assert.equal(getRandomAudioStartSec(10, 'easy', 15, () => 0.9), 0);
+
+    const lowMed = getRandomAudioStartSec(100, 'medium', 0, () => 0);
+    const highMed = getRandomAudioStartSec(100, 'medium', 0, () => 0.999);
+    assert.ok(lowMed >= 10 && lowMed <= 80, `unexpected medium low start ${lowMed}`);
+    assert.ok(highMed >= 10 && highMed <= 80, `unexpected medium high start ${highMed}`);
+
+    const highHard = getRandomAudioStartSec(10, 'hard', 0, () => 0.999);
+    assert.ok(highHard >= 1 && highHard <= 10 - QUIZ_DIFFICULTY_META.hard.audioSnippetSec);
+  });
+
+  it('builds deterministic Daily Quiz decks by dateKey', () => {
+    const samplePool: QuizQuestion[] = DEFAULT_GAME_POOL.slice(0, 7).map((g, idx) => ({
+      id: `q_daily_${idx}`,
+      mode: idx % 2 === 0 ? 'background' : 'cg',
+      gameId: g.id,
+      answerType: 'game',
+      difficulty: 'medium',
+      prompt: `โจทย์เกม ${g.en}`,
+      mediaUrl: 'images/tavern.jpg',
+      timeLimitSec: 15,
+      baseScore: 100,
+      useAnswerPool: true,
+      correctAnswer: g.en,
+      choiceCount: 4,
+      choices: [g.en],
+      correctIndex: 0,
+      createdAt: idx + 1,
+    }));
+
+    const dayA1 = buildDailyQuizDeck(samplePool, '2026-12-25', 5);
+    const dayA2 = buildDailyQuizDeck(samplePool, '2026-12-25', 5);
+    const dayB = buildDailyQuizDeck(samplePool, '2026-12-26', 5);
+
+    assert.equal(dayA1.length, 5);
+    assert.deepEqual(dayA1.map((q) => q.id), dayA2.map((q) => q.id));
+    assert.deepEqual(dayA1.map((q) => q.choices), dayA2.map((q) => q.choices));
+    assert.notDeepEqual(dayA1.map((q) => q.id), dayB.map((q) => q.id));
+  });
+
+  it('formats share emoji grid & summary text accurately', () => {
+    const records = [
+      { isCorrect: true },
+      { isCorrect: false, skipped: true },
+      { isCorrect: false },
+      { isCorrect: true },
+    ];
+    assert.equal(buildQuizShareEmojiGrid(records), '🟩⏭️🟥🟩');
+
+    const text = buildQuizShareText({
+      records,
+      totalScore: 420,
+      difficulty: 'hard',
+      challengeMode: 'all_mix',
+      maxStreak: 4,
+    });
+    assert.ok(text.includes('All-Mix Challenge (×1.3)'));
+    assert.ok(text.includes('420'));
+    assert.ok(text.includes('🟩⏭️🟥🟩'));
+    assert.ok(text.includes('ข้าม 1'));
+    assert.ok(text.includes('Streak สูงสุด: 4'));
+  });
+
+  it('sanitizes quiz reports and preserves v4 question metadata fields', () => {
+    assert.equal(sanitizeQuizReport({ questionId: '', prompt: 'x' }), null);
+    const rep = sanitizeQuizReport({
+      questionId: 'q1',
+      prompt: 'ทายชื่อเกม',
+      reason: 'broken_image',
+      detail: 'ภาพโหลดไม่ขึ้น',
+      reporterName: 'TestUser',
+    });
+    assert.ok(rep);
+    assert.equal(rep.reason, 'broken_image');
+    assert.equal(rep.reporterName, 'TestUser');
+
+    const q = sanitizeQuizQuestion({
+      prompt: 'ทายตัวละคร',
+      mode: 'character',
+      gameId: 'echo',
+      answerType: 'character',
+      characterTier: 'supporting',
+      modDownloadUrl: 'https://ben-the-game-translator.itch.io/echo',
+      choices: ['A', 'B'],
+    });
+    assert.ok(q);
+    assert.equal(q.gameId, 'echo');
+    assert.equal(q.answerType, 'character');
+    assert.equal(q.characterTier, 'supporting');
+    assert.equal(q.modDownloadUrl, 'https://ben-the-game-translator.itch.io/echo');
+
+    const badUrl = sanitizeQuizQuestion({
+      prompt: 'unsafe link',
+      modDownloadUrl: 'javascript:alert(1)',
+      choices: ['A', 'B'],
+    });
+    assert.ok(badUrl);
+    assert.equal(badUrl.modDownloadUrl, undefined);
   });
 });
 
 describe('Canvas alpha pixel scanner & progressive auto-reveal', () => {
   it('detectOpaqueGridCells skips transparent background cells with <= 5% alpha coverage', () => {
-    // 4x4 pixel image split into 2x2 grid (each cell is 2x2 = 4 pixels)
-    // Top-left (0): 0% opaque -> skip
-    // Top-right (1): 100% opaque -> keep
-    // Bottom-left (2): 25% opaque -> keep (> 5%)
-    // Bottom-right (3): 0% opaque -> skip
     const rgba = new Uint8ClampedArray(4 * 4 * 4);
     const setAlpha = (x: number, y: number, a: number) => {
       rgba[(y * 4 + x) * 4 + 3] = a;
     };
-    // Fill top-right cell (x: 2..3, y: 0..1)
     setAlpha(2, 0, 255);
     setAlpha(3, 0, 255);
     setAlpha(2, 1, 255);
     setAlpha(3, 1, 255);
-    // Single opaque pixel in bottom-left cell (x: 0..1, y: 2..3)
     setAlpha(1, 2, 200);
 
     const opaque = detectOpaqueGridCells(rgba, 4, 4, 2, 0.05);
@@ -151,33 +401,39 @@ describe('Canvas alpha pixel scanner & progressive auto-reveal', () => {
   });
 
   it('shows Easy character tiles immediately while Medium/Hard start pitch-black', () => {
-    const easyStart = getProgressiveRevealedTileCount({
-      totalTiles: 4,
-      difficulty: 'easy',
-      elapsedSec: 0,
-      timeLimitSec: 20,
-      revealed: false,
-      isCharacterMode: true,
-    });
-    const medStart = getProgressiveRevealedTileCount({
-      totalTiles: 16,
-      difficulty: 'medium',
-      elapsedSec: 0,
-      timeLimitSec: 15,
-      revealed: false,
-      isCharacterMode: true,
-    });
-    const hardStart = getProgressiveRevealedTileCount({
-      totalTiles: 36,
-      difficulty: 'hard',
-      elapsedSec: 0,
-      timeLimitSec: 10,
-      revealed: false,
-      isCharacterMode: true,
-    });
-    assert.equal(easyStart, 1);
-    assert.equal(medStart, 0);
-    assert.equal(hardStart, 0);
+    assert.equal(
+      getProgressiveRevealedTileCount({
+        totalTiles: 4,
+        difficulty: 'easy',
+        elapsedSec: 0,
+        timeLimitSec: 20,
+        revealed: false,
+        isCharacterMode: true,
+      }),
+      1
+    );
+    assert.equal(
+      getProgressiveRevealedTileCount({
+        totalTiles: 16,
+        difficulty: 'medium',
+        elapsedSec: 0,
+        timeLimitSec: 15,
+        revealed: false,
+        isCharacterMode: true,
+      }),
+      0
+    );
+    assert.equal(
+      getProgressiveRevealedTileCount({
+        totalTiles: 36,
+        difficulty: 'hard',
+        elapsedSec: 0,
+        timeLimitSec: 10,
+        revealed: false,
+        isCharacterMode: true,
+      }),
+      0
+    );
   });
 
   it('produces deterministic unique tile indices bounded by totalTiles', () => {
@@ -270,10 +526,13 @@ describe('Manual Hint & mode-specific fallback system', () => {
   });
 });
 
-describe('unified pool randomization, sanitization & leaderboard', () => {
+describe('unified pool randomization, filtering, sanitization & leaderboard', () => {
   const sampleQ: QuizQuestion = {
     id: 'rand_1',
     mode: 'character',
+    gameId: 'echo',
+    answerType: 'character',
+    characterTier: 'main',
     difficulty: 'medium',
     prompt: 'ใครเอ่ย?',
     mediaUrl: 'images/mascot.png',
@@ -284,30 +543,31 @@ describe('unified pool randomization, sanitization & leaderboard', () => {
     createdAt: 1,
   };
 
-  it('shuffles choices while keeping correctIndex accurate and draws from shared pool', () => {
+  it('shuffles choices, filters by allowedGameIds, and prioritizes characterTier per difficulty', () => {
     const shuffled = shuffleQuestionChoices(sampleQ, () => 0.4);
     assert.equal(shuffled.choices[shuffled.correctIndex], 'ถูกแน่นอน');
     assert.equal(sampleQ.choices[sampleQ.correctIndex], 'ถูกแน่นอน');
 
     const pool: QuizQuestion[] = [
-      { ...sampleQ, id: 'e1', difficulty: 'easy' },
-      { ...sampleQ, id: 'h1', difficulty: 'hard' },
-      { ...sampleQ, id: 'm1', difficulty: 'medium' },
-      { ...sampleQ, id: 'e2', difficulty: 'easy' },
+      { ...sampleQ, id: 'echo_minor', gameId: 'echo', characterTier: 'minor' },
+      { ...sampleQ, id: 'echo_main', gameId: 'echo', characterTier: 'main' },
+      { ...sampleQ, id: 'arches_main', gameId: 'arches', characterTier: 'main' },
     ];
-    let step = 0;
-    const deck = buildRandomizedQuizDeck(pool, 'hard', 4, () => {
-      step = (step + 0.37) % 1;
-      return step;
+    const filteredDeck = buildRandomizedQuizDeck(pool, 'easy', 1, () => 0.2, [], {
+      allowedGameIds: ['echo'],
     });
-    assert.equal(deck.length, 4);
-    assert.ok(deck.every((q) => q.choices[q.correctIndex] === 'ถูกแน่นอน'));
+    assert.equal(filteredDeck.length, 1);
+    assert.equal(filteredDeck[0].id, 'echo_main');
+    assert.equal(filteredDeck[0].choices[filteredDeck[0].correctIndex], 'ถูกแน่นอน');
   });
 
   it('validates settings defaults, audio URLs, pool distractors, cloning, and leaderboard sorting', () => {
     assert.equal(DEFAULT_QUIZ_SETTINGS.enabled, false);
     assert.equal(DEFAULT_QUIZ_SETTINGS.hintPenaltyPoints, 15);
-    assert.equal(sanitizeQuizSettings(null).hintPenaltyPoints, 15);
+    const fallbackSettings = sanitizeQuizSettings(null);
+    assert.equal(fallbackSettings.hintPenaltyPoints, 15);
+    assert.equal(fallbackSettings.gamePool.length, 11);
+    assert.ok(fallbackSettings.characterPool.length > 100);
     assert.equal(sanitizeSafeAudioSrc('javascript:alert(1)'), '');
     assert.equal(sanitizeSafeAudioSrc('images/bgm1.mp3'), 'images/bgm1.mp3');
     assert.equal(getTickIntervalMs(12), 1000);
@@ -316,21 +576,13 @@ describe('unified pool randomization, sanitization & leaderboard', () => {
 
     const pool = parseAnswerPoolText('Echo\nArches\necho\n  Repeat  \nTavern of Spear\n');
     const resolved = resolveQuestionChoices(
-      { ...sampleQ, useAnswerPool: true, correctAnswer: 'Echo', choices: ['Echo'], choiceCount: 4 },
+      { ...sampleQ, answerType: undefined, useAnswerPool: true, correctAnswer: 'Echo', choices: ['Echo'], choiceCount: 4 },
       pool,
       () => 0.42
     );
     assert.equal(resolved.choices.length, 4);
     assert.equal(new Set(resolved.choices).size, 4);
     assert.equal(resolved.choices[resolved.correctIndex], 'Echo');
-
-    const sanitized = sanitizeQuizQuestion({
-      prompt: 'ทายฉาก',
-      hints: ['คำใบ้ 1', 'คำใบ้ 2'],
-      choices: ['A', 'B'],
-    });
-    assert.ok(sanitized);
-    assert.deepEqual(sanitized.hints, ['คำใบ้ 1', 'คำใบ้ 2']);
 
     const cloned = cloneQuizQuestion(sampleQ);
     assert.notEqual(cloned.id, sampleQ.id);

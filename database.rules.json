@@ -142,6 +142,12 @@
       "$entryId": {
         ".write": "auth != null && !data.exists() && newData.child('totalScore').isNumber() && newData.child('totalScore').val() >= 0 && newData.child('totalScore').val() <= 500000 && newData.child('totalTimeSec').isNumber() && newData.child('totalTimeSec').val() >= 0 && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 60"
       }
+    },
+    "quizReports": {
+      ".read": "auth != null && auth.token.admin === true",
+      "$reportId": {
+        ".write": "(auth != null && !data.exists() && newData.child('questionId').isString() && newData.child('questionId').val().length >= 1 && newData.child('questionId').val().length <= 80 && newData.child('prompt').isString() && newData.child('prompt').val().length >= 1 && newData.child('prompt').val().length <= 220 && newData.child('detail').isString() && newData.child('detail').val().length <= 300) || (auth != null && auth.token.admin === true && !newData.exists())"
+      }
     }
   }
 }

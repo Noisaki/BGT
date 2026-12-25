@@ -1,9 +1,39 @@
-import { sanitizeSafeImageSrc } from './rules';
+import { getBangkokDateStr, sanitizeSafeHref, sanitizeSafeImageSrc } from './rules';
+import {
+  DEFAULT_CHARACTER_POOL,
+  DEFAULT_GAME_POOL,
+  QUIZ_ANSWER_TYPE_META,
+  QUIZ_CHARACTER_TIER_META,
+  formatCharLabel,
+  formatGameLabel,
+  getGameById,
+  sanitizeQuizCharacterPool,
+  sanitizeQuizGamePool,
+  type QuizAnswerType,
+  type QuizCharacterItem,
+  type QuizCharacterTier,
+  type QuizGameItem,
+} from './quizDatabase';
+
+export {
+  DEFAULT_CHARACTER_POOL,
+  DEFAULT_GAME_POOL,
+  QUIZ_ANSWER_TYPE_META,
+  QUIZ_CHARACTER_TIER_META,
+  formatCharLabel,
+  formatGameLabel,
+  getGameById,
+  sanitizeQuizCharacterPool,
+  sanitizeQuizGamePool,
+};
+export type { QuizAnswerType, QuizCharacterItem, QuizCharacterTier, QuizGameItem };
 
 export type QuizMode = 'character' | 'audio' | 'background' | 'cg';
 export type QuizDifficulty = 'easy' | 'medium' | 'hard';
+export type QuizChallengeMode = 'all_mix' | 'selected_games' | 'daily';
 export type CgRevealStyle = 'blur' | 'grid';
 export type CharacterSilhouetteMode = 'color' | 'silhouette_fade' | 'silhouette_strict';
+export type QuizReportReason = 'broken_image' | 'silent_audio' | 'wrong_answer' | 'other';
 
 export const HINT_MAX_CHARS = 80;
 export const QUIZ_BASE_SCORE = 100;
@@ -11,10 +41,30 @@ export const QUIZ_MIN_SCORE = 20;
 export const DEFAULT_HINT_PENALTY = 15;
 export const CHAR_ALPHA_MIN_RATIO = 0.05;
 export const AUDIO_HINT_EXTEND_SEC = 2.0;
+export const CHALLENGE_MULTIPLIER_ALL_MIX = 1.3;
+export const STREAK_START_COUNT = 3;
+export const STREAK_BONUS_PER_LEVEL = 0.1;
+export const STREAK_MAX_BONUS = 0.5;
+export const DAILY_QUIZ_COUNT = 5;
+
+export const QUIZ_REPORT_REASON_META: Record<QuizReportReason, string> = {
+  broken_image: 'รูปภาพไม่ขึ้น / เสีย',
+  silent_audio: 'ไฟล์เสียงไม่เล่น / ไม่มีเสียง',
+  wrong_answer: 'เฉลยหรือคำถามไม่ถูกต้อง',
+  other: 'ปัญหาอื่นๆ',
+};
 
 export interface QuizQuestion {
   id: string;
   mode: QuizMode;
+  /** รหัสเกมที่โจทย์นี้อ้างอิง (จาก gamePool 11 เกม) */
+  gameId?: string;
+  /** ประเภทคำตอบ: ทายชื่อเกม (gamePool) หรือ ทายชื่อตัวละคร (characterPool) */
+  answerType?: QuizAnswerType;
+  /** ระดับความสำคัญของตัวละคร (ใช้กรองร่วมกับความยาก Easy/Medium/Hard) */
+  characterTier?: QuizCharacterTier;
+  /** ลิงก์หน้าดาวน์โหลดม็อดแปลไทยของเกม (แสดงหลังเฉลย) */
+  modDownloadUrl?: string;
   /** แท็กอ้างอิงเดิม (ในการเล่นจริงระบบใช้คลังโจทย์ชุดเดียวร่วมกันทุกความยาก) */
   difficulty: QuizDifficulty;
   prompt: string;
@@ -29,11 +79,11 @@ export interface QuizQuestion {
   answerNote?: string;
   /** ระยะเวลาในการตอบ (วินาที - อ้างอิงสำรอง) */
   timeLimitSec: number;
-  /** คะแนนฐานของข้อนั้น (อ้างอิงสำรอง สูตรหลักใช้ QUIZ_BASE_SCORE = 100) */
+  /** คะแนนฐานของข้อนั้น (ค่าเริ่มต้น QUIZ_BASE_SCORE = 100) */
   baseScore: number;
-  /** ตำแหน่งเริ่มตัดเล่นเสียงท่อนสั้น (วินาที) ใช้เฉพาะโหมดเสียง */
+  /** ตำแหน่งเริ่มตัดเล่นเสียงท่อนสั้น (วินาที) ใช้เฉพาะโหมดเสียง (Easy) */
   audioStartSec?: number;
-  /** เปิดใช้การสุ่มตัวเลือกหลอกจากคลังคำตอบรวม (Master Answer Pool) */
+  /** เปิดใช้การสุ่มตัวเลือกหลอกจากคลังคำตอบรวม/แยกคลัง (gamePool หรือ characterPool) */
   useAnswerPool?: boolean;
   /** คำตอบที่ถูกต้อง 1 ข้อ (ใช้ร่วมกับ useAnswerPool) */
   correctAnswer?: string;
@@ -47,16 +97,29 @@ export interface QuizQuestion {
   updatedAt?: number;
 }
 
+export interface QuizReportItem {
+  id: string;
+  questionId: string;
+  prompt: string;
+  reason: QuizReportReason;
+  detail: string;
+  reporterName: string;
+  reporterUid?: string;
+  ts: number;
+}
+
 export interface QuizLeaderboardEntry {
   id: string;
   uid: string;
   name: string;
   avatar?: string;
   difficulty: QuizDifficulty | 'mixed';
+  challengeMode?: QuizChallengeMode;
   totalScore: number;
   totalTimeSec: number;
   correctCount: number;
   totalQuestions: number;
+  maxStreak?: number;
   ts: number;
 }
 
@@ -67,6 +130,8 @@ export interface QuizSettings {
   maintenanceMessage: string;
   hintPenaltyPoints: number;
   answerPool: string[];
+  gamePool: QuizGameItem[];
+  characterPool: QuizCharacterItem[];
   updatedAt: number;
 }
 
@@ -77,6 +142,8 @@ export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
   maintenanceMessage: 'ระบบมินิเกมกำลังปิดปรับปรุงเพื่ออัปเดตโจทย์ใหม่ กรุณากลับมาเล่นภายหลังครับ',
   hintPenaltyPoints: DEFAULT_HINT_PENALTY,
   answerPool: [],
+  gamePool: DEFAULT_GAME_POOL.map((g) => ({ ...g })),
+  characterPool: DEFAULT_CHARACTER_POOL.map((c) => ({ ...c })),
   updatedAt: 0,
 };
 
@@ -98,7 +165,12 @@ export function parseAnswerPoolText(raw: string | undefined | null): string[] {
 
 export function sanitizeQuizSettings(raw?: Partial<QuizSettings> | null): QuizSettings {
   if (!raw || typeof raw !== 'object') {
-    return { ...DEFAULT_QUIZ_SETTINGS, answerPool: [] };
+    return {
+      ...DEFAULT_QUIZ_SETTINGS,
+      answerPool: [],
+      gamePool: DEFAULT_GAME_POOL.map((g) => ({ ...g })),
+      characterPool: DEFAULT_CHARACTER_POOL.map((c) => ({ ...c })),
+    };
   }
   const enabled = raw.enabled === true;
   const maintenanceMode = raw.maintenanceMode === true;
@@ -117,6 +189,8 @@ export function sanitizeQuizSettings(raw?: Partial<QuizSettings> | null): QuizSe
   const answerPool = Array.isArray(raw.answerPool)
     ? parseAnswerPoolText(raw.answerPool.join('\n'))
     : [];
+  const gamePool = sanitizeQuizGamePool(raw.gamePool);
+  const characterPool = sanitizeQuizCharacterPool(raw.characterPool);
   return {
     enabled,
     closedMessage,
@@ -124,6 +198,8 @@ export function sanitizeQuizSettings(raw?: Partial<QuizSettings> | null): QuizSe
     maintenanceMessage,
     hintPenaltyPoints,
     answerPool,
+    gamePool,
+    characterPool,
     updatedAt: Number(raw.updatedAt) || 0,
   };
 }
@@ -231,9 +307,41 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
   },
 };
 
+/** คืนระดับตัวละคร (characterTier) ที่เหมาะสมกับแต่ละระดับความยาก */
+export function getAllowedCharacterTiersForDifficulty(
+  difficulty: QuizDifficulty
+): QuizCharacterTier[] {
+  if (difficulty === 'easy') return ['main'];
+  if (difficulty === 'medium') return ['main', 'supporting'];
+  return ['main', 'supporting', 'minor'];
+}
+
+/** คำนวณตัวคูณโหมดท้าทาย (All-Mix Challenge ได้ ×1.3) */
+export function getChallengeModeMultiplier(challengeMode?: QuizChallengeMode): number {
+  return challengeMode === 'all_mix' ? CHALLENGE_MULTIPLIER_ALL_MIX : 1.0;
+}
+
 /**
- * สูตรคำนวณคะแนนสุทธิแบบเรียลไทม์ (Dynamic Score):
- * คะแนนสุทธิ = Math.max(20, Math.round(((100 * (เวลาที่เหลือ / เวลาเต็ม)) - (จำนวนคำใบ้ * ค่าหักคำใบ้)) * ตัวคูณความยาก))
+ * คำนวณตัวคูณ Streak Bonus (เปิดใช้ในโหมด All-Mix Challenge):
+ * - ตอบถูกต่อเนื่อง 0-2 ข้อ = ×1.0
+ * - ตั้งแต่ข้อที่ 3 เพิ่ม +10% ต่อระดับ สูงสุด +50% (×1.5 ที่ streak 7+)
+ */
+export function getStreakMultiplier(
+  streakCount: number,
+  challengeMode: QuizChallengeMode = 'all_mix'
+): number {
+  if (challengeMode !== 'all_mix') return 1.0;
+  const safeStreak = Math.max(0, Math.floor(Number(streakCount) || 0));
+  if (safeStreak < STREAK_START_COUNT) return 1.0;
+  const steps = safeStreak - STREAK_START_COUNT + 1;
+  const bonus = Math.min(STREAK_MAX_BONUS, steps * STREAK_BONUS_PER_LEVEL);
+  return +(1 + bonus).toFixed(2);
+}
+
+/**
+ * สูตรคำนวณคะแนนสุทธิ v4 แบบเรียลไทม์ (Dynamic Score + Challenge Bonus + Streak Bonus):
+ * rawScore = Math.max(20, (baseScore * (timeLeft / maxTime)) - (hintsUsed * hintPenalty))
+ * finalScore = Math.round(rawScore * difficultyMultiplier * challengeModeMultiplier * streakMultiplier)
  */
 export function calculateQuizScore(params: {
   isCorrect: boolean;
@@ -244,29 +352,45 @@ export function calculateQuizScore(params: {
   hintsUsed: number;
   maxHints?: number;
   hintPenaltyPoints?: number;
+  challengeMode?: QuizChallengeMode;
+  streakCount?: number;
 }): {
   total: number;
   basePart: number;
+  rawScore: number;
   timeRatio: number;
   speedBonus: number;
   multiplier: number;
+  challengeMultiplier: number;
+  streakMultiplier: number;
   hintFactor: number;
   hintPenaltyApplied: number;
 } {
   const diff = QUIZ_DIFFICULTY_META[params.difficulty];
+  const challengeMode = params.challengeMode || 'selected_games';
+  const challengeMultiplier = getChallengeModeMultiplier(challengeMode);
+  const streakMultiplier = getStreakMultiplier(params.streakCount || 0, challengeMode);
+
   if (!params.isCorrect) {
     return {
       total: 0,
       basePart: 0,
+      rawScore: 0,
       timeRatio: 0,
       speedBonus: 0,
       multiplier: diff.multiplier,
+      challengeMultiplier,
+      streakMultiplier,
       hintFactor: 1,
       hintPenaltyApplied: 0,
     };
   }
   const safeLimit = Math.max(1, Number(params.timeLimitSec) || diff.defaultTimeSec);
   const safeLeft = Math.min(safeLimit, Math.max(0, Number(params.timeLeftSec) || 0));
+  const safeBase =
+    params.baseScore !== undefined && Number.isFinite(Number(params.baseScore)) && Number(params.baseScore) > 0
+      ? Math.min(10000, Math.max(QUIZ_MIN_SCORE, Number(params.baseScore)))
+      : QUIZ_BASE_SCORE;
   const safeMaxHints = Math.max(1, Number(params.maxHints) || diff.maxHints);
   const safeHints = Math.min(safeMaxHints, Math.max(0, Math.floor(Number(params.hintsUsed) || 0)));
   const penaltyPerHint =
@@ -275,20 +399,53 @@ export function calculateQuizScore(params: {
       : DEFAULT_HINT_PENALTY;
 
   const timeRatio = safeLeft / safeLimit;
-  const scaledBase = QUIZ_BASE_SCORE * timeRatio;
+  const scaledBase = safeBase * timeRatio;
   const hintPenaltyApplied = safeHints * penaltyPerHint;
-  const rawAfterPenalty = scaledBase - hintPenaltyApplied;
-  const total = Math.max(QUIZ_MIN_SCORE, Math.round(rawAfterPenalty * diff.multiplier));
+  const rawScore = Math.max(QUIZ_MIN_SCORE, scaledBase - hintPenaltyApplied);
+  const total = Math.round(rawScore * diff.multiplier * challengeMultiplier * streakMultiplier);
 
   return {
     total,
     basePart: Math.round(scaledBase),
+    rawScore: Math.round(rawScore),
     timeRatio: +timeRatio.toFixed(3),
     speedBonus: 0,
     multiplier: diff.multiplier,
+    challengeMultiplier,
+    streakMultiplier,
     hintFactor: 1,
     hintPenaltyApplied,
   };
+}
+
+/**
+ * คำนวณวินาทีเริ่มต้นตัดเล่นเสียงเพลง/SFX:
+ * - Easy: เริ่มต้นที่ 0 วิ หรือตามที่แอดมินกำหนด (audioStartSec)
+ * - Medium/Hard: สุ่มช่วง 10% - 80% ของความยาวไฟล์เสียง (เลี่ยงท่อน intro เงียบและ outro)
+ */
+export function getRandomAudioStartSec(
+  durationSec: number,
+  difficulty: QuizDifficulty,
+  explicitStartSec = 0,
+  rng: () => number = Math.random
+): number {
+  const safeDur = Math.max(0, Number(durationSec) || 0);
+  const snippetSec = QUIZ_DIFFICULTY_META[difficulty].audioSnippetSec;
+  if (difficulty === 'easy') {
+    const start = Math.max(0, Number(explicitStartSec) || 0);
+    if (safeDur > 0 && start >= Math.max(0, safeDur - snippetSec)) {
+      return 0;
+    }
+    return +start.toFixed(2);
+  }
+  if (safeDur <= snippetSec + 0.5) return 0;
+  const minStart = safeDur * 0.1;
+  const maxByPct = safeDur * 0.8;
+  const maxBySnippet = Math.max(minStart, safeDur - snippetSec - 0.25);
+  const maxStart = Math.min(maxByPct, maxBySnippet);
+  if (maxStart <= minStart) return +minStart.toFixed(2);
+  const r = Math.max(0, Math.min(0.9999999, rng()));
+  return +(minStart + r * (maxStart - minStart)).toFixed(2);
 }
 
 /** จังหวะเสียงนาฬิกานับถอยหลัง (Tick-Tock) ยิ่งใกล้หมดเวลายิ่งเร่งเร็วขึ้น */
@@ -621,11 +778,39 @@ export function shuffleQuestionChoices(
   };
 }
 
-/** ผสมคำตอบที่ถูกต้องกับตัวเลือกหลอกจากคลังคำตอบรวม (ไม่ซ้ำกัน) และสลับตำแหน่ง */
+function dedupeCandidateStrings(
+  items: readonly string[],
+  excludeLower: string,
+  alreadyPickedLower: Set<string>
+): string[] {
+  const out: string[] = [];
+  for (const raw of items) {
+    const clean = String(raw || '').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (key === excludeLower || alreadyPickedLower.has(key)) continue;
+    alreadyPickedLower.add(key);
+    out.push(clean);
+  }
+  return out;
+}
+
+/**
+ * ผสมคำตอบที่ถูกต้องกับตัวเลือกหลอกแบบแยกคลัง (gamePool vs characterPool):
+ * - หาก answerType === 'game': ดึงตัวเลือกหลอกจาก gamePool (11 เกม)
+ * - หาก answerType === 'character': ดึงจากเกมเดียวกัน + ระดับ tier ที่ตรงความยากก่อน
+ *   หากไม่พอจะขยายไปดึงตัวละครจากเกมเดียวกันทุก tier และข้ามเกมใน characterPool อัตโนมัติ (Cross-Game Fallback)
+ * - สลับตำแหน่ง A/B/C/D ทุกครั้ง
+ */
 export function resolveQuestionChoices(
   question: QuizQuestion,
   answerPool: readonly string[] = [],
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  options?: {
+    gamePool?: readonly QuizGameItem[];
+    characterPool?: readonly QuizCharacterItem[];
+    difficulty?: QuizDifficulty;
+  }
 ): { choices: string[]; correctIndex: number } {
   const desiredCount = Math.min(4, Math.max(2, Math.floor(Number(question.choiceCount) || 4)));
   const canonicalCorrect = String(
@@ -633,21 +818,60 @@ export function resolveQuestionChoices(
   ).trim();
 
   if (question.useAnswerPool && canonicalCorrect) {
-    const distractors = shuffleArray(
-      answerPool.filter((ans) => ans.trim().toLowerCase() !== canonicalCorrect.toLowerCase()),
-      rng
-    ).slice(0, desiredCount - 1);
+    const excludeKey = canonicalCorrect.toLowerCase();
+    const seenLower = new Set<string>();
+    const distractors: string[] = [];
+    const need = desiredCount - 1;
 
-    // Fallback to any extra manual choices if Master Answer Pool doesn't have enough unique items yet
-    if (distractors.length < desiredCount - 1) {
-      for (const fallback of shuffleArray(question.choices, rng)) {
-        const clean = fallback.trim();
-        if (!clean) continue;
-        if (clean.toLowerCase() === canonicalCorrect.toLowerCase()) continue;
-        if (distractors.some((d) => d.toLowerCase() === clean.toLowerCase())) continue;
-        distractors.push(clean);
-        if (distractors.length >= desiredCount - 1) break;
+    const pushFrom = (candidates: readonly string[]) => {
+      if (distractors.length >= need) return;
+      const fresh = dedupeCandidateStrings(candidates, excludeKey, seenLower);
+      for (const pick of shuffleArray(fresh, rng)) {
+        distractors.push(pick);
+        if (distractors.length >= need) break;
       }
+    };
+
+    const gPool = options?.gamePool && options.gamePool.length > 0 ? options.gamePool : DEFAULT_GAME_POOL;
+    const cPool =
+      options?.characterPool && options.characterPool.length > 0
+        ? options.characterPool
+        : DEFAULT_CHARACTER_POOL;
+    const effectiveDiff = options?.difficulty || question.difficulty || 'medium';
+    const allowedTiers = getAllowedCharacterTiersForDifficulty(effectiveDiff);
+
+    if (question.answerType === 'character') {
+      // 1) Same game + allowed tier for this difficulty
+      if (question.gameId) {
+        pushFrom(
+          cPool
+            .filter((c) => c.gameId === question.gameId && allowedTiers.includes(c.tier))
+            .map((c) => formatCharLabel(c))
+        );
+        // 2) Same game any tier
+        pushFrom(cPool.filter((c) => c.gameId === question.gameId).map((c) => formatCharLabel(c)));
+      }
+      // 3) Cross-game fallback: other games (allowed tiers first, then all tiers)
+      pushFrom(
+        cPool
+          .filter((c) => c.gameId !== question.gameId && allowedTiers.includes(c.tier))
+          .map((c) => formatCharLabel(c))
+      );
+      pushFrom(cPool.filter((c) => c.gameId !== question.gameId).map((c) => formatCharLabel(c)));
+      // 4) Legacy answerPool / manual fallback
+      pushFrom(answerPool);
+      pushFrom(question.choices);
+    } else if (question.answerType === 'game') {
+      // Prefer matching exact EN/TH format against canonicalCorrect
+      const matchesPlainEn = gPool.some((g) => g.en.toLowerCase() === excludeKey);
+      const gameLabels = gPool.map((g) => (matchesPlainEn ? g.en : formatGameLabel(g)));
+      pushFrom(gameLabels);
+      pushFrom(answerPool);
+      pushFrom(question.choices);
+    } else {
+      // Legacy Master Answer Pool
+      pushFrom(answerPool);
+      pushFrom(question.choices);
     }
 
     const tagged = [
@@ -668,25 +892,157 @@ export function resolveQuestionChoices(
 
 /**
  * สร้างชุดคำถามแบบสุ่มจากคลังโจทย์ชุดเดียวร่วมกันทุกความยาก
- * และสุ่มตำแหน่งคำตอบ/ดึงตัวเลือกหลอกจากคลังคำตอบรวมทุกครั้งที่เริ่มเกม
+ * - รองรับกรองเกม (allowedGameIds)
+ * - ให้ความสำคัญตาม characterTier ของแต่ละความยาก (easy=main, medium=main+supporting, hard=all)
+ *   พร้อม fallback รวมข้ออื่นที่เหลือหากไม่มีข้อตรง tier
+ * - สุ่มตำแหน่งคำตอบและดึงตัวเลือกหลอกแยกคลัง (gamePool / characterPool) ทุกรอบ
  */
 export function buildRandomizedQuizDeck(
   pool: readonly QuizQuestion[],
-  _difficulty: QuizDifficulty,
+  difficulty: QuizDifficulty,
   maxCount = 8,
   rng: () => number = Math.random,
-  answerPool: readonly string[] = []
+  answerPool: readonly string[] = [],
+  options?: {
+    gamePool?: readonly QuizGameItem[];
+    characterPool?: readonly QuizCharacterItem[];
+    allowedGameIds?: readonly string[];
+  }
 ): QuizQuestion[] {
-  return shuffleArray(pool, rng)
-    .slice(0, Math.max(1, maxCount))
-    .map((q) => {
-      const resolved = resolveQuestionChoices(q, answerPool, rng);
-      return {
-        ...q,
-        choices: resolved.choices,
-        correctIndex: resolved.correctIndex,
-      };
+  const gameFiltered =
+    options?.allowedGameIds && options.allowedGameIds.length > 0
+      ? pool.filter((q) => q.gameId && options.allowedGameIds!.includes(q.gameId))
+      : [...pool];
+
+  const sourcePool = gameFiltered.length > 0 ? gameFiltered : [...pool];
+  const allowedTiers = getAllowedCharacterTiersForDifficulty(difficulty);
+
+  // Prioritize questions matching difficulty's characterTier (non-character questions always qualify)
+  const tierMatched = sourcePool.filter(
+    (q) => !q.characterTier || q.answerType !== 'character' || allowedTiers.includes(q.characterTier)
+  );
+  const tierFallback = sourcePool.filter((q) => !tierMatched.includes(q));
+
+  const orderedPool = [
+    ...shuffleArray(tierMatched, rng),
+    ...shuffleArray(tierFallback, rng),
+  ];
+
+  return orderedPool.slice(0, Math.max(1, maxCount)).map((q) => {
+    const resolved = resolveQuestionChoices(q, answerPool, rng, {
+      gamePool: options?.gamePool,
+      characterPool: options?.characterPool,
+      difficulty,
     });
+    return {
+      ...q,
+      choices: resolved.choices,
+      correctIndex: resolved.correctIndex,
+    };
+  });
+}
+
+/** สร้าง PRNG แบบคงที่จากสตริง (สำหรับ Daily Quiz ให้ทุกคนเจอชุดโจทย์เหมือนกันทั้งเว็บ) */
+export function createSeededRng(seedStr: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h += 0x6d2b79f5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** คืนวันที่ปัจจุบันตามเขตเวลาไทย (YYYY-MM-DD) สำหรับ Daily Quiz */
+export function getBangkokDateKey(nowMs = Date.now()): string {
+  return getBangkokDateStr(0, nowMs);
+}
+
+/** สร้างชุดโจทย์ Daily Quiz ประจำวัน (3-5 ข้อ เหมือนกันทั้งเว็บในวันนั้น) */
+export function buildDailyQuizDeck(
+  allQuestions: readonly QuizQuestion[],
+  dateKey: string,
+  count = DAILY_QUIZ_COUNT,
+  answerPool: readonly string[] = [],
+  gamePool: readonly QuizGameItem[] = DEFAULT_GAME_POOL,
+  characterPool: readonly QuizCharacterItem[] = DEFAULT_CHARACTER_POOL
+): QuizQuestion[] {
+  if (allQuestions.length === 0) return [];
+  const safeCount = Math.min(allQuestions.length, Math.max(1, Math.min(5, Math.floor(count))));
+  const seededRng = createSeededRng(`bgt_daily_quiz_${dateKey}`);
+  const sortedStable = [...allQuestions].sort((a, b) => a.id.localeCompare(b.id));
+  return buildRandomizedQuizDeck(sortedStable, 'medium', safeCount, seededRng, answerPool, {
+    gamePool,
+    characterPool,
+  });
+}
+
+/** สร้างแถวอีโมจิสรุปผลรอบเล่นสำหรับแชร์ (🟩 ถูก, 🟥 ผิด/หมดเวลา, ⏭️ ข้าม) */
+export function buildQuizShareEmojiGrid(
+  records: readonly { isCorrect: boolean; skipped?: boolean }[]
+): string {
+  return records
+    .map((r) => (r.skipped ? '⏭️' : r.isCorrect ? '🟩' : '🟥'))
+    .join('');
+}
+
+/** สร้างข้อความสรุปผลสำหรับปุ่ม Share Result Card */
+export function buildQuizShareText(params: {
+  records: readonly { isCorrect: boolean; skipped?: boolean }[];
+  totalScore: number;
+  difficulty: QuizDifficulty;
+  challengeMode: QuizChallengeMode;
+  maxStreak?: number;
+  dateKey?: string;
+}): string {
+  const emojis = buildQuizShareEmojiGrid(params.records);
+  const correct = params.records.filter((r) => r.isCorrect).length;
+  const skipped = params.records.filter((r) => r.skipped).length;
+  const modeLabel =
+    params.challengeMode === 'daily'
+      ? `Daily Quiz (${params.dateKey || getBangkokDateKey()})`
+      : params.challengeMode === 'all_mix'
+        ? 'All-Mix Challenge (×1.3)'
+        : 'โหมดเลือกเฉพาะเกม';
+  const diffLabel = QUIZ_DIFFICULTY_META[params.difficulty].label;
+  const streakPart =
+    params.challengeMode === 'all_mix' && (params.maxStreak || 0) >= STREAK_START_COUNT
+      ? `\n🔥 Streak สูงสุด: ${params.maxStreak} ข้อติด`
+      : '';
+  const skipPart = skipped > 0 ? ` (ข้าม ${skipped})` : '';
+  return [
+    `🎮 BGT Quiz — ${modeLabel}`,
+    `ระดับ: ${diffLabel} | ถูก ${correct}/${params.records.length}${skipPart}`,
+    `คะแนนรวม: ${params.totalScore.toLocaleString()} แต้ม${streakPart}`,
+    emojis,
+    `มาลองเล่นกันได้ที่ noisaki.github.io/BGT/#/quiz`,
+  ].join('\n');
+}
+
+/** ทำความสะอาดข้อมูลการแจ้งปัญหาโจทย์ (Report) */
+export function sanitizeQuizReport(raw: Partial<QuizReportItem> & { id?: string }): QuizReportItem | null {
+  const validReasons: QuizReportReason[] = ['broken_image', 'silent_audio', 'wrong_answer', 'other'];
+  const questionId = String(raw.questionId || '').trim().slice(0, 80);
+  const prompt = String(raw.prompt || '').trim().slice(0, 220);
+  if (!questionId || !prompt) return null;
+  const reason: QuizReportReason = validReasons.includes(raw.reason as QuizReportReason)
+    ? (raw.reason as QuizReportReason)
+    : 'other';
+  return {
+    id: String(raw.id || `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`).slice(0, 80),
+    questionId,
+    prompt,
+    reason,
+    detail: String(raw.detail || '').trim().slice(0, 300),
+    reporterName: String(raw.reporterName || 'ผู้เล่น').trim().slice(0, 60) || 'ผู้เล่น',
+    reporterUid: raw.reporterUid ? String(raw.reporterUid).slice(0, 80) : undefined,
+    ts: Number(raw.ts) || Date.now(),
+  };
 }
 
 /** โคลน/คัดลอกคำถามเดิมเพื่อแก้ไขสร้างข้อใหม่ได้อย่างรวดเร็ว */
@@ -818,10 +1174,24 @@ export function sanitizeQuizQuestion(raw: Partial<QuizQuestion> & { id?: string 
   const audioStartSec = Math.max(0, Math.min(300, Number(raw.audioStartSec) || 0));
 
   const hintsList = getQuestionHintsList({ hints: raw.hints, hintText: raw.hintText });
+  const validAnswerTypes: QuizAnswerType[] = ['game', 'character'];
+  const validTiers: QuizCharacterTier[] = ['main', 'supporting', 'minor'];
+  const gameId = raw.gameId ? String(raw.gameId).trim().slice(0, 60) : undefined;
+  const answerType: QuizAnswerType | undefined = validAnswerTypes.includes(raw.answerType as QuizAnswerType)
+    ? (raw.answerType as QuizAnswerType)
+    : undefined;
+  const characterTier: QuizCharacterTier | undefined = validTiers.includes(raw.characterTier as QuizCharacterTier)
+    ? (raw.characterTier as QuizCharacterTier)
+    : undefined;
+  const modDownloadUrl = sanitizeSafeHref(raw.modDownloadUrl) || undefined;
 
   return {
     id: String(raw.id || `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`),
     mode,
+    ...(gameId ? { gameId } : {}),
+    ...(answerType ? { answerType } : {}),
+    ...(characterTier ? { characterTier } : {}),
+    ...(modDownloadUrl ? { modDownloadUrl } : {}),
     difficulty,
     prompt,
     mediaUrl,
@@ -860,12 +1230,14 @@ export const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 'starter_char_1',
     mode: 'character',
+    answerType: 'character',
+    characterTier: 'main',
     difficulty: 'easy',
     prompt: 'เงาดำนี้คือตัวละครประจำเว็บ BGT ตัวใด?',
     mediaUrl: 'images/mascot.png',
     hintText: 'เป็นมาสคอตจิ้งจอกส้มหน้าล็อกอิน',
     answerNote: 'มาสคอตจิ้งจอก BGT (Mascot)',
-    timeLimitSec: 25,
+    timeLimitSec: 20,
     baseScore: 100,
     choices: ['จิ้งจอกมาสคอต BGT', 'หุ่นยนต์ PROTO-AI', 'ราชาคำสาป .EXE', 'เอลฟ์โรงงานของขวัญ'],
     correctIndex: 0,
@@ -874,13 +1246,15 @@ export const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 'starter_char_2',
     mode: 'character',
+    answerType: 'character',
+    characterTier: 'supporting',
     difficulty: 'medium',
     prompt: 'ตัวละครผู้ช่วยหุ่นยนต์ตัวนี้มีชื่อว่าอะไร?',
     mediaUrl: 'images/proto_idle.png',
     hintText: 'คอยแนะนำหน้าเว็บอยู่มุมขวาล่าง',
     answerNote: 'PROTO-AI ผู้ช่วยประจำชุมชน BGT',
-    timeLimitSec: 30,
-    baseScore: 200,
+    timeLimitSec: 15,
+    baseScore: 100,
     choices: ['BGT-BOT', 'PROTO-AI', 'FOX-CORE', 'CYBER-BEN'],
     correctIndex: 1,
     createdAt: 1735000000002,
@@ -888,13 +1262,14 @@ export const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 'starter_audio_1',
     mode: 'audio',
+    answerType: 'game',
     difficulty: 'easy',
     prompt: 'ฟังเพลงประกอบนี้แล้วทายว่าเป็นเพลงประจำเทศกาลใด?',
     mediaUrl: 'images/bgm1.mp3',
     hintText: 'เปิดช่วงเดือนธันวาคมพร้อมหิมะตก',
     answerNote: 'เพลงคริสต์มาส BGT (images/bgm1.mp3)',
-    timeLimitSec: 25,
-    baseScore: 120,
+    timeLimitSec: 20,
+    baseScore: 100,
     choices: ['เพลงเทศกาลคริสต์มาส', 'เพลงเทศกาลลอยกระทง', 'เพลงโหมดคำสาป .EXE', 'เพลงเทศกาลสงกรานต์'],
     correctIndex: 0,
     createdAt: 1735000000003,
@@ -902,13 +1277,14 @@ export const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 'starter_audio_2',
     mode: 'audio',
+    answerType: 'game',
     difficulty: 'medium',
     prompt: 'เสียงเพลงประกอบนี้มาจากไฟล์ธีมใดของเว็บ BGT?',
     mediaUrl: 'images/loykrathong.mp3',
     hintText: 'ธีมเทศกาลย้อนหลังริมน้ำ',
     answerNote: 'เพลงเทศกาลลอยกระทง (images/loykrathong.mp3)',
-    timeLimitSec: 30,
-    baseScore: 200,
+    timeLimitSec: 15,
+    baseScore: 100,
     choices: ['เพลงหลักหน้า Home', 'เพลงเทศกาลลอยกระทง', 'เสียงจั้มสแกร์ .EXE', 'เพลงโรงงานของขวัญ'],
     correctIndex: 1,
     createdAt: 1735000000004,
@@ -916,27 +1292,33 @@ export const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 'starter_bg_1',
     mode: 'background',
+    gameId: 'tavern_of_spear',
+    answerType: 'game',
+    modDownloadUrl: 'https://ben-the-game-translator.itch.io/',
     difficulty: 'easy',
     prompt: 'เปิดแผ่นป้ายดูภาพนี้แล้วทายว่ามาจากเกม Visual Novel เรื่องใด?',
     mediaUrl: 'images/tavern.jpg',
     hintText: 'แนวแฟนตาซี RPG / VN ที่แปลไทยบนเว็บ BGT',
     answerNote: 'Tavern of Spear (Thai Ver.)',
-    timeLimitSec: 25,
-    baseScore: 120,
-    choices: ['Tavern of Spear', 'Echo 1.01', 'Promises to Keep', '2 Hours'],
+    timeLimitSec: 20,
+    baseScore: 100,
+    choices: ['Tavern of Spear', 'Echo', 'Promises to Keep', '2 Hours'],
     correctIndex: 0,
     createdAt: 1735000000005,
   },
   {
     id: 'starter_bg_2',
     mode: 'background',
+    gameId: 'the_smoke_room',
+    answerType: 'game',
+    modDownloadUrl: 'https://ben-the-game-translator.itch.io/',
     difficulty: 'hard',
     prompt: 'ทายชื่อเกมจากภาพพื้นหลังที่มีตาราง 6×6 ปิดบัง!',
     mediaUrl: 'images/smoke.jpg',
     hintText: 'เรื่องราวลึกลับในเมืองเหมืองเก่า',
     answerNote: 'The Smoke Room (Thai Ver.)',
-    timeLimitSec: 35,
-    baseScore: 300,
+    timeLimitSec: 10,
+    baseScore: 100,
     choices: ['After Class', 'The Smoke Room', 'Repeat', 'Arches'],
     correctIndex: 1,
     createdAt: 1735000000006,
@@ -944,29 +1326,35 @@ export const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 'starter_cg_1',
     mode: 'cg',
+    gameId: 'echo',
+    answerType: 'game',
+    modDownloadUrl: 'https://ben-the-game-translator.itch.io/',
     difficulty: 'medium',
     prompt: 'ฉากภาพสำคัญ (Event CG) แบบเบลอนี้มาจากเกมใด?',
     mediaUrl: 'images/echo.jpg',
     revealStyle: 'blur',
     hintText: 'ชื่อเกมมีความหมายว่าเสียงสะท้อน',
-    answerNote: 'Echo 1.01 (Thai Ver.)',
-    timeLimitSec: 30,
-    baseScore: 220,
-    choices: ['Echo', 'Flaming Flagon', 'GROVE', 'Do Not Kill Me Jacob'],
+    answerNote: 'Echo (Thai Ver.)',
+    timeLimitSec: 15,
+    baseScore: 100,
+    choices: ['Echo', 'Flaming Flagon', 'Repeat', 'Do Not Kill Me Jacob!! Extra'],
     correctIndex: 0,
     createdAt: 1735000000007,
   },
   {
     id: 'starter_cg_2',
     mode: 'cg',
+    gameId: 'arches',
+    answerType: 'game',
+    modDownloadUrl: 'https://ben-the-game-translator.itch.io/',
     difficulty: 'hard',
     prompt: 'ทายฉากภาพ Event CG ที่เปิดเผยแบบตารางนี้ว่าเป็นเกมอะไร?',
     mediaUrl: 'images/arches.jpg',
     revealStyle: 'grid',
     hintText: 'ภาคต่อเรื่องราวในทะเลทรายจากจักรวาลเดียวกัน',
     answerNote: 'Arches (Thai Ver.)',
-    timeLimitSec: 35,
-    baseScore: 320,
+    timeLimitSec: 10,
+    baseScore: 100,
     choices: ['2 Hours', 'Promises to Keep', 'Arches', "Temptation's Ballad"],
     correctIndex: 2,
     createdAt: 1735000000008,

@@ -72,6 +72,8 @@ export const STORAGE_KEYS = {
   quizQuestions: 'bgt_quiz_questions_v1',
   quizLeaderboard: 'bgt_quiz_leaderboard_v1',
   quizSettings: 'bgt_quiz_settings_v1',
+  quizReports: 'bgt_quiz_reports_v1',
+  quizDailyDone: 'bgt_quiz_daily_done_v1',
 } as const;
 
 export const DEFAULT_THAI_MOD_HUB = {

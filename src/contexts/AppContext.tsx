@@ -64,11 +64,14 @@ import type {
 import {
   DEFAULT_QUIZ_SETTINGS,
   cloneQuizQuestion,
+  getBangkokDateKey,
   sanitizeQuizQuestion,
+  sanitizeQuizReport,
   sanitizeQuizSettings,
   sortQuizLeaderboard,
   type QuizLeaderboardEntry,
   type QuizQuestion,
+  type QuizReportItem,
   type QuizSettings,
 } from '../lib/quiz';
 
@@ -132,6 +135,8 @@ interface AppContextValue {
   quizQuestions: QuizQuestion[];
   quizLeaderboard: QuizLeaderboardEntry[];
   quizSettings: QuizSettings;
+  quizReports: QuizReportItem[];
+  dailyQuizDoneDate: string;
   quizTestMode: boolean;
   setQuizTestMode: (v: boolean) => void;
   lkArchive: { id: string; name: string; avatar?: string; score: number }[];
@@ -272,6 +277,10 @@ interface AppContextValue {
   adminSaveQuizSettings: (patch: Partial<QuizSettings>) => Promise<void>;
   adminDeleteQuizQuestion: (id: string) => Promise<void>;
   submitQuizScore: (entry: Omit<QuizLeaderboardEntry, 'id' | 'ts'>) => Promise<void>;
+  submitQuizReport: (report: Omit<QuizReportItem, 'id' | 'ts'>) => Promise<boolean>;
+  adminDismissQuizReport: (id: string) => Promise<void>;
+  adminClearQuizReports: () => Promise<void>;
+  markDailyQuizCompleted: (dateKey?: string) => void;
   adminSaveProject: (proj: Partial<TranslationProject> & { id?: string }) => Promise<void>;
   adminDeleteProject: (id: string) => Promise<void>;
   adminSaveDeveloper: (dev: Partial<DeveloperItem> & { id?: string }) => Promise<void>;
@@ -427,6 +436,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     return [];
+  });
+  const [quizReports, setQuizReports] = useState<QuizReportItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.quizReports);
+      if (saved) {
+        const parsed = JSON.parse(saved) as QuizReportItem[];
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const [dailyQuizDoneDate, setDailyQuizDoneDate] = useState<string>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.quizDailyDone) || '';
+    } catch {
+      return '';
+    }
   });
   const [lkArchive, setLkArchive] = useState<{ id: string; name: string; avatar?: string; score: number }[]>([]);
 
@@ -1018,10 +1046,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                   ? v.difficulty
                   : 'mixed'
               ) as QuizLeaderboardEntry['difficulty'],
+              challengeMode:
+                v.challengeMode === 'all_mix' ||
+                v.challengeMode === 'selected_games' ||
+                v.challengeMode === 'daily'
+                  ? v.challengeMode
+                  : undefined,
               totalScore: Math.max(0, Math.round(Number(v.totalScore) || 0)),
               totalTimeSec: Math.max(0, Number(v.totalTimeSec) || 0),
               correctCount: Math.max(0, Math.floor(Number(v.correctCount) || 0)),
               totalQuestions: Math.max(1, Math.floor(Number(v.totalQuestions) || 1)),
+              maxStreak: Math.max(0, Math.floor(Number(v.maxStreak) || 0)),
               ts: Number(v.ts) || 0,
             }))
             .filter((e) => e.totalScore >= 0);
@@ -1033,6 +1068,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             } catch {
               // ignore
             }
+          }
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'quizReports'),
+        (snap) => {
+          const raw = snap.val() as Record<string, Partial<QuizReportItem>> | null;
+          if (!raw) return;
+          const list: QuizReportItem[] = [];
+          Object.entries(raw).forEach(([id, v]) => {
+            const clean = sanitizeQuizReport({ ...v, id });
+            if (clean) list.push(clean);
+          });
+          list.sort((a, b) => b.ts - a.ts);
+          setQuizReports(list);
+          try {
+            localStorage.setItem(STORAGE_KEYS.quizReports, JSON.stringify(list));
+          } catch {
+            // ignore
           }
         },
         () => {}
@@ -1994,6 +2052,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ? '✅ เปิดให้ผู้เล่นเข้าเล่นมินิเกมทายปริศนาแล้ว'
             : '🔒 ปิดมินิเกมชั่วคราวแล้ว ผู้เล่นจะยังไม่สามารถเริ่มเล่นได้'
         );
+      } else if (patch.gamePool !== undefined) {
+        showToast(`✅ บันทึกคลังรายชื่อเกมแล้ว (${next.gamePool.length} เกม)`);
+      } else if (patch.characterPool !== undefined) {
+        showToast(`✅ บันทึกคลังตัวละครแล้ว (${next.characterPool.length} ตัวละคร)`);
       } else if (patch.answerPool !== undefined) {
         showToast(`✅ บันทึกคลังคำตอบรวมแล้ว (${next.answerPool.length} รายการ)`);
       } else {
@@ -2061,10 +2123,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         name: String(entry.name || 'ผู้เล่น BGT').trim().slice(0, 60) || 'ผู้เล่น BGT',
         avatar: sanitizeSafeImageSrc(entry.avatar),
         difficulty: entry.difficulty,
+        ...(entry.challengeMode ? { challengeMode: entry.challengeMode } : {}),
         totalScore: Math.max(0, Math.min(500000, Math.round(Number(entry.totalScore) || 0))),
         totalTimeSec: Math.max(0, Number(Number(entry.totalTimeSec || 0).toFixed(1))),
         correctCount: Math.max(0, Math.floor(Number(entry.correctCount) || 0)),
         totalQuestions: Math.max(1, Math.floor(Number(entry.totalQuestions) || 1)),
+        ...(entry.maxStreak ? { maxStreak: Math.max(0, Math.floor(Number(entry.maxStreak) || 0)) } : {}),
         ts: Date.now(),
       };
       setQuizLeaderboard((prev) => {
@@ -2087,6 +2151,87 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [showToast]
   );
+
+  const submitQuizReport = useCallback(
+    async (report: Omit<QuizReportItem, 'id' | 'ts'>) => {
+      const clean = sanitizeQuizReport(report);
+      if (!clean) {
+        showToast('⚠️ ไม่สามารถส่งรายงานปัญหาได้ ข้อมูลโจทย์ไม่ครบ');
+        return false;
+      }
+      setQuizReports((prev) => {
+        const next = [clean, ...prev].slice(0, 100);
+        try {
+          localStorage.setItem(STORAGE_KEYS.quizReports, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      if (db) {
+        try {
+          await set(ref(db, `quizReports/${clean.id}`), clean);
+        } catch {
+          // local fallback preserved
+        }
+      }
+      showToast('📨 ส่งรายงานปัญหาโจทย์ให้แอดมินเรียบร้อยแล้ว ขอบคุณครับ!');
+      return true;
+    },
+    [showToast]
+  );
+
+  const adminDismissQuizReport = useCallback(
+    async (id: string) => {
+      if (!isVerifiedVoteAdmin(currentUser)) return;
+      setQuizReports((prev) => {
+        const next = prev.filter((r) => r.id !== id);
+        try {
+          localStorage.setItem(STORAGE_KEYS.quizReports, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      if (db) {
+        try {
+          await remove(ref(db, `quizReports/${id}`));
+        } catch {
+          // ignore
+        }
+      }
+      showToast('✅ จัดการลบรายงานปัญหาเรียบร้อยแล้ว');
+    },
+    [currentUser, showToast]
+  );
+
+  const adminClearQuizReports = useCallback(async () => {
+    if (!isVerifiedVoteAdmin(currentUser)) return;
+    setQuizReports([]);
+    try {
+      localStorage.setItem(STORAGE_KEYS.quizReports, JSON.stringify([]));
+    } catch {
+      // ignore
+    }
+    if (db) {
+      try {
+        await remove(ref(db, 'quizReports'));
+      } catch {
+        // ignore
+      }
+    }
+    showToast('✅ ล้างกล่องรายงานปัญหาทั้งหมดแล้ว');
+  }, [currentUser, showToast]);
+
+  const markDailyQuizCompleted = useCallback((dateKey?: string) => {
+    const key = dateKey || getBangkokDateKey();
+    setDailyQuizDoneDate(key);
+    try {
+      localStorage.setItem(STORAGE_KEYS.quizDailyDone, key);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const adminSaveProject = useCallback(
     async (proj: Partial<TranslationProject> & { id?: string }) => {
@@ -2346,6 +2491,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     quizQuestions,
     quizLeaderboard,
     quizSettings,
+    quizReports,
+    dailyQuizDoneDate,
     quizTestMode,
     setQuizTestMode,
     lkArchive,
@@ -2452,6 +2599,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminSaveQuizSettings,
     adminDeleteQuizQuestion,
     submitQuizScore,
+    submitQuizReport,
+    adminDismissQuizReport,
+    adminClearQuizReports,
+    markDailyQuizCompleted,
     adminSaveProject,
     adminDeleteProject,
     adminSaveDeveloper,

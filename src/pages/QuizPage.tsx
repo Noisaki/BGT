@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Calendar,
+  Check,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Eye,
+  Filter,
+  Flag,
+  Flame,
   FlaskConical,
   Grid,
   HelpCircle,
@@ -15,6 +21,7 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
+  SkipForward,
   Sparkles,
   Trophy,
   Unlock,
@@ -27,26 +34,39 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { audioEngine } from '../lib/audio';
 import {
+  CHALLENGE_MULTIPLIER_ALL_MIX,
   CHAR_ALPHA_MIN_RATIO,
+  DAILY_QUIZ_COUNT,
   QUIZ_DIFFICULTY_META,
   QUIZ_MIN_SCORE,
   QUIZ_MODE_META,
+  STREAK_START_COUNT,
+  buildDailyQuizDeck,
   buildRandomizedQuizDeck,
   calculateQuizScore,
   detectOpaqueGridCells,
+  formatGameLabel,
+  getAllowedCharacterTiersForDifficulty,
+  getBangkokDateKey,
   getCgBlurPx,
+  getGameById,
   getProgressiveRevealedTileCount,
+  getRandomAudioStartSec,
   getRevealedTileIndices,
+  getStreakMultiplier,
   getTickIntervalMs,
   resolveModeHintAction,
   shuffleArray,
   sortQuizLeaderboard,
+  type QuizChallengeMode,
   type QuizDifficulty,
   type QuizMode,
   type QuizQuestion,
 } from '../lib/quiz';
-import { isVerifiedVoteAdmin, sanitizeSafeImageSrc } from '../lib/rules';
+import { isVerifiedVoteAdmin, sanitizeSafeHref, sanitizeSafeImageSrc } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
+import { QuizReportModal } from '../components/QuizReportModal';
+import { QuizShareCard } from '../components/QuizShareCard';
 
 type ViewMode = 'lobby' | 'playing' | 'summary' | 'leaderboard';
 
@@ -54,6 +74,7 @@ interface RoundRecord {
   question: QuizQuestion;
   selectedIndex: number | null;
   isCorrect: boolean;
+  skipped?: boolean;
   timeUsedSec: number;
   hintsUsed: number;
   hintPenaltyApplied: number;
@@ -80,16 +101,20 @@ function AudioQuizPlayer({
   src,
   autoPauseKey,
   snippetSec,
+  difficulty,
   startOffsetSec = 0,
 }: {
   src: string;
   autoPauseKey: string;
   snippetSec: number;
+  difficulty: QuizDifficulty;
   startOffsetSec?: number;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const snippetTimerRef = useRef<number | null>(null);
   const actualStartRef = useRef(0);
+  const lockedRandomStartRef = useRef<number | null>(null);
+  const [lockedStartDisplay, setLockedStartDisplay] = useState<number>(0);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [audioErr, setAudioErr] = useState(false);
@@ -109,6 +134,13 @@ function AudioQuizPlayer({
     if (markComplete) setProgress(100);
   };
 
+  // Reset locked random timestamp ONLY when moving to a new question/track
+  useEffect(() => {
+    lockedRandomStartRef.current = null;
+    setLockedStartDisplay(difficulty === 'easy' ? Math.max(0, startOffsetSec || 0) : 0);
+    actualStartRef.current = difficulty === 'easy' ? Math.max(0, startOffsetSec || 0) : 0;
+  }, [autoPauseKey, src, difficulty, startOffsetSec]);
+
   useEffect(() => {
     clearSnippetTimer();
     setPlaying(false);
@@ -116,9 +148,9 @@ function AudioQuizPlayer({
     setAudioErr(false);
     if (audioRef.current) {
       audioRef.current.pause();
-      audioRef.current.currentTime = 0;
+      audioRef.current.currentTime = lockedRandomStartRef.current ?? (difficulty === 'easy' ? Math.max(0, startOffsetSec || 0) : 0);
     }
-  }, [autoPauseKey, src, snippetSec, startOffsetSec]);
+  }, [autoPauseKey, src, snippetSec, startOffsetSec, difficulty]);
 
   useEffect(() => {
     return () => {
@@ -126,6 +158,25 @@ function AudioQuizPlayer({
       audioRef.current?.pause();
     };
   }, []);
+
+  const ensureLockedStart = (el: HTMLAudioElement): number => {
+    if (lockedRandomStartRef.current !== null) {
+      actualStartRef.current = lockedRandomStartRef.current;
+      return lockedRandomStartRef.current;
+    }
+    const chosen =
+      el.duration > 0
+        ? getRandomAudioStartSec(el.duration, difficulty, startOffsetSec || 0)
+        : difficulty === 'easy'
+          ? Math.max(0, startOffsetSec || 0)
+          : 0;
+    if (el.duration > 0) {
+      lockedRandomStartRef.current = chosen;
+      setLockedStartDisplay(chosen);
+    }
+    actualStartRef.current = chosen;
+    return chosen;
+  };
 
   const playSnippet = (restart: boolean) => {
     const el = audioRef.current;
@@ -135,10 +186,7 @@ function AudioQuizPlayer({
     audioEngine.stopBgm();
 
     const safeSnippet = Math.max(0.5, snippetSec);
-    const desiredStart = Math.max(0, startOffsetSec || 0);
-    const validStart =
-      el.duration > 0 && desiredStart >= el.duration - 0.5 ? 0 : desiredStart;
-    actualStartRef.current = validStart;
+    const validStart = ensureLockedStart(el);
 
     if (
       restart ||
@@ -187,6 +235,9 @@ function AudioQuizPlayer({
         ref={audioRef}
         src={src}
         preload="auto"
+        onLoadedMetadata={(e) => {
+          ensureLockedStart(e.currentTarget);
+        }}
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
           const safeSnippet = Math.max(0.5, snippetSec);
@@ -207,7 +258,11 @@ function AudioQuizPlayer({
       {/* Snippet length badge */}
       <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-200 text-[11px] font-semibold font-num">
         <span>ตัดเล่นท่อนสั้น {snippetSec.toFixed(1)} วินาที</span>
-        {startOffsetSec > 0 && <span>• เริ่ม {startOffsetSec}s</span>}
+        {difficulty !== 'easy' ? (
+          <span>• สุ่มช่วง {lockedStartDisplay > 0 ? `${lockedStartDisplay.toFixed(1)}s` : '10%–80%'}</span>
+        ) : (
+          lockedStartDisplay > 0 && <span>• เริ่ม {lockedStartDisplay.toFixed(1)}s</span>
+        )}
       </div>
 
       {/* Equalizer visual */}
@@ -365,6 +420,7 @@ function QuizVisualStage({
         src={question.mediaUrl}
         autoPauseKey={question.id}
         snippetSec={+(diffMeta.audioSnippetSec + audioBonusSec).toFixed(1)}
+        difficulty={difficulty}
         startOffsetSec={question.audioStartSec || 0}
       />
     );
@@ -657,9 +713,12 @@ export function QuizPage() {
     quizQuestions,
     quizLeaderboard,
     quizSettings,
+    dailyQuizDoneDate,
+    markDailyQuizCompleted,
     quizTestMode,
     setQuizTestMode,
     submitQuizScore,
+    submitQuizReport,
     adminSaveQuizSettings,
     openAdminEditor,
     showToast,
@@ -669,14 +728,20 @@ export function QuizPage() {
   const isMaintenance = quizSettings.maintenanceMode;
   const isTestActive = isAdmin && quizTestMode;
   const quizOpen = quizSettings.enabled && !isMaintenance;
+  const todayKey = getBangkokDateKey();
+  const isDailyDoneToday = !isTestActive && dailyQuizDoneDate === todayKey;
 
   const [view, setView] = useState<ViewMode>('lobby');
+  const [challengeMode, setChallengeMode] = useState<QuizChallengeMode>('all_mix');
+  const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
   const [selectedMode, setSelectedMode] = useState<'all' | QuizMode>('all');
   const [selectedDiff, setSelectedDiff] = useState<QuizDifficulty>('medium');
   const [lbFilter, setLbFilter] = useState<'all' | QuizDifficulty>('all');
   const [tickSfxEnabled, setTickSfxEnabled] = useState(true);
+  const [reportOpen, setReportOpen] = useState(false);
 
   // Active game state
+  const [activeChallengeMode, setActiveChallengeMode] = useState<QuizChallengeMode>('all_mix');
   const [deck, setDeck] = useState<QuizQuestion[]>([]);
   const [roundSeed, setRoundSeed] = useState(0);
   const [qIdx, setQIdx] = useState(0);
@@ -689,8 +754,11 @@ export function QuizPage() {
   const [audioBonusSec, setAudioBonusSec] = useState(0);
   const [eliminatedChoices, setEliminatedChoices] = useState<number[]>([]);
   const [opaqueCells, setOpaqueCells] = useState<number[]>([]);
+  const [streakCount, setStreakCount] = useState(0);
+  const [maxStreak, setMaxStreak] = useState(0);
   const [answered, setAnswered] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
+  const [lastSkipped, setLastSkipped] = useState(false);
   const [lastScoreInfo, setLastScoreInfo] = useState<ReturnType<typeof calculateQuizScore> | null>(null);
   const [records, setRecords] = useState<RoundRecord[]>([]);
   const [guestName, setGuestName] = useState('');
@@ -704,6 +772,35 @@ export function QuizPage() {
 
   const currentQuestion = deck[qIdx] || null;
   const diffMeta = QUIZ_DIFFICULTY_META[selectedDiff];
+
+  // Count how many questions belong to each game in gamePool
+  const gameCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const q of quizQuestions) {
+      if (!q.gameId) continue;
+      map[q.gameId] = (map[q.gameId] || 0) + 1;
+    }
+    return map;
+  }, [quizQuestions]);
+
+  // Step 1 filtered pool (powers live counts shown in Step 2!)
+  const step1FilteredPool = useMemo(() => {
+    if (challengeMode !== 'selected_games') return quizQuestions;
+    if (selectedGameIds.length === 0) return [];
+    return quizQuestions.filter((q) => q.gameId && selectedGameIds.includes(q.gameId));
+  }, [quizQuestions, challengeMode, selectedGameIds]);
+
+  const availablePool = useMemo(() => {
+    if (selectedMode === 'all') return step1FilteredPool;
+    return step1FilteredPool.filter((q) => q.mode === selectedMode);
+  }, [step1FilteredPool, selectedMode]);
+
+  const toggleGameSelection = (gameId: string) => {
+    audioEngine.playClick();
+    setSelectedGameIds((prev) =>
+      prev.includes(gameId) ? prev.filter((id) => id !== gameId) : [...prev, gameId]
+    );
+  };
 
   // Scan transparent PNG/WebP character pixels via offscreen HTML5 Canvas to skip empty cells
   useEffect(() => {
@@ -732,17 +829,40 @@ export function QuizPage() {
     setBonusTilesFromHint(0);
     setAudioBonusSec(0);
     setEliminatedChoices([]);
+    setLastSkipped(false);
   };
 
-  const availablePool = useMemo(() => {
-    const byMode =
-      selectedMode === 'all'
-        ? quizQuestions
-        : quizQuestions.filter((q) => q.mode === selectedMode);
-    return byMode;
-  }, [quizQuestions, selectedMode]);
+  const canStart =
+    (quizOpen || isTestActive) &&
+    (challengeMode === 'all_mix'
+      ? availablePool.length > 0
+      : selectedGameIds.length > 0 && availablePool.length > 0);
 
-  const canStart = (quizOpen || isTestActive) && availablePool.length > 0;
+  const launchRound = (orderedDeck: QuizQuestion[], modeToRun: QuizChallengeMode, runDiff: QuizDifficulty) => {
+    if (orderedDeck.length === 0) {
+      showToast('ยังไม่มีโจทย์พร้อมเล่นในหมวดที่เลือกครับ');
+      return;
+    }
+    const limitSec = QUIZ_DIFFICULTY_META[runDiff].defaultTimeSec;
+    setSelectedDiff(runDiff);
+    setActiveChallengeMode(modeToRun);
+    setRoundSeed(Date.now());
+    setDeck(orderedDeck);
+    setQIdx(0);
+    resetPerQuestionHelpers();
+    setStreakCount(0);
+    setMaxStreak(0);
+    setAnswered(false);
+    setSelectedChoice(null);
+    setLastScoreInfo(null);
+    setRecords([]);
+    setScoreSaved(false);
+    setReportOpen(false);
+    setRoundTimeLimit(limitSec);
+    setTimeLeft(limitSec);
+    tickBeatRef.current = true;
+    setView('playing');
+  };
 
   const startGame = () => {
     if (!isTestActive) {
@@ -755,33 +875,59 @@ export function QuizPage() {
         return;
       }
     }
+    if (challengeMode === 'selected_games' && selectedGameIds.length === 0) {
+      showToast('กรุณาติ๊กเลือกเกมอย่างน้อย 1 เกมก่อนเริ่มเล่นครับ');
+      return;
+    }
     if (availablePool.length === 0) {
       showToast('ยังไม่มีโจทย์ในหมวดนี้ครับ');
       return;
     }
     audioEngine.playClick();
-    // Draw from unified shared pool across all difficulties & shuffle A/B/C/D positions
     const ordered = buildRandomizedQuizDeck(
       availablePool,
       selectedDiff,
       8,
       Math.random,
-      quizSettings.answerPool
+      quizSettings.answerPool,
+      {
+        gamePool: quizSettings.gamePool,
+        characterPool: quizSettings.characterPool,
+        allowedGameIds: challengeMode === 'selected_games' ? selectedGameIds : undefined,
+      }
     );
-    const limitSec = diffMeta.defaultTimeSec;
-    setRoundSeed(Date.now());
-    setDeck(ordered);
-    setQIdx(0);
-    resetPerQuestionHelpers();
-    setAnswered(false);
-    setSelectedChoice(null);
-    setLastScoreInfo(null);
-    setRecords([]);
-    setScoreSaved(false);
-    setRoundTimeLimit(limitSec);
-    setTimeLeft(limitSec);
-    tickBeatRef.current = true;
-    setView('playing');
+    launchRound(ordered, challengeMode, selectedDiff);
+  };
+
+  const startDailyQuiz = () => {
+    if (!isTestActive) {
+      if (isMaintenance) {
+        showToast(quizSettings.maintenanceMessage || 'มินิเกมปิดปรับปรุงชั่วคราวครับ');
+        return;
+      }
+      if (!quizSettings.enabled) {
+        showToast(quizSettings.closedMessage || 'มินิเกมยังไม่เปิดให้เล่นครับ');
+        return;
+      }
+      if (isDailyDoneToday) {
+        showToast('วันนี้คุณเล่น Daily Quiz ไปแล้ว กลับมาเล่นใหม่พรุ่งนี้นะครับ!');
+        return;
+      }
+    }
+    if (quizQuestions.length === 0) {
+      showToast('ยังไม่มีโจทย์สำหรับ Daily Quiz ครับ');
+      return;
+    }
+    audioEngine.playClick();
+    const dailyDeck = buildDailyQuizDeck(
+      quizQuestions,
+      todayKey,
+      Math.min(DAILY_QUIZ_COUNT, Math.max(3, quizQuestions.length)),
+      quizSettings.answerPool,
+      quizSettings.gamePool,
+      quizSettings.characterPool
+    );
+    launchRound(dailyDeck, 'daily', 'medium');
   };
 
   // Countdown timer while question is active
@@ -829,9 +975,10 @@ export function QuizPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft, view, answered, currentQuestion]);
 
-  const handleAnswer = (choiceIdx: number | null) => {
+  const handleAnswer = (choiceIdx: number | null, skipped = false) => {
     if (answered || !currentQuestion) return;
-    const isCorrect = choiceIdx !== null && choiceIdx === currentQuestion.correctIndex;
+    const isCorrect = !skipped && choiceIdx !== null && choiceIdx === currentQuestion.correctIndex;
+    const nextStreak = isCorrect ? streakCount + 1 : 0;
     const limit = roundTimeLimit;
     const timeUsed = Math.max(0.1, +(limit - timeLeft).toFixed(1));
     const scoreInfo = calculateQuizScore({
@@ -843,17 +990,23 @@ export function QuizPage() {
       hintsUsed,
       maxHints: diffMeta.maxHints,
       hintPenaltyPoints: quizSettings.hintPenaltyPoints,
+      challengeMode: activeChallengeMode,
+      streakCount: isCorrect ? nextStreak : 0,
     });
 
+    setStreakCount(nextStreak);
+    if (nextStreak > maxStreak) setMaxStreak(nextStreak);
+    setLastSkipped(skipped);
     setAnswered(true);
-    setSelectedChoice(choiceIdx);
+    setSelectedChoice(skipped ? null : choiceIdx);
     setLastScoreInfo(scoreInfo);
     setRecords((prev) => [
       ...prev,
       {
         question: currentQuestion,
-        selectedIndex: choiceIdx,
+        selectedIndex: skipped ? null : choiceIdx,
         isCorrect,
+        skipped,
         timeUsedSec: timeUsed,
         hintsUsed,
         hintPenaltyApplied: scoreInfo.hintPenaltyApplied,
@@ -866,6 +1019,11 @@ export function QuizPage() {
     } else {
       audioEngine.playClick();
     }
+  };
+
+  const handleSkipQuestion = () => {
+    if (answered || !currentQuestion) return;
+    handleAnswer(null, true);
   };
 
   const handleRevealHint = () => {
@@ -938,6 +1096,9 @@ export function QuizPage() {
       setTimeLeft(limitSec);
       tickBeatRef.current = true;
     } else {
+      if (activeChallengeMode === 'daily' && !isTestActive) {
+        markDailyQuizCompleted(todayKey);
+      }
       setView('summary');
     }
   };
@@ -945,21 +1106,24 @@ export function QuizPage() {
   const totalScore = records.reduce((s, r) => s + r.scoreEarned, 0);
   const totalTimeSec = +records.reduce((s, r) => s + r.timeUsedSec, 0).toFixed(1);
   const correctCount = records.filter((r) => r.isCorrect).length;
+  const skippedCount = records.filter((r) => r.skipped).length;
+  const activePlayerName =
+    myUserRecord.customName || currentUser?.name || guestName.trim() || 'ผู้เล่น BGT';
 
   const handleSaveScore = async () => {
     if (scoreSaved || isTestActive) return;
-    const playerName =
-      myUserRecord.customName || currentUser?.name || guestName.trim() || 'ผู้เยี่ยมชม BGT';
     const playerAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
     await submitQuizScore({
       uid: currentUser?.id || 'guest',
-      name: playerName,
+      name: activePlayerName,
       avatar: playerAvatar,
       difficulty: selectedDiff,
+      challengeMode: activeChallengeMode,
       totalScore,
       totalTimeSec,
       correctCount,
       totalQuestions: deck.length || 1,
+      maxStreak,
     });
     setScoreSaved(true);
   };
@@ -969,7 +1133,7 @@ export function QuizPage() {
     [quizLeaderboard, lbFilter]
   );
 
-  // Live preview of what score the player gets if they answer RIGHT NOW
+  // Live preview of what score the player gets if they answer RIGHT NOW (reflecting All-Mix & next streak)
   const potentialScore = currentQuestion
     ? calculateQuizScore({
         isCorrect: true,
@@ -980,8 +1144,19 @@ export function QuizPage() {
         hintsUsed,
         maxHints: diffMeta.maxHints,
         hintPenaltyPoints: quizSettings.hintPenaltyPoints,
+        challengeMode: activeChallengeMode,
+        streakCount: streakCount + 1,
       })
     : null;
+
+  const activeStreakMult = getStreakMultiplier(streakCount, activeChallengeMode);
+  const activeModUrl = currentQuestion
+    ? sanitizeSafeHref(
+        currentQuestion.modDownloadUrl ||
+          getGameById(currentQuestion.gameId, quizSettings.gamePool)?.modDownloadUrl ||
+          ''
+      )
+    : '';
 
   const elapsedSec = Math.max(0, +(roundTimeLimit - timeLeft).toFixed(2));
 
@@ -1160,12 +1335,167 @@ export function QuizPage() {
             </section>
           )}
 
-          {/* 1. Select Play Mode (4 types + All) */}
+          {/* STEP 1: Select Game Pool / Challenge Mode + Daily Quiz */}
+          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-4 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                <Filter className="w-5 h-5 text-emerald-500" />
+                <span>ขั้นที่ 1 — เลือกคลังเกม / โหมดท้าทาย</span>
+              </h2>
+              <button
+                type="button"
+                id="btnStartDailyQuiz"
+                disabled={(!quizOpen && !isTestActive) || isDailyDoneToday || quizQuestions.length === 0}
+                onClick={startDailyQuiz}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors disabled:opacity-55 disabled:cursor-not-allowed ${
+                  isDailyDoneToday
+                    ? 'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-500'
+                    : 'border-amber-500/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                }`}
+              >
+                <Calendar className="w-4 h-4 shrink-0" />
+                <span>
+                  {isDailyDoneToday
+                    ? `Daily Quiz วันนี้เล่นแล้ว (${todayKey})`
+                    : `Daily Quiz ประจำวัน (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} ข้อ)`}
+                </span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* All-Mix Challenge */}
+              <button
+                type="button"
+                id="btnModeAllMix"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setChallengeMode('all_mix');
+                }}
+                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
+                  challengeMode === 'all_mix'
+                    ? 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm text-slate-900 dark:text-white">
+                    <Flame className="w-4 h-4 text-orange-500" />
+                    <span>โหมดท้าทายมัดรวมทุกเกม (All-Mix Challenge)</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-num text-[11px] font-bold shrink-0">
+                    ×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} + Streak
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  สุ่มโจทย์จากทุกเกมรวมกัน ({quizQuestions.length} ข้อ) รับตัวคูณพิเศษ ×1.3 ซ้อนกับความยาก พร้อมเปิดระบบ Streak Bonus สูงสุด +50% เมื่อตอบถูกติดกัน 3 ข้อขึ้นไป!
+                </p>
+              </button>
+
+              {/* Game Filter */}
+              <button
+                type="button"
+                id="btnModeGameFilter"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setChallengeMode('selected_games');
+                }}
+                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
+                  challengeMode === 'selected_games'
+                    ? 'border-sky-500 bg-sky-500/10 ring-2 ring-sky-500/20'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm text-slate-900 dark:text-white">
+                    <Layers className="w-4 h-4 text-sky-500" />
+                    <span>เลือกเฉพาะเกม (Game Filter)</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-lg border border-slate-300 dark:border-slate-700 font-num text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                    เรท ×1.0
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  เลือกติ๊กเฉพาะเกมที่รู้จักได้ตั้งแต่ 1 เกมขึ้นไปจากคลัง 11 เกม (เกมที่ยังไม่มีโจทย์จะถูกปิดไว้ชั่วคราว)
+                </p>
+              </button>
+            </div>
+
+            {challengeMode === 'selected_games' && (
+              <div className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">
+                    เลือกเกมที่ต้องการสุ่มโจทย์ (เลือกแล้ว {selectedGameIds.length} เกม)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedGameIds(
+                          quizSettings.gamePool.filter((g) => (gameCounts[g.id] || 0) > 0).map((g) => g.id)
+                        )
+                      }
+                      className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                    >
+                      เลือกทั้งหมดที่มีโจทย์
+                    </button>
+                    {selectedGameIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGameIds([])}
+                        className="text-[11px] font-semibold text-slate-500 hover:text-rose-500 hover:underline cursor-pointer"
+                      >
+                        ล้างที่เลือก
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {quizSettings.gamePool.map((g) => {
+                    const count = gameCounts[g.id] || 0;
+                    const disabled = count === 0;
+                    const checked = selectedGameIds.includes(g.id);
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        disabled={disabled}
+                        aria-pressed={checked}
+                        onClick={() => toggleGameSelection(g.id)}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left text-xs transition-colors ${
+                          disabled
+                            ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/40 text-slate-400 cursor-not-allowed opacity-60'
+                            : checked
+                              ? 'border-sky-500 bg-sky-500/15 text-sky-900 dark:text-sky-100 font-semibold cursor-pointer'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-sky-400 cursor-pointer'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                              checked
+                                ? 'border-sky-500 bg-sky-500 text-white'
+                                : 'border-slate-300 dark:border-slate-600'
+                            }`}
+                          >
+                            {checked && <Check className="w-3 h-3" />}
+                          </span>
+                          <span className="truncate">{formatGameLabel(g)}</span>
+                        </span>
+                        <span className="font-num text-[11px] shrink-0 opacity-80">{count} ข้อ</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* STEP 2: Select Play Mode (4 types + All — counts filtered live by Step 1) */}
           <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Layers className="w-5 h-5 text-emerald-500" />
-                <span>1. เลือกโหมดการเล่น (4 ประเภท)</span>
+                <span>ขั้นที่ 2 — เลือกโหมดการเล่น (4 ประเภท + รวมทุกโหมด)</span>
               </h2>
               <button
                 type="button"
@@ -1176,14 +1506,14 @@ export function QuizPage() {
                     : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
-                รวมทุกโหมด ({quizQuestions.length} ข้อ)
+                รวมทุกโหมด ({step1FilteredPool.length} ข้อ)
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {MODE_ORDER.map((modeId) => {
                 const meta = QUIZ_MODE_META[modeId];
-                const count = quizQuestions.filter((q) => q.mode === modeId).length;
+                const count = step1FilteredPool.filter((q) => q.mode === modeId).length;
                 const active = selectedMode === modeId;
                 return (
                   <button
@@ -1220,12 +1550,12 @@ export function QuizPage() {
             </div>
           </section>
 
-          {/* 2. Select Difficulty (shared pool across all difficulties) */}
+          {/* STEP 3: Select Difficulty (shared pool + characterTier priority) */}
           <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Grid className="w-5 h-5 text-sky-500" />
-                <span>2. เลือกระดับความยาก (ใช้คลังโจทย์ชุดเดียวร่วมกัน)</span>
+                <span>ขั้นที่ 3 — เลือกระดับความยาก (กรองระดับตัวละครอัตโนมัติ)</span>
               </h2>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 ฐาน 100 แต้ม • ขั้นต่ำ {QUIZ_MIN_SCORE} แต้ม • หักคำใบ้ -{quizSettings.hintPenaltyPoints}/ครั้ง
@@ -1234,6 +1564,7 @@ export function QuizPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {DIFF_ORDER.map((diffId) => {
                 const d = QUIZ_DIFFICULTY_META[diffId];
+                const tiers = getAllowedCharacterTiersForDifficulty(diffId).join(' / ');
                 const active = selectedDiff === diffId;
                 return (
                   <button
@@ -1261,7 +1592,7 @@ export function QuizPage() {
                       เวลา <strong>{d.defaultTimeSec} วิ</strong> • ตาราง <strong>{d.gridSize}×{d.gridSize}</strong> • เสียง <strong>{d.audioSnippetSec} วิ</strong>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {d.charBehaviorLabel} • คำใบ้สูงสุด {d.maxHints} ครั้ง
+                      {d.charBehaviorLabel} • คำใบ้ {d.maxHints} ครั้ง • ตัวละคร: <span className="uppercase font-semibold">{tiers}</span>
                     </div>
                   </button>
                 );
@@ -1279,7 +1610,13 @@ export function QuizPage() {
                 {canStart ? (
                   <>
                     <Play className="w-4 h-4 fill-current" />
-                    <span>{isTestActive ? 'เริ่มทดสอบโจทย์!' : 'เริ่มเล่นทายปริศนา!'}</span>
+                    <span>
+                      {isTestActive
+                        ? 'เริ่มทดสอบโจทย์!'
+                        : challengeMode === 'all_mix'
+                          ? 'เริ่ม All-Mix (×1.3)!'
+                          : 'เริ่มเล่นทายปริศนา!'}
+                    </span>
                   </>
                 ) : (
                   <>
@@ -1289,7 +1626,9 @@ export function QuizPage() {
                         ? 'กำลังปิดปรับปรุง'
                         : !quizSettings.enabled
                           ? 'รอแอดมินเปิดให้เล่น'
-                          : 'ยังไม่มีโจทย์ในโหมดนี้'}
+                          : challengeMode === 'selected_games' && selectedGameIds.length === 0
+                            ? 'กรุณาเลือกอย่างน้อย 1 เกม'
+                            : 'ยังไม่มีโจทย์ในโหมดนี้'}
                     </span>
                   </>
                 )}
@@ -1297,11 +1636,14 @@ export function QuizPage() {
               <div className="text-xs text-slate-500 dark:text-slate-400">
                 {quizOpen || isTestActive ? (
                   <>
-                    จำนวนโจทย์ที่พร้อมเล่นในโหมดนี้:{' '}
+                    พร้อมสุ่มเล่น:{' '}
                     <strong className="text-slate-900 dark:text-white font-num">
                       {Math.min(8, availablePool.length)} ข้อ
                     </strong>{' '}
-                    (สุ่มข้อ + สุ่มตำแหน่งตัวเลือกใหม่ทุกรอบ!)
+                    • ตัวคูณรวมเริ่มต้น{' '}
+                    <strong className="text-emerald-600 dark:text-emerald-400 font-num">
+                      ×{(diffMeta.multiplier * (challengeMode === 'all_mix' ? CHALLENGE_MULTIPLIER_ALL_MIX : 1)).toFixed(2)}
+                    </strong>
                   </>
                 ) : (
                   'สามารถดูตารางคะแนนด้านบนได้ระหว่างรอแอดมินเปิดให้เล่นครับ'
@@ -1317,13 +1659,40 @@ export function QuizPage() {
         <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3.5">
           {/* HUD Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-num font-bold text-xs">
                 ข้อ {qIdx + 1} / {deck.length}
               </span>
               <span className={`px-2.5 py-1 rounded-xl border text-xs font-bold ${diffMeta.badgeCls}`}>
                 {diffMeta.label}
               </span>
+              {activeChallengeMode === 'all_mix' && (
+                <span className="px-2.5 py-1 rounded-xl border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-num text-xs font-bold">
+                  All-Mix ×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)}
+                </span>
+              )}
+              {activeChallengeMode === 'daily' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300 text-xs font-bold">
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Daily Quiz</span>
+                </span>
+              )}
+              {activeChallengeMode === 'all_mix' && streakCount > 0 && (
+                <span
+                  id="activeStreakBadge"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-bold font-num ${
+                    streakCount >= STREAK_START_COUNT
+                      ? 'border-orange-500/50 bg-orange-500/15 text-orange-600 dark:text-orange-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5" />
+                  <span>
+                    Streak {streakCount}
+                    {activeStreakMult > 1 ? ` (+${Math.round((activeStreakMult - 1) * 100)}%)` : ''}
+                  </span>
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2 text-xs">
@@ -1416,7 +1785,7 @@ export function QuizPage() {
             </div>
 
             {!answered && (
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={handleRevealHint}
@@ -1430,6 +1799,27 @@ export function QuizPage() {
                       ? ` • -${quizSettings.hintPenaltyPoints} แต้ม`
                       : ''}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  id="btnSkipQuestion"
+                  onClick={handleSkipQuestion}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                  title="ข้ามข้อนี้ (ได้ 0 แต้ม และรีเซ็ต Streak)"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                  <span>ข้ามข้อ</span>
+                </button>
+                <button
+                  type="button"
+                  id="btnReportQuestion"
+                  onClick={() => setReportOpen(true)}
+                  aria-label="แจ้งปัญหาโจทย์ข้อนี้"
+                  title="แจ้งปัญหาโจทย์ข้อนี้ (รูปเสีย/เสียงไม่ดัง/เฉลยผิด)"
+                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>แจ้งปัญหา</span>
                 </button>
               </div>
             )}
@@ -1492,9 +1882,9 @@ export function QuizPage() {
                 <strong className="text-emerald-600 dark:text-emerald-400 font-num">
                   +{potentialScore.total.toLocaleString()} แต้ม
                 </strong>{' '}
-                (100 × {Math.round(potentialScore.timeRatio * 100)}%
-                {potentialScore.hintPenaltyApplied > 0 ? ` − คำใบ้ ${potentialScore.hintPenaltyApplied}` : ''}
-                ) × {potentialScore.multiplier.toFixed(1)} • ขั้นต่ำ {QUIZ_MIN_SCORE}
+                (ฐานขั้นต่ำ {potentialScore.rawScore} × {potentialScore.multiplier.toFixed(1)}
+                {potentialScore.challengeMultiplier > 1 ? ` × ${potentialScore.challengeMultiplier.toFixed(1)}` : ''}
+                {potentialScore.streakMultiplier > 1 ? ` × ${potentialScore.streakMultiplier.toFixed(1)}` : ''})
               </span>
               <button
                 type="button"
@@ -1511,24 +1901,51 @@ export function QuizPage() {
               className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                 selectedChoice === currentQuestion.correctIndex
                   ? 'border-emerald-500/40 bg-emerald-500/10'
-                  : 'border-rose-500/40 bg-rose-500/10'
+                  : lastSkipped
+                    ? 'border-slate-400/40 bg-slate-500/10'
+                    : 'border-rose-500/40 bg-rose-500/10'
               }`}
             >
-              <div className="space-y-0.5 text-xs">
+              <div className="space-y-1.5 text-xs min-w-0">
                 <div className="font-bold text-sm text-slate-900 dark:text-white">
                   {selectedChoice === currentQuestion.correctIndex
-                    ? `ถูกต้อง! +${lastScoreInfo.total.toLocaleString()} แต้ม (คูณ ×${lastScoreInfo.multiplier.toFixed(1)}${
+                    ? `ถูกต้อง! +${lastScoreInfo.total.toLocaleString()} แต้ม (×${lastScoreInfo.multiplier.toFixed(1)}${
+                        lastScoreInfo.challengeMultiplier > 1 ? ` ×${lastScoreInfo.challengeMultiplier.toFixed(1)}` : ''
+                      }${lastScoreInfo.streakMultiplier > 1 ? ` ×${lastScoreInfo.streakMultiplier.toFixed(1)}` : ''}${
                         lastScoreInfo.hintPenaltyApplied > 0
-                          ? ` • หักคำใบ้ -${lastScoreInfo.hintPenaltyApplied} แต้ม`
+                          ? ` • หักคำใบ้ -${lastScoreInfo.hintPenaltyApplied}`
                           : ''
                       })`
-                    : selectedChoice === null
-                      ? `หมดเวลา! คำตอบคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`
-                      : `เสียดาย! คำตอบที่ถูกคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`}
+                    : lastSkipped
+                      ? `ข้ามข้อนี้ (0 แต้ม, รีเซ็ต Streak) • เฉลยคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`
+                      : selectedChoice === null
+                        ? `หมดเวลา! คำตอบคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`
+                        : `เสียดาย! คำตอบที่ถูกคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`}
                 </div>
                 {currentQuestion.answerNote && (
                   <div className="text-slate-600 dark:text-slate-300">{currentQuestion.answerNote}</div>
                 )}
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {activeModUrl && (
+                    <a
+                      href={activeModUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>ไปหน้าโหลดม็อดแปลไทย</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-rose-500/35 text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Flag className="w-3 h-3" />
+                    <span>แจ้งปัญหาข้อนี้</span>
+                  </button>
+                </div>
               </div>
               <button
                 type="button"
@@ -1551,10 +1968,26 @@ export function QuizPage() {
               จบเกมแล้ว! คะแนนรวม {totalScore.toLocaleString()} แต้ม
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              ตอบถูก {correctCount}/{deck.length} ข้อ • ใช้เวลารวม {totalTimeSec.toFixed(1)} วินาที • ระดับ{' '}
+              ตอบถูก {correctCount}/{deck.length} ข้อ
+              {skippedCount > 0 ? ` • ข้าม ${skippedCount}` : ''} • ใช้เวลารวม {totalTimeSec.toFixed(1)} วินาที • ระดับ{' '}
               {diffMeta.label}
+              {activeChallengeMode === 'all_mix' && maxStreak >= STREAK_START_COUNT
+                ? ` • 🔥 Streak สูงสุด ${maxStreak}`
+                : ''}
             </p>
           </div>
+
+          {/* Share Result Card (Copy Emoji Summary + Download Canvas PNG) */}
+          <QuizShareCard
+            playerName={activePlayerName}
+            records={records}
+            totalScore={totalScore}
+            totalTimeSec={totalTimeSec}
+            difficulty={selectedDiff}
+            challengeMode={activeChallengeMode}
+            maxStreak={maxStreak}
+            onNotify={showToast}
+          />
 
           {/* Save to Leaderboard (disabled during Admin Test Mode) */}
           {isTestActive ? (
@@ -1632,25 +2065,52 @@ export function QuizPage() {
               สรุปคำตอบรายข้อ
             </h3>
             <div className="space-y-2 max-h-72 overflow-y-auto bgt-scroll pr-1">
-              {records.map((r, i) => (
-                <div
-                  key={r.question.id + i}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold truncate text-slate-900 dark:text-white">
-                      {i + 1}. {r.question.prompt}
+              {records.map((r, i) => {
+                const modHref = sanitizeSafeHref(
+                  r.question.modDownloadUrl ||
+                    getGameById(r.question.gameId, quizSettings.gamePool)?.modDownloadUrl ||
+                    ''
+                );
+                return (
+                  <div
+                    key={r.question.id + i}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="font-semibold truncate text-slate-900 dark:text-white">
+                        {i + 1}. {r.question.prompt}
+                      </div>
+                      <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2">
+                        <span>เฉลย: {r.question.choices[r.question.correctIndex]}</span>
+                        <span>• {r.skipped ? 'ข้ามข้อ' : `ใช้เวลา ${r.timeUsedSec} วิ`}</span>
+                        <span>• คำใบ้ {r.hintsUsed}{r.hintPenaltyApplied > 0 ? ` (-${r.hintPenaltyApplied})` : ''}</span>
+                        {modHref && (
+                          <a
+                            href={modHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 hover:underline font-semibold"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>โหลดม็อดไทย</span>
+                          </a>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-500">
-                      เฉลย: {r.question.choices[r.question.correctIndex]} • ใช้เวลา {r.timeUsedSec} วิ • คำใบ้ {r.hintsUsed}
-                      {r.hintPenaltyApplied > 0 ? ` (-${r.hintPenaltyApplied} แต้ม)` : ''}
+                    <div
+                      className={`shrink-0 font-num font-bold ${
+                        r.isCorrect
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : r.skipped
+                            ? 'text-slate-400'
+                            : 'text-rose-500'
+                      }`}
+                    >
+                      {r.isCorrect ? `+${r.scoreEarned}` : r.skipped ? 'ข้าม' : '0'}
                     </div>
                   </div>
-                  <div className={`shrink-0 font-num font-bold ${r.isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
-                    {r.isCorrect ? `+${r.scoreEarned}` : '0'}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
@@ -1735,6 +2195,16 @@ export function QuizPage() {
           )}
         </section>
       )}
+
+      {/* Report Question Modal */}
+      <QuizReportModal
+        open={reportOpen}
+        question={currentQuestion}
+        reporterName={activePlayerName}
+        reporterUid={currentUser?.id}
+        onClose={() => setReportOpen(false)}
+        onSubmit={submitQuizReport}
+      />
     </div>
   );
 }
