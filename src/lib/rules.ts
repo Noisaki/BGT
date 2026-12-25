@@ -430,6 +430,9 @@ export function parsePageFromHash(hash: string): ValidPageId | null {
     ranking: 'rank',
     support: 'donate',
     creators: 'dev',
+    quiz: 'gacha',
+    minigame: 'gacha',
+    'game-quiz': 'gacha',
   };
   return aliasMap[clean] || null;
 }

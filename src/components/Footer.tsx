@@ -27,7 +27,7 @@ export function Footer() {
             <button type="button" onClick={() => setPage('vote')} className="text-left hover:text-emerald-500 cursor-pointer">ขอเกมใหม่</button>
             <button type="button" onClick={() => setPage('eval')} className="text-left hover:text-emerald-500 cursor-pointer">ประเมินงานแปล</button>
             <button type="button" onClick={() => setPage('donate')} className="text-left hover:text-emerald-500 cursor-pointer">สนับสนุนทีมแปล</button>
-            <button type="button" onClick={() => setPage('gacha')} className="text-left hover:text-emerald-500 cursor-pointer">ตู้กาชาปองผลึก</button>
+            <button type="button" onClick={() => setPage('gacha')} className="text-left hover:text-emerald-500 cursor-pointer">มินิเกมทายปริศนา</button>
           </div>
         </div>
 

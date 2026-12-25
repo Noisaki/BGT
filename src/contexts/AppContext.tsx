@@ -61,6 +61,13 @@ import type {
   TranslationProject,
   UserRecord,
 } from '../lib/types';
+import {
+  DEFAULT_QUIZ_QUESTIONS,
+  sanitizeQuizQuestion,
+  sortQuizLeaderboard,
+  type QuizLeaderboardEntry,
+  type QuizQuestion,
+} from '../lib/quiz';
 
 export interface ToastItem {
   id: number;
@@ -119,6 +126,8 @@ interface AppContextValue {
   donateSlips: DonateSlip[];
   thaiModHub: ThaiModHubConfig;
   posts: CommunityPost[];
+  quizQuestions: QuizQuestion[];
+  quizLeaderboard: QuizLeaderboardEntry[];
   lkArchive: { id: string; name: string; avatar?: string; score: number }[];
   dbConnected: boolean;
 
@@ -183,16 +192,18 @@ interface AppContextValue {
   setWishModalOpen: (v: boolean) => void;
   adminModalOpen: boolean;
   setAdminModalOpen: (v: boolean) => void;
-  adminModalTab: 'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system';
-  setAdminModalTab: (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system') => void;
+  adminModalTab: 'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system';
+  setAdminModalTab: (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system') => void;
   adminEditProjectId: string | null;
   setAdminEditProjectId: (id: string | null) => void;
   adminEditDevId: string | null;
   setAdminEditDevId: (id: string | null) => void;
   adminEditPostId: string | null;
   setAdminEditPostId: (id: string | null) => void;
+  adminEditQuizId: string | null;
+  setAdminEditQuizId: (id: string | null) => void;
   openAdminEditor: (
-    tab: 'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system',
+    tab: 'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system',
     editId?: string | null
   ) => void;
   hoverUser: { uid: string; anchorRect?: DOMRect | null } | null;
@@ -250,6 +261,9 @@ interface AppContextValue {
   adminSaveThaiModHub: (cfg: Partial<ThaiModHubConfig>) => Promise<void>;
   adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<void>;
   adminDeletePost: (id: string) => Promise<void>;
+  adminSaveQuizQuestion: (q: Partial<QuizQuestion> & { id?: string }) => Promise<void>;
+  adminDeleteQuizQuestion: (id: string) => Promise<void>;
+  submitQuizScore: (entry: Omit<QuizLeaderboardEntry, 'id' | 'ts'>) => Promise<void>;
   adminSaveProject: (proj: Partial<TranslationProject> & { id?: string }) => Promise<void>;
   adminDeleteProject: (id: string) => Promise<void>;
   adminSaveDeveloper: (dev: Partial<DeveloperItem> & { id?: string }) => Promise<void>;
@@ -371,6 +385,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [donateSlips, setDonateSlips] = useState<DonateSlip[]>([]);
   const [thaiModHub, setThaiModHub] = useState<ThaiModHubConfig>({ ...DEFAULT_THAI_MOD_HUB });
   const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.quizQuestions);
+      if (saved) {
+        const parsed = JSON.parse(saved) as QuizQuestion[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_QUIZ_QUESTIONS;
+  });
+  const [quizLeaderboard, setQuizLeaderboard] = useState<QuizLeaderboardEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.quizLeaderboard);
+      if (saved) {
+        const parsed = JSON.parse(saved) as QuizLeaderboardEntry[];
+        if (Array.isArray(parsed)) return sortQuizLeaderboard(parsed);
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
   const [lkArchive, setLkArchive] = useState<{ id: string; name: string; avatar?: string; score: number }[]>([]);
 
   // Local optimistic fallback state for guests / offline mode
@@ -405,10 +443,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [slipModalOpen, setSlipModalOpen] = useState(false);
   const [wishModalOpen, setWishModalOpen] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
-  const [adminModalTab, setAdminModalTab] = useState<'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system'>('hub');
+  const [adminModalTab, setAdminModalTab] = useState<'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system'>('hub');
   const [adminEditProjectId, setAdminEditProjectId] = useState<string | null>(null);
   const [adminEditDevId, setAdminEditDevId] = useState<string | null>(null);
   const [adminEditPostId, setAdminEditPostId] = useState<string | null>(null);
+  const [adminEditQuizId, setAdminEditQuizId] = useState<string | null>(null);
   const [hoverUser, setHoverUser] = useState<{ uid: string; anchorRect?: DOMRect | null } | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [thankYouModal, setThankYouModal] = useState<{
@@ -498,12 +537,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [setProtoCorrupted, showToast]);
 
   const openAdminEditor = useCallback(
-    (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system', editId: string | null = null) => {
+    (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system', editId: string | null = null) => {
       if (!isVerifiedVoteAdmin(currentUser)) return;
       setAdminModalTab(tab);
       setAdminEditProjectId(tab === 'projects' ? editId : null);
       setAdminEditDevId(tab === 'devs' ? editId : null);
       setAdminEditPostId(tab === 'posts' ? editId : null);
+      setAdminEditQuizId(tab === 'quiz' ? editId : null);
       setAdminModalOpen(true);
     },
     [currentUser]
@@ -895,6 +935,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
           );
           setPosts(list);
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'quizQuestions'),
+        (snap) => {
+          const raw = snap.val() as Record<string, Partial<QuizQuestion>> | null;
+          if (!raw) return;
+          const list: QuizQuestion[] = [];
+          Object.entries(raw).forEach(([id, v]) => {
+            const clean = sanitizeQuizQuestion({ ...v, id });
+            if (clean) list.push(clean);
+          });
+          if (list.length > 0) {
+            list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+            setQuizQuestions(list);
+            try {
+              localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(list));
+            } catch {
+              // ignore
+            }
+          }
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'quizLeaderboard'),
+        (snap) => {
+          const raw = (snap.val() as Record<string, Partial<QuizLeaderboardEntry>>) || {};
+          const list: QuizLeaderboardEntry[] = Object.entries(raw)
+            .map(([id, v]) => ({
+              id,
+              uid: String(v.uid || 'guest'),
+              name: String(v.name || 'ผู้เล่น').slice(0, 60),
+              avatar: sanitizeSafeImageSrc(v.avatar),
+              difficulty: (
+                v.difficulty === 'easy' || v.difficulty === 'medium' || v.difficulty === 'hard'
+                  ? v.difficulty
+                  : 'mixed'
+              ) as QuizLeaderboardEntry['difficulty'],
+              totalScore: Math.max(0, Math.round(Number(v.totalScore) || 0)),
+              totalTimeSec: Math.max(0, Number(v.totalTimeSec) || 0),
+              correctCount: Math.max(0, Math.floor(Number(v.correctCount) || 0)),
+              totalQuestions: Math.max(1, Math.floor(Number(v.totalQuestions) || 1)),
+              ts: Number(v.ts) || 0,
+            }))
+            .filter((e) => e.totalScore >= 0);
+          if (list.length > 0) {
+            const sorted = sortQuizLeaderboard(list).slice(0, 100);
+            setQuizLeaderboard(sorted);
+            try {
+              localStorage.setItem(STORAGE_KEYS.quizLeaderboard, JSON.stringify(sorted));
+            } catch {
+              // ignore
+            }
+          }
         },
         () => {}
       )
@@ -1788,6 +1890,95 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, showToast]
   );
 
+  const adminSaveQuizQuestion = useCallback(
+    async (q: Partial<QuizQuestion> & { id?: string }) => {
+      if (!isVerifiedVoteAdmin(currentUser)) return;
+      const clean = sanitizeQuizQuestion(q);
+      if (!clean) {
+        showToast('⚠️ กรุณากรอกคำถามและตัวเลือกอย่างน้อย 2 ข้อ');
+        return;
+      }
+      setQuizQuestions((prev) => {
+        const exists = prev.some((item) => item.id === clean.id);
+        const next = exists ? prev.map((item) => (item.id === clean.id ? clean : item)) : [clean, ...prev];
+        try {
+          localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      if (db) {
+        try {
+          await set(ref(db, `quizQuestions/${clean.id}`), clean);
+        } catch {
+          // local state already saved as fallback
+        }
+      }
+      showToast('✅ บันทึกโจทย์ทายปริศนาเรียบร้อยแล้ว');
+    },
+    [currentUser, showToast]
+  );
+
+  const adminDeleteQuizQuestion = useCallback(
+    async (id: string) => {
+      if (!isVerifiedVoteAdmin(currentUser)) return;
+      setQuizQuestions((prev) => {
+        const next = prev.filter((q) => q.id !== id);
+        try {
+          localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      if (db) {
+        try {
+          await remove(ref(db, `quizQuestions/${id}`));
+        } catch {
+          // ignore
+        }
+      }
+      showToast('ลบโจทย์เรียบร้อยแล้ว');
+    },
+    [currentUser, showToast]
+  );
+
+  const submitQuizScore = useCallback(
+    async (entry: Omit<QuizLeaderboardEntry, 'id' | 'ts'>) => {
+      const safeEntry: QuizLeaderboardEntry = {
+        id: `qlb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        uid: String(entry.uid || 'guest'),
+        name: String(entry.name || 'ผู้เล่น BGT').trim().slice(0, 60) || 'ผู้เล่น BGT',
+        avatar: sanitizeSafeImageSrc(entry.avatar),
+        difficulty: entry.difficulty,
+        totalScore: Math.max(0, Math.min(500000, Math.round(Number(entry.totalScore) || 0))),
+        totalTimeSec: Math.max(0, Number(Number(entry.totalTimeSec || 0).toFixed(1))),
+        correctCount: Math.max(0, Math.floor(Number(entry.correctCount) || 0)),
+        totalQuestions: Math.max(1, Math.floor(Number(entry.totalQuestions) || 1)),
+        ts: Date.now(),
+      };
+      setQuizLeaderboard((prev) => {
+        const next = sortQuizLeaderboard([safeEntry, ...prev]).slice(0, 100);
+        try {
+          localStorage.setItem(STORAGE_KEYS.quizLeaderboard, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      if (db) {
+        try {
+          await set(ref(db, `quizLeaderboard/${safeEntry.id}`), safeEntry);
+        } catch {
+          // local leaderboard still updated
+        }
+      }
+      showToast(`🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มลงตารางอันดับแล้ว!`);
+    },
+    [showToast]
+  );
+
   const adminSaveProject = useCallback(
     async (proj: Partial<TranslationProject> & { id?: string }) => {
       if (!isVerifiedVoteAdmin(currentUser) || !db) return;
@@ -2043,6 +2234,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     donateSlips,
     thaiModHub,
     posts,
+    quizQuestions,
+    quizLeaderboard,
     lkArchive,
     dbConnected,
 
@@ -2088,6 +2281,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAdminEditDevId,
     adminEditPostId,
     setAdminEditPostId,
+    adminEditQuizId,
+    setAdminEditQuizId,
     openAdminEditor,
     hoverUser,
     setHoverUser,
@@ -2140,6 +2335,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminSaveThaiModHub,
     adminSavePost,
     adminDeletePost,
+    adminSaveQuizQuestion,
+    adminDeleteQuizQuestion,
+    submitQuizScore,
     adminSaveProject,
     adminDeleteProject,
     adminSaveDeveloper,

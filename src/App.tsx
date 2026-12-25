@@ -11,8 +11,8 @@ import { TopNav } from './components/TopNav';
 import { DevPage } from './pages/DevPage';
 import { DonatePage } from './pages/DonatePage';
 import { EvalPage } from './pages/EvalPage';
-import { GachaPage } from './pages/GachaPage';
 import { HomePage } from './pages/HomePage';
+import { QuizPage } from './pages/QuizPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { RankPage } from './pages/RankPage';
 import { VoteWishPage } from './pages/VoteWishPage';
@@ -45,7 +45,7 @@ function AppShell() {
       case 'eval': return <EvalPage />;
       case 'donate': return <DonatePage />;
       case 'dev': return <DevPage />;
-      case 'gacha': return <GachaPage />;
+      case 'gacha': return <QuizPage />;
       case 'home':
       default:
         return <HomePage />;

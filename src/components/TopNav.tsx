@@ -42,7 +42,7 @@ const NAV_ITEMS: { id: PageId; labelTh: string; labelEn: string; icon: typeof Ho
   { id: 'eval', labelTh: 'ประเมิน', labelEn: 'Review', icon: Flame },
   { id: 'donate', labelTh: 'สนับสนุน', labelEn: 'Support', icon: Heart },
   { id: 'dev', labelTh: 'ผู้พัฒนา', labelEn: 'Creators', icon: Users },
-  { id: 'gacha', labelTh: 'กาชา', labelEn: 'Gacha', icon: Dices },
+  { id: 'gacha', labelTh: 'มินิเกม', labelEn: 'Quiz', icon: Dices },
 ];
 
 export function TopNav() {

@@ -69,6 +69,8 @@ export const STORAGE_KEYS = {
   bgmTrack: 'bgt_bgm_track_v1',
   lowRatingStrikes: 'bgt_low_rating_strikes_v1',
   protoCorrupted: 'bgt_proto_corrupted_v1',
+  quizQuestions: 'bgt_quiz_questions_v1',
+  quizLeaderboard: 'bgt_quiz_leaderboard_v1',
 } as const;
 
 export const DEFAULT_THAI_MOD_HUB = {
@@ -505,11 +507,11 @@ export const PROTO_PAGE_SCRIPTS: Record<PageId, { role: string; lines: string[] 
     ],
   },
   gacha: {
-    role: 'เจ้ามือตู้กาชาปอง',
+    role: 'พิธีกรควิซเกม BGT',
     lines: [
-      'ยินดีต้อนรับสู่ตู้กาชาปองผลึก BGT ครับ! หมุน x10 การันตี R+ อย่างน้อย 1 ลูกแน่นอน 🎰',
-      'ลุ้นแจ็กพอตลูกบอลจักรวาล +100,000 💠 ได้ทุกครั้งที่หมุนเลยนะ!',
-      'เล่นพอสนุกนะครับ ผลึก BGT ฟาร์มฟรีได้ทุกวันจากเช็กอินและกดหัวใจ 💙',
+      'ยินดีต้อนรับสู่มินิเกมทายปริศนาเกมครับ! มีครบทั้ง 4 โหมด: เงาตัวละคร, เสียงเพลง, พื้นหลัง และฉาก Event CG 🎮',
+      'ยิ่งตอบไวและใช้คำใบ้น้อยเท่าไหร่ ยิ่งได้โบนัสคะแนนสูงขึ้นไปติดอันดับบน Leaderboard เลยนะ!',
+      'เลือกระดับง่าย (2×2), ปานกลาง (4×4) หรือยาก (6×6) แล้วมาทดสอบความจำเกมกันได้เลย 💙',
     ],
   },
 };
