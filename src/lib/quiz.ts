@@ -59,6 +59,28 @@ export const STREAK_START_COUNT = 3;
 export const STREAK_BONUS_PER_LEVEL = 0.1;
 export const STREAK_MAX_BONUS = 0.5;
 export const DAILY_QUIZ_COUNT = 5;
+export const QUIZ_ROUND_COUNT_OPTIONS = [5, 10] as const;
+export type QuizRoundCountOption = (typeof QUIZ_ROUND_COUNT_OPTIONS)[number];
+export const DEFAULT_QUIZ_ROUND_COUNT: QuizRoundCountOption = 5;
+
+export function shouldEnforceGameCooldown(mode: 'all' | ActiveQuizMode): boolean {
+  return mode === 'audio' || mode === 'background' || mode === 'all';
+}
+
+function toStringArray(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((v) => String(v ?? ''));
+  if (value && typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => {
+        const na = Number(a);
+        const nb = Number(b);
+        if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+        return a.localeCompare(b);
+      })
+      .map(([, v]) => String(v ?? ''));
+  }
+  return [];
+}
 
 export type QuizPowerUpType = 'reveal' | 'cut' | 'freeze';
 export type QuizPowerUpInventory = Record<QuizPowerUpType, number>;
@@ -749,9 +771,8 @@ export function getQuestionHintsList(
     seen.add(key);
     out.push(clean);
   };
-  if (Array.isArray(question.hints)) {
-    for (const h of question.hints) pushClean(h);
-  }
+  const hintItems = toStringArray(question.hints);
+  for (const h of hintItems) pushClean(h);
   pushClean(question.hintText);
   return out;
 }
@@ -1067,6 +1088,149 @@ export function resolveQuestionChoices(
   return { choices: shuffledQ.choices, correctIndex: shuffledQ.correctIndex };
 }
 
+export interface RoundDeckOptions {
+  gamePool?: readonly QuizGameItem[];
+  characterPool?: readonly QuizCharacterItem[];
+  allowedGameIds?: readonly string[];
+  allowRepeat?: boolean;
+  enforceGameCooldown?: boolean;
+  previousQuestionId?: string;
+  previousGameId?: string;
+}
+
+/**
+ * เรียงชุดคำถาม 1 รอบแบบสุ่มโดยหลีกเลี่ยง:
+ * 1) คำถาม id เดิมซ้ำติดกัน (เมื่อมีมากกว่า 1 ข้อ)
+ * 2) เกม gameId เดิมซ้ำติดกันเมื่อ enforceGameCooldown = true (เมื่อมีมากกว่า 1 เกม)
+ */
+export function orderQuestionsWithAntiRepeat(
+  questions: readonly QuizQuestion[],
+  rng: () => number = Math.random,
+  options?: {
+    enforceGameCooldown?: boolean;
+    previousQuestionId?: string;
+    previousGameId?: string;
+  }
+): QuizQuestion[] {
+  if (questions.length <= 1) return [...questions];
+  const enforceCooldown = Boolean(options?.enforceGameCooldown);
+  const remaining = shuffleArray(questions, rng);
+  const out: QuizQuestion[] = [];
+  let lastId = options?.previousQuestionId;
+  let lastGameId = options?.previousGameId;
+
+  while (remaining.length > 0) {
+    let pickIdx = -1;
+
+    // Strict pass: different question id AND different gameId (if cooldown active & lastGameId known)
+    if (enforceCooldown && lastGameId) {
+      pickIdx = remaining.findIndex(
+        (q) => q.id !== lastId && (!q.gameId || q.gameId !== lastGameId)
+      );
+    }
+
+    // Fallback pass 1: different question id
+    if (pickIdx < 0 && lastId) {
+      pickIdx = remaining.findIndex((q) => q.id !== lastId);
+    }
+
+    // Fallback pass 2: different gameId (if somehow only same id remained)
+    if (pickIdx < 0 && enforceCooldown && lastGameId) {
+      pickIdx = remaining.findIndex((q) => !q.gameId || q.gameId !== lastGameId);
+    }
+
+    if (pickIdx < 0) pickIdx = 0;
+    const [picked] = remaining.splice(pickIdx, 1);
+    out.push(picked);
+    lastId = picked.id;
+    lastGameId = picked.gameId;
+  }
+
+  return out;
+}
+
+/**
+ * สร้างชุดคำถามสำหรับ 1 รอบเล่น (รองรับ 5–10 ข้อ พร้อมสุ่มวนเมื่อคลังจริงมีน้อยกว่าจำนวนข้อที่เลือก)
+ * - ไม่ให้ข้อเดิมซ้ำติดกัน (when pool > 1)
+ * - Game Cooldown: สำหรับโหมด audio / background / all_mix เลี่ยงไม่ให้เกมเดียวกันออกติดกัน (when distinct games > 1)
+ * - ทุกรอบที่วนซ้ำจะสลับลำดับใหม่และสุ่มช้อยส์ใหม่ทั้งหมด
+ */
+export function buildRoundQuizDeck(
+  pool: readonly QuizQuestion[],
+  difficulty: QuizDifficulty,
+  targetCount: number = DEFAULT_QUIZ_ROUND_COUNT,
+  rng: () => number = Math.random,
+  answerPool: readonly string[] = [],
+  options?: RoundDeckOptions
+): QuizQuestion[] {
+  if (pool.length === 0) return [];
+  const gameFiltered =
+    options?.allowedGameIds && options.allowedGameIds.length > 0
+      ? pool.filter((q) => q.gameId && options.allowedGameIds!.includes(q.gameId))
+      : [...pool];
+
+  const sourcePool = gameFiltered.length > 0 ? gameFiltered : [...pool];
+  const allowedTiers = getAllowedCharacterTiersForDifficulty(difficulty);
+  const tierMatched = sourcePool.filter(
+    (q) => !q.characterTier || q.answerType !== 'character' || allowedTiers.includes(q.characterTier)
+  );
+  const tierFallback = sourcePool.filter((q) => !tierMatched.includes(q));
+  const primaryPool = tierMatched.length > 0 ? tierMatched : sourcePool;
+
+  const safeTarget = Math.max(1, Math.floor(targetCount));
+  const allowRepeat = Boolean(options?.allowRepeat);
+  const enforceCooldown = Boolean(options?.enforceGameCooldown);
+
+  const selected: QuizQuestion[] = [];
+  let lastId = options?.previousQuestionId;
+  let lastGameId = options?.previousGameId;
+
+  const pushCycle = (cycleSource: readonly QuizQuestion[]) => {
+    const ordered = orderQuestionsWithAntiRepeat(cycleSource, rng, {
+      enforceGameCooldown: enforceCooldown,
+      previousQuestionId: lastId,
+      previousGameId: lastGameId,
+    });
+    for (const q of ordered) {
+      if (selected.length >= safeTarget) break;
+      selected.push(q);
+      lastId = q.id;
+      lastGameId = q.gameId;
+    }
+  };
+
+  if (tierMatched.length > 0 && tierFallback.length > 0 && !allowRepeat) {
+    pushCycle(tierMatched);
+    if (selected.length < safeTarget) pushCycle(tierFallback);
+  } else if (!allowRepeat) {
+    pushCycle(sourcePool);
+  } else {
+    // Allow repeating cycles until reaching safeTarget while preserving anti-repeat & game cooldown
+    const cycleSource =
+      primaryPool.length >= 2 || sourcePool.length <= 1 ? primaryPool : sourcePool;
+    while (selected.length < safeTarget) {
+      pushCycle(cycleSource);
+      // If tier-matched pool has only 1 item and fallback has more, weave in fallback to avoid immediate repeat
+      if (cycleSource.length === 1 && tierFallback.length > 0 && selected.length < safeTarget) {
+        pushCycle(tierFallback);
+      }
+    }
+  }
+
+  return selected.map((q) => {
+    const resolved = resolveQuestionChoices(q, answerPool, rng, {
+      gamePool: options?.gamePool,
+      characterPool: options?.characterPool,
+      difficulty,
+    });
+    return {
+      ...q,
+      choices: resolved.choices,
+      correctIndex: resolved.correctIndex,
+    };
+  });
+}
+
 /**
  * สร้างชุดคำถามแบบสุ่มจากคลังโจทย์ชุดเดียวร่วมกันทุกความยาก
  * - รองรับกรองเกม (allowedGameIds)
@@ -1080,42 +1244,11 @@ export function buildRandomizedQuizDeck(
   maxCount = 8,
   rng: () => number = Math.random,
   answerPool: readonly string[] = [],
-  options?: {
-    gamePool?: readonly QuizGameItem[];
-    characterPool?: readonly QuizCharacterItem[];
-    allowedGameIds?: readonly string[];
-  }
+  options?: RoundDeckOptions
 ): QuizQuestion[] {
-  const gameFiltered =
-    options?.allowedGameIds && options.allowedGameIds.length > 0
-      ? pool.filter((q) => q.gameId && options.allowedGameIds!.includes(q.gameId))
-      : [...pool];
-
-  const sourcePool = gameFiltered.length > 0 ? gameFiltered : [...pool];
-  const allowedTiers = getAllowedCharacterTiersForDifficulty(difficulty);
-
-  // Prioritize questions matching difficulty's characterTier (non-character questions always qualify)
-  const tierMatched = sourcePool.filter(
-    (q) => !q.characterTier || q.answerType !== 'character' || allowedTiers.includes(q.characterTier)
-  );
-  const tierFallback = sourcePool.filter((q) => !tierMatched.includes(q));
-
-  const orderedPool = [
-    ...shuffleArray(tierMatched, rng),
-    ...shuffleArray(tierFallback, rng),
-  ];
-
-  return orderedPool.slice(0, Math.max(1, maxCount)).map((q) => {
-    const resolved = resolveQuestionChoices(q, answerPool, rng, {
-      gamePool: options?.gamePool,
-      characterPool: options?.characterPool,
-      difficulty,
-    });
-    return {
-      ...q,
-      choices: resolved.choices,
-      correctIndex: resolved.correctIndex,
-    };
+  return buildRoundQuizDeck(pool, difficulty, maxCount, rng, answerPool, {
+    ...options,
+    allowRepeat: options?.allowRepeat ?? false,
   });
 }
 
@@ -1304,34 +1437,62 @@ export function validateAudioUploadFile(file: File | null | undefined): { ok: bo
   return { ok: true };
 }
 
-export function sanitizeQuizQuestion(raw: Partial<QuizQuestion> & { id?: string }): QuizQuestion | null {
+export interface QuizDiagnoseResult {
+  question: QuizQuestion | null;
+  reason?: string;
+}
+
+/**
+ * ตรวจสอบและแปลงข้อมูลโจทย์จาก Firebase / localStorage / JSON โดยไม่ลบข้อมูลต้นทาง
+ * - รองรับกรณี Firebase แปลง choices / hints เป็น object-map ({ "0": "...", "1": "..." })
+ * - รองรับฟิลด์คำถามเก่า (question, title, text) และโหมดเก่า (cg, scene)
+ */
+export function diagnoseQuizQuestion(
+  rawInput: (Partial<QuizQuestion> & { id?: string }) | null | undefined
+): QuizDiagnoseResult {
+  if (!rawInput || typeof rawInput !== 'object') {
+    return { question: null, reason: 'ข้อมูลโจทย์ว่างหรือไม่ใช่อ็อบเจ็กต์' };
+  }
+  const raw = rawInput as Partial<QuizQuestion> & Record<string, unknown>;
   const diffs: QuizDifficulty[] = ['easy', 'medium', 'hard'];
-  // Automatically map legacy 'cg' questions into the unified 'background' (ทายฉาก / พื้นหลังเกม) mode
-  const mode: ActiveQuizMode = normalizeQuizMode(raw.mode);
+  // Automatically map legacy 'cg' / 'scene' questions into unified 'background' mode
+  const mode: ActiveQuizMode = normalizeQuizMode(raw.mode as string | undefined);
   const difficulty: QuizDifficulty = diffs.includes(raw.difficulty as QuizDifficulty)
     ? (raw.difficulty as QuizDifficulty)
     : 'medium';
   const diffMeta = QUIZ_DIFFICULTY_META[difficulty];
 
-  const prompt = String(raw.prompt || '').trim().slice(0, 220);
-  if (!prompt) return null;
+  const promptCandidate = raw.prompt ?? raw.question ?? raw.title ?? raw.text ?? '';
+  const prompt = String(promptCandidate).trim().slice(0, 220);
+  if (!prompt) {
+    return { question: null, reason: 'ไม่มีข้อความคำถาม (prompt)' };
+  }
 
-  const useAnswerPool = raw.useAnswerPool === true;
   const choiceCount = Math.min(4, Math.max(2, Math.floor(Number(raw.choiceCount) || 4)));
-  const choicesRaw = Array.isArray(raw.choices)
-    ? raw.choices.map((c) => String(c || '').trim().slice(0, 120)).filter(Boolean).slice(0, 4)
-    : [];
+  const choicesRaw = toStringArray(raw.choices)
+    .map((c) => c.trim().slice(0, 120))
+    .filter(Boolean)
+    .slice(0, 4);
+
+  const rawIdxForFallback = Math.max(0, Math.floor(Number(raw.correctIndex) || 0));
   const correctAnswer = String(
-    raw.correctAnswer || choicesRaw[Math.max(0, Math.floor(Number(raw.correctIndex) || 0))] || ''
+    raw.correctAnswer ?? raw.answer ?? choicesRaw[rawIdxForFallback] ?? ''
   )
     .trim()
     .slice(0, 120);
+
+  // Treat legacy pool-style items with 1 valid answer (and explicit useAnswerPool !== false) safely
+  const useAnswerPool =
+    raw.useAnswerPool === true ||
+    (raw.useAnswerPool !== false && choicesRaw.length < 2 && Boolean(correctAnswer));
 
   let choices = choicesRaw;
   let correctIndex = 0;
 
   if (useAnswerPool) {
-    if (!correctAnswer) return null;
+    if (!correctAnswer) {
+      return { question: null, reason: 'โหมดสุ่มคำตอบไม่มีค่า correctAnswer' };
+    }
     if (choices.length === 0) choices = [correctAnswer];
     if (!choices.some((c) => c.toLowerCase() === correctAnswer.toLowerCase())) {
       choices = [correctAnswer, ...choices].slice(0, 4);
@@ -1339,7 +1500,9 @@ export function sanitizeQuizQuestion(raw: Partial<QuizQuestion> & { id?: string 
     const foundIdx = choices.findIndex((c) => c.toLowerCase() === correctAnswer.toLowerCase());
     correctIndex = foundIdx >= 0 ? foundIdx : 0;
   } else {
-    if (choices.length < 2) return null;
+    if (choices.length < 2) {
+      return { question: null, reason: `ตัวเลือกน้อยกว่า 2 ข้อ (พบ ${choices.length} ข้อ)` };
+    }
     const rawIdx = Math.floor(Number(raw.correctIndex));
     correctIndex = Number.isFinite(rawIdx) && rawIdx >= 0 && rawIdx < choices.length ? rawIdx : 0;
   }
@@ -1363,30 +1526,114 @@ export function sanitizeQuizQuestion(raw: Partial<QuizQuestion> & { id?: string 
   const modDownloadUrl = sanitizeSafeHref(raw.modDownloadUrl) || undefined;
 
   return {
-    id: String(raw.id || `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`),
-    mode,
-    ...(gameId ? { gameId } : {}),
-    ...(answerType ? { answerType } : {}),
-    ...(characterTier ? { characterTier } : {}),
-    ...(modDownloadUrl ? { modDownloadUrl } : {}),
-    difficulty,
-    prompt,
-    mediaUrl,
-    revealStyle: mode === 'background' ? revealStyle : undefined,
-    hints: hintsList,
-    hintText: hintsList[0] || '',
-    answerNote: String(raw.answerNote || '').trim().slice(0, 220),
-    timeLimitSec,
-    baseScore,
-    audioStartSec: mode === 'audio' ? audioStartSec : undefined,
-    useAnswerPool,
-    correctAnswer: correctAnswer || choices[correctIndex],
-    choiceCount,
-    choices,
-    correctIndex,
-    createdAt: Number(raw.createdAt) || Date.now(),
-    updatedAt: Date.now(),
+    question: {
+      id: String(raw.id || `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`),
+      mode,
+      ...(gameId ? { gameId } : {}),
+      ...(answerType ? { answerType } : {}),
+      ...(characterTier ? { characterTier } : {}),
+      ...(modDownloadUrl ? { modDownloadUrl } : {}),
+      difficulty,
+      prompt,
+      mediaUrl,
+      revealStyle: mode === 'background' ? revealStyle : undefined,
+      hints: hintsList,
+      hintText: hintsList[0] || '',
+      answerNote: String(raw.answerNote || '').trim().slice(0, 220),
+      timeLimitSec,
+      baseScore,
+      audioStartSec: mode === 'audio' ? audioStartSec : undefined,
+      useAnswerPool,
+      correctAnswer: correctAnswer || choices[correctIndex],
+      choiceCount,
+      choices,
+      correctIndex,
+      createdAt: Number(raw.createdAt) || Date.now(),
+      updatedAt: Number(raw.updatedAt) || Date.now(),
+    },
   };
+}
+
+export function sanitizeQuizQuestion(raw: Partial<QuizQuestion> & { id?: string }): QuizQuestion | null {
+  return diagnoseQuizQuestion(raw).question;
+}
+
+export interface QuizBackupPayload {
+  version: number;
+  exportedAt: string;
+  count: number;
+  questions: QuizQuestion[];
+}
+
+export function serializeQuizBackup(
+  questions: readonly QuizQuestion[],
+  nowMs = Date.now()
+): string {
+  const payload: QuizBackupPayload = {
+    version: 1,
+    exportedAt: new Date(nowMs).toISOString(),
+    count: questions.length,
+    questions: [...questions],
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseQuizBackupJson(rawText: string): {
+  valid: QuizQuestion[];
+  skippedCount: number;
+  error?: string;
+} {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return { valid: [], skippedCount: 0, error: 'ไฟล์ JSON ไม่ถูกต้อง (อ่านโครงสร้างไม่สำเร็จ)' };
+  }
+
+  let rawList: (Partial<QuizQuestion> & { id?: string })[] = [];
+  if (Array.isArray(parsed)) {
+    rawList = parsed as (Partial<QuizQuestion> & { id?: string })[];
+  } else if (parsed && typeof parsed === 'object') {
+    const obj = parsed as Record<string, unknown>;
+    if (Array.isArray(obj.questions)) {
+      rawList = obj.questions as (Partial<QuizQuestion> & { id?: string })[];
+    } else if (obj.quizQuestions && typeof obj.quizQuestions === 'object') {
+      const inner = obj.quizQuestions;
+      rawList = Array.isArray(inner)
+        ? (inner as (Partial<QuizQuestion> & { id?: string })[])
+        : Object.entries(inner as Record<string, Record<string, unknown>>).map(([id, v]) => ({
+            ...(v && typeof v === 'object' ? v : {}),
+            id: String((v && typeof v === 'object' && v.id) || id),
+          }));
+    } else {
+      // Allow importing a direct Firebase node map { [id]: { ... } }
+      const entries = Object.entries(obj);
+      if (entries.length > 0 && entries.every(([, v]) => v && typeof v === 'object')) {
+        rawList = entries.map(([id, v]) => ({
+          ...(v as Record<string, unknown>),
+          id: String((v as Record<string, unknown>).id || id),
+        }));
+      } else {
+        return {
+          valid: [],
+          skippedCount: 0,
+          error: 'ไม่พบรายการโจทย์ในไฟล์ JSON (ต้องเป็น Array หรือ { questions: [...] })',
+        };
+      }
+    }
+  } else {
+    return { valid: [], skippedCount: 0, error: 'รูปแบบไฟล์ JSON ไม่รองรับ' };
+  }
+
+  const valid: QuizQuestion[] = [];
+  let skippedCount = 0;
+  for (const item of rawList) {
+    const clean = sanitizeQuizQuestion(item);
+    if (clean) valid.push(clean);
+    else skippedCount += 1;
+  }
+
+  return { valid, skippedCount };
 }
 
 export function sortQuizLeaderboard(

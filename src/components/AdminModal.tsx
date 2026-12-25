@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -45,7 +46,9 @@ import {
   normalizeQuizMode,
   parseAnswerPoolText,
   parseHintsText,
+  parseQuizBackupJson,
   sanitizeSafeAudioSrc,
+  serializeQuizBackup,
   validateAudioUploadFile,
   type CgRevealStyle,
   type QuizAnswerType,
@@ -605,10 +608,12 @@ export function AdminModal() {
     adminSavePost,
     adminDeletePost,
     quizQuestions,
+    quizLoadDiagnostics,
     quizSettings,
     quizReports,
     setQuizTestMode,
     adminSaveQuizQuestion,
+    adminImportQuizQuestions,
     adminDuplicateQuizQuestion,
     adminSaveQuizSettings,
     adminDeleteQuizQuestion,
@@ -700,6 +705,54 @@ export function AdminModal() {
   const [newCharEn, setNewCharEn] = useState('');
   const [newCharTh, setNewCharTh] = useState('');
   const [newCharTier, setNewCharTier] = useState<QuizCharacterTier>('main');
+  const importQuizFileRef = useRef<HTMLInputElement | null>(null);
+  const [importingQuizJson, setImportingQuizJson] = useState(false);
+
+  const handleExportQuizJson = () => {
+    try {
+      const jsonText = serializeQuizBackup(quizQuestions);
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `bgt_quiz_backup_${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`✅ สำรองโจทย์ทั้งหมดเรียบร้อยแล้ว (${quizQuestions.length} ข้อ)`);
+    } catch {
+      showToast('⚠️ ไม่สามารถส่งออกไฟล์ JSON ได้');
+    }
+  };
+
+  const handleImportQuizJsonFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    setImportingQuizJson(true);
+    try {
+      const rawText = await file.text();
+      const parsed = parseQuizBackupJson(rawText);
+      if (parsed.error) {
+        showToast(`⚠️ ${parsed.error}`);
+        return;
+      }
+      if (parsed.valid.length === 0) {
+        showToast(`⚠️ ไม่พบโจทย์ที่นำเข้าได้ (ข้าม ${parsed.skippedCount} ข้อ)`);
+        return;
+      }
+      const res = await adminImportQuizQuestions(parsed.valid);
+      const totalSkipped = parsed.skippedCount + res.failed;
+      showToast(
+        `✅ นำเข้าโจทย์สำเร็จ ${res.imported} ข้อ${totalSkipped > 0 ? ` / ข้าม ${totalSkipped} ข้อ` : ''} (ไม่ลบโจทย์เดิม)`
+      );
+    } catch {
+      showToast('⚠️ อ่านไฟล์ JSON ไม่สำเร็จ กรุณาตรวจสอบไฟล์แล้วลองใหม่');
+    } finally {
+      setImportingQuizJson(false);
+      if (importQuizFileRef.current) importQuizFileRef.current.value = '';
+    }
+  };
 
   useEffect(() => {
     if (!adminModalOpen) return;
@@ -2210,25 +2263,102 @@ export function AdminModal() {
               </div>
 
               {/* Existing Questions List */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-semibold text-slate-500">
                     โจทย์ทั้งหมด ({quizQuestions.length} ข้อ)
+                    {quizLoadDiagnostics.source === 'firebase' &&
+                      quizLoadDiagnostics.rawCount !== quizQuestions.length && (
+                        <span className="ml-2 text-amber-600 dark:text-amber-400">
+                          • Firebase ดิบ {quizLoadDiagnostics.rawCount} ข้อ
+                        </span>
+                      )}
                   </div>
-                  {quizQuestions.length === 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      ref={importQuizFileRef}
+                      type="file"
+                      accept=".json,application/json"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleImportQuizJsonFile(e.target.files?.[0]);
+                      }}
+                    />
                     <button
                       type="button"
-                      onClick={async () => {
-                        for (const item of DEFAULT_QUIZ_QUESTIONS) {
-                          await adminSaveQuizQuestion(item);
-                        }
-                      }}
-                      className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                      id="btnExportQuizJson"
+                      onClick={handleExportQuizJson}
+                      disabled={quizQuestions.length === 0}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 disabled:opacity-50 disabled:cursor-not-allowed text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer"
                     >
-                      + โหลดชุดโจทย์ตัวอย่าง (8 ข้อ)
+                      <Download className="w-3.5 h-3.5" />
+                      <span>สำรอง JSON</span>
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      id="btnImportQuizJson"
+                      disabled={importingQuizJson}
+                      onClick={() => importQuizFileRef.current?.click()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 disabled:opacity-50 disabled:cursor-not-allowed text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{importingQuizJson ? 'กำลังนำเข้า...' : 'นำเข้า JSON'}</span>
+                    </button>
+                    {quizQuestions.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          for (const item of DEFAULT_QUIZ_QUESTIONS) {
+                            await adminSaveQuizQuestion(item);
+                          }
+                        }}
+                        className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        + โหลดชุดโจทย์ตัวอย่าง (8 ข้อ)
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {/* Non-destructive Firebase / Legacy Cache Diagnostics */}
+                {(quizLoadDiagnostics.skipped.length > 0 || quizLoadDiagnostics.legacyCacheCount > 0) && (
+                  <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 p-3 text-xs space-y-1.5">
+                    <div className="flex items-start gap-2 text-amber-800 dark:text-amber-200 font-semibold">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
+                      <div className="space-y-0.5">
+                        <div>
+                          ตรวจสอบพบข้อมูลโจทย์ที่ต้องระวัง (ระบบไม่ได้ลบหรือเขียนทับฐานข้อมูล Firebase)
+                        </div>
+                        <div className="text-[11px] font-normal text-amber-700 dark:text-amber-300">
+                          แหล่งข้อมูล: <strong>{quizLoadDiagnostics.source === 'firebase' ? 'Firebase' : 'แคชในเครื่อง'}</strong>
+                          {' '}• ข้อมูลดิบ <strong>{quizLoadDiagnostics.rawCount}</strong> ข้อ
+                          {' '}• แสดงผลได้ <strong>{quizLoadDiagnostics.loadedCount}</strong> ข้อ
+                          {quizLoadDiagnostics.skipped.length > 0 && (
+                            <> • ข้าม <strong>{quizLoadDiagnostics.skipped.length}</strong> ข้อ</>
+                          )}
+                          {quizLoadDiagnostics.legacyCacheCount > 0 && (
+                            <> • พบแคชเก่าในเครื่องอีก <strong>{quizLoadDiagnostics.legacyCacheCount}</strong> รายการ ({quizLoadDiagnostics.legacyCacheKeys.join(', ')})</>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    {quizLoadDiagnostics.skipped.length > 0 && (
+                      <details className="text-[11px] text-amber-800 dark:text-amber-200 pl-6">
+                        <summary className="cursor-pointer font-semibold hover:underline">
+                          ดูรายการที่ถูกข้าม ({quizLoadDiagnostics.skipped.length} ข้อ)
+                        </summary>
+                        <ul className="mt-1 space-y-0.5 list-disc pl-4 max-h-36 overflow-y-auto bgt-scroll">
+                          {quizLoadDiagnostics.skipped.map((item) => (
+                            <li key={item.id}>
+                              <span className="font-mono">{item.id}</span> — {item.preview} ({item.reason})
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </div>
+                )}
+
                 {quizQuestions.length === 0 && (
                   <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500">
                     ยังไม่มีโจทย์ในระบบ — กรุณาสร้างโจทย์ใหม่ด้านบนก่อนเปิดให้ผู้เล่นเริ่มเกมครับ

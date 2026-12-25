@@ -64,6 +64,7 @@ import type {
 import {
   DEFAULT_QUIZ_SETTINGS,
   cloneQuizQuestion,
+  diagnoseQuizQuestion,
   getBangkokDateKey,
   sanitizeQuizQuestion,
   sanitizeQuizReport,
@@ -74,6 +75,56 @@ import {
   type QuizReportItem,
   type QuizSettings,
 } from '../lib/quiz';
+
+export interface QuizLoadDiagnostics {
+  source: 'firebase' | 'cache' | 'none';
+  rawCount: number;
+  loadedCount: number;
+  skipped: { id: string; reason: string; preview: string }[];
+  legacyCacheCount: number;
+  legacyCacheKeys: string[];
+}
+
+function scanLegacyQuizLocalStorage(): { count: number; keys: string[] } {
+  const knownKeys = new Set<string>([
+    STORAGE_KEYS.quizQuestions,
+    STORAGE_KEYS.quizLeaderboard,
+    STORAGE_KEYS.quizSettings,
+    STORAGE_KEYS.quizReports,
+    STORAGE_KEYS.quizDailyDone,
+  ]);
+  let count = 0;
+  const keys: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || knownKeys.has(k)) continue;
+      if (!/quiz|question/i.test(k)) continue;
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        let itemCount = 0;
+        if (Array.isArray(parsed)) {
+          itemCount = parsed.filter((x) => x && typeof x === 'object' && ('prompt' in x || 'choices' in x)).length;
+        } else if (parsed && typeof parsed === 'object') {
+          itemCount = Object.values(parsed as Record<string, unknown>).filter(
+            (x) => x && typeof x === 'object' && ('prompt' in x || 'choices' in x)
+          ).length;
+        }
+        if (itemCount > 0) {
+          count += itemCount;
+          keys.push(k);
+        }
+      } catch {
+        // ignore non-JSON key
+      }
+    }
+  } catch {
+    // ignore storage access errors
+  }
+  return { count, keys };
+}
 
 export interface ToastItem {
   id: number;
@@ -133,6 +184,7 @@ interface AppContextValue {
   thaiModHub: ThaiModHubConfig;
   posts: CommunityPost[];
   quizQuestions: QuizQuestion[];
+  quizLoadDiagnostics: QuizLoadDiagnostics;
   quizLeaderboard: QuizLeaderboardEntry[];
   quizSettings: QuizSettings;
   quizReports: QuizReportItem[];
@@ -273,6 +325,7 @@ interface AppContextValue {
   adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<void>;
   adminDeletePost: (id: string) => Promise<void>;
   adminSaveQuizQuestion: (q: Partial<QuizQuestion> & { id?: string }) => Promise<void>;
+  adminImportQuizQuestions: (questions: QuizQuestion[]) => Promise<{ imported: number; failed: number }>;
   adminDuplicateQuizQuestion: (q: QuizQuestion) => Promise<void>;
   adminSaveQuizSettings: (patch: Partial<QuizSettings>) => Promise<void>;
   adminDeleteQuizQuestion: (id: string) => Promise<void>;
@@ -413,6 +466,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     return [];
+  });
+  const [quizLoadDiagnostics, setQuizLoadDiagnostics] = useState<QuizLoadDiagnostics>(() => {
+    const legacy = scanLegacyQuizLocalStorage();
+    let cacheCount = 0;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.quizQuestions);
+      if (saved) {
+        const parsed = JSON.parse(saved) as unknown;
+        if (Array.isArray(parsed)) cacheCount = parsed.length;
+      }
+    } catch {
+      // ignore
+    }
+    return {
+      source: cacheCount > 0 ? 'cache' : 'none',
+      rawCount: cacheCount,
+      loadedCount: cacheCount,
+      skipped: [],
+      legacyCacheCount: legacy.count,
+      legacyCacheKeys: legacy.keys,
+    };
   });
   const [quizSettings, setQuizSettings] = useState<QuizSettings>(() => {
     try {
@@ -992,20 +1066,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       onValue(
         ref(db, 'quizQuestions'),
         (snap) => {
-          const raw = snap.val() as Record<string, Partial<QuizQuestion>> | null;
+          const raw = snap.val() as Record<string, Partial<QuizQuestion> | null> | null;
           const list: QuizQuestion[] = [];
-          if (raw) {
-            Object.entries(raw).forEach(([id, v]) => {
-              const clean = sanitizeQuizQuestion({ ...v, id });
-              if (clean) list.push(clean);
+          const skipped: { id: string; reason: string; preview: string }[] = [];
+          let rawCount = 0;
+          if (raw && typeof raw === 'object') {
+            const entries = Object.entries(raw);
+            rawCount = entries.length;
+            entries.forEach(([id, v]) => {
+              const res = diagnoseQuizQuestion(
+                v && typeof v === 'object' ? { ...v, id } : null
+              );
+              if (res.question) {
+                list.push(res.question);
+              } else {
+                const rec = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+                const preview = String(rec.prompt ?? rec.question ?? rec.title ?? id).slice(0, 60);
+                skipped.push({
+                  id,
+                  reason: res.reason || 'รูปแบบข้อมูลไม่สมบูรณ์',
+                  preview,
+                });
+              }
             });
             list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
           }
+          const legacy = scanLegacyQuizLocalStorage();
           setQuizQuestions(list);
-          try {
-            localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(list));
-          } catch {
-            // ignore
+          setQuizLoadDiagnostics({
+            source: 'firebase',
+            rawCount,
+            loadedCount: list.length,
+            skipped,
+            legacyCacheCount: legacy.count,
+            legacyCacheKeys: legacy.keys,
+          });
+          // Only update local cache when no raw Firebase records were skipped so we never silently strip cached entries
+          if (skipped.length === 0) {
+            try {
+              localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(list));
+            } catch {
+              // ignore
+            }
           }
         },
         () => {}
@@ -2019,6 +2121,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, showToast]
   );
 
+  const adminImportQuizQuestions = useCallback(
+    async (questions: QuizQuestion[]): Promise<{ imported: number; failed: number }> => {
+      if (!isVerifiedVoteAdmin(currentUser) || questions.length === 0) {
+        return { imported: 0, failed: 0 };
+      }
+      const sanitized: QuizQuestion[] = [];
+      let failed = 0;
+      for (const item of questions) {
+        const clean = sanitizeQuizQuestion(item);
+        if (clean) sanitized.push(clean);
+        else failed += 1;
+      }
+      if (sanitized.length === 0) {
+        return { imported: 0, failed };
+      }
+      setQuizQuestions((prev) => {
+        const byId = new Map<string, QuizQuestion>(prev.map((p) => [p.id, p]));
+        for (const q of sanitized) byId.set(q.id, q);
+        const merged = Array.from(byId.values()).sort(
+          (a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
+        );
+        try {
+          localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(merged));
+        } catch {
+          // ignore
+        }
+        return merged;
+      });
+      if (db) {
+        for (const q of sanitized) {
+          try {
+            await set(ref(db, `quizQuestions/${q.id}`), q);
+          } catch {
+            // local state already merged as fallback
+          }
+        }
+      }
+      return { imported: sanitized.length, failed };
+    },
+    [currentUser]
+  );
+
   const adminSaveQuizSettings = useCallback(
     async (patch: Partial<QuizSettings>) => {
       if (!isVerifiedVoteAdmin(currentUser)) return;
@@ -2493,6 +2637,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     thaiModHub,
     posts,
     quizQuestions,
+    quizLoadDiagnostics,
     quizLeaderboard,
     quizSettings,
     quizReports,
@@ -2599,6 +2744,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminSavePost,
     adminDeletePost,
     adminSaveQuizQuestion,
+    adminImportQuizQuestions,
     adminDuplicateQuizQuestion,
     adminSaveQuizSettings,
     adminDeleteQuizQuestion,

@@ -42,6 +42,7 @@ import {
   CHAR_ALPHA_MIN_RATIO,
   CHAR_MEDIUM_ZOOM_SCALE,
   DAILY_QUIZ_COUNT,
+  DEFAULT_QUIZ_ROUND_COUNT,
   EMPTY_POWERUP_INVENTORY,
   ENDLESS_ESCALATION_EVERY_CORRECT,
   ENDLESS_FLOOR_TIME_SEC,
@@ -53,10 +54,11 @@ import {
   QUIZ_MIN_SCORE,
   QUIZ_MODE_META,
   QUIZ_POWERUP_META,
+  QUIZ_ROUND_COUNT_OPTIONS,
   STREAK_START_COUNT,
   analyzeOpaqueGridCells,
   buildDailyQuizDeck,
-  buildRandomizedQuizDeck,
+  buildRoundQuizDeck,
   calculateQuizScore,
   formatGameLabel,
   getAllowedCharacterTiersForDifficulty,
@@ -74,6 +76,7 @@ import {
   orderCharacterRevealPool,
   resolveModeHintAction,
   rollPowerUpDropsForStreak,
+  shouldEnforceGameCooldown,
   shuffleArray,
   sortQuizLeaderboard,
   type ActiveQuizMode,
@@ -83,6 +86,7 @@ import {
   type QuizMode,
   type QuizPowerUpInventory,
   type QuizPowerUpType,
+  type QuizRoundCountOption,
   type QuizQuestion,
 } from '../lib/quiz';
 import { isVerifiedVoteAdmin, sanitizeSafeHref, sanitizeSafeImageSrc } from '../lib/rules';
@@ -420,6 +424,7 @@ function QuizVisualStage({
   cellsReady,
   revealed,
   roundSeed,
+  questionKey,
   elapsedSec,
   timeLimitSec,
 }: {
@@ -432,6 +437,7 @@ function QuizVisualStage({
   cellsReady: boolean;
   revealed: boolean;
   roundSeed: number;
+  questionKey: string;
   elapsedSec: number;
   timeLimitSec: number;
 }) {
@@ -446,7 +452,7 @@ function QuizVisualStage({
     return (
       <AudioQuizPlayer
         src={question.mediaUrl}
-        autoPauseKey={question.id}
+        autoPauseKey={questionKey}
         snippetSec={+(diffMeta.audioSnippetSec + audioBonusSec).toFixed(1)}
         difficulty={difficulty}
         startOffsetSec={question.audioStartSec || 0}
@@ -888,6 +894,7 @@ export function QuizPage() {
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
   const [selectedMode, setSelectedMode] = useState<'all' | ActiveQuizMode>('all');
   const [selectedDiff, setSelectedDiff] = useState<QuizDifficulty>('medium');
+  const [roundCount, setRoundCount] = useState<QuizRoundCountOption>(DEFAULT_QUIZ_ROUND_COUNT);
   const [lbFilter, setLbFilter] = useState<'all' | QuizDifficulty>('all');
   const [tickSfxEnabled, setTickSfxEnabled] = useState(true);
   const [minigameBgmEnabled, setMinigameBgmEnabled] = useState(true);
@@ -1090,12 +1097,12 @@ export function QuizPage() {
     }
     audioEngine.playClick();
     const isAllMix = selectedMode === 'all';
-    const deckCount = isAllMix ? availablePool.length : 8;
+    const deckCount = isAllMix ? Math.max(availablePool.length, 10) : roundCount;
     const allowedGames =
       selectedMode === 'character' && selectedGameIds.length > 0
         ? selectedGameIds
         : undefined;
-    const ordered = buildRandomizedQuizDeck(
+    const ordered = buildRoundQuizDeck(
       availablePool,
       selectedDiff,
       deckCount,
@@ -1105,6 +1112,8 @@ export function QuizPage() {
         gamePool: quizSettings.gamePool,
         characterPool: quizSettings.characterPool,
         allowedGameIds: allowedGames,
+        allowRepeat: !isAllMix,
+        enforceGameCooldown: shouldEnforceGameCooldown(selectedMode),
       }
     );
     launchRound(ordered, effectiveChallengeMode, selectedDiff);
@@ -1463,7 +1472,7 @@ export function QuizPage() {
 
       if (nextIdx >= deck.length) {
         const refillSource = availablePool.length > 0 ? availablePool : quizQuestions;
-        const freshCycle = buildRandomizedQuizDeck(
+        const freshCycle = buildRoundQuizDeck(
           refillSource,
           selectedDiff,
           Math.max(1, refillSource.length),
@@ -1472,14 +1481,13 @@ export function QuizPage() {
           {
             gamePool: quizSettings.gamePool,
             characterPool: quizSettings.characterPool,
+            allowRepeat: false,
+            enforceGameCooldown: true,
+            previousQuestionId: currentQuestion?.id,
+            previousGameId: currentQuestion?.gameId,
           }
         );
-        if (freshCycle.length > 1 && currentQuestion && freshCycle[0].id === currentQuestion.id) {
-          const [first, second, ...rest] = freshCycle;
-          setDeck((prev) => [...prev, second, first, ...rest]);
-        } else {
-          setDeck((prev) => [...prev, ...freshCycle]);
-        }
+        setDeck((prev) => [...prev, ...freshCycle]);
       }
 
       setQIdx(nextIdx);
@@ -1771,7 +1779,55 @@ export function QuizPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {/* Featured Standalone All-Mix Endless Banner */}
+            <button
+              type="button"
+              id="btnModeAllMix"
+              onClick={() => {
+                audioEngine.playClick();
+                setSelectedMode('all');
+              }}
+              className={`w-full text-left p-4 sm:p-5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                selectedMode === 'all'
+                  ? 'border-orange-500 bg-gradient-to-r from-orange-500/15 via-amber-500/10 to-emerald-500/15 ring-2 ring-orange-500/25 shadow-lg shadow-orange-500/10'
+                  : 'border-orange-500/45 bg-gradient-to-r from-orange-500/8 via-amber-500/5 to-emerald-500/8 hover:border-orange-500/80'
+              }`}
+            >
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-emerald-600 text-white font-num text-[11px] font-bold shrink-0 shadow-sm">
+                    <Flame className="w-3.5 h-3.5" />
+                    <span>×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} • Endless</span>
+                  </span>
+                  <span className="font-num text-[11px] font-bold text-orange-600 dark:text-orange-400">
+                    {quizQuestions.length} ข้อรวมทุกโหมด
+                  </span>
+                </div>
+                <div className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
+                  🔥 โหมดท้าทายมัดรวม (All-Mix Endless)
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  สุ่มไม่จำกัดข้อจากทุกเกมและทุกโหมด (จบเมื่อตอบผิด/ข้าม/หมดเวลา) ทุก {ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูกเวลาลดลง 1 วิ (ต่ำสุด {ENDLESS_FLOOR_TIME_SEC} วิ) พร้อมไอเทมตัวช่วยไม่หักแต้ม!
+                </p>
+                <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  🟢 เปิดภาพ • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา {POWERUP_FREEZE_SEC} วิ • ไม่สุ่มเกม/ข้อเดิมซ้ำติดกัน
+                </div>
+              </div>
+              <div className="shrink-0 sm:text-right">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                    selectedMode === 'all'
+                      ? 'bg-orange-500 border-orange-500 text-white'
+                      : 'bg-white/80 dark:bg-slate-900/70 border-orange-500/40 text-orange-600 dark:text-orange-300'
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5" />
+                  <span>{selectedMode === 'all' ? 'เลือกโหมดนี้อยู่' : 'เลือกเล่นโหมดท้าทาย'}</span>
+                </span>
+              </div>
+            </button>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {ACTIVE_QUIZ_MODES.map((modeId) => {
                 const meta = QUIZ_MODE_META[modeId];
                 const count = modeCounts[modeId];
@@ -1809,45 +1865,11 @@ export function QuizPage() {
                     <div className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 pt-0.5">
                       {modeId === 'character'
                         ? '✓ เลือกกรองเฉพาะเกมได้ในขั้นถัดไป'
-                        : '🎲 สุ่มจากทุกเกมอัตโนมัติ'}
+                        : '🎲 สุ่มจากทุกเกม (เลี่ยงเกมซ้ำติดกัน)'}
                     </div>
                   </button>
                 );
               })}
-
-              {/* All-Mix Endless */}
-              <button
-                type="button"
-                id="btnModeAllMix"
-                onClick={() => {
-                  audioEngine.playClick();
-                  setSelectedMode('all');
-                }}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer space-y-2 ${
-                  selectedMode === 'all'
-                    ? 'border-orange-500 bg-orange-500/10 ring-2 ring-orange-500/20'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-num text-[11px] font-bold shrink-0">
-                    <Flame className="w-3.5 h-3.5" />
-                    <span>×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} • Endless</span>
-                  </span>
-                  <span className="font-num text-[11px] font-semibold text-slate-500 shrink-0">
-                    {quizQuestions.length} ข้อ
-                  </span>
-                </div>
-                <div className="font-display font-bold text-sm text-slate-900 dark:text-white">
-                  โหมดท้าทายมัดรวม (All-Mix Endless)
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  สุ่มไม่จำกัดข้อจากทุกเกมและทุกโหมด (จบเมื่อตอบผิด/ข้าม/หมดเวลา) ทุก {ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูกเวลาลดลง 1 วิ (ต่ำสุด {ENDLESS_FLOOR_TIME_SEC} วิ) พร้อมไอเทมตัวช่วยไม่หักแต้ม!
-                </p>
-                <div className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400 pt-0.5">
-                  🟢 เปิดภาพ • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา {POWERUP_FREEZE_SEC} วิ
-                </div>
-              </button>
             </div>
           </section>
 
@@ -1983,6 +2005,42 @@ export function QuizPage() {
               })}
             </div>
 
+            {selectedMode !== 'all' && (
+              <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  จำนวนข้อต่อรอบ:
+                </span>
+                <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-900/70 p-0.5">
+                  {QUIZ_ROUND_COUNT_OPTIONS.map((cnt) => {
+                    const active = roundCount === cnt;
+                    return (
+                      <button
+                        key={cnt}
+                        type="button"
+                        id={`btnRoundCount_${cnt}`}
+                        onClick={() => {
+                          audioEngine.playClick();
+                          setRoundCount(cnt);
+                        }}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold font-num cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {cnt} ข้อ
+                      </button>
+                    );
+                  })}
+                </div>
+                {availablePool.length > 0 && availablePool.length < roundCount && (
+                  <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                    คลังจริงมี {availablePool.length} ข้อ — ระบบจะสุ่มวนไม่ซ้ำติดกัน{selectedMode === 'audio' ? ' และสุ่มจุดเริ่มเสียงใหม่' : ''}
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
               <button
                 type="button"
@@ -1999,7 +2057,7 @@ export function QuizPage() {
                         ? 'เริ่มทดสอบโจทย์!'
                         : selectedMode === 'all'
                           ? 'เริ่ม Endless (×1.3)!'
-                          : `เริ่มโหมด${QUIZ_MODE_META[selectedMode].shortLabel}!`}
+                          : `เริ่มโหมด${QUIZ_MODE_META[selectedMode].shortLabel} (${roundCount} ข้อ)!`}
                     </span>
                   </>
                 ) : (
@@ -2030,9 +2088,13 @@ export function QuizPage() {
                       <>
                         พร้อมสุ่มเล่น:{' '}
                         <strong className="text-slate-900 dark:text-white font-num">
-                          {Math.min(8, availablePool.length)} ข้อ
+                          {roundCount} ข้อ
                         </strong>
-                        {selectedMode !== 'character' && ' (สุ่มจากทุกเกมอัตโนมัติ)'}
+                        {availablePool.length < roundCount
+                          ? ` (วนจากคลัง ${availablePool.length} ข้อ ไม่ซ้ำติดกัน)`
+                          : selectedMode !== 'character'
+                            ? ' (สุ่มจากทุกเกม เลี่ยงเกมซ้ำติดกัน)'
+                            : ''}
                       </>
                     )}{' '}
                     • ตัวคูณรวมเริ่มต้น{' '}
@@ -2231,6 +2293,7 @@ export function QuizPage() {
             cellsReady={cellsReady}
             revealed={answered}
             roundSeed={roundSeed}
+            questionKey={`${currentQuestion.id}_q${qIdx}_${roundSeed}`}
             elapsedSec={elapsedSec}
             timeLimitSec={roundTimeLimit}
           />

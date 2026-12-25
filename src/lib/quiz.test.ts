@@ -19,9 +19,11 @@ import {
   buildQuizShareEmojiGrid,
   buildQuizShareText,
   buildRandomizedQuizDeck,
+  buildRoundQuizDeck,
   calculateQuizScore,
   cloneQuizQuestion,
   detectOpaqueGridCells,
+  diagnoseQuizQuestion,
   formatCharLabel,
   getAllowedCharacterTiersForDifficulty,
   getCgBlurPx,
@@ -41,6 +43,7 @@ import {
   orderCharacterRevealPool,
   parseAnswerPoolText,
   parseHintsText,
+  parseQuizBackupJson,
   resolveModeHintAction,
   resolveQuestionChoices,
   rollPowerUpDropsForStreak,
@@ -48,6 +51,8 @@ import {
   sanitizeQuizReport,
   sanitizeQuizSettings,
   sanitizeSafeAudioSrc,
+  serializeQuizBackup,
+  shouldEnforceGameCooldown,
   shuffleQuestionChoices,
   sortQuizLeaderboard,
   type QuizQuestion,
@@ -731,5 +736,159 @@ describe('Endless Challenge speed escalation & Power-ups', () => {
     assert.ok(legacyCg);
     assert.equal(legacyCg.mode, 'background');
     assert.equal(legacyCg.revealStyle, 'blur');
+  });
+
+  it('recovers Firebase object-map choices/hints and reports accurate skip reasons', () => {
+    const objectMapRaw = {
+      id: 'legacy_fb_1',
+      mode: 'scene',
+      question: 'ฉากเก่าจาก Firebase Object Map',
+      choices: { '0': 'After Class', '1': 'Echo', '2': 'Arches' },
+      hints: { '0': 'เมืองเรียนมัธยม', '1': 'มีตัวละครหมาป่า' },
+      correctIndex: 1,
+    } as unknown as Partial<QuizQuestion>;
+
+    const diagOk = diagnoseQuizQuestion(objectMapRaw);
+    assert.ok(diagOk.question);
+    assert.equal(diagOk.question.prompt, 'ฉากเก่าจาก Firebase Object Map');
+    assert.equal(diagOk.question.mode, 'background');
+    assert.deepEqual(diagOk.question.choices, ['After Class', 'Echo', 'Arches']);
+    assert.deepEqual(diagOk.question.hints, ['เมืองเรียนมัธยม', 'มีตัวละครหมาป่า']);
+    assert.equal(diagOk.question.correctIndex, 1);
+
+    const legacyPoolOnlyAnswer = diagnoseQuizQuestion({
+      id: 'legacy_pool_1',
+      prompt: 'ตัวละครนี้คือใคร?',
+      correctAnswer: 'Echo',
+      choices: ['Echo'],
+    });
+    assert.ok(legacyPoolOnlyAnswer.question);
+    assert.equal(legacyPoolOnlyAnswer.question.useAnswerPool, true);
+
+    const badPrompt = diagnoseQuizQuestion({ id: 'bad_1', choices: ['A', 'B'] });
+    assert.equal(badPrompt.question, null);
+    assert.ok(badPrompt.reason?.includes('prompt'));
+  });
+
+  it('builds 5 and 10 question decks with wrap-around, zero back-to-back id repeats, and game cooldown', () => {
+    assert.equal(shouldEnforceGameCooldown('audio'), true);
+    assert.equal(shouldEnforceGameCooldown('background'), true);
+    assert.equal(shouldEnforceGameCooldown('all'), true);
+    assert.equal(shouldEnforceGameCooldown('character'), false);
+
+    const audioPool: QuizQuestion[] = [
+      {
+        id: 'a1',
+        mode: 'audio',
+        gameId: 'after_class',
+        difficulty: 'medium',
+        prompt: 'Audio 1',
+        mediaUrl: 'images/bgm1.mp3',
+        timeLimitSec: 15,
+        baseScore: 100,
+        choices: ['After Class', 'Echo', 'Arches', 'Repeat'],
+        correctIndex: 0,
+        createdAt: 1,
+      },
+      {
+        id: 'a2',
+        mode: 'audio',
+        gameId: 'flaming_flagon',
+        difficulty: 'medium',
+        prompt: 'Audio 2',
+        mediaUrl: 'images/loykrathong.mp3',
+        timeLimitSec: 15,
+        baseScore: 100,
+        choices: ['Flaming Flagon', 'Echo', 'Arches', 'Repeat'],
+        correctIndex: 0,
+        createdAt: 2,
+      },
+      {
+        id: 'a3',
+        mode: 'audio',
+        gameId: 'echo',
+        difficulty: 'medium',
+        prompt: 'Audio 3',
+        mediaUrl: 'images/bgm1.mp3',
+        timeLimitSec: 15,
+        baseScore: 100,
+        choices: ['Echo', 'Flaming Flagon', 'Arches', 'Repeat'],
+        correctIndex: 0,
+        createdAt: 3,
+      },
+    ];
+
+    let seed = 1;
+    const rng = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+
+    const deck5 = buildRoundQuizDeck(audioPool, 'medium', 5, rng, [], {
+      allowRepeat: true,
+      enforceGameCooldown: true,
+    });
+    assert.equal(deck5.length, 5);
+    for (let i = 1; i < deck5.length; i++) {
+      assert.notEqual(deck5[i].id, deck5[i - 1].id);
+      assert.notEqual(deck5[i].gameId, deck5[i - 1].gameId);
+    }
+
+    const deck10 = buildRoundQuizDeck(audioPool, 'medium', 10, rng, [], {
+      allowRepeat: true,
+      enforceGameCooldown: true,
+    });
+    assert.equal(deck10.length, 10);
+    for (let i = 1; i < deck10.length; i++) {
+      assert.notEqual(deck10[i].id, deck10[i - 1].id);
+      assert.notEqual(deck10[i].gameId, deck10[i - 1].gameId);
+    }
+  });
+
+  it('serializes and parses quiz JSON backups across wrapped, array, and Firebase map formats', () => {
+    const sample: QuizQuestion[] = [
+      {
+        id: 'bk_1',
+        mode: 'background',
+        gameId: 'after_class',
+        difficulty: 'easy',
+        prompt: 'ภาพฉาก After Class',
+        mediaUrl: 'images/afterclass.jpg',
+        timeLimitSec: 20,
+        baseScore: 100,
+        choices: ['After Class', 'Echo'],
+        correctIndex: 0,
+        createdAt: 10,
+      },
+    ];
+
+    const wrappedText = serializeQuizBackup(sample, 1735000000000);
+    const parsedWrapped = parseQuizBackupJson(wrappedText);
+    assert.equal(parsedWrapped.error, undefined);
+    assert.equal(parsedWrapped.valid.length, 1);
+    assert.equal(parsedWrapped.skippedCount, 0);
+    assert.equal(parsedWrapped.valid[0].id, 'bk_1');
+
+    const parsedArray = parseQuizBackupJson(
+      JSON.stringify([...sample, { id: 'bad', choices: ['only_one'] }])
+    );
+    assert.equal(parsedArray.valid.length, 1);
+    assert.equal(parsedArray.skippedCount, 1);
+
+    const parsedMap = parseQuizBackupJson(
+      JSON.stringify({
+        map_q1: {
+          mode: 'character',
+          prompt: 'Map Question',
+          choices: { '0': 'A', '1': 'B' },
+          correctIndex: 0,
+        },
+      })
+    );
+    assert.equal(parsedMap.valid.length, 1);
+    assert.equal(parsedMap.valid[0].id, 'map_q1');
+
+    const parsedInvalid = parseQuizBackupJson('{not valid json');
+    assert.ok(parsedInvalid.error);
   });
 });
