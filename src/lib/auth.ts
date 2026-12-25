@@ -1,8 +1,11 @@
 import {
   FacebookAuthProvider,
   GoogleAuthProvider,
+  getRedirectResult,
   signInWithPopup,
+  signInWithRedirect,
   signOut as fbSignOut,
+  type User,
 } from 'firebase/auth';
 import {
   DISCORD_API,
@@ -24,6 +27,59 @@ function makeRandomState(): string {
     return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
   } catch {
     return `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+function mapFirebaseUser(u: User, forcedProvider?: 'google' | 'facebook'): CurrentUser {
+  const providerId = u.providerData?.[0]?.providerId || '';
+  const isFb = forcedProvider === 'facebook' || (!forcedProvider && providerId.includes('facebook'));
+  const fbId = isFb ? u.providerData?.[0]?.uid : '';
+  // Never append OAuth access tokens to public avatar URLs stored in Firebase RTDB
+  const avatar = u.photoURL || (fbId ? `https://graph.facebook.com/${fbId}/picture?type=large` : '');
+  return {
+    id: `${isFb ? 'fb' : 'g'}_${u.uid}`,
+    provider: isFb ? 'facebook' : 'google',
+    name: u.displayName || (isFb ? 'สมาชิก Facebook' : 'สมาชิก Google'),
+    avatar,
+    roleTier: 0,
+    roleName: '✨ สมาชิกชุมชน BGT',
+    roleShort: 'สมาชิกชุมชน BGT',
+    isVoteAdmin: false,
+  };
+}
+
+export function formatFirebaseAuthErrorTH(err: unknown, providerLabel: string): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err && typeof (err as { code: unknown }).code === 'string'
+      ? (err as { code: string }).code
+      : '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `โดเมน "${host}" ยังไม่ได้อนุญาตใน Firebase Console — ไปที่ Authentication > Settings > Authorized domains แล้วเพิ่มโดเมนนี้ครับ`;
+    case 'auth/operation-not-allowed':
+      return `ยังไม่ได้เปิดใช้งานการล็อกอิน ${providerLabel} ใน Firebase Console (Authentication > Sign-in method)`;
+    case 'auth/popup-closed-by-user':
+      return `ปิดหน้าต่างล็อกอิน ${providerLabel} ก่อนเสร็จสิ้น กรุณาลองใหม่อีกครั้ง`;
+    case 'auth/cancelled-popup-request':
+      return `มีคำขอล็อกอิน ${providerLabel} ซ้อนกัน กรุณากดลองใหม่อีกครั้ง`;
+    case 'auth/popup-blocked':
+      return `เบราว์เซอร์บล็อกหน้าต่างป๊อปอัพของ ${providerLabel} กำลังเปลี่ยนไปใช้โหมดรีไดเรกต์แทน...`;
+    case 'auth/account-exists-with-different-credential':
+      return `อีเมลนี้เคยเข้าสู่ระบบด้วยช่องทางอื่นแล้ว กรุณาใช้ช่องทางเดิมที่เคยสมัครไว้ครับ`;
+    case 'auth/network-request-failed':
+      return `เชื่อมต่อเครือข่ายไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่`;
+    case 'auth/internal-error':
+    case 'auth/web-storage-unsupported':
+      return `เบราว์เซอร์นี้บล็อกคุกกี้/ป๊อปอัพ (เช่น เปิดผ่านแอป Discord/LINE หรือโหมดไม่ระบุตัวตน) แนะนำเปิดผ่าน Chrome หรือ Safari โดยตรงครับ`;
+    default: {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('unauthorized-domain')) {
+        return `โดเมน "${host}" ยังไม่ได้อนุญาตใน Firebase Console — เพิ่มใน Authentication > Settings > Authorized domains ครับ`;
+      }
+      return msg ? `เข้าสู่ระบบ ${providerLabel} ไม่สำเร็จ: ${msg}` : `เข้าสู่ระบบ ${providerLabel} ไม่สำเร็จ`;
+    }
   }
 }
 
@@ -217,48 +273,51 @@ export async function fetchDiscordProfile(token: string): Promise<CurrentUser | 
   };
 }
 
-export async function signInWithGoogleBGT(): Promise<CurrentUser> {
-  if (!auth) throw new Error('Firebase Auth is not initialized');
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  const result = await signInWithPopup(auth, provider);
-  const u = result.user;
-  return {
-    id: `g_${u.uid}`,
-    provider: 'google',
-    name: u.displayName || 'สมาชิก Google',
-    avatar: u.photoURL || '',
-    roleTier: 0,
-    roleName: '✨ สมาชิกชุมชน BGT',
-    roleShort: 'สมาชิกชุมชน BGT',
-    isVoteAdmin: false,
-  };
+/** Completes Google/Facebook redirect sign-in when returning on mobile or popup-blocked browsers */
+export async function consumeFirebaseRedirectResult(): Promise<CurrentUser | null> {
+  if (!auth) return null;
+  const result = await getRedirectResult(auth);
+  if (!result?.user) return null;
+  return mapFirebaseUser(result.user);
 }
 
-export async function signInWithFacebookBGT(): Promise<CurrentUser> {
-  if (!auth) throw new Error('Firebase Auth is not initialized');
-  const provider = new FacebookAuthProvider();
-  provider.addScope('public_profile');
-  const result = await signInWithPopup(auth, provider);
-  const u = result.user;
-  const cred = FacebookAuthProvider.credentialFromResult(result);
-  let avatar = u.photoURL || '';
-  if (cred?.accessToken) {
-    const fbId = u.providerData?.[0]?.uid;
-    if (fbId) {
-      avatar = `https://graph.facebook.com/${fbId}/picture?type=large&width=256&height=256&access_token=${encodeURIComponent(cred.accessToken)}`;
+function shouldFallbackToRedirect(err: unknown): boolean {
+  const code =
+    err && typeof err === 'object' && 'code' in err && typeof (err as { code: unknown }).code === 'string'
+      ? (err as { code: string }).code
+      : '';
+  return code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment';
+}
+
+export async function signInWithGoogleBGT(): Promise<CurrentUser | null> {
+  if (!auth) throw new Error('ยังไม่ได้เชื่อมต่อระบบ Firebase Auth ครับ');
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    const result = await signInWithPopup(auth, provider);
+    return mapFirebaseUser(result.user, 'google');
+  } catch (err) {
+    if (shouldFallbackToRedirect(err)) {
+      await signInWithRedirect(auth, provider);
+      return null;
     }
+    throw err;
   }
-  return {
-    id: `fb_${u.uid}`,
-    provider: 'facebook',
-    name: u.displayName || 'สมาชิก Facebook',
-    avatar,
-    roleTier: 0,
-    roleName: '✨ สมาชิกชุมชน BGT',
-    roleShort: 'สมาชิกชุมชน BGT',
-    isVoteAdmin: false,
-  };
+}
+
+export async function signInWithFacebookBGT(): Promise<CurrentUser | null> {
+  if (!auth) throw new Error('ยังไม่ได้เชื่อมต่อระบบ Firebase Auth ครับ');
+  const provider = new FacebookAuthProvider();
+  try {
+    const result = await signInWithPopup(auth, provider);
+    return mapFirebaseUser(result.user, 'facebook');
+  } catch (err) {
+    if (shouldFallbackToRedirect(err)) {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw err;
+  }
 }
 
 export async function signOutAll(): Promise<void> {

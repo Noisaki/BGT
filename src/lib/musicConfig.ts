@@ -1,22 +1,20 @@
 // =============================================================================
-// 🎵 BGT MUSIC & SFX CONFIG — ไฟล์เดียวรวมเพลงและเสียงทั้งหมด
+// 🎵 BGT MUSIC & SFX CONFIG — ไฟล์เดียวรวมเพลงจริงทั้งหมด (ไม่มีเพลงสังเคราะห์)
 // -----------------------------------------------------------------------------
-// วิธีเพิ่มหรือเปลี่ยนเพลง:
+// วิธีเพิ่มหรือเปลี่ยนเพลงในอนาคต:
 //   1. นำไฟล์ .mp3 ไปวางไว้ในโฟลเดอร์ images/ ของโปรเจกต์
-//   2. แก้ไข path (src) หรือเพิ่มรายการใหม่ใน MUSIC_TRACKS ด้านล่าง
-//   3. หากยังไม่วางไฟล์ .mp3 ระบบจะเล่นเสียงดนตรีสำรอง (Web Audio Chime) ให้อัตโนมัติ
+//   2. แก้ไข path (src) หรือก๊อปปี้บล็อกเพิ่มรายการใหม่ใน MUSIC_TRACKS ด้านล่าง
+//   3. ระบบจะเล่นเฉพาะไฟล์เสียงจริงของคุณเท่านั้น ไม่สร้างเสียงดนตรีสังเคราะห์ซ้อนทับ
 // =============================================================================
 
 export interface MusicTrackConfig {
   id: string;
   title: string;
   subtitle: string;
-  /** พาธไฟล์เสียง เช่น 'images/xmas_bgm.mp3' หรือลิงก์ https://...mp3 */
+  /** พาธไฟล์เสียงจริง เช่น 'images/bgm1.mp3' หรือลิงก์ https://...mp3 */
   src: string;
-  /** ระดับเสียงเริ่มต้น (0.0 - 1.0) */
+  /** ระดับเสียงอ้างอิงเริ่มต้น (0.0 - 1.0) */
   volume: number;
-  /** โทนเสียงสำรองกรณีไฟล์ .mp3 ยังไม่ถูกอัปโหลด */
-  fallbackMood: 'xmas' | 'cozy' | 'thai' | 'horror' | 'none';
   /** แสดงในตัวเลือกเพลงหน้าเว็บหรือไม่ */
   visibleInPicker: boolean;
 }
@@ -25,38 +23,34 @@ export const MUSIC_TRACKS: MusicTrackConfig[] = [
   {
     id: 'xmas',
     title: '🎄 เพลงคริสต์มาส BGT',
-    subtitle: 'บรรยากาศหิมะ & ระฆังฤดูหนาว',
-    src: 'images/xmas_bgm.mp3',
-    volume: 0.32,
-    fallbackMood: 'xmas',
-    visibleInPicker: true,
-  },
-  {
-    id: 'default',
-    title: '🎧 เพลงหลัก BGT',
-    subtitle: 'ฟังสบายระหว่างเลือกเกมแปลไทย',
+    subtitle: 'เพลงหลัก (images/bgm1.mp3)',
     src: 'images/bgm1.mp3',
-    volume: 0.32,
-    fallbackMood: 'cozy',
+    volume: 0.35,
     visibleInPicker: true,
   },
   {
     id: 'loykrathong',
     title: '🪷 เพลงเทศกาลลอยกระทง',
-    subtitle: 'ธีมเทศกาลย้อนหลัง',
+    subtitle: 'ธีมเทศกาลย้อนหลัง (images/loykrathong.mp3)',
     src: 'images/loykrathong.mp3',
-    volume: 0.28,
-    fallbackMood: 'thai',
+    volume: 0.35,
     visibleInPicker: true,
   },
-  // ⬇️ สามารถก๊อปปี้บล็อกนี้เพื่อเพิ่มเพลงใหม่ในอนาคตได้เลยครับ!
+  // ⬇️ ในอนาคตเมื่อใส่ไฟล์เพลงเพิ่มในโฟลเดอร์ images/ ให้เอาเครื่องหมาย // ออกแล้วแก้ชื่อไฟล์ได้เลยครับ
   // {
   //   id: 'custom_1',
-  //   title: '🎵 เพลงใหม่ของผม',
-  //   subtitle: 'ใส่คำอธิบายสั้นๆ',
-  //   src: 'images/my_song.mp3',
+  //   title: '🎵 เพลงใหม่ของผม 1',
+  //   subtitle: 'images/song2.mp3',
+  //   src: 'images/song2.mp3',
   //   volume: 0.35,
-  //   fallbackMood: 'cozy',
+  //   visibleInPicker: true,
+  // },
+  // {
+  //   id: 'custom_2',
+  //   title: '🎵 เพลงใหม่ของผม 2',
+  //   subtitle: 'images/song3.mp3',
+  //   src: 'images/song3.mp3',
+  //   volume: 0.35,
   //   visibleInPicker: true,
   // },
   {
@@ -64,8 +58,7 @@ export const MUSIC_TRACKS: MusicTrackConfig[] = [
     title: '🩸 เสียงหลอนรอบแรก',
     subtitle: 'ระบบคำสาป .EXE',
     src: 'images/curse_bgm.mp3',
-    volume: 0.42,
-    fallbackMood: 'horror',
+    volume: 0.45,
     visibleInPicker: false,
   },
   {
@@ -74,7 +67,6 @@ export const MUSIC_TRACKS: MusicTrackConfig[] = [
     subtitle: 'TRUE CURSE .EXE',
     src: 'images/curse_bgm2.mp3',
     volume: 0.45,
-    fallbackMood: 'horror',
     visibleInPicker: false,
   },
 ];

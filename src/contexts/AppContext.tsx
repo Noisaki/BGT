@@ -14,15 +14,17 @@ import {
 } from '../lib/constants';
 import {
   clearDiscordToken,
+  consumeFirebaseRedirectResult,
   extractDiscordTokenFromHash,
   fetchDiscordProfile,
+  formatFirebaseAuthErrorTH,
   getSavedDiscordToken,
   signInWithFacebookBGT,
   signInWithGoogleBGT,
   signOutAll,
   startDiscordOAuth,
 } from '../lib/auth';
-import { audioEngine } from '../lib/audio';
+import { audioEngine, type BgmStatus } from '../lib/audio';
 import { auth, db } from '../lib/firebase';
 import {
   buildPageHash,
@@ -83,6 +85,7 @@ interface AppContextValue {
   bgmEnabled: boolean;
   bgmTrackId: string;
   bgmVolume: number;
+  bgmStatus: BgmStatus;
   toggleBgm: () => void;
   selectBgmTrack: (trackId: string) => void;
   setBgmVolume: (vol: number) => void;
@@ -92,6 +95,8 @@ interface AppContextValue {
   dismissLoginGate: () => void;
   openLoginGate: () => void;
   loginInfoMsg: string | null;
+  loginError: string | null;
+  clearLoginError: () => void;
   openLoginInfo: (msg?: string) => void;
   closeLoginInfo: () => void;
 
@@ -322,12 +327,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
   const [bgmTrackId, setBgmTrackId] = useState<string>(() => {
     try {
-      return localStorage.getItem(STORAGE_KEYS.bgmTrack) || (isDecemberChristmasWindow() ? 'xmas' : 'default');
+      const saved = localStorage.getItem(STORAGE_KEYS.bgmTrack);
+      return saved && saved !== 'default' ? saved : 'xmas';
     } catch {
       return 'xmas';
     }
   });
   const [bgmVolume, setBgmVolumeState] = useState<number>(0.35);
+  const [bgmStatus, setBgmStatus] = useState<BgmStatus>('idle');
 
   // Skip login gate automatically for ?autostart=1, Discord OAuth callback, or direct deep links (#/eval, #/projects, etc.)
   const [loginGateOpen, setLoginGateOpen] = useState<boolean>(() => {
@@ -349,6 +356,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
 
   const [loginInfoMsg, setLoginInfoMsg] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
 
@@ -539,10 +547,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // Sync music engine with saved track & enabled preference
+  // Subscribe to real MP3 playback status
+  useEffect(() => {
+    return audioEngine.onBgmStatus(setBgmStatus);
+  }, []);
+
+  // Adjust volume ONLY — never restarts or overlaps the active track
+  useEffect(() => {
+    audioEngine.setBgmVolume(bgmVolume);
+  }, [bgmVolume]);
+
+  // Sync music engine with saved track & enabled preference (single source of play/pause)
   useEffect(() => {
     audioEngine.currentTrackId = bgmTrackId;
-    audioEngine.setBgmVolume(bgmVolume);
     try {
       localStorage.setItem(STORAGE_KEYS.bgmTrack, bgmTrackId);
       localStorage.setItem(STORAGE_KEYS.bgmEnabled, bgmEnabled ? '1' : '0');
@@ -551,10 +568,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     if (bgmEnabled && !isHorrorTriggered) {
       audioEngine.playBgm(bgmTrackId);
-    } else if (!bgmEnabled) {
+    } else {
       audioEngine.stopBgm();
     }
-  }, [bgmEnabled, bgmTrackId, bgmVolume, isHorrorTriggered]);
+  }, [bgmEnabled, bgmTrackId, isHorrorTriggered]);
 
   useEffect(() => {
     audioEngine.soundEnabled = soundOn;
@@ -613,7 +630,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Restore Auth Session (Discord hash / saved token / Firebase Google or Facebook)
+  // Restore Auth Session (Discord hash / saved token / Firebase redirect / Google or Facebook)
   useEffect(() => {
     let active = true;
     const initAuth = async () => {
@@ -625,6 +642,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (active && discordUser) {
             setCurrentUser(discordUser);
             setLoginGateOpen(false);
+            setLoginError(null);
             await syncUserToFirebase(discordUser);
             if (hashToken) {
               showToast(`ยินดีต้อนรับ ${discordUser.name} (Discord) 🦊`);
@@ -636,6 +654,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           console.warn('[BGT] Discord session restore failed:', err);
         }
       }
+
+      // Complete Google/Facebook redirect sign-in if returning from mobile/popup-blocked flow
+      try {
+        const redirectUser = await consumeFirebaseRedirectResult();
+        if (active && redirectUser) {
+          setCurrentUser(redirectUser);
+          setLoginGateOpen(false);
+          setLoginError(null);
+          await syncUserToFirebase(redirectUser);
+          showToast(
+            `ยินดีต้อนรับ ${redirectUser.name} (${redirectUser.provider === 'facebook' ? 'Facebook' : 'Google'}) 🦊`
+          );
+        }
+      } catch (err) {
+        if (active) {
+          const friendly = formatFirebaseAuthErrorTH(err, 'Google / Facebook');
+          setLoginError(friendly);
+          showToast(`⚠️ ${friendly}`);
+        }
+      }
+
       if (active) setAuthLoading(false);
     };
     initAuth();
@@ -648,11 +687,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (prev?.provider === 'discord') return prev;
           const providerId = fbUser.providerData?.[0]?.providerId || '';
           const isFb = providerId.includes('facebook');
+          const fbId = isFb ? fbUser.providerData?.[0]?.uid : '';
           const mapped: CurrentUser = {
             id: `${isFb ? 'fb' : 'g'}_${fbUser.uid}`,
             provider: isFb ? 'facebook' : 'google',
             name: fbUser.displayName || (isFb ? 'สมาชิก Facebook' : 'สมาชิก Google'),
-            avatar: fbUser.photoURL || '',
+            avatar: fbUser.photoURL || (fbId ? `https://graph.facebook.com/${fbId}/picture?type=large` : ''),
             roleTier: 0,
             roleName: '✨ สมาชิกชุมชน BGT',
             roleShort: 'สมาชิกชุมชน BGT',
@@ -661,6 +701,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           syncUserToFirebase(mapped);
           return mapped;
         });
+        setLoginGateOpen(false);
+        setLoginError(null);
       });
     }
 
@@ -968,21 +1010,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next = !prev;
       if (next) {
         audioEngine.unlock();
-        audioEngine.playBgm(bgmTrackId);
         showToast('🎵 เปิดเพลงประกอบเรียบร้อยแล้ว');
       } else {
         audioEngine.stopBgm();
       }
       return next;
     });
-  }, [bgmTrackId, showToast]);
+  }, [showToast]);
 
   const selectBgmTrack = useCallback(
     (trackId: string) => {
+      audioEngine.unlock();
       setBgmTrackId(trackId);
       setBgmEnabled(true);
-      audioEngine.unlock();
-      audioEngine.playBgm(trackId);
       showToast('🎶 เปลี่ยนเพลงประกอบแล้ว');
     },
     [showToast]
@@ -1558,33 +1598,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Auth Actions
   const loginWithDiscord = useCallback(() => {
     audioEngine.playClick();
+    setLoginError(null);
     startDiscordOAuth();
   }, []);
 
   const loginWithGoogle = useCallback(async () => {
     audioEngine.playClick();
+    setLoginError(null);
     try {
       const u = await signInWithGoogleBGT();
+      if (!u) return; // Redirect fallback initiated
       setCurrentUser(u);
       setLoginGateOpen(false);
       await syncUserToFirebase(u);
       showToast(`ยินดีต้อนรับ ${u.name} (Google) 🦊`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'เข้าสู่ระบบ Google ไม่สำเร็จ';
+      const msg = formatFirebaseAuthErrorTH(err, 'Google (Gmail)');
+      setLoginError(msg);
       showToast(`⚠️ ${msg}`);
     }
   }, [showToast, syncUserToFirebase]);
 
   const loginWithFacebook = useCallback(async () => {
     audioEngine.playClick();
+    setLoginError(null);
     try {
       const u = await signInWithFacebookBGT();
+      if (!u) return; // Redirect fallback initiated
       setCurrentUser(u);
       setLoginGateOpen(false);
       await syncUserToFirebase(u);
       showToast(`ยินดีต้อนรับ ${u.name} (Facebook) 🦊`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'เข้าสู่ระบบ Facebook ไม่สำเร็จ';
+      const msg = formatFirebaseAuthErrorTH(err, 'Facebook');
+      setLoginError(msg);
       showToast(`⚠️ ${msg}`);
     }
   }, [showToast, syncUserToFirebase]);
@@ -1959,6 +2006,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     bgmEnabled,
     bgmTrackId,
     bgmVolume,
+    bgmStatus,
     toggleBgm,
     selectBgmTrack,
     setBgmVolume: (vol) => setBgmVolumeState(Math.min(1, Math.max(0, vol))),
@@ -1973,6 +2021,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setLoginGateOpen(true);
     },
     loginInfoMsg,
+    loginError,
+    clearLoginError: () => setLoginError(null),
     openLoginInfo: (msg) => setLoginInfoMsg(msg || 'กรุณาเข้าสู่ระบบเพื่อบันทึกความคืบหน้าและรับรางวัลผลึก BGT'),
     closeLoginInfo: () => setLoginInfoMsg(null),
 

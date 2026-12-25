@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Languages, Moon, ShieldCheck, Sparkles, Sun } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, ArrowRight, Languages, Moon, ShieldCheck, Sparkles, Sun, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { GAMES_LIST } from '../lib/constants';
 import { SmartImage } from './SmartImage';
@@ -90,6 +90,9 @@ export function LoginGate() {
     loginWithDiscord,
     loginWithGoogle,
     loginWithFacebook,
+    loginError,
+    clearLoginError,
+    xmasThemeEnabled,
     darkMode,
     toggleDarkMode,
     siteLang,
@@ -102,6 +105,20 @@ export function LoginGate() {
   const [blinking, setBlinking] = useState(false);
   const [busyProvider, setBusyProvider] = useState<'google' | 'facebook' | null>(null);
   const [slideIdx, setSlideIdx] = useState(0);
+  const [bgImgFailed, setBgImgFailed] = useState(false);
+
+  const snowFlakes = useMemo(
+    () =>
+      Array.from({ length: 22 }, (_, i) => ({
+        id: i,
+        left: (i * 4.7 + (i % 4) * 3.1) % 100,
+        size: 3 + (i % 3) * 2,
+        dur: 9 + (i % 6) * 2.1,
+        delay: -(i * 0.8),
+        opacity: 0.35 + (i % 4) * 0.14,
+      })),
+    []
+  );
 
   const carouselGames = GAMES_LIST.map((g) => {
     const clean = g.name.replace(/^\[.*?\]\s*/, '').toLowerCase();
@@ -143,10 +160,66 @@ export function LoginGate() {
   return (
     <div
       id="loginGateOverlay"
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-50 dark:bg-[#070D1B] text-slate-900 dark:text-slate-100 flex flex-col"
+      className="fixed inset-0 z-50 overflow-y-auto bg-[#0b1022] dark:bg-[#070B18] text-slate-900 dark:text-slate-100 flex flex-col"
     >
+      {/* Atmospheric Layered Background */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+        {/* Base atmospheric VN gradient (matches user's original login mood) */}
+        <div
+          className="absolute inset-0 transition-opacity duration-500"
+          style={{
+            background: darkMode
+              ? 'radial-gradient(circle at 18% 22%, rgba(16,185,129,0.28), transparent 44%), radial-gradient(circle at 82% 28%, rgba(56,189,248,0.26), transparent 46%), radial-gradient(circle at 52% 88%, rgba(244,63,94,0.24), transparent 52%), linear-gradient(135deg, #0b1124 0%, #141a36 48%, #251336 100%)'
+              : 'radial-gradient(circle at 18% 22%, rgba(16,185,129,0.22), transparent 45%), radial-gradient(circle at 82% 28%, rgba(56,189,248,0.24), transparent 46%), radial-gradient(circle at 52% 88%, rgba(244,114,182,0.18), transparent 52%), linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 48%, #fae8ff 100%)',
+          }}
+        />
+        {/* Blurred scenic game cover artwork cycling softly behind the frosted overlay */}
+        {!bgImgFailed && currentSlide?.img && (
+          <img
+            src={currentSlide.img}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setBgImgFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover opacity-28 dark:opacity-32 blur-[3px] scale-105 saturate-125 transition-all duration-1000"
+          />
+        )}
+        {/* Readability vignette veil */}
+        <div
+          className={`absolute inset-0 ${
+            darkMode
+              ? 'bg-gradient-to-br from-[#070B18]/72 via-[#0B1228]/52 to-[#170D24]/72'
+              : 'bg-gradient-to-br from-white/75 via-white/55 to-sky-50/72'
+          }`}
+        />
+        {/* Subtle decorative grid */}
+        <div
+          className="absolute inset-0 opacity-[0.06] dark:opacity-[0.08]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
+            backgroundSize: '44px 44px',
+          }}
+        />
+        {/* Christmas snowfall ambience */}
+        {xmasThemeEnabled &&
+          snowFlakes.map((f) => (
+            <span
+              key={f.id}
+              className="xmas-snowflake"
+              style={{
+                left: `${f.left}%`,
+                width: `${f.size}px`,
+                height: `${f.size}px`,
+                opacity: f.opacity,
+                animationDuration: `${f.dur}s`,
+                animationDelay: `${f.delay}s`,
+              }}
+            />
+          ))}
+      </div>
+
       {/* Top minimal controls */}
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 flex items-center justify-between">
+      <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl overflow-hidden border border-emerald-500/30 bg-emerald-500/10">
             <SmartImage src="images/logo.png" alt="BGT" variant="avatar" fallbackLabel="B" className="w-full h-full object-cover" />
@@ -177,7 +250,7 @@ export function LoginGate() {
       </div>
 
       {/* Main split hero */}
-      <div className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Left: Showcase & Mascot */}
         <div className="lg:col-span-7 flex flex-col gap-5">
           <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
@@ -233,7 +306,7 @@ export function LoginGate() {
 
         {/* Right: Login Card */}
         <div className="lg:col-span-5">
-          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8 shadow-xl shadow-slate-900/5 dark:shadow-black/30">
+          <div className="rounded-3xl border border-white/60 dark:border-slate-700/70 bg-white/88 dark:bg-[#0F172A]/86 backdrop-blur-xl p-6 sm:p-8 shadow-2xl shadow-slate-950/20 dark:shadow-black/50">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2">
               <ShieldCheck className="w-4 h-4" />
               <span>เข้าสู่ระบบอย่างปลอดภัย</span>
@@ -241,9 +314,25 @@ export function LoginGate() {
             <h2 className="font-display font-bold text-2xl text-slate-900 dark:text-white">
               ยินดีต้อนรับสู่ BGT
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 mb-6">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 mb-5">
               เลือกช่องทางเข้าสู่ระบบเพื่อบันทึกผลึก BGT, ยศ VIP, กรอบรูป และตู้โชว์อชีฟเม้นของคุณ
             </p>
+
+            {/* Inline actionable Thai auth error banner */}
+            {loginError && (
+              <div className="mb-4 rounded-2xl border border-rose-500/40 bg-rose-500/12 p-3 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2 leading-relaxed">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+                <div className="flex-1 break-words">{loginError}</div>
+                <button
+                  type="button"
+                  onClick={clearLoginError}
+                  aria-label="ปิดข้อความแจ้งเตือน"
+                  className="p-0.5 rounded hover:bg-rose-500/20 cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             <div className="flex flex-col gap-3">
               {/* Discord OAuth2 */}
@@ -320,7 +409,7 @@ export function LoginGate() {
       </div>
 
       {/* Bottom Game Marquee */}
-      <div className="border-t border-slate-200/80 dark:border-slate-800/80 py-3 overflow-hidden bg-white/60 dark:bg-slate-950/60">
+      <div className="relative z-10 border-t border-white/40 dark:border-slate-800/80 py-3 overflow-hidden bg-white/60 dark:bg-slate-950/60 backdrop-blur-md">
         <div className="animate-marquee flex gap-4">
           {marqueeGames.map((g, i) => (
             <div

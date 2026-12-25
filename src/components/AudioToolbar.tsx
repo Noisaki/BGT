@@ -24,6 +24,7 @@ export function AudioToolbar() {
     bgmEnabled,
     bgmTrackId,
     bgmVolume,
+    bgmStatus,
     toggleBgm,
     selectBgmTrack,
     setBgmVolume,
@@ -169,11 +170,24 @@ export function AudioToolbar() {
             </button>
           </div>
 
+          {/* Honest audio status if file isn't present in this preview or blocked by browser */}
+          {bgmEnabled && bgmStatus === 'missing' && (
+            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-2 text-[10.5px] leading-relaxed text-amber-700 dark:text-amber-200">
+              ยังไม่พบไฟล์เสียงนี้ในหน้าทดสอบปัจจุบัน — บนเว็บจริงที่มีไฟล์ในโฟลเดอร์ <span className="font-mono">images/</span> เพลงจะเล่นอัตโนมัติ (ไม่มีเสียงสังเคราะห์ซ้อนครับ)
+            </div>
+          )}
+          {bgmEnabled && bgmStatus === 'blocked' && (
+            <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-2 text-[10.5px] leading-relaxed text-sky-700 dark:text-sky-200">
+              เบราว์เซอร์รอบนี้บล็อกการเล่นอัตโนมัติ — กดปุ่มหยุดแล้วกดเปิดเพลงอีกครั้งได้เลยครับ
+            </div>
+          )}
+
           {/* Concise Thai Guide */}
           <div className="rounded-xl bg-slate-100 dark:bg-slate-800/70 p-2 text-[10.5px] leading-relaxed text-slate-600 dark:text-slate-300">
-            <strong>วิธีใส่เพลงเพิ่ม:</strong> วางไฟล์ <span className="font-mono">.mp3</span> ในโฟลเดอร์{' '}
-            <span className="font-mono">images/</span> แล้วแก้ชื่อไฟล์ใน{' '}
-            <span className="font-mono">src/lib/musicConfig.ts</span> ปรับความดังได้ด้วยแถบด้านบนทันที
+            <strong>ใช้เพลงจริงของคุณเท่านั้น:</strong> เพลงหลักคริสต์มาสชี้ไปที่{' '}
+            <span className="font-mono">images/bgm1.mp3</span> หากจะเพิ่มเพลงใหม่ในอนาคต วางไฟล์{' '}
+            <span className="font-mono">.mp3</span> ใน <span className="font-mono">images/</span> แล้วเพิ่มรายการใน{' '}
+            <span className="font-mono">src/lib/musicConfig.ts</span>
           </div>
         </div>
       )}
