@@ -654,12 +654,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    if (bgmEnabled && !isHorrorTriggered) {
+    if (bgmEnabled && !isHorrorTriggered && page !== 'gacha') {
       audioEngine.playBgm(bgmTrackId);
     } else {
       audioEngine.stopBgm();
     }
-  }, [bgmEnabled, bgmTrackId, isHorrorTriggered]);
+  }, [bgmEnabled, bgmTrackId, isHorrorTriggered, page]);
 
   useEffect(() => {
     audioEngine.soundEnabled = soundOn;
@@ -1207,13 +1207,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next = !prev;
       if (next) {
         audioEngine.unlock();
-        showToast('🎵 เปิดเพลงประกอบเรียบร้อยแล้ว');
+        if (page === 'gacha') {
+          showToast('🔇 ปิดเพลงพื้นหลังเว็บอัตโนมัติขณะอยู่หน้ามินิเกม (จะเล่นต่อเมื่อออกครับ)');
+        } else {
+          showToast('🎵 เปิดเพลงประกอบเรียบร้อยแล้ว');
+        }
       } else {
         audioEngine.stopBgm();
       }
       return next;
     });
-  }, [showToast]);
+  }, [page, showToast]);
 
   const selectBgmTrack = useCallback(
     (trackId: string) => {

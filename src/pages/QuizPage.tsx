@@ -17,6 +17,7 @@ import {
   Lightbulb,
   Lock,
   Medal,
+  Music,
   Pause,
   Play,
   RotateCcw,
@@ -34,7 +35,9 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { audioEngine } from '../lib/audio';
+import { MINIGAME_BGM_SRC } from '../lib/musicConfig';
 import {
+  ACTIVE_QUIZ_MODES,
   CHALLENGE_MULTIPLIER_ALL_MIX,
   CHAR_ALPHA_MIN_RATIO,
   CHAR_MEDIUM_ZOOM_SCALE,
@@ -67,11 +70,13 @@ import {
   getRevealedTileIndices,
   getStreakMultiplier,
   getTickIntervalMs,
+  normalizeQuizMode,
   orderCharacterRevealPool,
   resolveModeHintAction,
   rollPowerUpDropsForStreak,
   shuffleArray,
   sortQuizLeaderboard,
+  type ActiveQuizMode,
   type OpaqueCellInfo,
   type QuizChallengeMode,
   type QuizDifficulty,
@@ -98,18 +103,15 @@ interface RoundRecord {
   scoreEarned: number;
 }
 
-const MODE_ORDER: QuizMode[] = ['character', 'audio', 'background', 'cg'];
 const DIFF_ORDER: QuizDifficulty[] = ['easy', 'medium', 'hard'];
 
 function ModeIcon({ mode, className = 'w-4 h-4' }: { mode: QuizMode; className?: string }) {
-  switch (mode) {
+  switch (normalizeQuizMode(mode)) {
     case 'character':
       return <UserCircle2 className={className} />;
     case 'audio':
       return <Volume2 className={className} />;
     case 'background':
-      return <Grid className={className} />;
-    case 'cg':
       return <ImageIcon className={className} />;
   }
 }
@@ -458,8 +460,9 @@ function QuizVisualStage({
   const isEasyCharFull = isCharMode && charMode === 'silhouette_full';
   const isMediumCharPartial = isCharMode && charMode === 'silhouette_partial';
   const isHardCharHidden = isCharMode && charMode === 'hidden_box';
-  const useGridMask =
-    question.mode === 'background' || (question.mode === 'cg' && question.revealStyle !== 'blur');
+  const normalizedMode = normalizeQuizMode(question.mode);
+  const isBlurScene = normalizedMode === 'background' && question.revealStyle === 'blur';
+  const useGridMask = normalizedMode === 'background' && !isBlurScene;
   const showJigsawCount = isCharMode || useGridMask;
   const gridSize = diffMeta.gridSize;
   const totalGridCells = diffMeta.tileCount;
@@ -516,10 +519,9 @@ function QuizVisualStage({
       ? `translate(50 50) scale(${CHAR_MEDIUM_ZOOM_SCALE}) translate(-50 -50)`
       : undefined;
 
-  const blurPx =
-    question.mode === 'cg' && question.revealStyle === 'blur'
-      ? getCgBlurPx(difficulty, hintsUsed, diffMeta.maxHints, revealed)
-      : 0;
+  const blurPx = isBlurScene
+    ? getCgBlurPx(difficulty, hintsUsed, diffMeta.maxHints, revealed)
+    : 0;
 
   const maskId = `quiz_char_mask_${question.id.replace(/[^a-zA-Z0-9_-]/g, '')}_${roundSeed}`;
   const cellSize = 100 / gridSize;
@@ -782,7 +784,7 @@ function QuizVisualStage({
             onError={() => setImgFailed(true)}
             className="w-full h-full object-cover select-none transition-all duration-500"
             style={
-              question.mode === 'cg' && question.revealStyle === 'blur'
+              isBlurScene
                 ? {
                     filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
                     transform: blurPx > 0 ? 'scale(1.08)' : 'scale(1)',
@@ -826,7 +828,7 @@ function QuizVisualStage({
       <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
         <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-white text-[11px] font-semibold inline-flex items-center gap-1">
           <ModeIcon mode={question.mode} className="w-3.5 h-3.5" />
-          <span>{QUIZ_MODE_META[question.mode].shortLabel}</span>
+          <span>{QUIZ_MODE_META[normalizedMode].shortLabel}</span>
         </span>
         {showJigsawCount && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-emerald-300 text-[11px] font-num font-semibold">
@@ -845,7 +847,7 @@ function QuizVisualStage({
                 : 'กล่องปริศนา (ซ่อนเงาดำ)'}
           </span>
         )}
-        {question.mode === 'cg' && question.revealStyle === 'blur' && !revealed && (
+        {isBlurScene && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-amber-300 text-[11px] font-semibold">
             เบลอ {blurPx}px
           </span>
@@ -871,6 +873,8 @@ export function QuizPage() {
     adminSaveQuizSettings,
     openAdminEditor,
     showToast,
+    soundOn,
+    bgmVolume,
   } = useApp();
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
@@ -881,12 +885,12 @@ export function QuizPage() {
   const isDailyDoneToday = !isTestActive && dailyQuizDoneDate === todayKey;
 
   const [view, setView] = useState<ViewMode>('lobby');
-  const [challengeMode, setChallengeMode] = useState<QuizChallengeMode>('all_mix');
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
-  const [selectedMode, setSelectedMode] = useState<'all' | QuizMode>('all');
+  const [selectedMode, setSelectedMode] = useState<'all' | ActiveQuizMode>('all');
   const [selectedDiff, setSelectedDiff] = useState<QuizDifficulty>('medium');
   const [lbFilter, setLbFilter] = useState<'all' | QuizDifficulty>('all');
   const [tickSfxEnabled, setTickSfxEnabled] = useState(true);
+  const [minigameBgmEnabled, setMinigameBgmEnabled] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
 
   // Active game state
@@ -925,6 +929,7 @@ export function QuizPage() {
   const timeLeftRef = useRef(timeLeft);
   const freezeLeftRef = useRef(0);
   const popupTimerRef = useRef<number | null>(null);
+  const minigameBgmRef = useRef<HTMLAudioElement | null>(null);
   const tickBeatRef = useRef(true);
   useEffect(() => {
     timeLeftRef.current = timeLeft;
@@ -935,33 +940,51 @@ export function QuizPage() {
   useEffect(() => {
     return () => {
       if (popupTimerRef.current !== null) window.clearTimeout(popupTimerRef.current);
+      if (minigameBgmRef.current) {
+        minigameBgmRef.current.pause();
+        minigameBgmRef.current = null;
+      }
     };
   }, []);
 
   const currentQuestion = deck[qIdx] || null;
   const diffMeta = QUIZ_DIFFICULTY_META[selectedDiff];
 
-  // Count how many questions belong to each game in gamePool
-  const gameCounts = useMemo(() => {
+  // Count how many questions belong to each normalized active mode (legacy cg -> background)
+  const modeCounts = useMemo(() => {
+    const map: Record<ActiveQuizMode, number> = {
+      character: 0,
+      audio: 0,
+      background: 0,
+    };
+    for (const q of quizQuestions) {
+      map[normalizeQuizMode(q.mode)] += 1;
+    }
+    return map;
+  }, [quizQuestions]);
+
+  // Game filter counts apply strictly to VN Character mode
+  const charGameCounts = useMemo(() => {
     const map: Record<string, number> = {};
     for (const q of quizQuestions) {
-      if (!q.gameId) continue;
+      if (normalizeQuizMode(q.mode) !== 'character' || !q.gameId) continue;
       map[q.gameId] = (map[q.gameId] || 0) + 1;
     }
     return map;
   }, [quizQuestions]);
 
-  // Step 1 filtered pool (powers live counts shown in Step 2!)
-  const step1FilteredPool = useMemo(() => {
-    if (challengeMode !== 'selected_games') return quizQuestions;
-    if (selectedGameIds.length === 0) return [];
-    return quizQuestions.filter((q) => q.gameId && selectedGameIds.includes(q.gameId));
-  }, [quizQuestions, challengeMode, selectedGameIds]);
+  // Effective challenge mode: 'all' = All-Mix Endless (×1.3), single mode = standard finite deck (×1.0)
+  const effectiveChallengeMode: QuizChallengeMode =
+    selectedMode === 'all' ? 'all_mix' : 'selected_games';
 
   const availablePool = useMemo(() => {
-    if (selectedMode === 'all') return step1FilteredPool;
-    return step1FilteredPool.filter((q) => q.mode === selectedMode);
-  }, [step1FilteredPool, selectedMode]);
+    if (selectedMode === 'all') return quizQuestions;
+    const byMode = quizQuestions.filter((q) => normalizeQuizMode(q.mode) === selectedMode);
+    if (selectedMode === 'character' && selectedGameIds.length > 0) {
+      return byMode.filter((q) => q.gameId && selectedGameIds.includes(q.gameId));
+    }
+    return byMode;
+  }, [quizQuestions, selectedMode, selectedGameIds]);
 
   const toggleGameSelection = (gameId: string) => {
     audioEngine.playClick();
@@ -1016,11 +1039,7 @@ export function QuizPage() {
     setPowerUpFeedback('');
   };
 
-  const canStart =
-    (quizOpen || isTestActive) &&
-    (challengeMode === 'all_mix'
-      ? availablePool.length > 0
-      : selectedGameIds.length > 0 && availablePool.length > 0);
+  const canStart = (quizOpen || isTestActive) && availablePool.length > 0;
 
   const launchRound = (orderedDeck: QuizQuestion[], modeToRun: QuizChallengeMode, runDiff: QuizDifficulty) => {
     if (orderedDeck.length === 0) {
@@ -1065,16 +1084,17 @@ export function QuizPage() {
         return;
       }
     }
-    if (challengeMode === 'selected_games' && selectedGameIds.length === 0) {
-      showToast('กรุณาติ๊กเลือกเกมอย่างน้อย 1 เกมก่อนเริ่มเล่นครับ');
-      return;
-    }
     if (availablePool.length === 0) {
       showToast('ยังไม่มีโจทย์ในหมวดนี้ครับ');
       return;
     }
     audioEngine.playClick();
-    const deckCount = challengeMode === 'all_mix' ? availablePool.length : 8;
+    const isAllMix = selectedMode === 'all';
+    const deckCount = isAllMix ? availablePool.length : 8;
+    const allowedGames =
+      selectedMode === 'character' && selectedGameIds.length > 0
+        ? selectedGameIds
+        : undefined;
     const ordered = buildRandomizedQuizDeck(
       availablePool,
       selectedDiff,
@@ -1084,10 +1104,10 @@ export function QuizPage() {
       {
         gamePool: quizSettings.gamePool,
         characterPool: quizSettings.characterPool,
-        allowedGameIds: challengeMode === 'selected_games' ? selectedGameIds : undefined,
+        allowedGameIds: allowedGames,
       }
     );
-    launchRound(ordered, challengeMode, selectedDiff);
+    launchRound(ordered, effectiveChallengeMode, selectedDiff);
   };
 
   const startDailyQuiz = () => {
@@ -1142,6 +1162,43 @@ export function QuizPage() {
     }, 100);
     return () => clearInterval(timer);
   }, [view, answered, currentQuestion]);
+
+  // Minigame background music (images/minigame_bgm.mp3) — pauses automatically on audio questions
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const shouldPlay =
+      view === 'playing' &&
+      minigameBgmEnabled &&
+      soundOn &&
+      currentQuestion !== null &&
+      currentQuestion.mode !== 'audio';
+
+    if (!shouldPlay) {
+      if (minigameBgmRef.current) {
+        try {
+          minigameBgmRef.current.pause();
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+
+    audioEngine.stopBgm();
+    if (!minigameBgmRef.current) {
+      const el = new Audio(MINIGAME_BGM_SRC);
+      el.loop = true;
+      el.preload = 'auto';
+      minigameBgmRef.current = el;
+    }
+    const el = minigameBgmRef.current;
+    el.volume = Math.min(1, Math.max(0.05, bgmVolume));
+    if (el.paused) {
+      el.play().catch(() => {
+        // Ignore missing file or browser autoplay block gracefully
+      });
+    }
+  }, [view, minigameBgmEnabled, soundOn, bgmVolume, currentQuestion]);
 
   // Web Audio API Tick-Tock countdown SFX (pauses during Freeze, accelerates in final 5s and 3s)
   useEffect(() => {
@@ -1276,7 +1333,7 @@ export function QuizPage() {
 
     const canRevealMoreTiles =
       currentQuestion.mode !== 'audio' &&
-      !(currentQuestion.mode === 'cg' && currentQuestion.revealStyle === 'blur') &&
+      !(normalizeQuizMode(currentQuestion.mode) === 'background' && currentQuestion.revealStyle === 'blur') &&
       currentOpen < activePoolLen;
 
     const action = resolveModeHintAction({
@@ -1338,7 +1395,10 @@ export function QuizPage() {
     !answered &&
     powerUps.reveal > 0 &&
     (currentQuestion?.mode === 'audio' ||
-      (!(currentQuestion?.mode === 'cg' && currentQuestion?.revealStyle === 'blur') &&
+      (!(
+        normalizeQuizMode(currentQuestion?.mode) === 'background' &&
+        currentQuestion?.revealStyle === 'blur'
+      ) &&
         currentOpenForPowerUp < activePoolLenForPowerUp));
   const canUseCutPowerUp =
     Boolean(currentQuestion) &&
@@ -1684,12 +1744,12 @@ export function QuizPage() {
             </section>
           )}
 
-          {/* STEP 1: Select Game Pool / Challenge Mode + Daily Quiz */}
+          {/* STEP 1: Select Play Mode (3 core modes + All-Mix Endless) + Daily Quiz */}
           <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-4 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                <Filter className="w-5 h-5 text-emerald-500" />
-                <span>ขั้นที่ 1 — เลือกคลังเกม / โหมดท้าทาย</span>
+                <Layers className="w-5 h-5 text-emerald-500" />
+                <span>ขั้นที่ 1 — เลือกโหมดการเล่น (3 ประเภท + All-Mix Endless)</span>
               </h2>
               <button
                 type="button"
@@ -1711,163 +1771,16 @@ export function QuizPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* All-Mix Challenge */}
-              <button
-                type="button"
-                id="btnModeAllMix"
-                onClick={() => {
-                  audioEngine.playClick();
-                  setChallengeMode('all_mix');
-                }}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
-                  challengeMode === 'all_mix'
-                    ? 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm text-slate-900 dark:text-white">
-                    <Flame className="w-4 h-4 text-orange-500" />
-                    <span>โหมดท้าทายไม่รู้จบ (All-Mix Endless)</span>
-                  </span>
-                  <span className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-num text-[11px] font-bold shrink-0">
-                    ×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} • Endless
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  สุ่มโจทย์ต่อเนื่องไม่จำกัดข้อจากทุกเกม ({quizQuestions.length} ข้อ) จบเมื่อตอบผิด ข้าม หรือหมดเวลา! ทุก {ENDLESS_ESCALATION_EVERY_CORRECT} ข้อที่ถูกเวลาลดลง 1 วิ (ต่ำสุด {ENDLESS_FLOOR_TIME_SEC} วิ) พร้อมดรอปไอเทมตัวช่วยไม่หักแต้ม: 🟢 เปิดภาพ (+2) • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา ({POWERUP_FREEZE_SEC} วิ)
-                </p>
-              </button>
-
-              {/* Game Filter */}
-              <button
-                type="button"
-                id="btnModeGameFilter"
-                onClick={() => {
-                  audioEngine.playClick();
-                  setChallengeMode('selected_games');
-                }}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
-                  challengeMode === 'selected_games'
-                    ? 'border-sky-500 bg-sky-500/10 ring-2 ring-sky-500/20'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm text-slate-900 dark:text-white">
-                    <Layers className="w-4 h-4 text-sky-500" />
-                    <span>เลือกเฉพาะเกม (Game Filter)</span>
-                  </span>
-                  <span className="px-2 py-0.5 rounded-lg border border-slate-300 dark:border-slate-700 font-num text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0">
-                    เรท ×1.0
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  เลือกติ๊กเฉพาะเกมที่รู้จักได้ตั้งแต่ 1 เกมขึ้นไปจากคลัง 11 เกม (เกมที่ยังไม่มีโจทย์จะถูกปิดไว้ชั่วคราว)
-                </p>
-              </button>
-            </div>
-
-            {challengeMode === 'selected_games' && (
-              <div className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-3.5 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-slate-800 dark:text-slate-100">
-                    เลือกเกมที่ต้องการสุ่มโจทย์ (เลือกแล้ว {selectedGameIds.length} เกม)
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedGameIds(
-                          quizSettings.gamePool.filter((g) => (gameCounts[g.id] || 0) > 0).map((g) => g.id)
-                        )
-                      }
-                      className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
-                    >
-                      เลือกทั้งหมดที่มีโจทย์
-                    </button>
-                    {selectedGameIds.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedGameIds([])}
-                        className="text-[11px] font-semibold text-slate-500 hover:text-rose-500 hover:underline cursor-pointer"
-                      >
-                        ล้างที่เลือก
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {quizSettings.gamePool.map((g) => {
-                    const count = gameCounts[g.id] || 0;
-                    const disabled = count === 0;
-                    const checked = selectedGameIds.includes(g.id);
-                    return (
-                      <button
-                        key={g.id}
-                        type="button"
-                        disabled={disabled}
-                        aria-pressed={checked}
-                        onClick={() => toggleGameSelection(g.id)}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left text-xs transition-colors ${
-                          disabled
-                            ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/40 text-slate-400 cursor-not-allowed opacity-60'
-                            : checked
-                              ? 'border-sky-500 bg-sky-500/15 text-sky-900 dark:text-sky-100 font-semibold cursor-pointer'
-                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-sky-400 cursor-pointer'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                              checked
-                                ? 'border-sky-500 bg-sky-500 text-white'
-                                : 'border-slate-300 dark:border-slate-600'
-                            }`}
-                          >
-                            {checked && <Check className="w-3 h-3" />}
-                          </span>
-                          <span className="truncate">{formatGameLabel(g)}</span>
-                        </span>
-                        <span className="font-num text-[11px] shrink-0 opacity-80">{count} ข้อ</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* STEP 2: Select Play Mode (4 types + All — counts filtered live by Step 1) */}
-          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                <Layers className="w-5 h-5 text-emerald-500" />
-                <span>ขั้นที่ 2 — เลือกโหมดการเล่น (4 ประเภท + รวมทุกโหมด)</span>
-              </h2>
-              <button
-                type="button"
-                onClick={() => setSelectedMode('all')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
-                  selectedMode === 'all'
-                    ? 'border-emerald-500 bg-emerald-600 text-white'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                รวมทุกโหมด ({step1FilteredPool.length} ข้อ)
-              </button>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {MODE_ORDER.map((modeId) => {
+              {ACTIVE_QUIZ_MODES.map((modeId) => {
                 const meta = QUIZ_MODE_META[modeId];
-                const count = step1FilteredPool.filter((q) => q.mode === modeId).length;
+                const count = modeCounts[modeId];
                 const active = selectedMode === modeId;
                 return (
                   <button
                     key={modeId}
                     type="button"
+                    id={`btnMode_${modeId}`}
                     onClick={() => {
                       audioEngine.playClick();
                       setSelectedMode(modeId);
@@ -1878,12 +1791,12 @@ export function QuizPage() {
                         : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${meta.badgeCls}`}>
                         <ModeIcon mode={modeId} className="w-3.5 h-3.5" />
                         <span>{meta.shortLabel}</span>
                       </span>
-                      <span className="font-num text-[11px] font-semibold text-slate-500">
+                      <span className="font-num text-[11px] font-semibold text-slate-500 shrink-0">
                         {count} ข้อ
                       </span>
                     </div>
@@ -1893,18 +1806,140 @@ export function QuizPage() {
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                       {meta.desc}
                     </p>
+                    <div className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 pt-0.5">
+                      {modeId === 'character'
+                        ? '✓ เลือกกรองเฉพาะเกมได้ในขั้นถัดไป'
+                        : '🎲 สุ่มจากทุกเกมอัตโนมัติ'}
+                    </div>
                   </button>
                 );
               })}
+
+              {/* All-Mix Endless */}
+              <button
+                type="button"
+                id="btnModeAllMix"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setSelectedMode('all');
+                }}
+                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer space-y-2 ${
+                  selectedMode === 'all'
+                    ? 'border-orange-500 bg-orange-500/10 ring-2 ring-orange-500/20'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-num text-[11px] font-bold shrink-0">
+                    <Flame className="w-3.5 h-3.5" />
+                    <span>×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} • Endless</span>
+                  </span>
+                  <span className="font-num text-[11px] font-semibold text-slate-500 shrink-0">
+                    {quizQuestions.length} ข้อ
+                  </span>
+                </div>
+                <div className="font-display font-bold text-sm text-slate-900 dark:text-white">
+                  โหมดท้าทายมัดรวม (All-Mix Endless)
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  สุ่มไม่จำกัดข้อจากทุกเกมและทุกโหมด (จบเมื่อตอบผิด/ข้าม/หมดเวลา) ทุก {ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูกเวลาลดลง 1 วิ (ต่ำสุด {ENDLESS_FLOOR_TIME_SEC} วิ) พร้อมไอเทมตัวช่วยไม่หักแต้ม!
+                </p>
+                <div className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400 pt-0.5">
+                  🟢 เปิดภาพ • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา {POWERUP_FREEZE_SEC} วิ
+                </div>
+              </button>
             </div>
           </section>
 
-          {/* STEP 3: Select Difficulty (shared pool + characterTier priority) */}
+          {/* STEP 2: Optional Game Filter — SHOWN ONLY WHEN VN CHARACTER MODE IS SELECTED */}
+          {selectedMode === 'character' && (
+            <section
+              id="characterGameFilterSection"
+              className={`rounded-3xl border border-sky-500/35 bg-sky-500/5 p-4 sm:p-5 space-y-3 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                  <Filter className="w-5 h-5 text-sky-500" />
+                  <span>
+                    ขั้นที่ 2 — เลือกเฉพาะเกม (เฉพาะโหมดทายตัวละคร VN)
+                  </span>
+                </h2>
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedGameIds(
+                        quizSettings.gamePool.filter((g) => (charGameCounts[g.id] || 0) > 0).map((g) => g.id)
+                      )
+                    }
+                    className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                  >
+                    เลือกทั้งหมดที่มีโจทย์
+                  </button>
+                  {selectedGameIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedGameIds([])}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-rose-500 hover:underline cursor-pointer"
+                    >
+                      สุ่มทุกเกม (ล้างที่เลือก)
+                    </button>
+                  )}
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {selectedGameIds.length === 0
+                  ? 'ไม่ได้ติ๊กเลือกเกมใดไว้ — ระบบจะสุ่มโจทย์ตัวละครจากทุกเกมที่มีอยู่ในระบบให้อัตโนมัติ (หรือกดติ๊กเฉพาะเกมที่อยากเล่นได้ครับ)'
+                  : `เลือกกรองไว้ ${selectedGameIds.length} เกม — จะสุ่มเฉพาะตัวละครจากเกมที่เลือกไว้เท่านั้น`}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {quizSettings.gamePool.map((g) => {
+                  const count = charGameCounts[g.id] || 0;
+                  const disabled = count === 0;
+                  const checked = selectedGameIds.includes(g.id);
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      disabled={disabled}
+                      aria-pressed={checked}
+                      onClick={() => toggleGameSelection(g.id)}
+                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left text-xs transition-colors ${
+                        disabled
+                          ? 'border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/40 text-slate-400 cursor-not-allowed opacity-60'
+                          : checked
+                            ? 'border-sky-500 bg-sky-500/15 text-sky-900 dark:text-sky-100 font-semibold cursor-pointer'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-sky-400 cursor-pointer'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                            checked
+                              ? 'border-sky-500 bg-sky-500 text-white'
+                              : 'border-slate-300 dark:border-slate-600'
+                          }`}
+                        >
+                          {checked && <Check className="w-3 h-3" />}
+                        </span>
+                        <span className="truncate">{formatGameLabel(g)}</span>
+                      </span>
+                      <span className="font-num text-[11px] shrink-0 opacity-80">{count} ข้อ</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* DIFFICULTY SECTION (Step 3 when character filter is shown, Step 2 otherwise) */}
           <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Grid className="w-5 h-5 text-sky-500" />
-                <span>ขั้นที่ 3 — เลือกระดับความยาก (กรองระดับตัวละครอัตโนมัติ)</span>
+                <span>
+                  ขั้นที่ {selectedMode === 'character' ? 3 : 2} — เลือกระดับความยาก (กรองระดับตัวละครอัตโนมัติ)
+                </span>
               </h2>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 ฐาน 100 แต้ม • ขั้นต่ำ {QUIZ_MIN_SCORE} แต้ม • หักคำใบ้ -{quizSettings.hintPenaltyPoints}/ครั้ง
@@ -1962,9 +1997,9 @@ export function QuizPage() {
                     <span>
                       {isTestActive
                         ? 'เริ่มทดสอบโจทย์!'
-                        : challengeMode === 'all_mix'
+                        : selectedMode === 'all'
                           ? 'เริ่ม Endless (×1.3)!'
-                          : 'เริ่มเล่นทายปริศนา!'}
+                          : `เริ่มโหมด${QUIZ_MODE_META[selectedMode].shortLabel}!`}
                     </span>
                   </>
                 ) : (
@@ -1975,9 +2010,7 @@ export function QuizPage() {
                         ? 'กำลังปิดปรับปรุง'
                         : !quizSettings.enabled
                           ? 'รอแอดมินเปิดให้เล่น'
-                          : challengeMode === 'selected_games' && selectedGameIds.length === 0
-                            ? 'กรุณาเลือกอย่างน้อย 1 เกม'
-                            : 'ยังไม่มีโจทย์ในโหมดนี้'}
+                          : 'ยังไม่มีโจทย์ในโหมดนี้'}
                     </span>
                   </>
                 )}
@@ -1985,7 +2018,7 @@ export function QuizPage() {
               <div className="text-xs text-slate-500 dark:text-slate-400">
                 {quizOpen || isTestActive ? (
                   <>
-                    {challengeMode === 'all_mix' ? (
+                    {selectedMode === 'all' ? (
                       <>
                         รูปแบบ:{' '}
                         <strong className="text-slate-900 dark:text-white">
@@ -1999,11 +2032,12 @@ export function QuizPage() {
                         <strong className="text-slate-900 dark:text-white font-num">
                           {Math.min(8, availablePool.length)} ข้อ
                         </strong>
+                        {selectedMode !== 'character' && ' (สุ่มจากทุกเกมอัตโนมัติ)'}
                       </>
                     )}{' '}
                     • ตัวคูณรวมเริ่มต้น{' '}
                     <strong className="text-emerald-600 dark:text-emerald-400 font-num">
-                      ×{(diffMeta.multiplier * (challengeMode === 'all_mix' ? CHALLENGE_MULTIPLIER_ALL_MIX : 1)).toFixed(2)}
+                      ×{(diffMeta.multiplier * (selectedMode === 'all' ? CHALLENGE_MULTIPLIER_ALL_MIX : 1)).toFixed(2)}
                     </strong>
                   </>
                 ) : (
@@ -2068,6 +2102,23 @@ export function QuizPage() {
             </div>
 
             <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                id="btnToggleMinigameBgm"
+                onClick={() => setMinigameBgmEnabled((v) => !v)}
+                title={
+                  minigameBgmEnabled
+                    ? 'ปิดเพลงมินิเกม (images/minigame_bgm.mp3)'
+                    : 'เปิดเพลงมินิเกม (images/minigame_bgm.mp3)'
+                }
+                className={`inline-flex items-center justify-center w-8 h-8 rounded-xl border cursor-pointer transition-colors ${
+                  minigameBgmEnabled && soundOn && currentQuestion.mode !== 'audio'
+                    ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400'
+                }`}
+              >
+                <Music className="w-3.5 h-3.5" />
+              </button>
               <button
                 type="button"
                 onClick={() => setTickSfxEnabled((v) => !v)}

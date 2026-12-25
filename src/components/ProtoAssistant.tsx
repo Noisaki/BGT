@@ -42,20 +42,55 @@ export function ProtoAssistant() {
   const stateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cheerEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCheerLineRef = useRef(0);
+  const minimizedRef = useRef(minimized);
+
+  useEffect(() => {
+    minimizedRef.current = minimized;
+    if (minimized) {
+      if (typeTimerRef.current) {
+        clearInterval(typeTimerRef.current);
+        typeTimerRef.current = null;
+      }
+      if (stateTimerRef.current) {
+        clearTimeout(stateTimerRef.current);
+        stateTimerRef.current = null;
+      }
+      if (cheerEndRef.current) {
+        clearTimeout(cheerEndRef.current);
+        cheerEndRef.current = null;
+      }
+      setIsSpeaking(false);
+      setMood('idle');
+    }
+  }, [minimized]);
 
   const speakLine = useCallback(
     (text: string, nextMood: SpriteMood = 'idle', holdMs = 1800) => {
       if (typeTimerRef.current) clearInterval(typeTimerRef.current);
       if (stateTimerRef.current) clearTimeout(stateTimerRef.current);
 
+      if (minimizedRef.current) {
+        setDisplayedText(text);
+        setIsSpeaking(false);
+        setMood('idle');
+        return;
+      }
+
       setMood(nextMood);
       setIsSpeaking(true);
       setDisplayedText('');
       let idx = 0;
       typeTimerRef.current = setInterval(() => {
+        if (minimizedRef.current) {
+          if (typeTimerRef.current) clearInterval(typeTimerRef.current);
+          typeTimerRef.current = null;
+          setIsSpeaking(false);
+          setMood('idle');
+          return;
+        }
         idx += 1;
         setDisplayedText(text.slice(0, idx));
-        if (idx % 3 === 0) {
+        if (idx % 3 === 0 && !minimizedRef.current) {
           if (protoCorrupted) audioEngine.playCurseVoiceBlip();
           else audioEngine.playProtoRobotBlip();
         }
@@ -73,9 +108,9 @@ export function ProtoAssistant() {
 
   const visible = !loginGateOpen && !isHorrorTriggered && !curseKingStageOpen;
 
-  // Speak page guide OR corrupted eerie lines
+  // Speak page guide OR corrupted eerie lines (silent & skipped while minimized)
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || minimized) return;
     if (protoCorrupted) {
       speakLine(PROTO_CORRUPTED_LINES[0], 'idle', 2400);
       const auto = setInterval(() => {
@@ -102,11 +137,11 @@ export function ProtoAssistant() {
       clearInterval(auto);
       if (typeTimerRef.current) clearInterval(typeTimerRef.current);
     };
-  }, [page, protoCorrupted, speakLine, visible]);
+  }, [page, protoCorrupted, speakLine, visible, minimized]);
 
   // Blinking loop when idle & not speaking
   useEffect(() => {
-    if (!visible || protoCorrupted) return;
+    if (!visible || protoCorrupted || minimized) return;
     const blink = setInterval(() => {
       if (isSpeaking) return;
       setMood((m) => {
@@ -116,7 +151,7 @@ export function ProtoAssistant() {
       });
     }, 4400);
     return () => clearInterval(blink);
-  }, [isSpeaking, protoCorrupted, visible]);
+  }, [isSpeaking, protoCorrupted, visible, minimized]);
 
   // React to explicit hint messages
   useEffect(() => {
@@ -135,7 +170,7 @@ export function ProtoAssistant() {
       lastCheerLineRef.current = now;
       const line = PROTO_CHEER_LINES[Math.floor(Math.random() * PROTO_CHEER_LINES.length)];
       setDisplayedText(line);
-      audioEngine.playProtoRobotBlip();
+      if (!minimizedRef.current) audioEngine.playProtoRobotBlip();
     }
     if (cheerEndRef.current) clearTimeout(cheerEndRef.current);
     cheerEndRef.current = setTimeout(() => {

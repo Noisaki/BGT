@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  ACTIVE_QUIZ_MODES,
   AUDIO_HINT_EXTEND_SEC,
   CHALLENGE_MULTIPLIER_ALL_MIX,
   DEFAULT_CHARACTER_POOL,
@@ -36,6 +37,7 @@ import {
   getRevealedTileIndices,
   getStreakMultiplier,
   getTickIntervalMs,
+  normalizeQuizMode,
   orderCharacterRevealPool,
   parseAnswerPoolText,
   parseHintsText,
@@ -710,5 +712,24 @@ describe('Endless Challenge speed escalation & Power-ups', () => {
     assert.equal(getCutEliminationCount(3), 1);
     assert.equal(getCutEliminationCount(2), 0);
     assert.equal(getCutEliminationCount(1), 0);
+  });
+
+  it('merges legacy cg mode into background (3 active core modes) and preserves revealStyle', () => {
+    assert.deepEqual(ACTIVE_QUIZ_MODES, ['character', 'audio', 'background']);
+    assert.equal(normalizeQuizMode('cg'), 'background');
+    assert.equal(normalizeQuizMode('background'), 'background');
+    assert.equal(normalizeQuizMode('character'), 'character');
+    assert.equal(normalizeQuizMode('audio'), 'audio');
+
+    const legacyCg = sanitizeQuizQuestion({
+      prompt: 'ฉากเก่าแบบเบลอ',
+      mode: 'cg',
+      revealStyle: 'blur',
+      choices: ['Echo', 'Arches'],
+      correctIndex: 0,
+    });
+    assert.ok(legacyCg);
+    assert.equal(legacyCg.mode, 'background');
+    assert.equal(legacyCg.revealStyle, 'blur');
   });
 });

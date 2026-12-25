@@ -54,6 +54,14 @@ export const MUSIC_TRACKS: MusicTrackConfig[] = [
   //   visibleInPicker: true,
   // },
   {
+    id: 'minigame',
+    title: '🎮 เพลงประกอบมินิเกม',
+    subtitle: 'images/minigame_bgm.mp3',
+    src: 'images/minigame_bgm.mp3',
+    volume: 0.3,
+    visibleInPicker: false,
+  },
+  {
     id: 'curse_1',
     title: '🩸 เสียงหลอนรอบแรก',
     subtitle: 'ระบบคำสาป .EXE',
@@ -70,6 +78,8 @@ export const MUSIC_TRACKS: MusicTrackConfig[] = [
     visibleInPicker: false,
   },
 ];
+
+export const MINIGAME_BGM_SRC = 'images/minigame_bgm.mp3';
 
 export const SFX_FILES = {
   jumpscare: 'images/jumpscare.mp3',

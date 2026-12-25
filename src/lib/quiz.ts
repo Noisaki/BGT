@@ -28,12 +28,22 @@ export {
 };
 export type { QuizAnswerType, QuizCharacterItem, QuizCharacterTier, QuizGameItem };
 
-export type QuizMode = 'character' | 'audio' | 'background' | 'cg';
+export type ActiveQuizMode = 'character' | 'audio' | 'background';
+export type QuizMode = ActiveQuizMode | 'cg';
 export type QuizDifficulty = 'easy' | 'medium' | 'hard';
 export type QuizChallengeMode = 'all_mix' | 'selected_games' | 'daily';
 export type CgRevealStyle = 'blur' | 'grid';
 export type CharacterSilhouetteMode = 'silhouette_full' | 'silhouette_partial' | 'hidden_box';
 export type QuizReportReason = 'broken_image' | 'silent_audio' | 'wrong_answer' | 'other';
+
+export const ACTIVE_QUIZ_MODES: ActiveQuizMode[] = ['character', 'audio', 'background'];
+
+/** แปลงโหมดเก่า (เช่น cg) ให้มารวมอยู่ใน 3 โหมดหลักอัตโนมัติ */
+export function normalizeQuizMode(mode?: QuizMode | string | null): ActiveQuizMode {
+  if (mode === 'character') return 'character';
+  if (mode === 'audio') return 'audio';
+  return 'background';
+}
 
 export const HINT_MAX_CHARS = 80;
 export const QUIZ_BASE_SCORE = 100;
@@ -313,22 +323,22 @@ export const QUIZ_MODE_META: Record<QuizMode, QuizModeMeta> = {
     id: 'audio',
     label: 'ทายเสียงเพลง / ซาวด์เอฟเฟกต์',
     shortLabel: 'เสียง/เพลง',
-    desc: 'ตัดเล่นท่อนสั้นๆ (ง่าย 5 วิ / ปานกลาง 3 วิ / ยาก 1.8 วิ) กดคำใบ้เพิ่ม +2 วิได้',
+    desc: 'ตัดเล่นท่อนสั้นๆ (ง่าย 5 วิ / ปานกลาง 3 วิ / ยาก 1.8 วิ) สุ่มจากทุกเกมอัตโนมัติ กดคำใบ้เพิ่ม +2 วิได้',
     badgeCls: 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/30',
   },
   background: {
     id: 'background',
-    label: 'ทายพื้นหลังเกม (Background)',
-    shortLabel: 'พื้นหลัง',
-    desc: 'เปิดช่องตารางจิ๊กซอว์อัตโนมัติตามสัดส่วนเวลาที่เหลือ กดคำใบ้เร่งเปิดเพิ่มได้',
+    label: 'ทายฉาก / พื้นหลังเกม',
+    shortLabel: 'ฉาก/พื้นหลัง',
+    desc: 'ทายฉาก Event CG หรือพื้นหลังเกมแบบเปิดจิ๊กซอว์ตามเวลาหรือเบลอภาพ สุ่มจากทุกเกมอัตโนมัติ กดคำใบ้เร่งเปิดเพิ่มได้',
     badgeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
   },
   cg: {
-    id: 'cg',
-    label: 'ทายฉากภาพ (Event CG)',
-    shortLabel: 'Event CG',
-    desc: 'ทายฉากสำคัญแบบเปิดตารางจิ๊กซอว์ตามเวลาหรือเบลอภาพ กดคำใบ้เร่งเปิดเพิ่มได้',
-    badgeCls: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30',
+    id: 'background',
+    label: 'ทายฉาก / พื้นหลังเกม',
+    shortLabel: 'ฉาก/พื้นหลัง',
+    desc: 'ทายฉาก Event CG หรือพื้นหลังเกมแบบเปิดจิ๊กซอว์ตามเวลาหรือเบลอภาพ สุ่มจากทุกเกมอัตโนมัติ กดคำใบ้เร่งเปิดเพิ่มได้',
+    badgeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
   },
 };
 
@@ -1295,9 +1305,9 @@ export function validateAudioUploadFile(file: File | null | undefined): { ok: bo
 }
 
 export function sanitizeQuizQuestion(raw: Partial<QuizQuestion> & { id?: string }): QuizQuestion | null {
-  const modes: QuizMode[] = ['character', 'audio', 'background', 'cg'];
   const diffs: QuizDifficulty[] = ['easy', 'medium', 'hard'];
-  const mode: QuizMode = modes.includes(raw.mode as QuizMode) ? (raw.mode as QuizMode) : 'background';
+  // Automatically map legacy 'cg' questions into the unified 'background' (ทายฉาก / พื้นหลังเกม) mode
+  const mode: ActiveQuizMode = normalizeQuizMode(raw.mode);
   const difficulty: QuizDifficulty = diffs.includes(raw.difficulty as QuizDifficulty)
     ? (raw.difficulty as QuizDifficulty)
     : 'medium';
@@ -1362,7 +1372,7 @@ export function sanitizeQuizQuestion(raw: Partial<QuizQuestion> & { id?: string 
     difficulty,
     prompt,
     mediaUrl,
-    revealStyle: mode === 'cg' ? revealStyle : undefined,
+    revealStyle: mode === 'background' ? revealStyle : undefined,
     hints: hintsList,
     hintText: hintsList[0] || '',
     answerNote: String(raw.answerNote || '').trim().slice(0, 220),
@@ -1492,7 +1502,7 @@ export const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 'starter_cg_1',
-    mode: 'cg',
+    mode: 'background',
     gameId: 'echo',
     answerType: 'game',
     modDownloadUrl: 'https://ben-the-game-translator.itch.io/',
@@ -1510,7 +1520,7 @@ export const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 'starter_cg_2',
-    mode: 'cg',
+    mode: 'background',
     gameId: 'arches',
     answerType: 'game',
     modDownloadUrl: 'https://ben-the-game-translator.itch.io/',

@@ -32,6 +32,7 @@ export function AudioToolbar() {
     toggleXmasTheme,
     loginGateOpen,
     isHorrorTriggered,
+    page,
   } = useApp();
   const [expanded, setExpanded] = useState(false);
 
@@ -171,12 +172,17 @@ export function AudioToolbar() {
           </div>
 
           {/* Honest audio status if file isn't present in this preview or blocked by browser */}
-          {bgmEnabled && bgmStatus === 'missing' && (
+          {bgmEnabled && page === 'gacha' && (
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-2 text-[10.5px] leading-relaxed text-emerald-700 dark:text-emerald-200">
+              พักเพลงพื้นหลังเว็บอัตโนมัติขณะอยู่หน้ามินิเกม (จะกลับมาเล่นต่อเมื่อออกจากหน้านี้ครับ)
+            </div>
+          )}
+          {bgmEnabled && page !== 'gacha' && bgmStatus === 'missing' && (
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-2 text-[10.5px] leading-relaxed text-amber-700 dark:text-amber-200">
               ยังไม่พบไฟล์เสียงนี้ในหน้าทดสอบปัจจุบัน — บนเว็บจริงที่มีไฟล์ในโฟลเดอร์ <span className="font-mono">images/</span> เพลงจะเล่นอัตโนมัติ (ไม่มีเสียงสังเคราะห์ซ้อนครับ)
             </div>
           )}
-          {bgmEnabled && bgmStatus === 'blocked' && (
+          {bgmEnabled && page !== 'gacha' && bgmStatus === 'blocked' && (
             <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-2 text-[10.5px] leading-relaxed text-sky-700 dark:text-sky-200">
               เบราว์เซอร์รอบนี้บล็อกการเล่นอัตโนมัติ — กดปุ่มหยุดแล้วกดเปิดเพลงอีกครั้งได้เลยครับ
             </div>

@@ -28,6 +28,7 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { PROJECT_STATUS_META } from '../lib/constants';
 import {
+  ACTIVE_QUIZ_MODES,
   DEFAULT_CHARACTER_POOL,
   DEFAULT_GAME_POOL,
   DEFAULT_QUIZ_QUESTIONS,
@@ -41,6 +42,7 @@ import {
   formatGameLabel,
   getGameById,
   getQuestionHintsList,
+  normalizeQuizMode,
   parseAnswerPoolText,
   parseHintsText,
   sanitizeSafeAudioSrc,
@@ -780,10 +782,11 @@ export function AdminModal() {
   useEffect(() => {
     const target = quizQuestions.find((q) => q.id === adminEditQuizId);
     if (target) {
-      setQuizMode(target.mode);
+      const normalizedMode = normalizeQuizMode(target.mode);
+      setQuizMode(normalizedMode);
       setQuizDiff(target.difficulty);
       setQuizGameId(target.gameId || '');
-      setQuizAnswerType(target.answerType || (target.mode === 'character' ? 'character' : 'game'));
+      setQuizAnswerType(target.answerType || (normalizedMode === 'character' ? 'character' : 'game'));
       setQuizCharTier(target.characterTier || 'main');
       setQuizModUrl(target.modDownloadUrl || '');
       setQuizRevealStyle(target.revealStyle || 'grid');
@@ -1799,9 +1802,9 @@ export function AdminModal() {
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-500">โหมดเกม (4 ประเภท)</label>
+                  <label className="text-[11px] font-semibold text-slate-500">โหมดเกม (3 ประเภท)</label>
                   <select
-                    value={quizMode}
+                    value={normalizeQuizMode(quizMode)}
                     onChange={(e) => {
                       const nextMode = e.target.value as QuizMode;
                       setQuizMode(nextMode);
@@ -1812,14 +1815,14 @@ export function AdminModal() {
                     }}
                     className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                   >
-                    {(Object.keys(QUIZ_MODE_META) as QuizMode[]).map((m) => (
+                    {ACTIVE_QUIZ_MODES.map((m) => (
                       <option key={m} value={m}>
                         {QUIZ_MODE_META[m].label}
                       </option>
                     ))}
                   </select>
                   <p className="text-[10px] text-slate-400 mt-1">
-                    ระบบใช้คลังโจทย์ชุดเดียวกันทุกความยาก — ระดับความยากและเวลาตอบกำหนดจากฝั่งผู้เล่นตอนเริ่มเกม
+                    โหมดทายฉาก/พื้นหลังรวมโจทย์ Event CG เก่าเข้าด้วยกันอัตโนมัติ — ระดับความยากและเวลาตอบกำหนดจากฝั่งผู้เล่น
                   </p>
                 </div>
 
@@ -1891,9 +1894,9 @@ export function AdminModal() {
                   </div>
                 </div>
 
-                {quizMode === 'cg' && (
+                {normalizeQuizMode(quizMode) === 'background' && (
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-500">รูปแบบการเปิดภาพ (Event CG)</label>
+                    <label className="text-[11px] font-semibold text-slate-500">รูปแบบการเปิดภาพ (ฉาก / พื้นหลังเกม)</label>
                     <div className="flex gap-2 mt-1">
                       <button
                         type="button"
@@ -2144,11 +2147,12 @@ export function AdminModal() {
                           return;
                         }
                         const parsedHints = parseHintsText(quizHint);
+                        const saveMode = normalizeQuizMode(quizMode);
                         await adminSaveQuizQuestion({
                           id: adminEditQuizId || undefined,
-                          mode: quizMode,
+                          mode: saveMode,
                           difficulty: quizDiff,
-                          revealStyle: quizMode === 'cg' ? quizRevealStyle : undefined,
+                          revealStyle: saveMode === 'background' ? quizRevealStyle : undefined,
                           prompt: quizPrompt,
                           mediaUrl: quizMedia,
                           hints: parsedHints,
@@ -2156,7 +2160,7 @@ export function AdminModal() {
                           answerNote: quizNote,
                           timeLimitSec: quizTime,
                           baseScore: quizBaseScore,
-                          audioStartSec: quizMode === 'audio' ? quizAudioStart : undefined,
+                          audioStartSec: saveMode === 'audio' ? quizAudioStart : undefined,
                           useAnswerPool: true,
                           correctAnswer: ans,
                           choiceCount: quizChoiceCount,
@@ -2175,11 +2179,12 @@ export function AdminModal() {
                       const chosenText = quizChoices[quizCorrectIdx]?.trim();
                       const mappedCorrect = Math.max(0, validChoices.indexOf(chosenText));
                       const parsedHints = parseHintsText(quizHint);
+                      const saveMode = normalizeQuizMode(quizMode);
                       await adminSaveQuizQuestion({
                         id: adminEditQuizId || undefined,
-                        mode: quizMode,
+                        mode: saveMode,
                         difficulty: quizDiff,
-                        revealStyle: quizMode === 'cg' ? quizRevealStyle : undefined,
+                        revealStyle: saveMode === 'background' ? quizRevealStyle : undefined,
                         prompt: quizPrompt,
                         mediaUrl: quizMedia,
                         hints: parsedHints,
@@ -2187,7 +2192,7 @@ export function AdminModal() {
                         answerNote: quizNote,
                         timeLimitSec: quizTime,
                         baseScore: quizBaseScore,
-                        audioStartSec: quizMode === 'audio' ? quizAudioStart : undefined,
+                        audioStartSec: saveMode === 'audio' ? quizAudioStart : undefined,
                         useAnswerPool: false,
                         correctAnswer: validChoices[mappedCorrect],
                         choices: validChoices,
@@ -2242,7 +2247,7 @@ export function AdminModal() {
                           {q.prompt}
                         </div>
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
-                          <span>{QUIZ_MODE_META[q.mode].shortLabel}</span>
+                          <span>{QUIZ_MODE_META[normalizeQuizMode(q.mode)].shortLabel}</span>
                           <span>•</span>
                           <span>{q.baseScore} แต้ม</span>
                           {qGame && (
