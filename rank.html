@@ -7,11 +7,24 @@
   <link rel="icon" type="image/png" href="images/logo.png?v=2">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="bgt.css">
+  
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  
+  <style>
+    /* CSS เพิ่มเติมสำหรับการวาง Skeleton ในหน้า Rank ให้สวยงาม */
+    .skeleton-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 7px;
+      padding: 8px 10px;
+    }
+  </style>
 </head>
 <body>
+
 <div class="container">
   <div class="hero">
     <span class="pill">🏆 HALL OF FAME • REAL-TIME</span>
@@ -20,38 +33,86 @@
   </div>
 
   <div class="grid-2">
-    <div class="card"><div class="card-head"><h2 class="card-title">🎁 Top ผู้สนับสนุน</h2></div><div id="rDonate">กำลังโหลด...</div></div>
-    <div class="card"><div class="card-head"><h2 class="card-title">💖 Top นักส่งหัวใจ</h2></div><div id="rHearts">กำลังโหลด...</div></div>
-    <div class="card"><div class="card-head"><h2 class="card-title">💠 Top สายเปย์ดันเกม</h2></div><div id="rVote">กำลังโหลด...</div></div>
-    <div class="card"><div class="card-head"><h2 class="card-title">🤝 Top ใจรักผู้พัฒนา</h2></div><div id="rDev">กำลังโหลด...</div></div>
+    <!-- กล่องที่ 1: Top ผู้สนับสนุน -->
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">🎁 Top ผู้สนับสนุน</h2></div>
+      <div id="rDonate">
+        <!-- [BGT UPGRADE] Skeleton Loading -->
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+      </div>
+    </div>
+
+    <!-- กล่องที่ 2: Top นักส่งหัวใจ -->
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">💖 Top นักส่งหัวใจ</h2></div>
+      <div id="rHearts">
+        <!-- [BGT UPGRADE] Skeleton Loading -->
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+      </div>
+    </div>
+
+    <!-- กล่องที่ 3: Top สายเปย์ดันเกม -->
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">💠 Top สายเปย์ดันเกม</h2></div>
+      <div id="rVote">
+        <!-- [BGT UPGRADE] Skeleton Loading -->
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+      </div>
+    </div>
+
+    <!-- กล่องที่ 4: Top ใจรักผู้พัฒนา -->
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">🤝 Top ใจรักผู้พัฒนา</h2></div>
+      <div id="rDev">
+        <!-- [BGT UPGRADE] Skeleton Loading -->
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+        <div class="skeleton-row skeleton" style="height: 54px; width: 100%;"></div>
+      </div>
+    </div>
   </div>
 </div>
 
+<!-- [BGT UPGRADE] เชื่อมต่อกับไฟล์ตั้งค่า Firebase แยก -->
+<script src="firebase-config.js"></script>
 <script src="bgt.js"></script>
+
 <script>
   function drawRanks() {
     const arr = Object.keys(usersCache).map(id => ({ id, u: usersCache[id] || {} }));
+
     const put = (elId, key, fmtFn) => {
       const box = document.getElementById(elId);
       const top = arr.filter(x => (x.u[key] || 0) > 0).sort((a, b) => (b.u[key] || 0) - (a.u[key] || 0)).slice(0, 12);
+      
+      // [BGT UPGRADE] เติม loading="lazy" ให้รูปโหลดไวขึ้น และ alt ให้อ่านง่าย
       box.innerHTML = top.map((x, i) => `
-        <div class="lb-row ${currentUser?.id === x.id ? "me" : ""}">
+        <div class="lb-row ${currentUser?.id === x.id ? "me" : ""}" aria-label="อันดับที่ ${i + 1} ${esc(x.u.customName || x.u.name)}">
           <strong style="min-width:26px; color:#fde047;">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : "#" + (i + 1)}</strong>
-          <img src="${x.u.customAvatar || x.u.avatarUrl || 'https://cdn.discordapp.com/embed/avatars/0.png'}" referrerpolicy="no-referrer">
+          <img src="${x.u.customAvatar || x.u.avatarUrl || 'https://cdn.discordapp.com/embed/avatars/0.png'}" loading="lazy" alt="รูปโปรไฟล์" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:2px solid #cbd5e1;" referrerpolicy="no-referrer">
           <div style="flex:1; min-width:0;">
             <div style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(x.u.customName || x.u.name || "สมาชิก")}</div>
             <span class="pill" style="font-size:0.66rem; padding:1px 7px;">Lv.${getLv(x.u.heartsClicked)}</span>
           </div>
           <strong style="color:#fda4af;">${fmtFn(x.u[key])}</strong>
-        </div>`).join("") || `<div class="item-sub">ยังไม่มีข้อมูล</div>`;
+        </div>`).join("") || `<div class="item-sub" style="text-align:center;">ยังไม่มีข้อมูล</div>`;
     };
+
     put("rDonate", "donateAmount", v => "฿" + fmt(v));
     put("rHearts", "heartsClicked", v => "❤️ " + fmtShort(v));
     put("rVote", "wishPointsSpent", v => "💠 " + fmtShort(v));
     put("rDev", "devHeartsClicked", v => "💖 " + fmtShort(v));
   }
+
   window.onUsersUpdated = drawRanks;
   window.onBgtReady = drawRanks;
 </script>
+
 </body>
 </html>
