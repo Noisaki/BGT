@@ -4,13 +4,22 @@
    Hover Card, Genkidama Soft-Cap, PROTO-AI FM Synth & Admin Tools
    ========================================================================= */
 
-// ⚠️ FIREBASE_CONFIG ถูกย้ายไปที่ไฟล์ firebase-config.js แล้วนะฮะ ⚠️
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCROagwknWFSWuQen0zva0WEa_gb3vPlNU",
+  authDomain: "benzie-e1cee.firebaseapp.com",
+  databaseURL: "https://benzie-e1cee-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "benzie-e1cee",
+  storageBucket: "benzie-e1cee.firebasestorage.app",
+  messagingSenderId: "571478413749",
+  appId: "1:571478413749:web:cf4d53483669cd81f7c9fc"
+};
 
 const DISCORD_CLIENT_ID = "1333105049286606950";
 const DISCORD_REDIRECT_URI = "https://noisaki.github.io/BGT/";
 const DISCORD_GUILD_ID = "561512623116386304";
 const VOTE_ADMIN_ROLE_ID = "1388417035842748506";
 const DISCORD_API = "https://discord.com/api/v10";
+
 const POINT_UNIT = "💠";
 const DAILY_FARM_CAP = 2000;
 const LOY_KRATHONG_END_MS = new Date("2026-11-26T23:59:59.999+07:00").getTime();
