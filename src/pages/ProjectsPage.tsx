@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { GAMES_LIST, OFFICIAL_LINKS, PROJECT_STATUS_META } from '../lib/constants';
-import { formatCompact } from '../lib/rules';
+import { formatCompact, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import type { ProjectStatus } from '../lib/types';
 import { SmartImage } from '../components/SmartImage';
 
@@ -156,7 +156,7 @@ export function ProjectsPage() {
               className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-56 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             />
           </div>
-          {currentUser?.isVoteAdmin && (
+          {isVerifiedVoteAdmin(currentUser) && (
             <button
               type="button"
               onClick={() => setAdminOpen((v) => !v)}
@@ -170,7 +170,7 @@ export function ProjectsPage() {
       </section>
 
       {/* Admin Form */}
-      {adminOpen && currentUser?.isVoteAdmin && (
+      {adminOpen && isVerifiedVoteAdmin(currentUser) && (
         <form
           onSubmit={handleSave}
           className="rounded-2xl border border-amber-500/35 bg-amber-500/5 p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
@@ -305,9 +305,9 @@ export function ProjectsPage() {
                         <span>รอเล่น! ({formatCompact(p.hypeCount)})</span>
                       </button>
                       <div className="flex items-center gap-1.5">
-                        {p.url && (
+                        {sanitizeSafeHref(p.url) && (
                           <a
-                            href={p.url}
+                            href={sanitizeSafeHref(p.url)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -315,7 +315,7 @@ export function ProjectsPage() {
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
                         )}
-                        {currentUser?.isVoteAdmin && (
+                        {isVerifiedVoteAdmin(currentUser) && (
                           <button
                             type="button"
                             onClick={() =>
@@ -362,7 +362,7 @@ export function ProjectsPage() {
           {pagedReleased.map((g) => (
             <a
               key={g.id}
-              href={g.url}
+              href={sanitizeSafeHref(g.url) || OFFICIAL_LINKS.itch}
               target="_blank"
               rel="noopener noreferrer"
               className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col hover:border-emerald-500/40 transition-colors"

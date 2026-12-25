@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ExternalLink, Flame, Plus, Search, Sparkles, Trophy } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { POINT_UNIT } from '../lib/constants';
-import { formatNum, getNextVoteCost } from '../lib/rules';
+import { formatNum, getNextVoteCost, sanitizeSafeHref } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
 export function VoteWishPage() {
@@ -96,9 +96,9 @@ export function VoteWishPage() {
                       {formatNum(w.votes)} โหวต
                     </span>
                     <div className="flex items-center gap-1.5">
-                      {w.url && (
+                      {sanitizeSafeHref(w.url) && (
                         <a
-                          href={w.url}
+                          href={sanitizeSafeHref(w.url)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"

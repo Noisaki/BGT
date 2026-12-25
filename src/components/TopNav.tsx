@@ -10,12 +10,14 @@ import {
   Heart,
   Home,
   Languages,
+  Link2,
   LogIn,
   LogOut,
   Menu,
   Moon,
   RefreshCw,
   Skull,
+  Snowflake,
   Sparkles,
   Sun,
   Trophy,
@@ -26,7 +28,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { POINT_UNIT } from '../lib/constants';
-import { formatNum, getBangkokDateStr } from '../lib/rules';
+import { formatNum, getBangkokDateStr, isVerifiedVoteAdmin } from '../lib/rules';
 import type { PageId } from '../lib/types';
 import { AvatarFrame } from './AvatarFrame';
 import { SmartImage } from './SmartImage';
@@ -46,8 +48,11 @@ export function TopNav() {
   const {
     page,
     setPage,
+    copyCurrentPageLink,
     darkMode,
     toggleDarkMode,
+    xmasThemeEnabled,
+    toggleXmasTheme,
     siteLang,
     toggleSiteLang,
     genkiFx,
@@ -81,6 +86,7 @@ export function TopNav() {
   const displayName = myUserRecord.customName || currentUser?.name || '';
   const displayAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
   const checkedInToday = myUserRecord.lastCheckinDate === getBangkokDateStr(0);
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-[#0B1120]/85 backdrop-blur-md">
@@ -134,7 +140,31 @@ export function TopNav() {
         </nav>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => copyCurrentPageLink()}
+            aria-label="คัดลอกลิงก์หน้านี้"
+            title="คัดลอกลิงก์หน้านี้ไปแชร์"
+            className="hidden sm:inline-flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <Link2 className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleXmasTheme}
+            aria-label="สลับโหมดหิมะคริสต์มาส"
+            title={xmasThemeEnabled ? 'ปิดธีมหิมะคริสต์มาส' : 'เปิดธีมหิมะคริสต์มาส'}
+            className={`hidden sm:inline-flex p-2 rounded-lg transition-colors cursor-pointer ${
+              xmasThemeEnabled
+                ? 'bg-sky-500/15 text-sky-500 dark:text-sky-300'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Snowflake className="w-4 h-4" />
+          </button>
+
           <button
             type="button"
             onClick={toggleSiteLang}
@@ -251,17 +281,17 @@ export function TopNav() {
                     </span>
                   </button>
 
-                  {currentUser.isVoteAdmin && (
+                  {isAdmin && (
                     <button
                       type="button"
                       onClick={() => {
                         setMenuOpen(false);
-                        triggerHorrorMode(1);
+                        triggerHorrorMode(1, 'admin');
                       }}
                       className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                     >
                       <Skull className="w-4 h-4" />
-                      <span>[Admin] ทดสอบโหมดคำสาป</span>
+                      <span>[Admin] ทดสอบโหมดคำสาป .EXE</span>
                     </button>
                   )}
 
@@ -330,11 +360,34 @@ export function TopNav() {
               );
             })}
           </div>
-          <div className="mt-2.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="mt-2.5 pt-2.5 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                copyCurrentPageLink();
+                setMobileDrawer(false);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
+            >
+              <Link2 className="w-3.5 h-3.5" />
+              <span>คัดลอกลิงก์หน้านี้</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleXmasTheme}
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                xmasThemeEnabled
+                  ? 'bg-sky-500/20 text-sky-600 dark:text-sky-300'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              <Snowflake className="w-3.5 h-3.5" />
+              <span>{xmasThemeEnabled ? 'หิมะ: เปิด' : 'หิมะ: ปิด'}</span>
+            </button>
             <button
               type="button"
               onClick={toggleSiteLang}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
               <Languages className="w-3.5 h-3.5" />
               <span>{siteLang === 'en' ? 'Language: EN' : 'ภาษา: ไทย (TH)'}</span>
@@ -345,7 +398,7 @@ export function TopNav() {
                 setPage('home');
                 setMobileDrawer(false);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer"
             >
               <Gift className="w-3.5 h-3.5" />
               <span>{siteLang === 'en' ? 'Daily Reward' : 'เช็กอินรับผลึก'}</span>

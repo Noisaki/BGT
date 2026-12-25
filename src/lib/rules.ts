@@ -386,8 +386,8 @@ export function isDecorationUnlocked(
     case 'cursed_3': return hTier >= 3;
     case 'cursed_4': return hTier >= 4;
     case 'curse_king': return hTier >= 5 || !!(u.unlockedCurseKing || opts?.localCurseKingUnlocked);
-    case 'celestial': return isVip;
-    case 'admin_cosmic': return Number(u.roleTier) === 99 || !!opts?.isVoteAdmin;
+    case 'celestial': return isVip || !!opts?.isVoteAdmin;
+    case 'admin_cosmic': return Boolean(opts?.isVoteAdmin || Number(u.roleTier) === 99);
     case 'krathong_supreme': return !!opts?.hasLkFrame;
     default:
       if (decoId.startsWith('ac_frame_')) {
@@ -398,3 +398,104 @@ export function isDecorationUnlocked(
       return false;
   }
 }
+
+export const VALID_PAGE_IDS = [
+  'home',
+  'projects',
+  'vote',
+  'rank',
+  'eval',
+  'donate',
+  'dev',
+  'gacha',
+] as const;
+
+export type ValidPageId = (typeof VALID_PAGE_IDS)[number];
+
+export function parsePageFromHash(hash: string): ValidPageId | null {
+  if (!hash || hash.includes('access_token=')) return null;
+  const clean = hash.replace(/^#\/?/, '').split('?')[0].trim().toLowerCase();
+  if (!clean) return 'home';
+  if ((VALID_PAGE_IDS as readonly string[]).includes(clean)) {
+    return clean as ValidPageId;
+  }
+  // Friendly Thai/English aliases
+  const aliasMap: Record<string, ValidPageId> = {
+    review: 'eval',
+    rate: 'eval',
+    score: 'eval',
+    games: 'projects',
+    wish: 'vote',
+    ranks: 'rank',
+    ranking: 'rank',
+    support: 'donate',
+    creators: 'dev',
+  };
+  return aliasMap[clean] || null;
+}
+
+export function buildPageHash(pageId: ValidPageId): string {
+  return pageId === 'home' ? '#/' : `#/${pageId}`;
+}
+
+export function isDecemberChristmasWindow(nowMs = Date.now()): boolean {
+  const bkk = new Date(nowMs + 7 * 3600 * 1000);
+  const m = bkk.getUTCMonth(); // 0=Jan, 11=Dec
+  const d = bkk.getUTCDate();
+  return m === 11 || (m === 0 && d <= 5);
+}
+
+/** Strict safe href validator — blocks javascript:, data:, vbscript:, and credentials */
+export function sanitizeSafeHref(raw: string | undefined | null): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    if (parsed.username || parsed.password) return '';
+    return parsed.href;
+  } catch {
+    return '';
+  }
+}
+
+/** Strict safe image URL/data-URI validator — blocks SVG data URIs and script schemes */
+export function sanitizeSafeImageSrc(raw: string | undefined | null, maxLen = 400_000): string {
+  const s = String(raw || '').trim();
+  if (!s || s.length > maxLen) return '';
+  // Allow clean local relative asset path under images/ without traversal
+  if (/^images\/[a-zA-Z0-9._-]+$/.test(s)) return s;
+  // Allow safe raster data URIs only (explicitly blocks image/svg+xml!)
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) {
+    return s;
+  }
+  return sanitizeSafeHref(s);
+}
+
+/** Validate uploaded image File (blocks SVG and oversized files before compression) */
+export function validateImageUploadFile(file: { type: string; size: number }, maxBytes = 5 * 1024 * 1024): {
+  ok: boolean;
+  reason?: string;
+} {
+  const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif'];
+  if (!allowed.includes((file.type || '').toLowerCase())) {
+    return { ok: false, reason: 'รองรับเฉพาะไฟล์รูป JPG, PNG, WebP หรือ GIF เท่านั้น (ไม่รองรับ SVG)' };
+  }
+  if (file.size <= 0 || file.size > maxBytes) {
+    return { ok: false, reason: 'ขนาดไฟล์รูปต้องไม่เกิน 5 MB ครับ' };
+  }
+  return { ok: true };
+}
+
+/** Strictly verify whether a user is allowed to verify/access admin UI controls */
+export function isVerifiedVoteAdmin(user: { provider?: string; isVoteAdmin?: boolean } | null | undefined): boolean {
+  return Boolean(user && user.provider === 'discord' && user.isVoteAdmin === true);
+}
+
+/** Detect repeated low ratings (Chara-style EXE trigger) */
+export function isLowEvaluationScore(ratings: number[]): boolean {
+  if (ratings.length !== 4) return false;
+  const total = ratings.reduce((acc, v) => acc + (Number(v) || 0), 0);
+  return total <= 8;
+}
+

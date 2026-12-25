@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ExternalLink, Heart, MessageCircle, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { DEV_HEART_COST, POINT_UNIT } from '../lib/constants';
-import { formatNum } from '../lib/rules';
+import { formatNum, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
 export function DevPage() {
@@ -56,7 +56,7 @@ export function DevPage() {
               className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-52"
             />
           </div>
-          {currentUser?.isVoteAdmin && (
+          {isVerifiedVoteAdmin(currentUser) && (
             <button
               type="button"
               onClick={() => setAdminOpen((v) => !v)}
@@ -68,7 +68,7 @@ export function DevPage() {
         </div>
       </section>
 
-      {adminOpen && currentUser?.isVoteAdmin && (
+      {adminOpen && isVerifiedVoteAdmin(currentUser) && (
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -117,9 +117,9 @@ export function DevPage() {
                       fallbackLabel={d.name}
                       className="w-16 h-16 rounded-2xl object-cover ring-4 ring-white dark:ring-[#111A2E]"
                     />
-                    {d.url && (
+                    {sanitizeSafeHref(d.url) && (
                       <a
-                        href={d.url}
+                        href={sanitizeSafeHref(d.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
@@ -152,7 +152,7 @@ export function DevPage() {
                         <span className="font-num">{comments.length}</span>
                       </button>
                     </div>
-                    {currentUser?.isVoteAdmin && (
+                    {isVerifiedVoteAdmin(currentUser) && (
                       <button
                         type="button"
                         onClick={() =>

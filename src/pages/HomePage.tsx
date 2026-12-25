@@ -18,7 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { BGT_ACHIEVEMENTS, GAMES_LIST, OFFICIAL_LINKS, POINT_UNIT, WORKSHOP_CONSTANTS } from '../lib/constants';
+import { BGT_ACHIEVEMENTS, GAMES_LIST, OFFICIAL_LINKS, POINT_UNIT, PROFILE_BG_PRESETS, WORKSHOP_CONSTANTS } from '../lib/constants';
 import {
   formatCompact,
   formatNum,
@@ -26,6 +26,8 @@ import {
   getLevelData,
   getRoleTierMeta,
   getWorkshopRankMeta,
+  sanitizeSafeHref,
+  sanitizeSafeImageSrc,
 } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
 import { SmartImage } from '../components/SmartImage';
@@ -232,6 +234,12 @@ export function HomePage() {
   const memberCount = itchStats?.memberCount || Object.keys(usersCache).length;
   const totalGames = itchStats?.totalGames || GAMES_LIST.length;
 
+  const activeBgPreset =
+    PROFILE_BG_PRESETS.find((p) => p.id === (myUserRecord.cardFrameStyle || 'none')) ||
+    PROFILE_BG_PRESETS[0];
+  const safeCardBg = sanitizeSafeImageSrc(myUserRecord.cardBg);
+  const hasDarkCardBg = Boolean(safeCardBg || (activeBgPreset.id !== 'none' && activeBgPreset.className));
+
   return (
     <div className="space-y-8">
       {/* 1. Hero + KPI Strip */}
@@ -317,9 +325,29 @@ export function HomePage() {
       {/* 2. Profile Card + Heart Cheer Spotlight */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Profile Card */}
-        <div className="lg:col-span-7 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col">
+        <div
+          className={`relative lg:col-span-7 rounded-3xl border overflow-hidden flex flex-col ${
+            activeBgPreset.id !== 'none' && activeBgPreset.className
+              ? activeBgPreset.className
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E]'
+          }`}
+        >
+          {safeCardBg && (
+            <>
+              <img
+                src={safeCardBg}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/65 to-slate-950/88"
+              />
+            </>
+          )}
           {/* Banner */}
-          <div className="relative h-28 sm:h-32 overflow-hidden bg-slate-800">
+          <div className="relative z-10 h-28 sm:h-32 overflow-hidden bg-slate-800">
             <SmartImage
               src={myUserRecord.banner}
               alt="Profile Banner"
@@ -339,7 +367,7 @@ export function HomePage() {
             )}
           </div>
 
-          <div className="px-5 sm:px-6 pb-6 flex-1 flex flex-col">
+          <div className={`relative z-10 px-5 sm:px-6 pb-6 flex-1 flex flex-col ${hasDarkCardBg ? 'text-white' : ''}`}>
             <div className="flex items-start justify-between gap-4 pt-3 mb-4 relative z-10">
               <div className="flex items-start gap-3.5 min-w-0">
                 <div className="-mt-11 shrink-0">
@@ -351,10 +379,10 @@ export function HomePage() {
                   />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white leading-tight truncate">
+                  <h2 className={`font-display font-bold text-lg sm:text-xl leading-tight truncate ${hasDarkCardBg ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
                     {displayName}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                  <p className={`text-xs mt-0.5 truncate ${hasDarkCardBg ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
                     {currentUser ? roleMeta?.name || currentUser.roleName : 'เข้าสู่ระบบเพื่อบันทึกเลเวลและรับผลึก BGT'}
                   </p>
                 </div>
@@ -362,9 +390,9 @@ export function HomePage() {
 
               {/* Steam-style Level Circle */}
               <div className="flex flex-col items-center shrink-0">
-                <div className="w-12 h-12 rounded-full border-2 border-emerald-500 bg-emerald-500/10 flex flex-col items-center justify-center leading-none">
-                  <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400">LV</span>
-                  <span className="font-num font-bold text-base text-slate-900 dark:text-white">
+                <div className={`w-12 h-12 rounded-full border-2 border-emerald-500 flex flex-col items-center justify-center leading-none ${hasDarkCardBg ? 'bg-slate-950/60' : 'bg-emerald-500/10'}`}>
+                  <span className="text-[9px] font-bold text-emerald-400">LV</span>
+                  <span className={`font-num font-bold text-base ${hasDarkCardBg ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
                     {lvData.level}
                   </span>
                 </div>
@@ -376,21 +404,21 @@ export function HomePage() {
 
             {currentUser ? (
               <>
-                <div className="text-xs text-slate-600 dark:text-slate-300 mb-3">
+                <div className={`text-xs mb-3 ${hasDarkCardBg ? 'text-slate-100/90' : 'text-slate-600 dark:text-slate-300'}`}>
                   {myUserRecord.bio || lvData.badge}
                 </div>
 
                 {/* Level Progress */}
                 <div className="mb-4">
                   <div className="flex items-center justify-between text-[11px] mb-1">
-                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                    <span className={`font-medium ${hasDarkCardBg ? 'text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
                       {myUserRecord.equippedTitle || lvData.title}
                     </span>
-                    <span className="font-num text-slate-500 dark:text-slate-400">
+                    <span className={`font-num ${hasDarkCardBg ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
                       {formatNum(myHearts)} / {formatNum(lvData.nextMin)} ({lvData.progress}%)
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className={`h-2 rounded-full overflow-hidden ${hasDarkCardBg ? 'bg-white/15' : 'bg-slate-100 dark:bg-slate-800'}`}>
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-500 transition-all duration-300"
                       style={{ width: `${lvData.progress}%` }}
@@ -701,12 +729,14 @@ export function HomePage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {showcaseItems.slice(0, 8).map((g) => (
+          {showcaseItems.slice(0, 8).map((g) => {
+            const safeUrl = sanitizeSafeHref(g.url) || OFFICIAL_LINKS.itch;
+            return (
             <div
               key={g.id}
               className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col hover:border-emerald-500/40 transition-colors"
             >
-              <a href={g.url} target="_blank" rel="noopener noreferrer" className="block aspect-[4/3] overflow-hidden">
+              <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="block aspect-[4/3] overflow-hidden">
                 <SmartImage
                   src={g.cover}
                   alt={g.title}
@@ -731,7 +761,7 @@ export function HomePage() {
                   </button>
                 </div>
                 <a
-                  href={g.url}
+                  href={safeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-display font-semibold text-sm text-slate-900 dark:text-white line-clamp-1 hover:text-emerald-600 dark:hover:text-emerald-400"
@@ -750,7 +780,8 @@ export function HomePage() {
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

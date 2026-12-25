@@ -64,7 +64,29 @@ export const STORAGE_KEYS = {
   xmasElfTsPrefix: 'bgt_xmas_elf_ts_',
   acMysteryPrefix: 'bgt_ac_mystery_tier_',
   ckReloads: 'bgt_ck_reloads_v1',
+  xmasTheme: 'bgt_xmas_theme_v1',
+  bgmEnabled: 'bgt_bgm_enabled_v1',
+  bgmTrack: 'bgt_bgm_track_v1',
+  lowRatingStrikes: 'bgt_low_rating_strikes_v1',
 } as const;
+
+export const CURSED_TITLES = [
+  '🩸 ผู้ต้องคำสาป (.EXE)',
+  '👑👁️ ราชาคำสาป (TRUE CURSE)',
+] as const;
+
+export const PROFILE_BG_PRESETS: {
+  id: string;
+  label: string;
+  className: string;
+}[] = [
+  { id: 'none', label: 'มาตรฐาน BGT', className: '' },
+  { id: 'xmas_frost', label: '❄️ เหมันต์คริสต์มาส', className: 'bg-gradient-to-br from-sky-950/90 via-slate-900/90 to-rose-950/75 text-white border-sky-300/40' },
+  { id: 'forest_mint', label: '🌲 ป่ามรกต BGT', className: 'bg-gradient-to-br from-emerald-950/90 via-teal-950/85 to-slate-900/90 text-white border-emerald-400/35' },
+  { id: 'sunset_fox', label: '🦊 อาทิตย์อัสดง', className: 'bg-gradient-to-br from-amber-950/85 via-orange-950/85 to-rose-950/85 text-white border-amber-400/35' },
+  { id: 'sakura_night', label: '🌸 ซากุระราตรี', className: 'bg-gradient-to-br from-fuchsia-950/85 via-purple-950/85 to-slate-950/90 text-white border-pink-400/35' },
+  { id: 'crimson_exe', label: '🩸 รอยข่วน .EXE', className: 'bg-gradient-to-br from-red-950/95 via-zinc-950 to-black text-rose-100 border-rose-500/50' },
+];
 
 export const POINT_UNIT = '💠';
 export const POINT_NAME = 'ผลึก BGT';

@@ -33,6 +33,9 @@ export interface UserRecord {
   bannerPosX?: number;
   bannerPosY?: number;
   bannerZoom?: number;
+  cardBg?: string;
+  cardFrameStyle?: string;
+  lowRatingStrikes?: number;
   bio?: string;
   decoration?: string;
   equippedTitle?: string;

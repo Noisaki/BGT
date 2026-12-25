@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Award, Ban, Check, Pin, RotateCcw, Shield, Upload, X } from 'lucide-react';
+import { Award, Ban, Check, Link2, Pin, RotateCcw, Shield, Upload, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
   AVATAR_DECORATIONS,
   BGT_ACHIEVEMENTS,
+  CURSED_TITLES,
   LEVEL_TITLES,
   POINT_UNIT,
+  PROFILE_BG_PRESETS,
   STORAGE_KEYS,
 } from '../lib/constants';
 import {
@@ -14,7 +16,10 @@ import {
   getLevelData,
   getRoleTierMeta,
   isDecorationUnlocked,
+  isVerifiedVoteAdmin,
+  sanitizeSafeImageSrc,
   sanitizeTrustedGameUrl,
+  validateImageUploadFile,
 } from '../lib/rules';
 import { AvatarFrame } from './AvatarFrame';
 import { SmartImage } from './SmartImage';
@@ -83,6 +88,8 @@ export function Modals() {
   const [epBio, setEpBio] = useState('');
   const [epAvatar, setEpAvatar] = useState('');
   const [epBanner, setEpBanner] = useState('');
+  const [epCardBg, setEpCardBg] = useState('');
+  const [epFrameStyle, setEpFrameStyle] = useState('none');
   const [epDeco, setEpDeco] = useState('none');
   const [epTitle, setEpTitle] = useState('');
   const [epZoom, setEpZoom] = useState(1);
@@ -93,6 +100,8 @@ export function Modals() {
       setEpBio(myUserRecord.bio || '');
       setEpAvatar(myUserRecord.customAvatar || currentUser?.avatar || '');
       setEpBanner(myUserRecord.banner || '');
+      setEpCardBg(myUserRecord.cardBg || '');
+      setEpFrameStyle(myUserRecord.cardFrameStyle || 'none');
       setEpDeco(myUserRecord.decoration || 'none');
       setEpTitle(myUserRecord.equippedTitle || '');
       setEpZoom(myUserRecord.bannerZoom || 1);
@@ -120,8 +129,9 @@ export function Modals() {
     }
   }, [confirmDialog]);
 
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
   const localOpts = {
-    isVoteAdmin: currentUser?.isVoteAdmin,
+    isVoteAdmin: isAdmin,
     localHorrorUnlocked: (() => {
       try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; }
     })(),
@@ -135,6 +145,29 @@ export function Modals() {
 
   const myLv = getLevelData(Number(myUserRecord.heartsClicked) || 0).level;
   const unlockedTitles = LEVEL_TITLES.filter((t) => myLv >= t.minLv);
+  const hasHorrorTitle = Boolean(myUserRecord.unlockedHorrorRole || localOpts.localHorrorUnlocked);
+  const hasCurseKingTitle = Boolean(myUserRecord.unlockedCurseKing || localOpts.localCurseKingUnlocked);
+  const activePreset = PROFILE_BG_PRESETS.find((p) => p.id === epFrameStyle) || PROFILE_BG_PRESETS[0];
+
+  const handleSecureImageUpload = async (
+    file: File | undefined,
+    maxDim: number,
+    quality: number,
+    setter: (dataUrl: string) => void
+  ) => {
+    if (!file) return;
+    const check = validateImageUploadFile(file);
+    if (!check.ok) {
+      showToast(`⚠️ ${check.reason}`);
+      return;
+    }
+    try {
+      const dataUrl = await compressImageFile(file, maxDim, quality);
+      setter(dataUrl);
+    } catch {
+      showToast('⚠️ ไม่สามารถอ่านไฟล์รูปภาพได้');
+    }
+  };
 
   return (
     <>
@@ -179,15 +212,28 @@ export function Modals() {
             </div>
 
             {/* Live Preview */}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-slate-900">
+            <div className={`rounded-2xl border overflow-hidden relative ${activePreset.className || 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900'}`}>
+              {sanitizeSafeImageSrc(epCardBg) && (
+                <>
+                  <img
+                    src={sanitizeSafeImageSrc(epCardBg)}
+                    alt="Card background preview"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+                  />
+                  <div className="absolute inset-0 bg-slate-950/45 pointer-events-none" />
+                </>
+              )}
               <div className="h-24 relative overflow-hidden">
                 <SmartImage src={epBanner} alt="Banner preview" variant="banner" fallbackLabel={epName} className="w-full h-full object-cover" />
               </div>
-              <div className="px-4 pb-4 flex items-end gap-3 -mt-8 relative z-10">
-                <AvatarFrame src={epAvatar} name={epName} decorationId={epDeco} size="lg" />
-                <div>
-                  <div className="font-display font-bold text-base">{epName || currentUser.name}</div>
-                  <div className="text-xs text-slate-500 truncate max-w-xs">{epBio || 'คำแนะนำตัวของคุณ...'}</div>
+              <div className="px-4 pb-4 flex items-start gap-3 pt-2.5 relative z-10">
+                <div className="-mt-10 shrink-0">
+                  <AvatarFrame src={epAvatar} name={epName} decorationId={epDeco} size="lg" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-display font-bold text-base truncate">{epName || currentUser.name}</div>
+                  <div className="text-xs opacity-75 truncate max-w-xs">{epBio || 'คำแนะนำตัวของคุณ...'}</div>
                 </div>
               </div>
             </div>
@@ -197,6 +243,7 @@ export function Modals() {
                 <span className="font-semibold">ชื่อแสดงผล</span>
                 <input
                   value={epName}
+                  maxLength={40}
                   onChange={(e) => setEpName(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
                 />
@@ -212,41 +259,105 @@ export function Modals() {
                   {unlockedTitles.map((t) => (
                     <option key={t.minLv} value={t.title}>{t.title}</option>
                   ))}
+                  {hasHorrorTitle && <option value={CURSED_TITLES[0]}>{CURSED_TITLES[0]}</option>}
+                  {hasCurseKingTitle && <option value={CURSED_TITLES[1]}>{CURSED_TITLES[1]}</option>}
                 </select>
               </label>
               <label className="sm:col-span-2 space-y-1 text-xs">
                 <span className="font-semibold">คำแนะนำตัว (Bio)</span>
                 <input
                   value={epBio}
+                  maxLength={240}
                   onChange={(e) => setEpBio(e.target.value)}
                   placeholder="ทักทายเพื่อนๆ ชุมชน BGT..."
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
                 />
               </label>
-              <label className="space-y-1 text-xs">
-                <span className="font-semibold">อัปโหลดรูปโปรไฟล์</span>
+
+              {/* Avatar URL + Upload */}
+              <div className="space-y-1.5 text-xs">
+                <span className="font-semibold block">รูปโปรไฟล์ (อัปโหลดหรือวางลิงก์)</span>
+                <input
+                  value={epAvatar.startsWith('data:') ? '' : epAvatar}
+                  onChange={(e) => setEpAvatar(e.target.value)}
+                  placeholder="https://... (ลิงก์รูป)"
+                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px]"
+                />
                 <input
                   type="file"
-                  accept="image/*"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setEpAvatar(await compressImageFile(f, 320, 0.8));
-                  }}
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={(e) => handleSecureImageUpload(e.target.files?.[0], 320, 0.8, setEpAvatar)}
                   className="block w-full text-[11px]"
                 />
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="font-semibold">อัปโหลดแบนเนอร์</span>
+              </div>
+
+              {/* Banner URL + Upload */}
+              <div className="space-y-1.5 text-xs">
+                <span className="font-semibold block">แบนเนอร์ด้านบน (อัปโหลดหรือวางลิงก์)</span>
+                <input
+                  value={epBanner.startsWith('data:') ? '' : epBanner}
+                  onChange={(e) => setEpBanner(e.target.value)}
+                  placeholder="https://... (ลิงก์รูป)"
+                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px]"
+                />
                 <input
                   type="file"
-                  accept="image/*"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setEpBanner(await compressImageFile(f, 820, 0.72));
-                  }}
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={(e) => handleSecureImageUpload(e.target.files?.[0], 820, 0.72, setEpBanner)}
                   className="block w-full text-[11px]"
                 />
-              </label>
+              </div>
+
+              {/* Custom Card Background Frame (URL + Upload + Presets) */}
+              <div className="sm:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold flex items-center gap-1.5">
+                    <Link2 className="w-3.5 h-3.5 text-sky-500" />
+                    พื้นหลัง & กรอบการ์ดโปรไฟล์ (วางลิงก์ภาพ หรืออัปโหลด)
+                  </span>
+                  {epCardBg && (
+                    <button
+                      type="button"
+                      onClick={() => setEpCardBg('')}
+                      className="text-[11px] text-rose-500 hover:underline cursor-pointer"
+                    >
+                      ลบรูปพื้นหลัง
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {PROFILE_BG_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setEpFrameStyle(p.id)}
+                      className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold truncate cursor-pointer transition-colors ${
+                        epFrameStyle === p.id
+                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    value={epCardBg.startsWith('data:') ? '' : epCardBg}
+                    onChange={(e) => setEpCardBg(e.target.value)}
+                    placeholder="วางลิงก์ภาพพื้นหลัง https://..."
+                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px]"
+                  />
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={(e) => handleSecureImageUpload(e.target.files?.[0], 820, 0.7, setEpCardBg)}
+                    className="block w-full text-[11px]"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Avatar Decorations Picker */}
@@ -292,6 +403,8 @@ export function Modals() {
                     bio: epBio,
                     customAvatar: epAvatar,
                     banner: epBanner,
+                    cardBg: epCardBg,
+                    cardFrameStyle: epFrameStyle,
                     bannerPosX: 50,
                     bannerPosY: 50,
                     bannerZoom: epZoom,
@@ -425,12 +538,9 @@ export function Modals() {
               <input
                 ref={slipFileRef}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="hidden"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (f) setSlipImg(await compressImageFile(f, 800, 0.72));
-                }}
+                onChange={(e) => handleSecureImageUpload(e.target.files?.[0], 800, 0.72, setSlipImg)}
               />
               <button
                 type="button"
@@ -512,11 +622,8 @@ export function Modals() {
               <span className="text-slate-500">รูปปกเกม (ไม่บังคับ)</span>
               <input
                 type="file"
-                accept="image/*"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (f) setWCover(await compressImageFile(f, 520, 0.72));
-                }}
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={(e) => handleSecureImageUpload(e.target.files?.[0], 520, 0.72, setWCover)}
                 className="block w-full text-[11px]"
               />
             </label>
@@ -607,7 +714,7 @@ export function Modals() {
                   </div>
                 </div>
 
-                {currentUser?.isVoteAdmin && hoverUser.uid !== currentUser.id && (
+                {isAdmin && hoverUser.uid !== currentUser?.id && (
                   <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
                     <div className="text-[10px] font-bold text-amber-500 flex items-center gap-1">
                       <Shield className="w-3 h-3" /> Admin Moderation

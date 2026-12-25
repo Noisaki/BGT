@@ -1,0 +1,91 @@
+{
+  "rules": {
+    ".read": true,
+    "bgt_hearts": {
+      ".write": "newData.isNumber() && (!data.exists() || (newData.val() >= data.val() && newData.val() <= data.val() + 50))"
+    },
+    "itch_stats": {
+      ".read": true,
+      ".write": false
+    },
+    "event_archives": {
+      ".read": true,
+      ".write": false
+    },
+    "users": {
+      "$uid": {
+        ".read": true,
+        ".write": "auth != null && ($uid === 'g_' + auth.uid || $uid === 'fb_' + auth.uid)",
+        "roleTier": {
+          ".validate": "!newData.exists() || newData.val() === data.val() || (newData.val() === 0 && !data.exists())"
+        },
+        "roles": {
+          ".validate": "!newData.exists() || newData.val() === data.val()"
+        },
+        "donateAmount": {
+          ".validate": "!newData.exists() || newData.val() === data.val() || (newData.val() === 0 && !data.exists())"
+        },
+        "profileBanned": {
+          ".validate": "!newData.exists() || newData.val() === data.val()"
+        },
+        "customName": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+        },
+        "bio": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 240)"
+        },
+        "customAvatar": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 180000)"
+        },
+        "banner": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 350000)"
+        },
+        "cardBg": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 350000)"
+        },
+        "pawPoints": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() ? newData.val() <= 1000 : newData.val() <= data.val() + 10000)"
+        }
+      }
+    },
+    "donate_slips": {
+      ".read": "auth != null",
+      "$slipId": {
+        ".write": "auth != null && !data.exists() && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000"
+      }
+    },
+    "game_requests": {
+      ".read": true,
+      "$wishId": {
+        ".write": "auth != null && (!data.exists() || newData.child('votes').val() >= data.child('votes').val())",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+        },
+        "votes": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        }
+      }
+    },
+    "translation_projects": {
+      ".read": true,
+      "$projId": {
+        "hypeCount": {
+          ".write": "newData.isNumber() && (!data.exists() || (newData.val() >= data.val() && newData.val() <= data.val() + 5))"
+        }
+      }
+    },
+    "developers": {
+      ".read": true,
+      "$devId": {
+        "hearts": {
+          ".write": "auth != null && newData.isNumber() && (!data.exists() || (newData.val() >= data.val() && newData.val() <= data.val() + 5))"
+        },
+        "comments": {
+          "$commentId": {
+            ".write": "auth != null && !data.exists() && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300"
+          }
+        }
+      }
+    }
+  }
+}

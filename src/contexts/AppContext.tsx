@@ -24,6 +24,7 @@ import {
 import { audioEngine } from '../lib/audio';
 import { auth, db } from '../lib/firebase';
 import {
+  buildPageHash,
   getBangkokDateStr,
   getDonateDailyPointBonus,
   getEffectiveRoleTier,
@@ -34,8 +35,15 @@ import {
   getTopApologyRequirement,
   getWorkshopStats,
   hasBannedText,
+  isDecemberChristmasWindow,
+  isDecorationUnlocked,
+  isVerifiedVoteAdmin,
+  parsePageFromHash,
   rollGiftQuality,
+  sanitizeSafeHref,
+  sanitizeSafeImageSrc,
 } from '../lib/rules';
+import { CURSED_TITLES, LEVEL_TITLES } from '../lib/constants';
 import type {
   ConfirmDialogState,
   CurrentUser,
@@ -57,14 +65,23 @@ interface AppContextValue {
   // Navigation & Theme
   page: PageId;
   setPage: (p: PageId) => void;
+  copyCurrentPageLink: (targetPage?: PageId) => void;
   darkMode: boolean;
   toggleDarkMode: () => void;
+  xmasThemeEnabled: boolean;
+  toggleXmasTheme: () => void;
   siteLang: 'th' | 'en';
   toggleSiteLang: () => void;
   genkiFx: boolean;
   toggleGenkiFx: () => void;
   soundOn: boolean;
   toggleSound: () => void;
+  bgmEnabled: boolean;
+  bgmTrackId: string;
+  bgmVolume: number;
+  toggleBgm: () => void;
+  selectBgmTrack: (trackId: string) => void;
+  setBgmVolume: (vol: number) => void;
 
   // Login Gate
   loginGateOpen: boolean;
@@ -121,6 +138,8 @@ interface AppContextValue {
     bio: string;
     customAvatar: string;
     banner: string;
+    cardBg?: string;
+    cardFrameStyle?: string;
     bannerPosX: number;
     bannerPosY: number;
     bannerZoom: number;
@@ -161,6 +180,10 @@ interface AppContextValue {
 
   // Horror & Curse King Easter Egg
   isHorrorTriggered: boolean;
+  horrorReason: 'all_one' | 'low_repeat' | 'admin';
+  lowRatingStrikes: number;
+  recordLowRatingStrike: () => number;
+  resetLowRatingStrikes: () => void;
   curseCount: number;
   horrorEyesClosed: number;
   horrorEyesTarget: number;
@@ -170,7 +193,7 @@ interface AppContextValue {
   bottomApologyClicks: number;
   curseKingWarningOpen: boolean;
   curseKingStageOpen: boolean;
-  triggerHorrorMode: (forceRound?: number) => void;
+  triggerHorrorMode: (forceRound?: number, reason?: 'all_one' | 'low_repeat' | 'admin') => void;
   recordHorrorEyeClick: () => void;
   recordHorrorConfess: () => void;
   recordTopApology: () => void;
@@ -216,13 +239,31 @@ export const useApp = () => {
 };
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [page, setPageState] = useState<PageId>('home');
+  const [page, setPageState] = useState<PageId>(() => {
+    try {
+      const fromHash = parsePageFromHash(window.location.hash);
+      if (fromHash) return fromHash;
+    } catch {
+      // ignore
+    }
+    return 'home';
+  });
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.darkMode);
       return saved === null ? true : saved === '1';
     } catch {
       return true;
+    }
+  });
+  const [xmasThemeEnabled, setXmasThemeEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.xmasTheme);
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+      return isDecemberChristmasWindow();
+    } catch {
+      return isDecemberChristmasWindow();
     }
   });
   const [siteLang, setSiteLang] = useState<'th' | 'en'>(() => {
@@ -246,14 +287,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
   });
+  const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.bgmEnabled) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [bgmTrackId, setBgmTrackId] = useState<string>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.bgmTrack) || (isDecemberChristmasWindow() ? 'xmas' : 'default');
+    } catch {
+      return 'xmas';
+    }
+  });
+  const [bgmVolume, setBgmVolumeState] = useState<number>(0.35);
 
-  // Skip login gate automatically only if ?autostart=1 (handy for previews/tests)
+  // Skip login gate automatically for ?autostart=1, Discord OAuth callback, or direct deep links (#/eval, #/projects, etc.)
   const [loginGateOpen, setLoginGateOpen] = useState<boolean>(() => {
     try {
       if (new URLSearchParams(window.location.search).get('autostart') === '1') {
         return false;
       }
       if (window.location.hash && window.location.hash.includes('access_token=')) {
+        return false;
+      }
+      const deep = parsePageFromHash(window.location.hash);
+      if (deep && deep !== 'home') {
         return false;
       }
     } catch {
@@ -332,6 +392,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return 0;
     }
   });
+  const [horrorReason, setHorrorReason] = useState<'all_one' | 'low_repeat' | 'admin'>('all_one');
+  const [lowRatingStrikes, setLowRatingStrikes] = useState<number>(() => {
+    try {
+      return Math.max(0, Number(localStorage.getItem(STORAGE_KEYS.lowRatingStrikes) || 0));
+    } catch {
+      return 0;
+    }
+  });
   const [horrorEyesClosed, setHorrorEyesClosed] = useState(0);
   const [horrorConfessDone, setHorrorConfessDone] = useState(false);
   const [topApologyClicks, setTopApologyClicks] = useState(0);
@@ -376,6 +444,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     document.body.classList.toggle('horror-mode', isHorrorTriggered);
     audioEngine.isHorror = isHorrorTriggered;
   }, [isHorrorTriggered]);
+
+  useEffect(() => {
+    document.body.classList.toggle('xmas-mode', xmasThemeEnabled && !isHorrorTriggered);
+    try {
+      localStorage.setItem(STORAGE_KEYS.xmasTheme, xmasThemeEnabled ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [xmasThemeEnabled, isHorrorTriggered]);
+
+  // Listen for browser back/forward or pasted hash deep links
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash.includes('access_token=')) return;
+      const target = parsePageFromHash(window.location.hash);
+      if (target) {
+        setPageState(target);
+        if (target !== 'home') setLoginGateOpen(false);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Sync music engine with saved track & enabled preference
+  useEffect(() => {
+    audioEngine.currentTrackId = bgmTrackId;
+    audioEngine.setBgmVolume(bgmVolume);
+    try {
+      localStorage.setItem(STORAGE_KEYS.bgmTrack, bgmTrackId);
+      localStorage.setItem(STORAGE_KEYS.bgmEnabled, bgmEnabled ? '1' : '0');
+    } catch {
+      // ignore
+    }
+    if (bgmEnabled && !isHorrorTriggered) {
+      audioEngine.playBgm(bgmTrackId);
+    } else if (!bgmEnabled) {
+      audioEngine.stopBgm();
+    }
+  }, [bgmEnabled, bgmTrackId, bgmVolume, isHorrorTriggered]);
 
   useEffect(() => {
     audioEngine.soundEnabled = soundOn;
@@ -710,8 +818,57 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setPage = useCallback((p: PageId) => {
     audioEngine.playClick();
     setPageState(p);
+    try {
+      const nextHash = buildPageHash(p);
+      if (window.location.hash !== nextHash) {
+        window.history.pushState(null, '', window.location.pathname + window.location.search + nextHash);
+      }
+    } catch {
+      // ignore
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  const copyCurrentPageLink = useCallback(
+    (targetPage?: PageId) => {
+      const p = targetPage || page;
+      const url = `${window.location.origin}${window.location.pathname}${buildPageHash(p)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(url)
+          .then(() => showToast(`🔗 คัดลอกลิงก์หน้า "${p}" แล้ว!`))
+          .catch(() => showToast(`🔗 ลิงก์หน้านี้: ${url}`));
+      } else {
+        showToast(`🔗 ลิงก์หน้านี้: ${url}`);
+      }
+    },
+    [page, showToast]
+  );
+
+  const toggleBgm = useCallback(() => {
+    setBgmEnabled((prev) => {
+      const next = !prev;
+      if (next) {
+        audioEngine.unlock();
+        audioEngine.playBgm(bgmTrackId);
+        showToast('🎵 เปิดเพลงประกอบเรียบร้อยแล้ว');
+      } else {
+        audioEngine.stopBgm();
+      }
+      return next;
+    });
+  }, [bgmTrackId, showToast]);
+
+  const selectBgmTrack = useCallback(
+    (trackId: string) => {
+      setBgmTrackId(trackId);
+      setBgmEnabled(true);
+      audioEngine.unlock();
+      audioEngine.playBgm(trackId);
+      showToast('🎶 เปลี่ยนเพลงประกอบแล้ว');
+    },
+    [showToast]
+  );
 
   const unlockAchievement = useCallback(
     (achId: string) => {
@@ -915,6 +1072,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       bio: string;
       customAvatar: string;
       banner: string;
+      cardBg?: string;
+      cardFrameStyle?: string;
       bannerPosX: number;
       bannerPosY: number;
       bannerZoom: number;
@@ -926,27 +1085,77 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('🚫 บัญชีนี้ถูกจำกัดสิทธิ์การแก้ไขชื่อและรูปโปรไฟล์โดยแอดมิน');
         return false;
       }
-      if (hasBannedText(payload.customName) || hasBannedText(payload.bio)) {
+      const cleanName = payload.customName.trim().slice(0, 40);
+      const cleanBio = payload.bio.trim().slice(0, 240);
+      if (hasBannedText(cleanName) || hasBannedText(cleanBio)) {
         showToast('⚠️ พบคำไม่เหมาะสมในชื่อหรือข้อความแนะนำตัว กรุณาแก้ไขก่อนบันทึกครับ');
         return false;
       }
+      const safeAvatar = payload.customAvatar ? sanitizeSafeImageSrc(payload.customAvatar, 180_000) : '';
+      if (payload.customAvatar && !safeAvatar) {
+        showToast('⚠️ ลิงก์หรือไฟล์รูปโปรไฟล์ไม่ปลอดภัย กรุณาใช้ลิงก์ https:// หรือไฟล์ JPG/PNG/WebP');
+        return false;
+      }
+      const safeBanner = payload.banner ? sanitizeSafeImageSrc(payload.banner, 350_000) : '';
+      if (payload.banner && !safeBanner) {
+        showToast('⚠️ ลิงก์หรือไฟล์แบนเนอร์ไม่ปลอดภัย กรุณาใช้ลิงก์ https:// หรือไฟล์ JPG/PNG/WebP');
+        return false;
+      }
+      const safeCardBg = payload.cardBg ? sanitizeSafeImageSrc(payload.cardBg, 350_000) : '';
+      if (payload.cardBg && !safeCardBg) {
+        showToast('⚠️ ลิงก์หรือไฟล์พื้นหลังการ์ดไม่ปลอดภัย กรุณาใช้ลิงก์ https:// หรือไฟล์ JPG/PNG/WebP');
+        return false;
+      }
+
+      // Security: verify entitlement before equipping frame decoration (blocks DevTools spoofing!)
+      const adminVerified = isVerifiedVoteAdmin(currentUser);
+      const canEquip = isDecorationUnlocked(payload.decoration, myUserRecord, {
+        isVoteAdmin: adminVerified,
+        localHorrorUnlocked: (() => {
+          try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; }
+        })(),
+        localHorrorTier: (() => {
+          try { return Number(localStorage.getItem(STORAGE_KEYS.horrorTier) || 0); } catch { return 0; }
+        })(),
+        localCurseKingUnlocked: (() => {
+          try { return localStorage.getItem(STORAGE_KEYS.curseKingUnlocked) === '1'; } catch { return false; }
+        })(),
+      });
+      const safeDeco = canEquip ? payload.decoration : 'none';
+
+      // Security: verify equipped title is unlocked (level title or earned cursed cosmetic title)
+      const myLv = getLevelFromHearts(Number(myUserRecord.heartsClicked) || 0);
+      const allowedTitles = new Set<string>(['']);
+      LEVEL_TITLES.forEach((t) => {
+        if (myLv >= t.minLv) allowedTitles.add(t.title);
+      });
+      if (myUserRecord.unlockedHorrorRole || (() => { try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; } })()) {
+        allowedTitles.add(CURSED_TITLES[0]);
+      }
+      if (myUserRecord.unlockedCurseKing || (() => { try { return localStorage.getItem(STORAGE_KEYS.curseKingUnlocked) === '1'; } catch { return false; } })()) {
+        allowedTitles.add(CURSED_TITLES[1]);
+      }
+      const safeTitle = allowedTitles.has(payload.equippedTitle) ? payload.equippedTitle : '';
+
       if (!db) return false;
       await update(ref(db), {
-        [`users/${currentUser.id}/customName`]: payload.customName.trim(),
-        [`users/${currentUser.id}/bio`]: payload.bio.trim(),
-        [`users/${currentUser.id}/customAvatar`]: payload.customAvatar,
-        [`users/${currentUser.id}/banner`]: payload.banner,
-        [`users/${currentUser.id}/bannerPosX`]: payload.bannerPosX,
-        [`users/${currentUser.id}/bannerPosY`]: payload.bannerPosY,
-        [`users/${currentUser.id}/bannerZoom`]: payload.bannerZoom,
-        [`users/${currentUser.id}/decoration`]: payload.decoration,
-        [`users/${currentUser.id}/equippedTitle`]: payload.equippedTitle,
+        [`users/${currentUser.id}/customName`]: cleanName,
+        [`users/${currentUser.id}/bio`]: cleanBio,
+        [`users/${currentUser.id}/customAvatar`]: safeAvatar,
+        [`users/${currentUser.id}/banner`]: safeBanner,
+        [`users/${currentUser.id}/cardBg`]: safeCardBg,
+        [`users/${currentUser.id}/cardFrameStyle`]: (payload.cardFrameStyle || 'none').slice(0, 32),
+        [`users/${currentUser.id}/bannerPosX`]: Math.min(100, Math.max(0, Number(payload.bannerPosX) || 50)),
+        [`users/${currentUser.id}/bannerPosY`]: Math.min(100, Math.max(0, Number(payload.bannerPosY) || 50)),
+        [`users/${currentUser.id}/bannerZoom`]: Math.min(2.5, Math.max(1, Number(payload.bannerZoom) || 1)),
+        [`users/${currentUser.id}/decoration`]: safeDeco,
+        [`users/${currentUser.id}/equippedTitle`]: safeTitle,
       });
       audioEngine.playCoin();
-      showToast('✨ บันทึกโปรไฟล์เรียบร้อยแล้ว!');
+      showToast('✨ บันทึกโปรไฟล์และกรอบพื้นหลังเรียบร้อยแล้ว!');
       return true;
     },
-    [currentUser, myUserRecord.profileBanned, showToast]
+    [currentUser, myUserRecord, showToast]
   );
 
   const hypeProject = useCallback(
@@ -1095,17 +1304,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, myUserRecord.xmasInbox, showToast]
   );
 
-  // Horror & Curse King actions
+  const recordLowRatingStrike = useCallback(() => {
+    let nextVal = 1;
+    setLowRatingStrikes((prev) => {
+      nextVal = prev + 1;
+      try {
+        localStorage.setItem(STORAGE_KEYS.lowRatingStrikes, String(nextVal));
+      } catch {
+        // ignore
+      }
+      return nextVal;
+    });
+    if (currentUser && db) {
+      update(ref(db), {
+        [`users/${currentUser.id}/lowRatingStrikes`]: increment(1),
+      }).catch(() => {});
+    }
+    return nextVal;
+  }, [currentUser]);
+
+  const resetLowRatingStrikes = useCallback(() => {
+    setLowRatingStrikes(0);
+    try {
+      localStorage.removeItem(STORAGE_KEYS.lowRatingStrikes);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Horror & Curse King actions (strictly COSMETIC title/frame — never grants roleTier or admin!)
   const triggerHorrorMode = useCallback(
-    (forceRound?: number) => {
+    (forceRound?: number, reason: 'all_one' | 'low_repeat' | 'admin' = 'all_one') => {
       const nextRound = forceRound || Math.min(4, curseCount + 1);
+      setHorrorReason(reason);
       setCurseCount(nextRound);
       setIsHorrorTriggered(true);
       setHorrorEyesClosed(0);
       setHorrorConfessDone(false);
       setTopApologyClicks(0);
       setBottomApologyClicks(0);
-      audioEngine.playHorrorScare();
+      audioEngine.stopBgm();
+      audioEngine.playHorrorJumpscare();
       try {
         localStorage.setItem(STORAGE_KEYS.cursed, '1');
         localStorage.setItem(STORAGE_KEYS.curseCount, String(nextRound));
@@ -1265,52 +1504,55 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     showToast('ออกจากระบบเรียบร้อยแล้วครับ 👋');
   }, [showToast]);
 
-  // Admin & Community mutation helpers
+  // Admin & Community mutation helpers — strictly require verified Discord VoteAdmin
   const adminResetProfile = useCallback(
     async (uid: string) => {
-      if (!currentUser?.isVoteAdmin || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
       await update(ref(db), {
         [`users/${uid}/customName`]: '',
         [`users/${uid}/customAvatar`]: '',
         [`users/${uid}/banner`]: '',
+        [`users/${uid}/cardBg`]: '',
         [`users/${uid}/bio`]: '',
       });
       showToast('ล้างชื่อ รูป และประวัติของผู้ใช้เรียบร้อย');
     },
-    [currentUser?.isVoteAdmin, showToast]
+    [currentUser, showToast]
   );
 
   const adminToggleBanProfile = useCallback(
     async (uid: string) => {
-      if (!currentUser?.isVoteAdmin || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
       const next = !usersCache[uid]?.profileBanned;
       await set(ref(db, `users/${uid}/profileBanned`), next);
       showToast(next ? 'แบนการแก้ไขโปรไฟล์ผู้ใช้แล้ว' : 'ปลดแบนการแก้ไขโปรไฟล์แล้ว');
     },
-    [currentUser?.isVoteAdmin, showToast, usersCache]
+    [currentUser, showToast, usersCache]
   );
 
   const adminApproveSlip = useCallback(
     async (slip: DonateSlip) => {
-      if (!currentUser?.isVoteAdmin || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      const safeAmt = Math.min(1_000_000, Math.max(1, Math.floor(Number(slip.amount) || 0)));
       await update(ref(db), {
         [`donate_slips/${slip.id}/status`]: 'approved',
-        [`users/${slip.uid}/donateAmount`]: increment(slip.amount),
+        [`users/${slip.uid}/donateAmount`]: increment(safeAmt),
       });
-      showToast(`อนุมัติยอด +${slip.amount.toLocaleString()}฿ ให้ ${slip.name} เรียบร้อย!`);
+      showToast(`อนุมัติยอด +${safeAmt.toLocaleString()}฿ ให้ ${slip.name} เรียบร้อย!`);
     },
-    [currentUser?.isVoteAdmin, showToast]
+    [currentUser, showToast]
   );
 
   const adminDeleteSlip = useCallback(
     async (slip: DonateSlip) => {
-      if (!currentUser?.isVoteAdmin || !db) return;
-      // Backup download before deletion
-      if (slip.imageData && slip.imageData.startsWith('data:image')) {
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      // Backup download strictly for validated raster base64 images
+      if (slip.imageData && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(slip.imageData)) {
         try {
+          const safeId = String(slip.id).replace(/[^a-zA-Z0-9_-]/g, '');
           const a = document.createElement('a');
           a.href = slip.imageData;
-          a.download = `slip_${slip.name}_${slip.amount}thb_${slip.id}.jpg`;
+          a.download = `slip_${safeId}.jpg`;
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -1321,76 +1563,77 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await remove(ref(db, `donate_slips/${slip.id}`));
       showToast('สำรองไฟล์และลบสลิปเรียบร้อย');
     },
-    [currentUser?.isVoteAdmin, showToast]
+    [currentUser, showToast]
   );
 
   const adminUpdateDonate = useCallback(
     async (uid: string, amount: number, mode: 'add' | 'set') => {
-      if (!currentUser?.isVoteAdmin || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      const safeAmt = Math.min(10_000_000, Math.max(0, Math.floor(Number(amount) || 0)));
       await set(
         ref(db, `users/${uid}/donateAmount`),
-        mode === 'add' ? increment(amount) : Math.max(0, amount)
+        mode === 'add' ? increment(safeAmt) : safeAmt
       );
       showToast('อัปเดตยอดสนับสนุนเรียบร้อยแล้ว');
     },
-    [currentUser?.isVoteAdmin, showToast]
+    [currentUser, showToast]
   );
 
   const adminSaveProject = useCallback(
     async (proj: Partial<TranslationProject> & { id?: string }) => {
-      if (!currentUser?.isVoteAdmin || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
       const targetId = proj.id || `proj_${Date.now()}`;
       await update(ref(db, `translation_projects/${targetId}`), {
-        title: proj.title || 'โปรเจกต์ใหม่',
+        title: (proj.title || 'โปรเจกต์ใหม่').slice(0, 120),
         status: proj.status || 'translating',
         progress: Math.min(100, Math.max(0, Number(proj.progress) || 0)),
-        cover: proj.cover || '',
-        url: proj.url || '',
-        devName: proj.devName || '',
+        cover: sanitizeSafeImageSrc(proj.cover),
+        url: sanitizeSafeHref(proj.url),
+        devName: (proj.devName || '').slice(0, 80),
         pinned: Boolean(proj.pinned),
-        note: proj.note || '',
-        genre: proj.genre || 'VN',
+        note: (proj.note || '').slice(0, 500),
+        genre: (proj.genre || 'VN').slice(0, 20),
         updatedAt: Date.now(),
       });
       showToast('บันทึกโปรเจกต์เรียบร้อยแล้ว');
     },
-    [currentUser?.isVoteAdmin, showToast]
+    [currentUser, showToast]
   );
 
   const adminDeleteProject = useCallback(
     async (id: string) => {
-      if (!currentUser?.isVoteAdmin || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
       await remove(ref(db, `translation_projects/${id}`));
       showToast('ลบโปรเจกต์เรียบร้อยแล้ว');
     },
-    [currentUser?.isVoteAdmin, showToast]
+    [currentUser, showToast]
   );
 
   const adminSaveDeveloper = useCallback(
     async (dev: Partial<DeveloperItem> & { id?: string }) => {
-      if (!currentUser?.isVoteAdmin || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
       const targetId = dev.id || `dev_${Date.now()}`;
       await update(ref(db, `developers/${targetId}`), {
-        name: dev.name || 'ผู้พัฒนาใหม่',
-        role: dev.role || 'Original Creator',
-        bio: dev.bio || '',
-        avatar: dev.avatar || '',
-        banner: dev.banner || '',
-        url: dev.url || '',
-        xUrl: dev.xUrl || '',
+        name: (dev.name || 'ผู้พัฒนาใหม่').slice(0, 80),
+        role: (dev.role || 'Original Creator').slice(0, 60),
+        bio: (dev.bio || '').slice(0, 300),
+        avatar: sanitizeSafeImageSrc(dev.avatar),
+        banner: sanitizeSafeImageSrc(dev.banner),
+        url: sanitizeSafeHref(dev.url),
+        xUrl: sanitizeSafeHref(dev.xUrl),
       });
       showToast('บันทึกข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
     },
-    [currentUser?.isVoteAdmin, showToast]
+    [currentUser, showToast]
   );
 
   const adminDeleteDeveloper = useCallback(
     async (id: string) => {
-      if (!currentUser?.isVoteAdmin || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
       await remove(ref(db, `developers/${id}`));
       showToast('ลบข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
     },
-    [currentUser?.isVoteAdmin, showToast]
+    [currentUser, showToast]
   );
 
   const adminAddWish = useCallback(
@@ -1510,13 +1753,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนแนบสลิปนะครับ');
         return false;
       }
+      const safeImg = sanitizeSafeImageSrc(imageData, 400_000);
+      if (!safeImg || !safeImg.startsWith('data:image/')) {
+        showToast('⚠️ รูปสลิปไม่ถูกต้อง รองรับเฉพาะ JPG/PNG/WebP');
+        return false;
+      }
+      const safeAmt = Math.min(1_000_000, Math.max(1, Math.floor(Number(amount) || 0)));
       const sRef = push(ref(db, 'donate_slips'));
       await set(sRef, {
         uid: currentUser.id,
-        name: myUserRecord.customName || currentUser.name,
-        amount: Math.max(1, Number(amount) || 0),
-        note: note.trim(),
-        imageData,
+        name: (myUserRecord.customName || currentUser.name).slice(0, 40),
+        amount: safeAmt,
+        note: note.trim().slice(0, 200),
+        imageData: safeImg,
         status: 'pending',
         createdAt: Date.now(),
       });
@@ -1534,14 +1783,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value: AppContextValue = {
     page,
     setPage,
+    copyCurrentPageLink,
     darkMode,
     toggleDarkMode: () => setDarkMode((d) => !d),
+    xmasThemeEnabled,
+    toggleXmasTheme: () => setXmasThemeEnabled((v) => !v),
     siteLang,
     toggleSiteLang: () => setSiteLang((l) => (l === 'th' ? 'en' : 'th')),
     genkiFx,
     toggleGenkiFx: () => setGenkiFx((v) => !v),
     soundOn,
     toggleSound: () => setSoundOn((v) => !v),
+    bgmEnabled,
+    bgmTrackId,
+    bgmVolume,
+    toggleBgm,
+    selectBgmTrack,
+    setBgmVolume: (vol) => setBgmVolumeState(Math.min(1, Math.max(0, vol))),
 
     loginGateOpen,
     dismissLoginGate: () => {
@@ -1615,6 +1873,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setThankYouModal,
 
     isHorrorTriggered,
+    horrorReason,
+    lowRatingStrikes,
+    recordLowRatingStrike,
+    resetLowRatingStrikes,
     curseCount,
     horrorEyesClosed,
     horrorEyesTarget: roundCfg.eyes,

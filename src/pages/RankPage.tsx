@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Award, Shield, Trophy } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { BGT_ACHIEVEMENTS, POINT_UNIT } from '../lib/constants';
-import { formatNum, getEffectiveRoleTier, getLevelData, getRoleTierMeta } from '../lib/rules';
+import { formatNum, getEffectiveRoleTier, getLevelData, getRoleTierMeta, isVerifiedVoteAdmin } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
 
 type RankTab = 'all' | 'donate' | 'hearts' | 'vote' | 'devHearts' | 'lkArchive';
@@ -123,7 +123,7 @@ export function RankPage() {
       </section>
 
       {/* Admin Donate Panel */}
-      {currentUser?.isVoteAdmin && (
+      {isVerifiedVoteAdmin(currentUser) && (
         <section className="rounded-2xl border border-amber-500/35 bg-amber-500/5 p-5">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300 mb-3">
             <Shield className="w-4 h-4" />

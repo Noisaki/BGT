@@ -1,5 +1,6 @@
 import { AppProvider, useApp } from './contexts/AppContext';
 import { AudioToolbar } from './components/AudioToolbar';
+import { ChristmasTheme } from './components/ChristmasTheme';
 import { Footer } from './components/Footer';
 import { HorrorSystem } from './components/HorrorSystem';
 import { LoginGate } from './components/LoginGate';
@@ -62,6 +63,7 @@ function AppShell() {
           <Footer />
         </>
       )}
+      <ChristmasTheme />
       <ProtoAssistant />
       <AudioToolbar />
       <Modals />

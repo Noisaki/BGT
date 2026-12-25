@@ -52,27 +52,28 @@ export function extractDiscordTokenFromHash(): string | null {
   const params = new URLSearchParams(window.location.hash.slice(1));
   const token = params.get('access_token');
   const returnedState = params.get('state');
+  let stateValid = false;
   try {
     const expectedState = sessionStorage.getItem(STORAGE_KEYS.discordState);
-    if (expectedState && returnedState && expectedState !== returnedState) {
-      console.warn('[BGT Auth] Discord OAuth state mismatch');
-      return null;
-    }
     sessionStorage.removeItem(STORAGE_KEYS.discordState);
+    // Strict CSRF check: require both expectedState and matching returnedState
+    stateValid = Boolean(expectedState && returnedState && expectedState === returnedState);
+  } catch {
+    stateValid = false;
+  }
+  try {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
   } catch {
     // ignore
   }
-  if (token) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.discordToken, token);
-    } catch {
-      // ignore
-    }
-    try {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    } catch {
-      // ignore
-    }
+  if (!stateValid || !token) {
+    console.warn('[BGT Auth] Rejected Discord OAuth callback due to missing/mismatched state');
+    return null;
+  }
+  try {
+    localStorage.setItem(STORAGE_KEYS.discordToken, token);
+  } catch {
+    // ignore
   }
   return token;
 }
@@ -99,11 +100,23 @@ interface DiscordMemberCache {
   ts: number;
 }
 
+// Never trust admin or elevated role IDs from editable localStorage cache.
+function stripPrivilegedRolesFromCache(roles: string[]): string[] {
+  const safeIds = new Set(ROLE_TIERS.filter((r) => r.tier <= 0 && r.id).map((r) => r.id));
+  return roles.filter((rid) => typeof rid === 'string' && rid !== VOTE_ADMIN_ROLE_ID && safeIds.has(rid));
+}
+
 function getCachedDiscordMember(uid: string): DiscordMemberCache | null {
   try {
     const raw = localStorage.getItem(`${STORAGE_KEYS.discordMemberCachePrefix}${uid}`);
     if (!raw) return null;
-    return JSON.parse(raw) as DiscordMemberCache;
+    const parsed = JSON.parse(raw) as DiscordMemberCache;
+    if (!Array.isArray(parsed?.roles)) return null;
+    return {
+      roles: stripPrivilegedRolesFromCache(parsed.roles),
+      nick: typeof parsed.nick === 'string' ? parsed.nick.slice(0, 64) : '',
+      ts: Number(parsed.ts) || 0,
+    };
   } catch {
     return null;
   }
@@ -111,7 +124,12 @@ function getCachedDiscordMember(uid: string): DiscordMemberCache | null {
 
 function saveCachedDiscordMember(uid: string, data: DiscordMemberCache): void {
   try {
-    localStorage.setItem(`${STORAGE_KEYS.discordMemberCachePrefix}${uid}`, JSON.stringify(data));
+    const safeCache: DiscordMemberCache = {
+      roles: stripPrivilegedRolesFromCache(data.roles),
+      nick: data.nick,
+      ts: data.ts,
+    };
+    localStorage.setItem(`${STORAGE_KEYS.discordMemberCachePrefix}${uid}`, JSON.stringify(safeCache));
   } catch {
     // ignore
   }
@@ -126,9 +144,10 @@ function buildDiscordAvatarUrl(user: { id: string; avatar?: string | null; discr
   return `https://cdn.discordapp.com/embed/avatars/${idx.toString()}.png`;
 }
 
-function resolveRoleFromDiscordRoles(roles: string[]) {
-  const isVoteAdmin = roles.includes(VOTE_ADMIN_ROLE_ID);
+function resolveRoleFromDiscordRoles(roles: string[], fromVerifiedApi: boolean) {
+  const isVoteAdmin = fromVerifiedApi && roles.includes(VOTE_ADMIN_ROLE_ID);
   for (const r of ROLE_TIERS) {
+    if (!fromVerifiedApi && r.tier > 0) continue;
     if (r.id && roles.includes(r.id)) {
       return { roleTier: r.tier, roleName: r.name, roleShort: r.short, isVoteAdmin };
     }
@@ -161,6 +180,7 @@ export async function fetchDiscordProfile(token: string): Promise<CurrentUser | 
 
   let roles: string[] = [];
   let nick = '';
+  let fromVerifiedApi = false;
 
   try {
     const memRes = await fetch(`${DISCORD_API}/users/@me/guilds/${DISCORD_GUILD_ID}/member`, { headers });
@@ -168,6 +188,7 @@ export async function fetchDiscordProfile(token: string): Promise<CurrentUser | 
       const mem = (await memRes.json()) as { roles?: string[]; nick?: string };
       roles = Array.isArray(mem.roles) ? mem.roles : [];
       nick = mem.nick || '';
+      fromVerifiedApi = true;
       saveCachedDiscordMember(user.id, { roles, nick, ts: Date.now() });
     } else if (memRes.status === 429) {
       const cached = getCachedDiscordMember(user.id);
@@ -184,14 +205,14 @@ export async function fetchDiscordProfile(token: string): Promise<CurrentUser | 
     }
   }
 
-  const resolved = resolveRoleFromDiscordRoles(roles);
+  const resolved = resolveRoleFromDiscordRoles(roles, fromVerifiedApi);
   return {
     id: user.id,
     provider: 'discord',
     name: nick || user.global_name || user.username,
     username: user.username,
     avatar: buildDiscordAvatarUrl(user),
-    roles,
+    roles: fromVerifiedApi ? roles : stripPrivilegedRolesFromCache(roles),
     ...resolved,
   };
 }

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check, Search, Send, Star } from 'lucide-react';
+import { Check, Link2, Search, Send, Star } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
   GAMES_LIST,
@@ -7,7 +7,12 @@ import {
   GOOGLE_FORM_ENTRIES,
   POINT_UNIT,
 } from '../lib/constants';
-import { checkHorrorEasterEggCondition, getBangkokDateStr, getEvalScoreTier } from '../lib/rules';
+import {
+  checkHorrorEasterEggCondition,
+  getBangkokDateStr,
+  getEvalScoreTier,
+  isLowEvaluationScore,
+} from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
 const RATING_QUESTIONS = [
@@ -26,6 +31,9 @@ export function EvalPage() {
     unlockAchievement,
     setThankYouModal,
     triggerHorrorMode,
+    recordLowRatingStrike,
+    resetLowRatingStrikes,
+    copyCurrentPageLink,
     showToast,
   } = useApp();
 
@@ -65,10 +73,19 @@ export function EvalPage() {
     e.preventDefault();
     const ratingArr = [ratings.q1, ratings.q2, ratings.q3, ratings.q4];
 
-    // Preserve secret Horror Easter Egg trigger!
+    // Preserve secret Horror Easter Egg trigger (all 1s empty OR repeated low ratings <= 8)!
     if (checkHorrorEasterEggCondition(ratingArr, praise, fix)) {
-      triggerHorrorMode();
+      triggerHorrorMode(undefined, 'all_one');
       return;
+    }
+    if (isLowEvaluationScore(ratingArr)) {
+      const strikes = recordLowRatingStrike();
+      if (strikes >= 2) {
+        triggerHorrorMode(undefined, 'low_repeat');
+        return;
+      }
+    } else if (totalScore >= 14) {
+      resetLowRatingStrikes();
     }
 
     setSubmitting(true);
@@ -114,15 +131,27 @@ export function EvalPage() {
 
       {/* Hero */}
       <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8">
-        <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">
-          <span>📝 TRANSLATION REVIEW • รับโบนัส +100 {POINT_UNIT}/วัน</span>
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">
+              <span>📝 TRANSLATION REVIEW • รับโบนัส +100 {POINT_UNIT}/วัน</span>
+            </div>
+            <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
+              ประเมินคุณภาพงานแปลไทย
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
+              ช่วยติชมงานแปล แจ้งคำผิด หรือจุดสระลอยเพื่อให้ทีมแปลพัฒนาแพตช์เกมต่อไปให้ดียิ่งขึ้น
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => copyCurrentPageLink('eval')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0 self-start cursor-pointer"
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            <span>คัดลอกลิงก์หน้าประเมิน</span>
+          </button>
         </div>
-        <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
-          ประเมินคุณภาพงานแปลไทย
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-          ช่วยติชมงานแปล แจ้งคำผิด หรือจุดสระลอยเพื่อให้ทีมแปลพัฒนาแพตช์เกมต่อไปให้ดียิ่งขึ้น
-        </p>
         <div className="flex flex-wrap gap-2 mt-4">
           {['1 เลือกเกมที่เล่นจบ', '2 ให้คะแนน 4 หัวข้อ', `3 ส่งรับ +100 ${POINT_UNIT}`].map((s) => (
             <span

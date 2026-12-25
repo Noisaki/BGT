@@ -176,6 +176,91 @@ body.horror-mode {
 .horror-flicker { animation: horrorFlicker 2.6s infinite; }
 .horror-slash { stroke-dasharray: 400; animation: horrorSlash 0.55s ease-out forwards; }
 
+@keyframes exeShake {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  12% { transform: translate(-14px, 8px) scale(1.03); }
+  24% { transform: translate(14px, -10px) scale(1.04); }
+  36% { transform: translate(-10px, -8px) scale(1.02); }
+  48% { transform: translate(12px, 10px) scale(1.05); }
+  60% { transform: translate(-8px, 6px) scale(1.02); }
+  75% { transform: translate(6px, -6px) scale(1.01); }
+}
+@keyframes exeClawDraw {
+  0% { stroke-dashoffset: 180; opacity: 0; }
+  15% { opacity: 1; }
+  70% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0.72; }
+}
+.exe-shake { animation: exeShake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+.exe-claw { stroke-dasharray: 180; stroke-dashoffset: 180; animation: exeClawDraw 0.42s ease-out forwards; }
+.exe-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 0, 0, 0.06) 0px,
+    rgba(255, 0, 0, 0.06) 1px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+/* Christmas Festival Snowfall & Frosted Snow Caps */
+@keyframes xmasSnowFall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); }
+  50% { transform: translate3d(24px, 50vh, 0) rotate(180deg); }
+  100% { transform: translate3d(-16px, 110vh, 0) rotate(360deg); }
+}
+.xmas-snowflake {
+  position: fixed;
+  top: -12px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.98) 0%, rgba(186, 230, 253, 0.72) 70%, transparent 100%);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.65);
+  animation-name: xmasSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.xmas-garland-bar {
+  background: linear-gradient(
+    90deg,
+    #ef4444 0%,
+    #f59e0b 18%,
+    #10b981 36%,
+    #38bdf8 54%,
+    #ef4444 72%,
+    #f59e0b 88%,
+    #10b981 100%
+  );
+  opacity: 0.9;
+}
+body.xmas-mode header {
+  border-bottom-color: rgba(186, 230, 253, 0.52) !important;
+  box-shadow:
+    inset 0 -2px 10px -4px rgba(224, 242, 254, 0.45),
+    0 6px 22px rgba(56, 189, 248, 0.14);
+}
+body.xmas-mode main > div > section:first-of-type {
+  position: relative;
+  border-top: 2px solid rgba(224, 242, 254, 0.78);
+  box-shadow:
+    inset 0 12px 24px -14px rgba(224, 242, 254, 0.55),
+    0 12px 30px -18px rgba(56, 189, 248, 0.35);
+}
+body.xmas-mode main > div > section:first-of-type::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 18px;
+  right: 18px;
+  height: 14px;
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-size: 96px 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='14' viewBox='0 0 96 14'%3E%3Cpath d='M0,6 Q12,0 24,6 Q34,11 42,6 Q56,0 70,7 Q82,13 96,6 L96,2 L0,2 Z' fill='%23f8fafc' opacity='0.94'/%3E%3Cpath d='M0,5 Q12,-1 24,5 Q34,9 42,5 Q56,-1 70,6 Q82,11 96,5' fill='none' stroke='%23bae6fd' stroke-width='1.5' opacity='0.75'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 2px 4px rgba(186, 230, 253, 0.45));
+  z-index: 5;
+}
+
 /* Level Rarity Badges */
 .rarity-common { background: #64748b; color: #f8fafc; }
 .rarity-uncommon { background: #16a34a; color: #ffffff; }
@@ -205,7 +290,9 @@ body.horror-mode {
   .deco-divine,
   .deco-cosmic,
   .lk-flame,
-  .curse-king-eye {
+  .curse-king-eye,
+  .xmas-snowflake,
+  .exe-shake {
     animation: none !important;
   }
 }

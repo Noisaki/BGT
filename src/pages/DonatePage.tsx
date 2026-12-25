@@ -1,7 +1,7 @@
 import { CheckCircle2, ExternalLink, Heart, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { OFFICIAL_LINKS, POINT_UNIT } from '../lib/constants';
-import { formatNum } from '../lib/rules';
+import { formatNum, isVerifiedVoteAdmin, sanitizeSafeImageSrc } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
 const VIP_TIERS = [
@@ -133,7 +133,7 @@ export function DonatePage() {
       </section>
 
       {/* Admin Slip Review Panel */}
-      {currentUser?.isVoteAdmin && (
+      {isVerifiedVoteAdmin(currentUser) && (
         <section className="rounded-3xl border border-amber-500/35 bg-amber-500/5 p-6 space-y-4">
           <h2 className="font-display font-bold text-lg text-amber-800 dark:text-amber-300">
             [Admin] รายการสลิปรอตรวจสอบ ({donateSlips.length})
@@ -148,7 +148,7 @@ export function DonatePage() {
                   className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-4 flex gap-3"
                 >
                   <img
-                    src={s.imageData}
+                    src={sanitizeSafeImageSrc(s.imageData, 2_000_000)}
                     alt={s.name}
                     className="w-20 h-28 object-cover rounded-xl border border-slate-200 dark:border-slate-700 shrink-0"
                   />

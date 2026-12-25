@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CAPSULE_POOL } from './constants.ts';
 import {
+  buildPageHash,
   checkHorrorEasterEggCondition,
   formatCompact,
   getBangkokDateStr,
@@ -17,10 +18,17 @@ import {
   getTopApologyRequirement,
   getWorkshopStats,
   hasBannedText,
+  isDecemberChristmasWindow,
   isDecorationUnlocked,
+  isLowEvaluationScore,
+  isVerifiedVoteAdmin,
+  parsePageFromHash,
   rollGiftQuality,
   rollOneCapsule,
+  sanitizeSafeHref,
+  sanitizeSafeImageSrc,
   sanitizeTrustedGameUrl,
+  validateImageUploadFile,
 } from './rules.ts';
 
 describe('BGT Level & Rarity Math', () => {
@@ -182,5 +190,53 @@ describe('Horror Easter Egg, Formatting & Unlocks', () => {
     assert.equal(isDecorationUnlocked('cyber', { totalCheckins: 6 }), false);
     assert.equal(isDecorationUnlocked('cyber', { totalCheckins: 7 }), true);
     assert.equal(isDecorationUnlocked('admin_cosmic', {}, { isVoteAdmin: true }), true);
+    assert.equal(isDecorationUnlocked('admin_cosmic', { roleTier: 4 }, { isVoteAdmin: false }), false);
+  });
+});
+
+describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitizers', () => {
+  it('parses and builds shareable hash routes while ignoring OAuth tokens', () => {
+    assert.equal(parsePageFromHash('#/eval'), 'eval');
+    assert.equal(parsePageFromHash('#/review'), 'eval');
+    assert.equal(parsePageFromHash('#/games'), 'projects');
+    assert.equal(parsePageFromHash('#/'), 'home');
+    assert.equal(parsePageFromHash('#access_token=abc&state=123'), null);
+    assert.equal(parsePageFromHash('#/unknown_xyz'), null);
+    assert.equal(buildPageHash('home'), '#/');
+    assert.equal(buildPageHash('eval'), '#/eval');
+  });
+
+  it('detects December / early January Christmas window in Bangkok time', () => {
+    assert.equal(isDecemberChristmasWindow(Date.UTC(2026, 11, 25, 0, 0, 0)), true);
+    assert.equal(isDecemberChristmasWindow(Date.UTC(2027, 0, 4, 12, 0, 0)), true);
+    assert.equal(isDecemberChristmasWindow(Date.UTC(2026, 6, 15, 0, 0, 0)), false);
+  });
+
+  it('blocks dangerous hrefs, credentials, and SVG uploads/data-URIs', () => {
+    assert.equal(sanitizeSafeHref('https://itch.io/game'), 'https://itch.io/game');
+    assert.equal(sanitizeSafeHref('javascript:alert(1)'), '');
+    assert.equal(sanitizeSafeHref('https://user:pass@itch.io/game'), '');
+    assert.equal(sanitizeSafeHref('data:text/html,<script>alert(1)</script>'), '');
+
+    assert.equal(sanitizeSafeImageSrc('images/xmas.png'), 'images/xmas.png');
+    assert.equal(sanitizeSafeImageSrc('images/../secret.txt'), '');
+    assert.equal(sanitizeSafeImageSrc('data:image/svg+xml;base64,PHN2Zz4='), '');
+    assert.equal(sanitizeSafeImageSrc('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
+
+    assert.equal(validateImageUploadFile({ type: 'image/png', size: 1024 }).ok, true);
+    assert.equal(validateImageUploadFile({ type: 'image/svg+xml', size: 1024 }).ok, false);
+    assert.equal(validateImageUploadFile({ type: 'image/jpeg', size: 6 * 1024 * 1024 }).ok, false);
+  });
+
+  it('enforces verified Discord VoteAdmin guard and detects low ratings', () => {
+    assert.equal(isVerifiedVoteAdmin({ provider: 'discord', isVoteAdmin: true }), true);
+    assert.equal(isVerifiedVoteAdmin({ provider: 'google', isVoteAdmin: true }), false);
+    assert.equal(isVerifiedVoteAdmin({ provider: 'discord', isVoteAdmin: false }), false);
+    assert.equal(isVerifiedVoteAdmin(null), false);
+
+    assert.equal(isLowEvaluationScore([1, 2, 2, 3]), true);
+    assert.equal(isLowEvaluationScore([2, 2, 2, 2]), true);
+    assert.equal(isLowEvaluationScore([3, 3, 2, 2]), false);
+    assert.equal(isLowEvaluationScore([5, 5, 5, 5]), false);
   });
 });

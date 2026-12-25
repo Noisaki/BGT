@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Gamepad2, Sparkles, User } from 'lucide-react';
+import { sanitizeSafeImageSrc } from '../lib/rules';
 
 interface SmartImageProps {
   src?: string;
@@ -32,16 +33,17 @@ export function SmartImage({
   fallbackLabel,
   variant = 'game',
 }: SmartImageProps) {
-  const [failed, setFailed] = useState(!src);
+  const safeSrc = sanitizeSafeImageSrc(src);
+  const [failed, setFailed] = useState(!safeSrc);
 
   useEffect(() => {
-    setFailed(!src);
-  }, [src]);
+    setFailed(!safeSrc);
+  }, [safeSrc]);
 
-  if (!failed && src) {
+  if (!failed && safeSrc) {
     return (
       <img
-        src={src}
+        src={safeSrc}
         alt={alt}
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
