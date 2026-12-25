@@ -150,6 +150,29 @@ export interface TranslationProject {
   genre?: string;
 }
 
+export interface ThaiModHubConfig {
+  title: string;
+  subtitle: string;
+  description: string;
+  version: string;
+  pcUrl: string;
+  mobileUrl: string;
+  cover: string;
+  updatedAt?: number;
+}
+
+export interface CommunityPost {
+  id: string;
+  title: string;
+  body: string;
+  image?: string;
+  linkUrl?: string;
+  linkLabel?: string;
+  pinned?: boolean;
+  createdAt: number;
+  updatedAt?: number;
+}
+
 export interface GameWishItem {
   id: string;
   title: string;

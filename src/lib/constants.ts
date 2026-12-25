@@ -68,6 +68,18 @@ export const STORAGE_KEYS = {
   bgmEnabled: 'bgt_bgm_enabled_v1',
   bgmTrack: 'bgt_bgm_track_v1',
   lowRatingStrikes: 'bgt_low_rating_strikes_v1',
+  protoCorrupted: 'bgt_proto_corrupted_v1',
+} as const;
+
+export const DEFAULT_THAI_MOD_HUB = {
+  title: 'Thai Mod Hub',
+  subtitle: 'ตัวโหลดเกมแปลไทยอัตโนมัติ (PC & มือถือ)',
+  description:
+    'รวมทุกเกมแปลไทยฟรีไว้ในที่เดียว ติดตั้งและอัปเดตแพตช์ภาษาไทยอัตโนมัติทั้งบน Windows และ Android / iOS ไม่ต้องโหลดแยกทีละเกมอีกต่อไป',
+  version: 'Latest',
+  pcUrl: 'https://ben-the-game-translator.itch.io/',
+  mobileUrl: 'https://ben-the-game-translator.itch.io/',
+  cover: '',
 } as const;
 
 export const CURSED_TITLES = [

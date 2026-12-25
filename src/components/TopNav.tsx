@@ -15,8 +15,9 @@ import {
   LogOut,
   Menu,
   Moon,
+  Music,
   RefreshCw,
-  Skull,
+  ShieldCheck,
   Snowflake,
   Sparkles,
   Sun,
@@ -57,6 +58,8 @@ export function TopNav() {
     toggleSiteLang,
     genkiFx,
     toggleGenkiFx,
+    bgmEnabled,
+    toggleBgm,
     currentUser,
     myUserRecord,
     myEco,
@@ -66,7 +69,7 @@ export function TopNav() {
     claimDailyCheckin,
     setEditProfileOpen,
     setAchievementsOpen,
-    triggerHorrorMode,
+    openAdminEditor,
   } = useApp();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -153,6 +156,20 @@ export function TopNav() {
 
           <button
             type="button"
+            onClick={toggleBgm}
+            aria-label={bgmEnabled ? 'ปิดเพลงประกอบ' : 'เปิดเพลงประกอบ'}
+            title={bgmEnabled ? 'ปิดเพลงประกอบ' : 'เปิดเพลงประกอบ'}
+            className={`inline-flex p-2 rounded-lg transition-colors cursor-pointer ${
+              bgmEnabled
+                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Music className={`w-4 h-4 ${bgmEnabled ? 'animate-pulse' : ''}`} />
+          </button>
+
+          <button
+            type="button"
             onClick={toggleXmasTheme}
             aria-label="สลับโหมดหิมะคริสต์มาส"
             title={xmasThemeEnabled ? 'ปิดธีมหิมะคริสต์มาส' : 'เปิดธีมหิมะคริสต์มาส'}
@@ -183,6 +200,19 @@ export function TopNav() {
           >
             {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
           </button>
+
+          {isAdmin && (
+            <button
+              type="button"
+              id="standaloneAdminBtn"
+              onClick={() => openAdminEditor('hub')}
+              title="ศูนย์จัดการแอดมิน"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>แอดมิน</span>
+            </button>
+          )}
 
           {currentUser ? (
             <div className="relative" ref={menuRef}>
@@ -280,20 +310,6 @@ export function TopNav() {
                       {genkiFx ? 'ON' : 'OFF'}
                     </span>
                   </button>
-
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        triggerHorrorMode(1, 'admin');
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                    >
-                      <Skull className="w-4 h-4" />
-                      <span>[Admin] ทดสอบโหมดคำสาป .EXE</span>
-                    </button>
-                  )}
 
                   <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                   <button
@@ -403,6 +419,19 @@ export function TopNav() {
               <Gift className="w-3.5 h-3.5" />
               <span>{siteLang === 'en' ? 'Daily Reward' : 'เช็กอินรับผลึก'}</span>
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  openAdminEditor('hub');
+                  setMobileDrawer(false);
+                }}
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>ศูนย์จัดการแอดมิน</span>
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -1,29 +1,37 @@
 import { useMemo, useState } from 'react';
 import {
   ChevronDown,
+  Download,
   ExternalLink,
   Flame,
+  Monitor,
+  Pencil,
   Pin,
   Plus,
   Search,
+  Smartphone,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { GAMES_LIST, OFFICIAL_LINKS, PROJECT_STATUS_META } from '../lib/constants';
-import { formatCompact, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
-import type { ProjectStatus } from '../lib/types';
+import { OFFICIAL_LINKS, PROJECT_STATUS_META } from '../lib/constants';
+import {
+  formatCompact,
+  isVerifiedVoteAdmin,
+  sanitizeSafeHref,
+  sanitizeSafeImageSrc,
+} from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
 type FilterStatus = 'all' | 'translating' | 'updating' | 'qc' | 'testing' | 'paused';
 
 const ACCORDION_ITEMS = [
   {
-    title: '🏷️ ความหมายของป้ายสถานะแต่ละแบบ',
-    body: '• กำลังแปล: กำลังแปลเนื้อเรื่องและบทสนทนาเป็นภาษาไทย\n• ตรวจคำ / QC: แปลเสร็จแล้ว กำลังเกลาภาษาและเช็กคำผิด\n• ทดสอบบั๊ก: นำเข้าเกมเพื่อตรวจสระลอยและทดสอบการเล่นจริง\n• กำลังอัปเดต: ตัวเกมต้นฉบับออกเวอร์ชันใหม่ กำลังแปลเนื้อหาส่วนเพิ่ม\n• เสร็จแล้ว 100%: ปล่อยให้ดาวน์โหลดฟรีบน itch.io เรียบร้อยแล้ว',
+    title: '🚀 วิธีติดตั้งเกมแปลไทยผ่าน Thai Mod Hub (PC & มือถือ)',
+    body: '1. กดปุ่มดาวน์โหลดให้ตรงกับอุปกรณ์ของคุณ (PC Windows หรือ มือถือ Android/iOS)\n2. เปิดตัวโหลด Thai Mod Hub แล้วเลือกเกมแปลไทยที่ต้องการ\n3. ระบบจะติดตั้งและอัปเดตแพตช์ภาษาไทยให้อัตโนมัติ ไม่ต้องแตกไฟล์เอง!',
   },
   {
-    title: '📥 วิธีดาวน์โหลดบน itch.io (ฟรี 100%)',
-    body: '1. กดปุ่ม Download Now บนหน้าเกม itch.io\n2. หากขึ้นหน้าต่างให้ใส่ราคา ให้กด "No thanks, just take me to the downloads"\n3. เลือกไฟล์ให้ตรงระบบปฏิบัติการ (Windows / Mac / Android) แล้วแตกไฟล์เล่นได้เลย',
+    title: '🏷️ ความหมายของป้ายสถานะงานแปล',
+    body: '• กำลังแปล: กำลังแปลเนื้อเรื่องและบทสนทนาเป็นภาษาไทย\n• ตรวจคำ / QC: แปลเสร็จแล้ว กำลังเกลาภาษาและเช็กคำผิด\n• ทดสอบบั๊ก: นำเข้าเกมเพื่อตรวจสระลอยและทดสอบการเล่นจริง\n• กำลังอัปเดต: ตัวเกมต้นฉบับออกเวอร์ชันใหม่ กำลังแปลเนื้อหาส่วนเพิ่ม',
   },
   {
     title: '📜 นโยบายลิขสิทธิ์ & การแจ้งคำผิด',
@@ -34,227 +42,161 @@ const ACCORDION_ITEMS = [
 export function ProjectsPage() {
   const {
     projects,
-    itchStats,
+    thaiModHub,
     hypeProject,
     currentUser,
-    adminSaveProject,
     adminDeleteProject,
+    openAdminEditor,
     openConfirm,
   } = useApp();
 
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [search, setSearch] = useState('');
-  const [relPage, setRelPage] = useState(0);
   const [openAcc, setOpenAcc] = useState<number | null>(0);
-  const [adminOpen, setAdminOpen] = useState(false);
-
-  const [formTitle, setFormTitle] = useState('');
-  const [formStatus, setFormStatus] = useState<ProjectStatus>('translating');
-  const [formProgress, setFormProgress] = useState(0);
-  const [formUrl, setFormUrl] = useState('');
-  const [formCover, setFormCover] = useState('');
-  const [formNote, setFormNote] = useState('');
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
 
   const wipProjects = useMemo(() => {
     const q = search.trim().toLowerCase();
     return projects
       .filter((p) => p.status !== 'released' && p.status !== 'updated')
       .filter((p) => (filter === 'all' ? true : p.status === filter))
-      .filter((p) => (!q ? true : p.title.toLowerCase().includes(q) || (p.devName || '').toLowerCase().includes(q)));
+      .filter((p) =>
+        !q ? true : p.title.toLowerCase().includes(q) || (p.devName || '').toLowerCase().includes(q)
+      );
   }, [filter, projects, search]);
-
-  const releasedGames = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const fromItch =
-      itchStats?.games && itchStats.games.length > 0
-        ? itchStats.games.map((g) => ({
-            id: `itch_${g.id}`,
-            title: g.title,
-            url: g.url,
-            cover: g.cover || '',
-            downloads: Number(g.downloads) || 0,
-            tag: g.tag || '100% TH',
-          }))
-        : GAMES_LIST.map((g, i) => ({
-            id: `rel_${i}`,
-            title: g.name.replace(/^\[.*?\]\s*/, ''),
-            url: OFFICIAL_LINKS.itch,
-            cover: g.img,
-            downloads: 0,
-            tag: g.tag,
-          }));
-    const fromProjects = projects
-      .filter((p) => p.status === 'released' || p.status === 'updated')
-      .map((p) => ({
-        id: p.id,
-        title: p.title,
-        url: p.url || OFFICIAL_LINKS.itch,
-        cover: p.cover || '',
-        downloads: p.hypeCount || 0,
-        tag: p.status === 'updated' ? 'UPDATED' : '100% TH',
-      }));
-
-    const merged = [...fromProjects, ...fromItch];
-    const seen = new Set<string>();
-    const dedup = merged.filter((g) => {
-      const k = g.title.toLowerCase();
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-    return q ? dedup.filter((g) => g.title.toLowerCase().includes(q)) : dedup;
-  }, [itchStats, projects, search]);
-
-  const PER_PAGE = 8;
-  const totalRelPages = Math.max(1, Math.ceil(releasedGames.length / PER_PAGE));
-  const pagedReleased = releasedGames.slice(relPage * PER_PAGE, relPage * PER_PAGE + PER_PAGE);
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formTitle.trim()) return;
-    await adminSaveProject({
-      title: formTitle.trim(),
-      status: formStatus,
-      progress: formProgress,
-      url: formUrl.trim(),
-      cover: formCover.trim(),
-      note: formNote.trim(),
-    });
-    setFormTitle('');
-    setFormProgress(0);
-    setFormUrl('');
-    setFormCover('');
-    setFormNote('');
-  };
 
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <span className="text-xs font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
-            TRANSLATION TRACKER
-          </span>
-          <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white mt-1">
-            ติดตามสถานะงานแปลไทย
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            กำลังดำเนินการ {wipProjects.length} โปรเจกต์ • เสร็จสมบูรณ์ 100% แล้ว {releasedGames.length} เกม
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setRelPage(0);
-              }}
-              placeholder="ค้นหาชื่อเกม..."
-              className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-56 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+      {/* Thai Mod Hub Hero Downloader (Replaces old released itch.io grid!) */}
+      <section className="rounded-3xl border border-emerald-500/35 bg-gradient-to-br from-emerald-950/90 via-slate-900 to-sky-950/85 text-white overflow-hidden relative shadow-xl">
+        {sanitizeSafeImageSrc(thaiModHub.cover) && (
+          <>
+            <img
+              src={sanitizeSafeImageSrc(thaiModHub.cover)}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
             />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/75 to-slate-950/55 pointer-events-none" />
+          </>
+        )}
+        <div className="relative z-10 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-2xl space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold">
+                <Download className="w-3.5 h-3.5" />
+                ศูนย์รวมดาวน์โหลดเกมแปลไทย
+              </span>
+              {thaiModHub.version && (
+                <span className="px-2 py-0.5 rounded-full bg-white/10 text-xs font-num font-semibold text-sky-200">
+                  {thaiModHub.version}
+                </span>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => openAdminEditor('hub')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[11px] font-bold hover:bg-amber-500/35 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>แก้ไข Thai Mod Hub</span>
+                </button>
+              )}
+            </div>
+            <h1 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">
+              {thaiModHub.title}
+            </h1>
+            <p className="text-sm font-semibold text-emerald-300">{thaiModHub.subtitle}</p>
+            <p className="text-xs sm:text-sm text-slate-200/85 leading-relaxed">
+              {thaiModHub.description}
+            </p>
           </div>
-          {isVerifiedVoteAdmin(currentUser) && (
-            <button
-              type="button"
-              onClick={() => setAdminOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer"
+
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 sm:min-w-[240px]">
+            <a
+              href={sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>จัดการโปรเจกต์</span>
-            </button>
-          )}
+              <Monitor className="w-4 h-4" />
+              <span>ดาวน์โหลดสำหรับ PC</span>
+            </a>
+            <a
+              href={sanitizeSafeHref(thaiModHub.mobileUrl) || OFFICIAL_LINKS.itch}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-sky-400/50 bg-sky-500/20 hover:bg-sky-500/30 text-white font-bold text-sm transition-colors"
+            >
+              <Smartphone className="w-4 h-4" />
+              <span>ดาวน์โหลดสำหรับมือถือ</span>
+            </a>
+          </div>
         </div>
       </section>
 
-      {/* Admin Form */}
-      {adminOpen && isVerifiedVoteAdmin(currentUser) && (
-        <form
-          onSubmit={handleSave}
-          className="rounded-2xl border border-amber-500/35 bg-amber-500/5 p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
-        >
-          <input
-            value={formTitle}
-            onChange={(e) => setFormTitle(e.target.value)}
-            placeholder="ชื่อโปรเจกต์"
-            required
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-          />
-          <select
-            value={formStatus}
-            onChange={(e) => setFormStatus(e.target.value as ProjectStatus)}
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-          >
-            {Object.entries(PROJECT_STATUS_META).map(([k, m]) => (
-              <option key={k} value={k}>{m.label}</option>
-            ))}
-          </select>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            value={formProgress}
-            onChange={(e) => setFormProgress(Number(e.target.value))}
-            placeholder="เปอร์เซ็นต์ (0-100)"
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-num"
-          />
-          <input
-            value={formUrl}
-            onChange={(e) => setFormUrl(e.target.value)}
-            placeholder="ลิงก์ดาวน์โหลด / itch.io"
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-          />
-          <input
-            value={formCover}
-            onChange={(e) => setFormCover(e.target.value)}
-            placeholder="URL รูปปก"
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-          />
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
-          >
-            บันทึกโปรเจกต์
-          </button>
-        </form>
-      )}
-
-      {/* In Progress Section */}
+      {/* Active WIP Translation Tracker */}
       <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
-            ⚡ กำลังแปล & กำลังอัปเดต
-          </h2>
-          <div className="flex flex-wrap gap-1.5">
-            {([
-              ['all', '🌟 ทั้งหมด'],
-              ['translating', '✍️ กำลังแปล'],
-              ['updating', '🔄 อัปเดต'],
-              ['qc', '🔍 QC'],
-              ['testing', '🧪 ทดสอบ'],
-              ['paused', '⏸️ พัก'],
-            ] as [FilterStatus, string][]).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setFilter(key)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                  filter === key
-                    ? 'bg-emerald-600 text-white'
-                    : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <span className="text-[11px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
+              TRANSLATION TRACKER
+            </span>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
+              ⚡ โปรเจกต์ที่กำลังแปล & อัปเดต ({wipProjects.length})
+            </h2>
           </div>
+          <div className="flex flex-wrap gap-2 items-center">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหาชื่อโปรเจกต์..."
+                className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              />
+            </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => openAdminEditor('projects')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>เพิ่ม/จัดการโปรเจกต์</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {([
+            ['all', '🌟 ทั้งหมด'],
+            ['translating', '✍️ กำลังแปล'],
+            ['updating', '🔄 อัปเดต'],
+            ['qc', '🔍 QC'],
+            ['testing', '🧪 ทดสอบ'],
+            ['paused', '⏸️ พัก'],
+          ] as [FilterStatus, string][]).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                filter === key
+                  ? 'bg-emerald-600 text-white'
+                  : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         {wipProjects.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-            ยังไม่มีโปรเจกต์ในสถานะที่เลือกในขณะนี้
+            ยังไม่มีโปรเจกต์ในสถานะที่เลือกในขณะนี้ เกมที่แปลเสร็จทั้งหมดดาวน์โหลดได้ผ่าน Thai Mod Hub ด้านบนครับ
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -304,7 +246,7 @@ export function ProjectsPage() {
                         <Flame className="w-3.5 h-3.5" />
                         <span>รอเล่น! ({formatCompact(p.hypeCount)})</span>
                       </button>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1">
                         {sanitizeSafeHref(p.url) && (
                           <a
                             href={sanitizeSafeHref(p.url)}
@@ -315,24 +257,34 @@ export function ProjectsPage() {
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
                         )}
-                        {isVerifiedVoteAdmin(currentUser) && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openConfirm({
-                                title: 'ลบโปรเจกต์',
-                                message: `ต้องการลบ "${p.title}" ใช่ไหม?`,
-                                danger: true,
-                                confirmText: 'ลบเลย',
-                                onConfirm: () => {
-                                  adminDeleteProject(p.id);
-                                },
-                              })
-                            }
-                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                        {isAdmin && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openAdminEditor('projects', p.id)}
+                              aria-label="แก้ไขโปรเจกต์"
+                              className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openConfirm({
+                                  title: 'ลบโปรเจกต์',
+                                  message: `ต้องการลบ "${p.title}" ใช่ไหม?`,
+                                  danger: true,
+                                  confirmText: 'ลบเลย',
+                                  onConfirm: () => {
+                                    adminDeleteProject(p.id);
+                                  },
+                                })
+                              }
+                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -344,74 +296,10 @@ export function ProjectsPage() {
         )}
       </section>
 
-      {/* Released 100% Grid */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">RELEASED 100% • ITCH.IO</div>
-            <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
-              ✅ เกมแปลไทยเสร็จแล้ว 100%
-            </h2>
-          </div>
-          <span className="font-num text-xs text-slate-500">
-            หน้า {relPage + 1} / {totalRelPages}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {pagedReleased.map((g) => (
-            <a
-              key={g.id}
-              href={sanitizeSafeHref(g.url) || OFFICIAL_LINKS.itch}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col hover:border-emerald-500/40 transition-colors"
-            >
-              <div className="aspect-[4/3] overflow-hidden relative">
-                <SmartImage src={g.cover} alt={g.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">
-                  {g.tag}
-                </span>
-              </div>
-              <div className="p-3">
-                <div className="font-display font-semibold text-sm text-slate-900 dark:text-white truncate">
-                  {g.title}
-                </div>
-                <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                  <span>โหลดฟรี (itch.io)</span>
-                  <ExternalLink className="w-3 h-3" />
-                </div>
-              </div>
-            </a>
-          ))}
-        </div>
-
-        {totalRelPages > 1 && (
-          <div className="flex justify-center gap-2 pt-2">
-            <button
-              type="button"
-              disabled={relPage === 0}
-              onClick={() => setRelPage((p) => p - 1)}
-              className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
-            >
-              ก่อนหน้า
-            </button>
-            <button
-              type="button"
-              disabled={relPage >= totalRelPages - 1}
-              onClick={() => setRelPage((p) => p + 1)}
-              className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
-            >
-              ถัดไป
-            </button>
-          </div>
-        )}
-      </section>
-
       {/* How It Works Accordion */}
       <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-2.5">
         <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white mb-3">
-          📌 วิธีโหลดเกม & ติดตามสถานะงานแปล
+          📌 วิธีโหลดเกมผ่าน Thai Mod Hub & ติดตามสถานะงานแปล
         </h3>
         {ACCORDION_ITEMS.map((item, idx) => (
           <div key={item.title} className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">

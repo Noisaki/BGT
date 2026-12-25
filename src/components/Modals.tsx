@@ -669,16 +669,33 @@ export function Modals() {
         const lv = getLevelData(Number(u?.heartsClicked) || 0);
         const effTier = getEffectiveRoleTier(u?.roleTier, u?.donateAmount);
         const roleMeta = getRoleTierMeta(effTier);
+        const preset = PROFILE_BG_PRESETS.find((p) => p.id === (u?.cardFrameStyle || 'none'));
+        const safeBg = sanitizeSafeImageSrc(u?.cardBg);
+        const hasDarkCard = Boolean(safeBg) || (preset && preset.id !== 'none');
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4"
             onClick={() => setHoverUser(null)}
           >
             <div
-              className="w-full max-w-xs rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] overflow-hidden shadow-2xl"
+              className={`w-full max-w-xs rounded-3xl border overflow-hidden shadow-2xl relative ${
+                preset?.className ||
+                'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E]'
+              }`}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="h-20 relative">
+              {safeBg && (
+                <>
+                  <img
+                    src={safeBg}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                  />
+                  <div className="absolute inset-0 bg-slate-950/65 pointer-events-none" />
+                </>
+              )}
+              <div className="h-20 relative z-10">
                 <SmartImage src={u?.banner} alt={name} variant="banner" fallbackLabel={name} className="w-full h-full object-cover" />
                 <button
                   type="button"
@@ -688,34 +705,47 @@ export function Modals() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="px-5 pb-5">
+              <div className="px-5 pb-5 relative z-10">
                 <div className="-mt-9 mb-2 flex items-end justify-between relative z-10">
                   <AvatarFrame src={avatar} name={name} decorationId={u?.decoration} size="lg" />
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${lv.rarity.cls}`}>
                     Lv.{lv.level}
                   </span>
                 </div>
-                <div className="font-display font-bold text-lg text-slate-900 dark:text-white">{name}</div>
-                <div className="text-xs text-slate-500">{roleMeta?.name || 'สมาชิกชุมชน BGT'}</div>
-                {u?.bio && <p className="text-xs text-slate-600 dark:text-slate-300 mt-2">{u.bio}</p>}
+                <div className={`font-display font-bold text-lg ${hasDarkCard ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
+                  {name}
+                </div>
+                {u?.equippedTitle && (
+                  <div className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-300">
+                    {u.equippedTitle}
+                  </div>
+                )}
+                <div className={`text-xs mt-0.5 ${hasDarkCard ? 'text-slate-200/85' : 'text-slate-500'}`}>
+                  {roleMeta?.name || 'สมาชิกชุมชน BGT'}
+                </div>
+                {u?.bio && (
+                  <p className={`text-xs mt-2 ${hasDarkCard ? 'text-slate-100/90' : 'text-slate-600 dark:text-slate-300'}`}>
+                    {u.bio}
+                  </p>
+                )}
 
                 <div className="grid grid-cols-3 gap-2 mt-4 text-center">
-                  <div className="rounded-xl bg-slate-50 dark:bg-slate-900 p-2">
-                    <div className="font-num font-bold text-xs">{formatNum(u?.heartsClicked)}</div>
+                  <div className={`rounded-xl p-2 ${hasDarkCard ? 'bg-black/40 border border-white/10' : 'bg-slate-50 dark:bg-slate-900'}`}>
+                    <div className={`font-num font-bold text-xs ${hasDarkCard ? 'text-white' : ''}`}>{formatNum(u?.heartsClicked)}</div>
                     <div className="text-[10px] text-slate-400">หัวใจ</div>
                   </div>
-                  <div className="rounded-xl bg-slate-50 dark:bg-slate-900 p-2">
-                    <div className="font-num font-bold text-xs">{formatNum(u?.donateAmount)}฿</div>
+                  <div className={`rounded-xl p-2 ${hasDarkCard ? 'bg-black/40 border border-white/10' : 'bg-slate-50 dark:bg-slate-900'}`}>
+                    <div className={`font-num font-bold text-xs ${hasDarkCard ? 'text-white' : ''}`}>{formatNum(u?.donateAmount)}฿</div>
                     <div className="text-[10px] text-slate-400">สนับสนุน</div>
                   </div>
-                  <div className="rounded-xl bg-slate-50 dark:bg-slate-900 p-2">
-                    <div className="font-num font-bold text-xs">{formatNum(u?.pawPoints)}</div>
+                  <div className={`rounded-xl p-2 ${hasDarkCard ? 'bg-black/40 border border-white/10' : 'bg-slate-50 dark:bg-slate-900'}`}>
+                    <div className={`font-num font-bold text-xs ${hasDarkCard ? 'text-white' : ''}`}>{formatNum(u?.pawPoints)}</div>
                     <div className="text-[10px] text-slate-400">{POINT_UNIT}</div>
                   </div>
                 </div>
 
                 {isAdmin && hoverUser.uid !== currentUser?.id && (
-                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                  <div className="mt-4 pt-3 border-t border-slate-100/20 dark:border-slate-800 space-y-2">
                     <div className="text-[10px] font-bold text-amber-500 flex items-center gap-1">
                       <Shield className="w-3 h-3" /> Admin Moderation
                     </div>
@@ -723,14 +753,14 @@ export function Modals() {
                       <button
                         type="button"
                         onClick={() => adminResetProfile(hoverUser.uid)}
-                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold cursor-pointer"
+                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white text-[11px] font-semibold cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" /> ล้างโปรไฟล์
                       </button>
                       <button
                         type="button"
                         onClick={() => adminToggleBanProfile(hoverUser.uid)}
-                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer"
+                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-rose-500/20 text-rose-500 dark:text-rose-300 text-[11px] font-semibold cursor-pointer"
                       >
                         <Ban className="w-3 h-3" /> {u?.profileBanned ? 'ปลดแบน' : 'แบนแก้ไข'}
                       </button>

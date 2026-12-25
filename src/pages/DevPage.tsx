@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ExternalLink, Heart, MessageCircle, Plus, Search, Send, Trash2 } from 'lucide-react';
+import { ExternalLink, Heart, MessageCircle, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { DEV_HEART_COST, POINT_UNIT } from '../lib/constants';
 import { formatNum, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
@@ -11,20 +11,15 @@ export function DevPage() {
     currentUser,
     sendDevHeart,
     addDevComment,
-    adminSaveDeveloper,
     adminDeleteDeveloper,
+    openAdminEditor,
     openConfirm,
   } = useApp();
 
   const [search, setSearch] = useState('');
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
-  const [adminOpen, setAdminOpen] = useState(false);
-
-  const [dName, setDName] = useState('');
-  const [dRole, setDRole] = useState('Original Creator');
-  const [dBio, setDBio] = useState('');
-  const [dUrl, setDUrl] = useState('');
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -56,38 +51,17 @@ export function DevPage() {
               className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-52"
             />
           </div>
-          {isVerifiedVoteAdmin(currentUser) && (
+          {isAdmin && (
             <button
               type="button"
-              onClick={() => setAdminOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer"
+              onClick={() => openAdminEditor('devs')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> เพิ่มผู้พัฒนา
+              <Plus className="w-3.5 h-3.5" /> เพิ่ม/จัดการผู้พัฒนา
             </button>
           )}
         </div>
       </section>
-
-      {adminOpen && isVerifiedVoteAdmin(currentUser) && (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!dName.trim()) return;
-            await adminSaveDeveloper({ name: dName.trim(), role: dRole.trim(), bio: dBio.trim(), url: dUrl.trim() });
-            setDName('');
-            setDBio('');
-            setDUrl('');
-          }}
-          className="rounded-2xl border border-amber-500/35 bg-amber-500/5 p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
-        >
-          <input value={dName} onChange={(e) => setDName(e.target.value)} placeholder="ชื่อผู้พัฒนา" required className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
-          <input value={dRole} onChange={(e) => setDRole(e.target.value)} placeholder="บทบาท" className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
-          <input value={dUrl} onChange={(e) => setDUrl(e.target.value)} placeholder="ลิงก์ itch.io / เว็บไซต์" className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
-          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">
-            บันทึกข้อมูล
-          </button>
-        </form>
-      )}
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-sm text-slate-500">
@@ -152,24 +126,34 @@ export function DevPage() {
                         <span className="font-num">{comments.length}</span>
                       </button>
                     </div>
-                    {isVerifiedVoteAdmin(currentUser) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openConfirm({
-                            title: 'ลบผู้พัฒนา',
-                            message: `ยืนยันลบ "${d.name}" หรือไม่?`,
-                            danger: true,
-                            confirmText: 'ลบเลย',
-                            onConfirm: () => {
-                              adminDeleteDeveloper(d.id);
-                            },
-                          })
-                        }
-                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                    {isAdmin && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openAdminEditor('devs', d.id)}
+                          aria-label="แก้ไขผู้พัฒนา"
+                          className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openConfirm({
+                              title: 'ลบผู้พัฒนา',
+                              message: `ยืนยันลบ "${d.name}" หรือไม่?`,
+                              danger: true,
+                              confirmText: 'ลบเลย',
+                              onConfirm: () => {
+                                adminDeleteDeveloper(d.id);
+                              },
+                            })
+                          }
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
 

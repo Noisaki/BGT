@@ -27,6 +27,7 @@ import {
   rollOneCapsule,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
+  sanitizeThaiModHubConfig,
   sanitizeTrustedGameUrl,
   validateImageUploadFile,
 } from './rules.ts';
@@ -238,5 +239,19 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.equal(isLowEvaluationScore([2, 2, 2, 2]), true);
     assert.equal(isLowEvaluationScore([3, 3, 2, 2]), false);
     assert.equal(isLowEvaluationScore([5, 5, 5, 5]), false);
+  });
+
+  it('sanitizes Thai Mod Hub config links and cover images safely', () => {
+    const clean = sanitizeThaiModHubConfig({
+      title: 'Thai Mod Hub',
+      pcUrl: 'https://ben-the-game-translator.itch.io/hub',
+      mobileUrl: 'javascript:alert(1)',
+      cover: 'data:image/svg+xml;base64,PHN2Zz4=',
+      version: 'v2.0',
+    });
+    assert.equal(clean.pcUrl, 'https://ben-the-game-translator.itch.io/hub');
+    assert.equal(clean.mobileUrl, '');
+    assert.equal(clean.cover, '');
+    assert.equal(clean.version, 'v2.0');
   });
 });

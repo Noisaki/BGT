@@ -4,6 +4,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import {
   BGT_ACHIEVEMENTS,
   DAILY_FARM_CAP,
+  DEFAULT_THAI_MOD_HUB,
   POINT_NAME,
   POINT_UNIT,
   ROLE_TIERS,
@@ -42,9 +43,11 @@ import {
   rollGiftQuality,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
+  sanitizeThaiModHubConfig,
 } from '../lib/rules';
 import { CURSED_TITLES, LEVEL_TITLES } from '../lib/constants';
 import type {
+  CommunityPost,
   ConfirmDialogState,
   CurrentUser,
   DeveloperItem,
@@ -52,6 +55,7 @@ import type {
   GameWishItem,
   ItchStats,
   PageId,
+  ThaiModHubConfig,
   TranslationProject,
   UserRecord,
 } from '../lib/types';
@@ -108,6 +112,8 @@ interface AppContextValue {
   wishes: GameWishItem[];
   developers: DeveloperItem[];
   donateSlips: DonateSlip[];
+  thaiModHub: ThaiModHubConfig;
+  posts: CommunityPost[];
   lkArchive: { id: string; name: string; avatar?: string; score: number }[];
   dbConnected: boolean;
 
@@ -170,6 +176,20 @@ interface AppContextValue {
   setSlipModalOpen: (v: boolean) => void;
   wishModalOpen: boolean;
   setWishModalOpen: (v: boolean) => void;
+  adminModalOpen: boolean;
+  setAdminModalOpen: (v: boolean) => void;
+  adminModalTab: 'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system';
+  setAdminModalTab: (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system') => void;
+  adminEditProjectId: string | null;
+  setAdminEditProjectId: (id: string | null) => void;
+  adminEditDevId: string | null;
+  setAdminEditDevId: (id: string | null) => void;
+  adminEditPostId: string | null;
+  setAdminEditPostId: (id: string | null) => void;
+  openAdminEditor: (
+    tab: 'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system',
+    editId?: string | null
+  ) => void;
   hoverUser: { uid: string; anchorRect?: DOMRect | null } | null;
   setHoverUser: (v: { uid: string; anchorRect?: DOMRect | null } | null) => void;
   confirmDialog: ConfirmDialogState | null;
@@ -198,16 +218,19 @@ interface AppContextValue {
   recordHorrorConfess: () => void;
   recordTopApology: () => void;
   recordBottomApology: () => void;
-  forgiveAndResetHorror: () => void;
+  forgiveAndResetHorror: (silent?: boolean) => void;
   openCurseKingWarning: () => void;
   closeCurseKingWarning: () => void;
   startCurseKingRoute: () => void;
   finishCurseKingRoute: () => void;
 
-  // PROTO-AI shared trigger
+  // PROTO-AI shared trigger & horror corruption state
   protoCheerTick: number;
   protoHintMessage: string | null;
   pushProtoHint: (msg: string) => void;
+  protoCorrupted: boolean;
+  setProtoCorrupted: (v: boolean) => void;
+  resetProtoCorruption: () => void;
 
   // Toasts
   toasts: ToastItem[];
@@ -219,6 +242,9 @@ interface AppContextValue {
   adminApproveSlip: (slip: DonateSlip) => Promise<void>;
   adminDeleteSlip: (slip: DonateSlip) => Promise<void>;
   adminUpdateDonate: (uid: string, amount: number, mode: 'add' | 'set') => Promise<void>;
+  adminSaveThaiModHub: (cfg: Partial<ThaiModHubConfig>) => Promise<void>;
+  adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<void>;
+  adminDeletePost: (id: string) => Promise<void>;
   adminSaveProject: (proj: Partial<TranslationProject> & { id?: string }) => Promise<void>;
   adminDeleteProject: (id: string) => Promise<void>;
   adminSaveDeveloper: (dev: Partial<DeveloperItem> & { id?: string }) => Promise<void>;
@@ -335,6 +361,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [wishes, setWishes] = useState<GameWishItem[]>([]);
   const [developers, setDevelopers] = useState<DeveloperItem[]>([]);
   const [donateSlips, setDonateSlips] = useState<DonateSlip[]>([]);
+  const [thaiModHub, setThaiModHub] = useState<ThaiModHubConfig>({ ...DEFAULT_THAI_MOD_HUB });
+  const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [lkArchive, setLkArchive] = useState<{ id: string; name: string; avatar?: string; score: number }[]>([]);
 
   // Local optimistic fallback state for guests / offline mode
@@ -368,6 +396,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [slipModalOpen, setSlipModalOpen] = useState(false);
   const [wishModalOpen, setWishModalOpen] = useState(false);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminModalTab, setAdminModalTab] = useState<'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system'>('hub');
+  const [adminEditProjectId, setAdminEditProjectId] = useState<string | null>(null);
+  const [adminEditDevId, setAdminEditDevId] = useState<string | null>(null);
+  const [adminEditPostId, setAdminEditPostId] = useState<string | null>(null);
   const [hoverUser, setHoverUser] = useState<{ uid: string; anchorRect?: DOMRect | null } | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [thankYouModal, setThankYouModal] = useState<{
@@ -411,6 +444,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [protoCheerTick, setProtoCheerTick] = useState(0);
   const [protoHintMessage, setProtoHintMessage] = useState<string | null>(null);
   const protoHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [protoCorrupted, setProtoCorruptedState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.protoCorrupted) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   // Toasts
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -429,6 +469,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (protoHintTimerRef.current) clearTimeout(protoHintTimerRef.current);
     protoHintTimerRef.current = setTimeout(() => setProtoHintMessage(null), 4800);
   }, []);
+
+  const setProtoCorrupted = useCallback((val: boolean) => {
+    setProtoCorruptedState(val);
+    try {
+      if (val) {
+        localStorage.setItem(STORAGE_KEYS.protoCorrupted, '1');
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.protoCorrupted);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const resetProtoCorruption = useCallback(() => {
+    setProtoCorrupted(false);
+    audioEngine.playCoin();
+    showToast('💙 ฟื้นฟูระบบ PROTO-AI กลับสู่สภาพปกติแล้ว!');
+  }, [setProtoCorrupted, showToast]);
+
+  const openAdminEditor = useCallback(
+    (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'slips' | 'system', editId: string | null = null) => {
+      if (!isVerifiedVoteAdmin(currentUser)) return;
+      setAdminModalTab(tab);
+      setAdminEditProjectId(tab === 'projects' ? editId : null);
+      setAdminEditDevId(tab === 'devs' ? editId : null);
+      setAdminEditPostId(tab === 'posts' ? editId : null);
+      setAdminModalOpen(true);
+    },
+    [currentUser]
+  );
 
   // Apply dark mode & horror mode classes on document element
   useEffect(() => {
@@ -735,6 +806,53 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }));
           list.sort((a, b) => b.createdAt - a.createdAt);
           setDonateSlips(list);
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'siteConfig/thaiModHub'),
+        (snap) => {
+          const val = (snap.val() as Partial<ThaiModHubConfig>) || null;
+          if (val) {
+            const clean = sanitizeThaiModHubConfig(val);
+            setThaiModHub({
+              ...DEFAULT_THAI_MOD_HUB,
+              ...clean,
+              pcUrl: clean.pcUrl || DEFAULT_THAI_MOD_HUB.pcUrl,
+              mobileUrl: clean.mobileUrl || DEFAULT_THAI_MOD_HUB.mobileUrl,
+              updatedAt: Number(val.updatedAt) || 0,
+            });
+          }
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'posts'),
+        (snap) => {
+          const raw = (snap.val() as Record<string, Partial<CommunityPost>>) || {};
+          const list: CommunityPost[] = Object.entries(raw).map(([id, v]) => ({
+            id,
+            title: String(v.title || '').slice(0, 160),
+            body: String(v.body || '').slice(0, 2000),
+            image: sanitizeSafeImageSrc(v.image, 400_000),
+            linkUrl: sanitizeSafeHref(v.linkUrl),
+            linkLabel: String(v.linkLabel || '').slice(0, 60),
+            pinned: Boolean(v.pinned),
+            createdAt: Number(v.createdAt) || 0,
+            updatedAt: Number(v.updatedAt) || 0,
+          }));
+          list.sort(
+            (a, b) =>
+              Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+              (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
+          );
+          setPosts(list);
         },
         () => {}
       )
@@ -1344,7 +1462,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setTopApologyClicks(0);
       setBottomApologyClicks(0);
       audioEngine.stopBgm();
-      audioEngine.playHorrorJumpscare();
       try {
         localStorage.setItem(STORAGE_KEYS.cursed, '1');
         localStorage.setItem(STORAGE_KEYS.curseCount, String(nextRound));
@@ -1386,7 +1503,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setBottomApologyClicks((c) => c + 1);
   }, []);
 
-  const forgiveAndResetHorror = useCallback(() => {
+  const forgiveAndResetHorror = useCallback((silent?: boolean) => {
     setIsHorrorTriggered(false);
     setCurseKingWarningOpen(false);
     setCurseKingStageOpen(false);
@@ -1395,8 +1512,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    audioEngine.playCoin();
-    showToast('✨ ผมยกโทษให้แล้วนะครับ... ขอบคุณที่ใจดีกับผมนะ 🐾');
+    if (!silent) {
+      audioEngine.playCoin();
+      showToast('✨ ผมยกโทษให้แล้วนะครับ... ขอบคุณที่ใจดีกับผมนะ 🐾');
+    }
   }, [showToast]);
 
   const openCurseKingWarning = useCallback(() => {
@@ -1575,6 +1694,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         mode === 'add' ? increment(safeAmt) : safeAmt
       );
       showToast('อัปเดตยอดสนับสนุนเรียบร้อยแล้ว');
+    },
+    [currentUser, showToast]
+  );
+
+  const adminSaveThaiModHub = useCallback(
+    async (cfg: Partial<ThaiModHubConfig>) => {
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      const clean = sanitizeThaiModHubConfig({ ...thaiModHub, ...cfg });
+      const payload = { ...clean, updatedAt: Date.now() };
+      await set(ref(db, 'siteConfig/thaiModHub'), payload);
+      setThaiModHub(payload);
+      showToast('✅ อัปเดตข้อมูล Thai Mod Hub เรียบร้อยแล้ว');
+    },
+    [currentUser, showToast, thaiModHub]
+  );
+
+  const adminSavePost = useCallback(
+    async (post: Partial<CommunityPost> & { id?: string }) => {
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      const targetId = post.id || `post_${Date.now()}`;
+      const existing = posts.find((p) => p.id === targetId);
+      const payload: CommunityPost = {
+        id: targetId,
+        title: String(post.title || 'ประกาศใหม่').trim().slice(0, 160),
+        body: String(post.body || '').trim().slice(0, 2000),
+        image: sanitizeSafeImageSrc(post.image, 400_000),
+        linkUrl: sanitizeSafeHref(post.linkUrl),
+        linkLabel: String(post.linkLabel || 'เปิดลิงก์').trim().slice(0, 60),
+        pinned: Boolean(post.pinned),
+        createdAt: existing?.createdAt || Date.now(),
+        updatedAt: Date.now(),
+      };
+      await set(ref(db, `posts/${targetId}`), payload);
+      showToast('✅ บันทึกโพสต์ข่าวสารเรียบร้อยแล้ว');
+    },
+    [currentUser, posts, showToast]
+  );
+
+  const adminDeletePost = useCallback(
+    async (id: string) => {
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      await remove(ref(db, `posts/${id}`));
+      showToast('ลบโพสต์เรียบร้อยแล้ว');
     },
     [currentUser, showToast]
   );
@@ -1829,6 +1991,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     wishes,
     developers,
     donateSlips,
+    thaiModHub,
+    posts,
     lkArchive,
     dbConnected,
 
@@ -1864,6 +2028,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSlipModalOpen,
     wishModalOpen,
     setWishModalOpen,
+    adminModalOpen,
+    setAdminModalOpen,
+    adminModalTab,
+    setAdminModalTab,
+    adminEditProjectId,
+    setAdminEditProjectId,
+    adminEditDevId,
+    setAdminEditDevId,
+    adminEditPostId,
+    setAdminEditPostId,
+    openAdminEditor,
     hoverUser,
     setHoverUser,
     confirmDialog,
@@ -1900,6 +2075,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     protoCheerTick,
     protoHintMessage,
     pushProtoHint,
+    protoCorrupted,
+    setProtoCorrupted,
+    resetProtoCorruption,
 
     toasts,
     showToast,
@@ -1909,6 +2087,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminApproveSlip,
     adminDeleteSlip,
     adminUpdateDonate,
+    adminSaveThaiModHub,
+    adminSavePost,
+    adminDeletePost,
     adminSaveProject,
     adminDeleteProject,
     adminSaveDeveloper,

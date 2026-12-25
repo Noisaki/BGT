@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Award, Shield, Trophy } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { BGT_ACHIEVEMENTS, POINT_UNIT } from '../lib/constants';
+import { BGT_ACHIEVEMENTS, POINT_UNIT, PROFILE_BG_PRESETS } from '../lib/constants';
 import { formatNum, getEffectiveRoleTier, getLevelData, getRoleTierMeta, isVerifiedVoteAdmin } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
 
@@ -22,6 +22,8 @@ export function RankPage() {
         name: e.name,
         avatar: e.avatar || '',
         decoration: 'krathong_supreme',
+        cardFrameStyle: 'none',
+        equippedTitle: '',
         score: e.score,
         unit: 'คะแนน',
         roleShort: 'ผู้ร่วมลอยกระทง 2026',
@@ -62,6 +64,8 @@ export function RankPage() {
         name: u.customName || u.name || 'สมาชิก BGT',
         avatar: u.customAvatar || u.avatar || '',
         decoration: u.decoration || 'none',
+        cardFrameStyle: u.cardFrameStyle || 'none',
+        equippedTitle: u.equippedTitle || '',
         score,
         unit,
         roleShort: roleMeta?.short || 'สมาชิก',
@@ -178,39 +182,46 @@ export function RankPage() {
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {paged.map((r, i) => {
               const rankNum = pageIdx * PER_PAGE + i + 1;
+              const framePreset = PROFILE_BG_PRESETS.find((p) => p.id === r.cardFrameStyle && p.id !== 'none');
               return (
                 <button
                   key={r.uid}
                   type="button"
                   onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
-                  className="w-full px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors text-left cursor-pointer"
+                  className={`w-full px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 transition-colors text-left cursor-pointer ${
+                    framePreset
+                      ? `${framePreset.className} hover:opacity-95`
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                  }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
                       className={`font-num font-bold text-sm w-7 text-center shrink-0 ${
                         rankNum === 1
-                          ? 'text-amber-500'
+                          ? 'text-amber-400'
                           : rankNum === 2
                             ? 'text-slate-400'
                             : rankNum === 3
-                              ? 'text-orange-600'
-                              : 'text-slate-500'
+                              ? 'text-orange-500'
+                              : framePreset
+                                ? 'text-slate-200'
+                                : 'text-slate-500'
                       }`}
                     >
                       #{rankNum}
                     </span>
                     <AvatarFrame src={r.avatar} name={r.name} decorationId={r.decoration} size="sm" />
                     <div className="min-w-0">
-                      <div className="font-semibold text-sm text-slate-900 dark:text-white truncate flex items-center gap-2">
+                      <div className={`font-semibold text-sm truncate flex items-center gap-2 ${framePreset ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
                         <span className="truncate">{r.name}</span>
-                        <span className="font-num text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 shrink-0">
+                        <span className="font-num text-[10px] px-1.5 py-0.5 rounded bg-slate-900/40 dark:bg-slate-800 text-slate-200 shrink-0">
                           Lv.{r.lv}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1.5">
-                        <span>{r.roleShort}</span>
+                      <div className={`text-[11px] truncate flex items-center gap-1.5 ${framePreset ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
+                        <span>{r.equippedTitle || r.roleShort}</span>
                         {r.pinned.length > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-amber-500">
+                          <span className="inline-flex items-center gap-0.5 text-amber-400">
                             <Award className="w-3 h-3" />
                             {r.pinned.map((aid) => BGT_ACHIEVEMENTS.find((a) => a.id === aid)?.icon).join('')}
                           </span>
@@ -218,9 +229,9 @@ export function RankPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="font-num font-bold text-sm text-slate-900 dark:text-white shrink-0">
+                  <div className={`font-num font-bold text-sm shrink-0 ${framePreset ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
                     {formatNum(r.score)}{' '}
-                    <span className="text-xs font-medium text-slate-500">{r.unit}</span>
+                    <span className={`text-xs font-medium ${framePreset ? 'text-slate-200/80' : 'text-slate-500'}`}>{r.unit}</span>
                   </div>
                 </button>
               );

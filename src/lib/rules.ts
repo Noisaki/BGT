@@ -499,3 +499,25 @@ export function isLowEvaluationScore(ratings: number[]): boolean {
   return total <= 8;
 }
 
+/** Sanitize Thai Mod Hub spotlight config before saving or rendering */
+export function sanitizeThaiModHubConfig(raw: Partial<{
+  title: string;
+  subtitle: string;
+  description: string;
+  version: string;
+  pcUrl: string;
+  mobileUrl: string;
+  cover: string;
+}>) {
+  return {
+    title: String(raw.title || 'Thai Mod Hub').trim().slice(0, 80) || 'Thai Mod Hub',
+    subtitle: String(raw.subtitle || '').trim().slice(0, 120),
+    description: String(raw.description || '').trim().slice(0, 600),
+    version: String(raw.version || '').trim().slice(0, 24),
+    pcUrl: sanitizeSafeHref(raw.pcUrl),
+    mobileUrl: sanitizeSafeHref(raw.mobileUrl),
+    cover: sanitizeSafeImageSrc(raw.cover, 400_000),
+  };
+}
+
+

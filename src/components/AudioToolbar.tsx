@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { Music, Pause, Play, Snowflake, Sparkles, Volume2, VolumeX, Wand2, X } from 'lucide-react';
+import {
+  Minus,
+  Music,
+  Pause,
+  Play,
+  Plus,
+  Snowflake,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Wand2,
+  X,
+} from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { MUSIC_TRACKS } from '../lib/musicConfig';
 
@@ -25,15 +37,16 @@ export function AudioToolbar() {
   if (loginGateOpen || isHorrorTriggered) return null;
 
   const visibleTracks = MUSIC_TRACKS.filter((t) => t.visibleInPicker);
+  const volPct = Math.round(bgmVolume * 100);
 
   return (
     <div className="fixed bottom-4 left-3 sm:left-5 z-30 flex flex-col items-start gap-2">
       {expanded && (
-        <div className="w-[260px] max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md shadow-2xl p-3 text-xs space-y-3">
+        <div className="w-[290px] max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md shadow-2xl p-3.5 text-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-display font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
               <Music className="w-3.5 h-3.5 text-emerald-500" />
-              <span>เพลงประกอบ & เอฟเฟกต์</span>
+              <span>เพลงประกอบ & ปรับเสียง</span>
             </span>
             <button
               type="button"
@@ -45,30 +58,53 @@ export function AudioToolbar() {
             </button>
           </div>
 
-          {/* Play/Pause + Volume */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleBgm}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold cursor-pointer transition-colors shrink-0 ${
-                bgmEnabled
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
-              }`}
-            >
-              {bgmEnabled ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              <span>{bgmEnabled ? 'ปิดเพลง' : 'เปิดเพลง'}</span>
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={bgmVolume}
-              aria-label="ระดับเสียงเพลง"
-              onChange={(e) => setBgmVolume(Number(e.target.value))}
-              className="w-full accent-emerald-500 cursor-pointer"
-            />
+          {/* Play/Pause + Volume % + -/+ */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={toggleBgm}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold cursor-pointer transition-colors shrink-0 ${
+                  bgmEnabled
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100'
+                }`}
+              >
+                {bgmEnabled ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                <span>{bgmEnabled ? 'หยุดเพลง' : 'เปิดเพลง'}</span>
+              </button>
+              <span className="font-num font-bold text-emerald-600 dark:text-emerald-400">
+                เสียง {volPct}%
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setBgmVolume(Math.max(0, +(bgmVolume - 0.1).toFixed(2)))}
+                aria-label="ลดเสียง"
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Minus className="w-3 h-3" />
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={bgmVolume}
+                aria-label="ระดับเสียงเพลง"
+                onChange={(e) => setBgmVolume(Number(e.target.value))}
+                className="w-full accent-emerald-500 cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() => setBgmVolume(Math.min(1, +(bgmVolume + 0.1).toFixed(2)))}
+                aria-label="เพิ่มเสียง"
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+            </div>
           </div>
 
           {/* Track List (driven by single src/lib/musicConfig.ts) */}
@@ -132,27 +168,37 @@ export function AudioToolbar() {
               <span>หิมะ</span>
             </button>
           </div>
+
+          {/* Concise Thai Guide */}
+          <div className="rounded-xl bg-slate-100 dark:bg-slate-800/70 p-2 text-[10.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+            <strong>วิธีใส่เพลงเพิ่ม:</strong> วางไฟล์ <span className="font-mono">.mp3</span> ในโฟลเดอร์{' '}
+            <span className="font-mono">images/</span> แล้วแก้ชื่อไฟล์ใน{' '}
+            <span className="font-mono">src/lib/musicConfig.ts</span> ปรับความดังได้ด้วยแถบด้านบนทันที
+          </div>
         </div>
       )}
 
+      {/* Prominent labeled Music Pill */}
       <button
         type="button"
+        id="musicToolbarBtn"
         onClick={() => setExpanded((v) => !v)}
         aria-label="เปิดตั้งค่าเพลงและเสียง"
         title="ตั้งค่าเพลงคริสต์มาส เสียง & เอฟเฟกต์"
-        className={`w-10 h-10 rounded-full border backdrop-blur-md shadow-md flex items-center justify-center transition-colors cursor-pointer ${
+        className={`h-10 px-3.5 rounded-full border backdrop-blur-md shadow-lg flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
           bgmEnabled
-            ? 'border-emerald-500/70 bg-emerald-600 text-white'
-            : 'border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-[#0F172A]/90 text-slate-700 dark:text-slate-200 hover:border-emerald-500/50'
+            ? 'border-emerald-400/80 bg-emerald-600 hover:bg-emerald-500 text-white'
+            : 'border-slate-300 dark:border-slate-600 bg-white/95 dark:bg-[#0F172A]/95 text-slate-800 dark:text-slate-100 hover:border-emerald-500/60'
         }`}
       >
         {bgmEnabled ? (
-          <Music className="w-4 h-4 animate-pulse" />
+          <Music className="w-4 h-4 animate-pulse shrink-0" />
         ) : soundOn ? (
-          <Volume2 className="w-4 h-4 text-emerald-500" />
+          <Volume2 className="w-4 h-4 text-emerald-500 shrink-0" />
         ) : (
-          <VolumeX className="w-4 h-4 text-slate-400" />
+          <VolumeX className="w-4 h-4 text-slate-400 shrink-0" />
         )}
+        <span>{bgmEnabled ? `เพลง ${volPct}%` : 'เปิดเพลง'}</span>
       </button>
     </div>
   );

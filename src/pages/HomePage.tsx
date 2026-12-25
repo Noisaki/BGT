@@ -10,7 +10,11 @@ import {
   Gamepad2,
   Gift,
   Heart,
-  Search,
+  Megaphone,
+  Monitor,
+  Pencil,
+  Plus,
+  Smartphone,
   Sparkles,
   Trophy,
   UserCog,
@@ -18,7 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { BGT_ACHIEVEMENTS, GAMES_LIST, OFFICIAL_LINKS, POINT_UNIT, PROFILE_BG_PRESETS, WORKSHOP_CONSTANTS } from '../lib/constants';
+import { BGT_ACHIEVEMENTS, OFFICIAL_LINKS, POINT_UNIT, PROFILE_BG_PRESETS, WORKSHOP_CONSTANTS } from '../lib/constants';
 import {
   formatCompact,
   formatNum,
@@ -26,13 +30,12 @@ import {
   getLevelData,
   getRoleTierMeta,
   getWorkshopRankMeta,
+  isVerifiedVoteAdmin,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
 } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
 import { SmartImage } from '../components/SmartImage';
-
-type ShowcaseTab = 'downloads' | 'views' | 'likes' | 'all';
 
 export function HomePage() {
   const {
@@ -43,17 +46,18 @@ export function HomePage() {
     globalHearts,
     usersCache,
     itchStats,
-    projects,
+    thaiModHub,
+    posts,
     genkiCharge,
     genkiStage,
     clickCheerHeart,
     claimDailyCheckin,
     setEditProfileOpen,
     setAchievementsOpen,
+    openAdminEditor,
     openLoginGate,
     setPage,
     setHoverUser,
-    hypeProject,
     isXmasActive,
     xmasBagCount,
     xmasCraftEndAt,
@@ -66,8 +70,6 @@ export function HomePage() {
     lkArchive,
   } = useApp();
 
-  const [showcaseTab, setShowcaseTab] = useState<ShowcaseTab>('downloads');
-  const [showcaseSearch, setShowcaseSearch] = useState('');
   const [podiumPage, setPodiumPage] = useState(0);
   const [heartPulse, setHeartPulse] = useState(false);
   const [floaters, setFloaters] = useState<{ id: number; text: string; x: number }[]>([]);
@@ -86,42 +88,7 @@ export function HomePage() {
     return () => clearInterval(id);
   }, [xmasCraftEndAt]);
 
-  // Showcase games (uses live itch_stats if present, else fallback catalog of 12 GAMES_LIST)
-  const showcaseItems = useMemo(() => {
-    const rawGames =
-      itchStats?.games && itchStats.games.length > 0
-        ? itchStats.games.map((g) => {
-            const proj = projects.find((p) => p.id === `itch_${g.id}`);
-            return {
-              id: `itch_${g.id}`,
-              title: g.title,
-              url: g.url,
-              cover: g.cover || '',
-              downloads: Number(g.downloads) || 0,
-              views: Number(g.views) || 0,
-              likes: Number(proj?.hypeCount) || Number(g.likes) || 0,
-              tag: g.tag || 'TH',
-            };
-          })
-        : GAMES_LIST.map((g, i) => ({
-            id: `local_${i}`,
-            title: g.name.replace(/^\[.*?\]\s*/, ''),
-            url: OFFICIAL_LINKS.itch,
-            cover: g.img,
-            downloads: 0,
-            views: 0,
-            likes: 0,
-            tag: g.tag,
-          }));
-
-    const q = showcaseSearch.trim().toLowerCase();
-    const filtered = q ? rawGames.filter((g) => g.title.toLowerCase().includes(q)) : rawGames;
-    const sorted = [...filtered];
-    if (showcaseTab === 'downloads') sorted.sort((a, b) => b.downloads - a.downloads);
-    else if (showcaseTab === 'views') sorted.sort((a, b) => b.views - a.views);
-    else if (showcaseTab === 'likes') sorted.sort((a, b) => b.likes - a.likes);
-    return sorted;
-  }, [itchStats, projects, showcaseSearch, showcaseTab]);
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
 
   // Profile metrics
   const myHearts = Number(myUserRecord.heartsClicked) || 0;
@@ -141,6 +108,7 @@ export function HomePage() {
       name: u.customName || u.name || 'สมาชิก BGT',
       avatar: u.customAvatar || u.avatar || '',
       decoration: u.decoration || 'none',
+      cardFrameStyle: u.cardFrameStyle || 'none',
       donate: Number(u.donateAmount) || 0,
       hearts: Number(u.heartsClicked) || 0,
       vote: Number(u.votePoints) || 0,
@@ -194,6 +162,7 @@ export function HomePage() {
           name: x.name,
           avatar: x.avatar || '',
           decoration: 'krathong_supreme',
+          cardFrameStyle: 'none',
           val: x.score,
           donate: 0,
           hearts: 0,
@@ -232,7 +201,7 @@ export function HomePage() {
     .slice(0, 24);
 
   const memberCount = itchStats?.memberCount || Object.keys(usersCache).length;
-  const totalGames = itchStats?.totalGames || GAMES_LIST.length;
+  const totalGames = itchStats?.totalGames || 0;
 
   const activeBgPreset =
     PROFILE_BG_PRESETS.find((p) => p.id === (myUserRecord.cardFrameStyle || 'none')) ||
@@ -683,107 +652,150 @@ export function HomePage() {
         </section>
       )}
 
-      {/* 4. Game Showcase */}
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
-              คลังเกมแปลไทยบน itch.io
+      {/* 4. Thai Mod Hub Spotlight (Replaces old individual game list) */}
+      <section className="rounded-3xl border border-emerald-500/35 bg-gradient-to-br from-emerald-950/90 via-slate-900 to-sky-950/85 text-white overflow-hidden relative shadow-xl">
+        {sanitizeSafeImageSrc(thaiModHub.cover) && (
+          <>
+            <img
+              src={sanitizeSafeImageSrc(thaiModHub.cover)}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/75 to-slate-950/55 pointer-events-none" />
+          </>
+        )}
+        <div className="relative z-10 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-2xl space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold">
+                <Download className="w-3.5 h-3.5" />
+                AUTO INSTALLER • PC & MOBILE
+              </span>
+              {thaiModHub.version && (
+                <span className="px-2 py-0.5 rounded-full bg-white/10 text-xs font-num font-semibold text-sky-200">
+                  {thaiModHub.version}
+                </span>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => openAdminEditor('hub')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[11px] font-bold hover:bg-amber-500/35 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  แก้ไข
+                </button>
+              )}
+            </div>
+            <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-tight">
+              {thaiModHub.title}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              กดเลือกเรียงลำดับตามยอดดาวน์โหลด ยอดเข้าชม หรือกดถูกใจเกมที่ชอบ
+            <p className="text-sm font-semibold text-emerald-300">{thaiModHub.subtitle}</p>
+            <p className="text-xs sm:text-sm text-slate-200/85 leading-relaxed">
+              {thaiModHub.description}
             </p>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={showcaseSearch}
-              onChange={(e) => setShowcaseSearch(e.target.value)}
-              placeholder="ค้นหาเกมแปลไทย..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-            />
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 sm:min-w-[240px]">
+            <a
+              href={sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors"
+            >
+              <Monitor className="w-4 h-4" />
+              <span>ดาวน์โหลดสำหรับ PC</span>
+            </a>
+            <a
+              href={sanitizeSafeHref(thaiModHub.mobileUrl) || OFFICIAL_LINKS.itch}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-sky-400/50 bg-sky-500/20 hover:bg-sky-500/30 text-white font-bold text-sm transition-colors"
+            >
+              <Smartphone className="w-4 h-4" />
+              <span>ดาวน์โหลดสำหรับมือถือ</span>
+            </a>
           </div>
         </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {([
-            ['downloads', '🔥 ยอดดาวน์โหลด'],
-            ['views', '👀 ยอดเข้าชม'],
-            ['likes', '❤️ ยอดถูกใจ'],
-            ['all', '🌟 ทั้งหมด'],
-          ] as [ShowcaseTab, string][]).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setShowcaseTab(key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                showcaseTab === key
-                  ? 'bg-emerald-600 text-white'
-                  : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {showcaseItems.slice(0, 8).map((g) => {
-            const safeUrl = sanitizeSafeHref(g.url) || OFFICIAL_LINKS.itch;
-            return (
-            <div
-              key={g.id}
-              className="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col hover:border-emerald-500/40 transition-colors"
-            >
-              <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="block aspect-[4/3] overflow-hidden">
-                <SmartImage
-                  src={g.cover}
-                  alt={g.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </a>
-              <div className="p-3 flex-1 flex flex-col">
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
-                    {g.tag}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (g.id.startsWith('itch_')) hypeProject(g.id);
-                      else clickCheerHeart();
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-num font-semibold text-rose-500 hover:text-rose-600 cursor-pointer"
-                  >
-                    <Heart className="w-3.5 h-3.5 fill-current" />
-                    <span>{formatCompact(g.likes)}</span>
-                  </button>
-                </div>
-                <a
-                  href={safeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-display font-semibold text-sm text-slate-900 dark:text-white line-clamp-1 hover:text-emerald-600 dark:hover:text-emerald-400"
-                >
-                  {g.title}
-                </a>
-                {(g.downloads > 0 || g.views > 0) && (
-                  <div className="mt-auto pt-2 flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 font-num">
-                    <span className="inline-flex items-center gap-1">
-                      <Download className="w-3 h-3" /> {formatCompact(g.downloads)}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Eye className="w-3 h-3" /> {formatCompact(g.views)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-            );
-          })}
-        </div>
       </section>
+
+      {/* 4.5 Community Posts & Updates Feed */}
+      {(posts.length > 0 || isAdmin) && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-emerald-500" />
+              <span>ข่าวสาร & โพสต์อัปเดตจากทีมแปล</span>
+            </h2>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => openAdminEditor('posts')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>เพิ่มโพสต์</span>
+              </button>
+            )}
+          </div>
+          {posts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-500">
+              ยังไม่มีโพสต์ข่าวสาร — แอดมินสามารถกดปุ่ม "เพิ่มโพสต์" เพื่อใส่ลิงก์และรูปภาพได้เลย
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {posts.map((post) => (
+                <article
+                  key={post.id}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col"
+                >
+                  {sanitizeSafeImageSrc(post.image) && (
+                    <div className="aspect-[16/9] overflow-hidden bg-slate-900">
+                      <SmartImage src={post.image} alt={post.title} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                        {post.pinned ? '📌 ' : ''}
+                        {post.title}
+                      </h3>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => openAdminEditor('posts', post.id)}
+                          aria-label="แก้ไขโพสต์"
+                          className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer shrink-0"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    {post.body && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed">
+                        {post.body}
+                      </p>
+                    )}
+                    {sanitizeSafeHref(post.linkUrl) && (
+                      <div className="mt-auto pt-2">
+                        <a
+                          href={sanitizeSafeHref(post.linkUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                        >
+                          <span>{post.linkLabel || 'เปิดลิงก์'}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 5. Top 3 Podiums Carousel */}
       <section className="space-y-4">
@@ -832,27 +844,34 @@ export function HomePage() {
                 <div className="text-xs text-slate-400 py-4 text-center">ยังไม่มีข้อมูลอันดับ</div>
               ) : (
                 <div className="space-y-2.5">
-                  {pod.rows.map((r, i) => (
+                  {pod.rows.map((r, i) => {
+                    const frameMeta = PROFILE_BG_PRESETS.find((p) => p.id === r.cardFrameStyle && p.id !== 'none');
+                    return (
                     <button
                       key={r.uid}
                       type="button"
                       onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
-                      className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors text-left cursor-pointer"
+                      className={`w-full flex items-center gap-2.5 p-2 rounded-xl border transition-colors text-left cursor-pointer ${
+                        frameMeta
+                          ? `${frameMeta.className} hover:opacity-95`
+                          : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      }`}
                     >
-                      <span className={`font-num font-bold text-xs w-5 text-center ${i === 0 ? 'text-amber-500' : i === 1 ? 'text-slate-400' : 'text-orange-600'}`}>
+                      <span className={`font-num font-bold text-xs w-5 text-center ${i === 0 ? 'text-amber-400' : i === 1 ? 'text-slate-400' : 'text-orange-500'}`}>
                         #{i + 1}
                       </span>
                       <AvatarFrame src={r.avatar} name={r.name} decorationId={r.decoration} size="xs" />
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        <div className={`text-xs font-semibold truncate ${frameMeta ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
                           {r.name}
                         </div>
-                        <div className="font-num text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className={`font-num text-[11px] ${frameMeta ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
                           {formatCompact(r.val)} {pod.unit}
                         </div>
                       </div>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

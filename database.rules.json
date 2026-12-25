@@ -86,6 +86,22 @@
           }
         }
       }
+    },
+    "siteConfig": {
+      ".read": true,
+      ".write": "auth != null && auth.token.admin === true"
+    },
+    "posts": {
+      ".read": true,
+      "$postId": {
+        ".write": "auth != null && auth.token.admin === true",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 160"
+        },
+        "body": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 2000)"
+        }
+      }
     }
   }
 }

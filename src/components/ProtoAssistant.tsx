@@ -1,96 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, Minus, Sparkles } from 'lucide-react';
+import { Minus, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { audioEngine } from '../lib/audio';
+import { PROTO_CORRUPTED_LINES } from '../lib/characterConfig';
 import {
   PROTO_BLUSH_LINES,
   PROTO_CHEER_LINES,
   PROTO_PAGE_SCRIPTS,
-  PROTO_SPRITES,
 } from '../lib/constants';
-
-type ProtoMode = keyof typeof PROTO_SPRITES;
-
-function ProtoAvatar({ mode, onFailed }: { mode: ProtoMode; onFailed: () => void }) {
-  const [failed, setFailed] = useState(false);
-
-  if (!failed) {
-    return (
-      <img
-        src={PROTO_SPRITES[mode]}
-        alt="PROTO-AI"
-        referrerPolicy="no-referrer"
-        onError={() => {
-          setFailed(true);
-          onFailed();
-        }}
-        className={`w-16 h-16 object-contain select-none pointer-events-none ${
-          mode === 'cheer' ? 'animate-proto-cheer' : ''
-        }`}
-      />
-    );
-  }
-
-  // Polished Protogen SVG Companion fallback (supports idle / blink / talk / blush / cheer!)
-  const isBlush = mode === 'blush';
-  const isCheer = mode === 'cheer';
-  const isTalk = mode === 'talk';
-  const isBlink = mode === 'blink';
-
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      className={`w-16 h-16 select-none pointer-events-none ${isCheer ? 'animate-proto-cheer' : ''}`}
-      aria-label="PROTO-AI"
-    >
-      {/* Ears / Fins */}
-      <polygon points="18,46 10,16 36,28" fill="#0ea5e9" stroke="#0c4a6e" strokeWidth="2.5" strokeLinejoin="round" />
-      <polygon points="82,46 90,16 64,28" fill="#0ea5e9" stroke="#0c4a6e" strokeWidth="2.5" strokeLinejoin="round" />
-      {/* Helmet Base */}
-      <rect x="20" y="24" width="60" height="54" rx="22" fill="#e2e8f0" stroke="#334155" strokeWidth="2.5" />
-      {/* Side Ear LED */}
-      <circle cx="19" cy="54" r="6" fill={isBlush ? '#f472b6' : isCheer ? '#fde047' : '#38bdf8'} stroke="#0f172a" strokeWidth="2" />
-      <circle cx="81" cy="54" r="6" fill={isBlush ? '#f472b6' : isCheer ? '#fde047' : '#38bdf8'} stroke="#0f172a" strokeWidth="2" />
-      {/* Visor */}
-      <rect x="27" y="34" width="46" height="34" rx="14" fill="#0f172a" />
-      {/* Visor Eyes */}
-      {isCheer ? (
-        <>
-          <path d="M35,48 L43,42 L47,50" fill="none" stroke="#fde047" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M65,48 L57,42 L53,50" fill="none" stroke="#fde047" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : isBlush ? (
-        <>
-          <path d="M35,49 Q41,44 46,49" fill="none" stroke="#f472b6" strokeWidth="3" strokeLinecap="round" />
-          <path d="M54,49 Q59,44 65,49" fill="none" stroke="#f472b6" strokeWidth="3" strokeLinecap="round" />
-          <line x1="34" y1="54" x2="40" y2="54" stroke="#fb7185" strokeWidth="2.5" strokeLinecap="round" />
-          <line x1="60" y1="54" x2="66" y2="54" stroke="#fb7185" strokeWidth="2.5" strokeLinecap="round" />
-        </>
-      ) : isBlink ? (
-        <>
-          <line x1="36" y1="48" x2="45" y2="48" stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" />
-          <line x1="55" y1="48" x2="64" y2="48" stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" />
-        </>
-      ) : (
-        <>
-          <ellipse cx="41" cy="48" rx="4.5" ry="5.5" fill="#38bdf8" />
-          <ellipse cx="59" cy="48" rx="4.5" ry="5.5" fill="#38bdf8" />
-        </>
-      )}
-      {/* Visor Mouth */}
-      {isTalk ? (
-        <rect x="44" y="56" width="12" height="5" rx="2.5" fill="#38bdf8" />
-      ) : isCheer ? (
-        <path d="M41,56 Q50,65 59,56" fill="none" stroke="#fde047" strokeWidth="2.6" strokeLinecap="round" />
-      ) : (
-        <path d="M42,58 Q50,62 58,58" fill="none" stroke={isBlush ? '#f472b6' : '#38bdf8'} strokeWidth="2.4" strokeLinecap="round" />
-      )}
-      {/* Antenna */}
-      <line x1="50" y1="24" x2="50" y2="12" stroke="#334155" strokeWidth="2.5" strokeLinecap="round" />
-      <circle cx="50" cy="10" r="4" fill={isCheer ? '#fde047' : '#38bdf8'} />
-    </svg>
-  );
-}
+import { TalkingSprite, type SpriteMood } from './TalkingSprite';
 
 export function ProtoAssistant() {
   const {
@@ -100,15 +18,17 @@ export function ProtoAssistant() {
     curseKingStageOpen,
     protoCheerTick,
     protoHintMessage,
+    protoCorrupted,
+    resetProtoCorruption,
   } = useApp();
 
   const [minimized, setMinimized] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
-  const [mode, setMode] = useState<ProtoMode>('idle');
+  const [mood, setMood] = useState<SpriteMood>('idle');
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [displayedText, setDisplayedText] = useState('');
   const [lineIdx, setLineIdx] = useState(0);
-  const [svgFallback, setSvgFallback] = useState(false);
 
   useEffect(() => {
     const onResize = () => {
@@ -123,40 +43,58 @@ export function ProtoAssistant() {
   const cheerEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCheerLineRef = useRef(0);
 
-  const speakLine = useCallback((text: string, nextMode: ProtoMode = 'talk', holdMs = 2400) => {
-    if (typeTimerRef.current) clearInterval(typeTimerRef.current);
-    if (stateTimerRef.current) clearTimeout(stateTimerRef.current);
+  const speakLine = useCallback(
+    (text: string, nextMood: SpriteMood = 'idle', holdMs = 1800) => {
+      if (typeTimerRef.current) clearInterval(typeTimerRef.current);
+      if (stateTimerRef.current) clearTimeout(stateTimerRef.current);
 
-    setMode(nextMode);
-    setDisplayedText('');
-    let idx = 0;
-    typeTimerRef.current = setInterval(() => {
-      idx += 1;
-      setDisplayedText(text.slice(0, idx));
-      if (idx % 3 === 0) audioEngine.playProtoRobotBlip();
-      if (idx >= text.length) {
-        if (typeTimerRef.current) clearInterval(typeTimerRef.current);
-        stateTimerRef.current = setTimeout(() => {
-          setMode('idle');
-        }, holdMs);
-      }
-    }, 26);
-  }, []);
+      setMood(nextMood);
+      setIsSpeaking(true);
+      setDisplayedText('');
+      let idx = 0;
+      typeTimerRef.current = setInterval(() => {
+        idx += 1;
+        setDisplayedText(text.slice(0, idx));
+        if (idx % 3 === 0) {
+          if (protoCorrupted) audioEngine.playCurseVoiceBlip();
+          else audioEngine.playProtoRobotBlip();
+        }
+        if (idx >= text.length) {
+          if (typeTimerRef.current) clearInterval(typeTimerRef.current);
+          setIsSpeaking(false);
+          stateTimerRef.current = setTimeout(() => {
+            setMood('idle');
+          }, holdMs);
+        }
+      }, protoCorrupted ? 44 : 26);
+    },
+    [protoCorrupted]
+  );
 
-  // Hidden on Login Gate & Horror/Curse routes (exact original behavior)
   const visible = !loginGateOpen && !isHorrorTriggered && !curseKingStageOpen;
 
-  // Speak page guide on page switch
+  // Speak page guide OR corrupted eerie lines
   useEffect(() => {
     if (!visible) return;
+    if (protoCorrupted) {
+      speakLine(PROTO_CORRUPTED_LINES[0], 'idle', 2400);
+      const auto = setInterval(() => {
+        const next = PROTO_CORRUPTED_LINES[Math.floor(Math.random() * PROTO_CORRUPTED_LINES.length)];
+        speakLine(next, 'idle', 2200);
+      }, 9000);
+      return () => {
+        clearInterval(auto);
+        if (typeTimerRef.current) clearInterval(typeTimerRef.current);
+      };
+    }
+
     const cfg = PROTO_PAGE_SCRIPTS[page] || PROTO_PAGE_SCRIPTS.home;
     setLineIdx(0);
-    speakLine(cfg.lines[0], 'talk', 1800);
-    // Auto rotate lines every 16s
+    speakLine(cfg.lines[0], 'idle', 1800);
     const auto = setInterval(() => {
       setLineIdx((prev) => {
         const next = (prev + 1) % cfg.lines.length;
-        speakLine(cfg.lines[next], 'talk', 1600);
+        speakLine(cfg.lines[next], 'idle', 1600);
         return next;
       });
     }, 16000);
@@ -164,33 +102,35 @@ export function ProtoAssistant() {
       clearInterval(auto);
       if (typeTimerRef.current) clearInterval(typeTimerRef.current);
     };
-  }, [page, speakLine, visible]);
+  }, [page, protoCorrupted, speakLine, visible]);
 
-  // Blinking loop when idle
+  // Blinking loop when idle & not speaking
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || protoCorrupted) return;
     const blink = setInterval(() => {
-      setMode((m) => {
+      if (isSpeaking) return;
+      setMood((m) => {
         if (m !== 'idle') return m;
-        setTimeout(() => setMode((cur) => (cur === 'blink' ? 'idle' : cur)), 170);
+        setTimeout(() => setMood((cur) => (cur === 'blink' ? 'idle' : cur)), 170);
         return 'blink';
       });
-    }, 4200);
+    }, 4400);
     return () => clearInterval(blink);
-  }, [visible]);
+  }, [isSpeaking, protoCorrupted, visible]);
 
   // React to explicit hint messages
   useEffect(() => {
-    if (visible && protoHintMessage && !minimized) {
-      speakLine(protoHintMessage, 'talk', 2200);
+    if (visible && protoHintMessage && !minimized && !protoCorrupted) {
+      speakLine(protoHintMessage, 'idle', 2200);
     }
-  }, [minimized, protoHintMessage, speakLine, visible]);
+  }, [minimized, protoCorrupted, protoHintMessage, speakLine, visible]);
 
   // React to rapid heart combo cheers
   useEffect(() => {
-    if (!visible || minimized || protoCheerTick === 0) return;
+    if (!visible || minimized || protoCheerTick === 0 || protoCorrupted) return;
     const now = Date.now();
-    setMode('cheer');
+    setMood('cheer');
+    setIsSpeaking(true);
     if (now - lastCheerLineRef.current > 2200) {
       lastCheerLineRef.current = now;
       const line = PROTO_CHEER_LINES[Math.floor(Math.random() * PROTO_CHEER_LINES.length)];
@@ -199,16 +139,23 @@ export function ProtoAssistant() {
     }
     if (cheerEndRef.current) clearTimeout(cheerEndRef.current);
     cheerEndRef.current = setTimeout(() => {
-      setMode('idle');
+      setMood('idle');
+      setIsSpeaking(false);
       setDisplayedText('โห สุดยอดไปเลยครับ! พักนิ้วแป๊บนะ~ 💙✨');
     }, 1500);
-  }, [minimized, protoCheerTick, visible]);
+  }, [minimized, protoCheerTick, protoCorrupted, visible]);
 
   if (!visible) return null;
 
   const cfg = PROTO_PAGE_SCRIPTS[page] || PROTO_PAGE_SCRIPTS.home;
 
   const handlePoke = () => {
+    if (protoCorrupted) {
+      audioEngine.playCurseVoiceBlip();
+      const next = PROTO_CORRUPTED_LINES[Math.floor(Math.random() * PROTO_CORRUPTED_LINES.length)];
+      speakLine(next, 'idle', 2200);
+      return;
+    }
     audioEngine.playClick();
     const blush = PROTO_BLUSH_LINES[Math.floor(Math.random() * PROTO_BLUSH_LINES.length)];
     speakLine(blush, 'blush', 2400);
@@ -224,10 +171,27 @@ export function ProtoAssistant() {
           setMinimized(false);
         }}
         title="เปิดผู้ช่วย PROTO-AI"
-        className="fixed bottom-4 right-4 z-30 w-13 h-13 rounded-full bg-sky-600 hover:bg-sky-500 text-white shadow-lg shadow-sky-900/30 border-2 border-white/80 dark:border-slate-700 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
+        className={`fixed bottom-4 right-4 z-30 w-16 h-16 rounded-full shadow-xl border-2 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer p-1 ${
+          protoCorrupted
+            ? 'bg-[#1a0408] border-rose-500 shadow-rose-900/50 proto-glitch'
+            : 'bg-sky-600/95 hover:bg-sky-500 border-white/85 dark:border-sky-300/60 shadow-sky-900/40'
+        }`}
       >
-        <Bot className="w-6 h-6" />
-        <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900" />
+        <TalkingSprite
+          character="proto"
+          speaking={false}
+          corrupted={protoCorrupted}
+          className="w-13 h-13"
+        />
+        <span
+          className={`absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${
+            protoCorrupted
+              ? 'bg-rose-600 text-white border-rose-300'
+              : 'bg-emerald-500 text-white border-white dark:border-slate-900'
+          }`}
+        >
+          {protoCorrupted ? 'ERR' : 'AI'}
+        </span>
       </button>
     );
   }
@@ -236,33 +200,60 @@ export function ProtoAssistant() {
     <aside
       id="bgtProtoWidget"
       aria-label="PROTO-AI Assistant"
-      className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-[330px] pointer-events-auto"
+      className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-[390px] pointer-events-auto"
     >
-      <div className="rounded-2xl border border-sky-500/30 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md shadow-xl shadow-slate-900/15 dark:shadow-black/40 p-3 flex items-end gap-2.5">
+      <div
+        className={`rounded-3xl border backdrop-blur-md shadow-2xl p-3.5 flex items-end gap-3 transition-colors ${
+          protoCorrupted
+            ? 'border-rose-600/80 bg-[#120206]/95 shadow-rose-950/70 proto-glitch'
+            : 'border-sky-500/35 bg-white/95 dark:bg-[#0F172A]/95 shadow-slate-900/20 dark:shadow-black/50'
+        }`}
+      >
         <button
           type="button"
           onClick={handlePoke}
-          title="จิ้ม PROTO-AI ดูสิ!"
-          className={`shrink-0 rounded-xl p-1 transition-transform active:scale-95 cursor-pointer ${
-            mode === 'blush'
-              ? 'bg-pink-500/15 ring-2 ring-pink-400/50'
-              : mode === 'cheer'
-                ? 'bg-amber-500/15 ring-2 ring-amber-400/50'
-                : 'bg-sky-500/10 hover:bg-sky-500/20'
+          title={protoCorrupted ? 'PROTO-AI กำลังถูกรบกวน...' : 'จิ้ม PROTO-AI ดูสิ!'}
+          className={`shrink-0 rounded-2xl p-1.5 transition-transform active:scale-95 cursor-pointer ${
+            protoCorrupted
+              ? 'bg-rose-950/80 ring-2 ring-rose-500/60'
+              : mood === 'blush'
+                ? 'bg-pink-500/15 ring-2 ring-pink-400/50'
+                : mood === 'cheer'
+                  ? 'bg-amber-500/15 ring-2 ring-amber-400/50 animate-proto-cheer'
+                  : 'bg-sky-500/10 hover:bg-sky-500/20'
           }`}
         >
-          <ProtoAvatar mode={mode} onFailed={() => setSvgFallback(true)} />
-          {svgFallback && <span className="sr-only">PROTO-AI</span>}
+          <TalkingSprite
+            character="proto"
+            speaking={isSpeaking}
+            mood={mood}
+            corrupted={protoCorrupted}
+            className="w-24 h-24 sm:w-28 sm:h-28"
+          />
         </button>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-1">
+        <div className="flex-1 min-w-0 pb-0.5">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-display font-bold text-xs text-sky-600 dark:text-sky-400 flex items-center gap-1">
-                <Sparkles className="w-3 h-3 shrink-0" />
-                PROTO-AI
+              <span
+                className={`font-display font-bold text-xs flex items-center gap-1 ${
+                  protoCorrupted ? 'text-rose-400 font-mono' : 'text-sky-600 dark:text-sky-400'
+                }`}
+              >
+                {protoCorrupted ? (
+                  <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                )}
+                {protoCorrupted ? 'PR0T0.EXE' : 'PROTO-AI'}
               </span>
-              <span className="text-[10px] text-slate-400 truncate">• {cfg.role}</span>
+              <span
+                className={`text-[10px] truncate ${
+                  protoCorrupted ? 'text-rose-300/75 font-mono' : 'text-slate-400'
+                }`}
+              >
+                • {protoCorrupted ? 'CORRUPTED' : cfg.role}
+              </span>
             </div>
             <button
               type="button"
@@ -278,10 +269,25 @@ export function ProtoAssistant() {
           </div>
           <p
             id="globalProtoText"
-            className="text-[12px] leading-relaxed text-slate-700 dark:text-slate-200 min-h-[38px]"
+            className={`text-[12.5px] leading-relaxed min-h-[48px] ${
+              protoCorrupted
+                ? 'font-mono text-rose-200 tracking-wide'
+                : 'text-slate-700 dark:text-slate-200'
+            }`}
           >
-            {displayedText || cfg.lines[lineIdx % cfg.lines.length]}
+            {displayedText || (protoCorrupted ? PROTO_CORRUPTED_LINES[0] : cfg.lines[lineIdx % cfg.lines.length])}
           </p>
+
+          {protoCorrupted && (
+            <button
+              type="button"
+              onClick={resetProtoCorruption}
+              className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>ฟื้นฟู PROTO-AI</span>
+            </button>
+          )}
         </div>
       </div>
     </aside>

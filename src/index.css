@@ -249,16 +249,26 @@ body.xmas-mode main > div > section:first-of-type {
 body.xmas-mode main > div > section:first-of-type::before {
   content: '';
   position: absolute;
-  top: -7px;
-  left: 18px;
-  right: 18px;
-  height: 14px;
+  top: -1px;
+  left: 10px;
+  right: 10px;
+  height: 12px;
   pointer-events: none;
   background-repeat: repeat-x;
-  background-size: 96px 14px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='14' viewBox='0 0 96 14'%3E%3Cpath d='M0,6 Q12,0 24,6 Q34,11 42,6 Q56,0 70,7 Q82,13 96,6 L96,2 L0,2 Z' fill='%23f8fafc' opacity='0.94'/%3E%3Cpath d='M0,5 Q12,-1 24,5 Q34,9 42,5 Q56,-1 70,6 Q82,11 96,5' fill='none' stroke='%23bae6fd' stroke-width='1.5' opacity='0.75'/%3E%3C/svg%3E");
-  filter: drop-shadow(0 2px 4px rgba(186, 230, 253, 0.45));
+  background-size: 96px 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='12' viewBox='0 0 96 12'%3E%3Cpath d='M0,0 L96,0 L96,5 Q84,11 72,5 Q58,0 44,6 Q30,11 16,5 Q6,1 0,5 Z' fill='%23f8fafc' opacity='0.92'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 2px 4px rgba(186, 230, 253, 0.35));
   z-index: 5;
+}
+
+@keyframes protoGlitch {
+  0%, 88%, 100% { transform: translate(0, 0); filter: hue-rotate(0deg); }
+  90% { transform: translate(-2px, 1px); filter: hue-rotate(25deg) contrast(1.25); }
+  93% { transform: translate(2px, -1px); filter: hue-rotate(-20deg) contrast(1.15); }
+  96% { transform: translate(-1px, -1px); }
+}
+.proto-glitch {
+  animation: protoGlitch 2.4s infinite;
 }
 
 /* Level Rarity Badges */
@@ -292,7 +302,8 @@ body.xmas-mode main > div > section:first-of-type::before {
   .lk-flame,
   .curse-king-eye,
   .xmas-snowflake,
-  .exe-shake {
+  .exe-shake,
+  .proto-glitch {
     animation: none !important;
   }
 }
