@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  DEFAULT_QUIZ_SETTINGS,
   QUIZ_DIFFICULTY_META,
+  buildRandomizedQuizDeck,
   calculateQuizScore,
   getCgBlurPx,
+  getCharacterRevealClipPath,
   getCharacterRevealProgress,
   getRevealedTileIndices,
   sanitizeQuizQuestion,
+  sanitizeQuizSettings,
   sanitizeSafeAudioSrc,
+  shuffleQuestionChoices,
   sortQuizLeaderboard,
+  type QuizQuestion,
 } from './quiz';
 
 describe('quiz difficulty & grid scaling', () => {
@@ -75,6 +81,19 @@ describe('reveal helpers', () => {
     assert.ok(getCgBlurPx('hard', 2, 4, false) < getCgBlurPx('hard', 0, 4, false));
     assert.equal(getCgBlurPx('hard', 0, 4, true), 0);
     assert.equal(getCharacterRevealProgress(0, 3, true), 1);
+    assert.equal(getCharacterRevealProgress(0, 3, false), 0);
+    assert.equal(getCharacterRevealClipPath(0, 3, false), 'circle(0px at 50% 40%)');
+    assert.ok(getCharacterRevealClipPath(1, 3, false).includes('px at 50%'));
+    assert.equal(getCharacterRevealClipPath(0, 3, true), 'none');
+  });
+});
+
+describe('quizSettings availability lock', () => {
+  it('defaults to closed until admin explicitly enables it', () => {
+    assert.equal(DEFAULT_QUIZ_SETTINGS.enabled, false);
+    assert.equal(sanitizeQuizSettings(null).enabled, false);
+    assert.equal(sanitizeQuizSettings({ enabled: 'true' as unknown as boolean }).enabled, false);
+    assert.equal(sanitizeQuizSettings({ enabled: true, closedMessage: 'ทดสอบ' }).enabled, true);
   });
 });
 
@@ -115,5 +134,63 @@ describe('sanitization & leaderboard sorting', () => {
     assert.deepEqual(sortedAll.map((e) => e.id), ['3', '2', '1']);
     const hardOnly = sortQuizLeaderboard(sortedAll, 'hard');
     assert.deepEqual(hardOnly.map((e) => e.id), ['3', '2']);
+  });
+});
+
+describe('randomization helpers', () => {
+  const sampleQ: QuizQuestion = {
+    id: 'rand_1',
+    mode: 'character',
+    difficulty: 'medium',
+    prompt: 'ใครเอ่ย?',
+    mediaUrl: 'images/mascot.png',
+    timeLimitSec: 30,
+    baseScore: 200,
+    choices: ['ผิด 1', 'ถูกแน่นอน', 'ผิด 2', 'ผิด 3'],
+    correctIndex: 1,
+    createdAt: 1,
+  };
+
+  it('shuffles choices while keeping correctIndex pointing to the exact right answer', () => {
+    const seq = [0.9, 0.1, 0.4, 0.2];
+    let k = 0;
+    const rng = () => seq[k++ % seq.length];
+    const shuffled = shuffleQuestionChoices(sampleQ, rng);
+    assert.equal(shuffled.choices[shuffled.correctIndex], 'ถูกแน่นอน');
+    assert.equal(shuffled.choices.length, 4);
+    assert.deepEqual([...shuffled.choices].sort(), [...sampleQ.choices].sort());
+    // Original question must stay unmutated
+    assert.equal(sampleQ.choices[sampleQ.correctIndex], 'ถูกแน่นอน');
+    assert.equal(sampleQ.correctIndex, 1);
+  });
+
+  it('tracks correct answer accurately even when choice strings contain duplicates', () => {
+    const dupQ: QuizQuestion = {
+      ...sampleQ,
+      choices: ['ซ้ำ', 'ซ้ำ', 'ซ้ำ', 'ซ้ำ'],
+      correctIndex: 2,
+    };
+    const shuffled = shuffleQuestionChoices(dupQ, () => 0.3);
+    assert.ok(shuffled.correctIndex >= 0 && shuffled.correctIndex < 4);
+    assert.equal(shuffled.choices[shuffled.correctIndex], 'ซ้ำ');
+  });
+
+  it('builds randomized deck prioritizing matching difficulty and capping at maxCount', () => {
+    const pool: QuizQuestion[] = [
+      { ...sampleQ, id: 'e1', difficulty: 'easy' },
+      { ...sampleQ, id: 'h1', difficulty: 'hard' },
+      { ...sampleQ, id: 'm1', difficulty: 'medium' },
+      { ...sampleQ, id: 'm2', difficulty: 'medium' },
+      { ...sampleQ, id: 'e2', difficulty: 'easy' },
+    ];
+    let step = 0;
+    const deck = buildRandomizedQuizDeck(pool, 'medium', 4, () => {
+      step = (step + 0.37) % 1;
+      return step;
+    });
+    assert.equal(deck.length, 4);
+    assert.equal(deck[0].difficulty, 'medium');
+    assert.equal(deck[1].difficulty, 'medium');
+    assert.ok(deck.every((q) => q.choices[q.correctIndex] === 'ถูกแน่นอน'));
   });
 });

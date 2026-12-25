@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Layers,
   Lightbulb,
+  Lock,
   Medal,
   Pause,
   Play,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trophy,
+  Unlock,
   UserCircle2,
   Volume2,
   XCircle,
@@ -24,9 +26,10 @@ import { audioEngine } from '../lib/audio';
 import {
   QUIZ_DIFFICULTY_META,
   QUIZ_MODE_META,
+  buildRandomizedQuizDeck,
   calculateQuizScore,
   getCgBlurPx,
-  getCharacterRevealProgress,
+  getCharacterRevealClipPath,
   getRevealedTileIndices,
   sortQuizLeaderboard,
   type QuizDifficulty,
@@ -213,11 +216,13 @@ function QuizVisualStage({
   difficulty,
   hintsUsed,
   revealed,
+  roundSeed,
 }: {
   question: QuizQuestion;
   difficulty: QuizDifficulty;
   hintsUsed: number;
   revealed: boolean;
+  roundSeed: number;
 }) {
   const diffMeta = QUIZ_DIFFICULTY_META[difficulty];
   const [imgFailed, setImgFailed] = useState(false);
@@ -245,22 +250,31 @@ function QuizVisualStage({
       );
 
   const revealedSet = useMemo(
-    () => new Set(getRevealedTileIndices(totalTiles, question.id, revealedTileCount)),
-    [totalTiles, question.id, revealedTileCount]
+    () => new Set(getRevealedTileIndices(totalTiles, `${question.id}_${roundSeed}`, revealedTileCount)),
+    [totalTiles, question.id, roundSeed, revealedTileCount]
   );
 
-  // Character Silhouette progressive reveal
-  const charProgress = getCharacterRevealProgress(hintsUsed, diffMeta.maxHints, revealed);
+  // Character Silhouette: 100% solid pitch-black (#000000) base with clipped peek window ONLY after hints
+  const charClipPath =
+    question.mode === 'character'
+      ? getCharacterRevealClipPath(hintsUsed, diffMeta.maxHints, revealed)
+      : 'none';
   const blurPx =
     question.mode === 'cg' && question.revealStyle !== 'grid'
       ? getCgBlurPx(difficulty, hintsUsed, diffMeta.maxHints, revealed)
       : 0;
 
   return (
-    <div className="relative w-full h-[240px] sm:h-[272px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900 flex items-center justify-center">
+    <div
+      className={`relative w-full h-[240px] sm:h-[272px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 flex items-center justify-center ${
+        question.mode === 'character' && !revealed
+          ? 'bg-slate-200'
+          : 'bg-slate-900'
+      }`}
+    >
       {!safeSrc || imgFailed ? (
         <div
-          className="w-full h-full flex flex-col items-center justify-center text-slate-300/90 p-6 text-center gap-2.5"
+          className="w-full h-full flex flex-col items-center justify-center text-slate-300/90 p-6 text-center gap-2.5 bg-slate-900"
           style={{
             backgroundImage:
               'radial-gradient(circle at 50% 42%, rgba(16,185,129,0.14), transparent 62%), linear-gradient(to right, rgba(148,163,184,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.08) 1px, transparent 1px)',
@@ -277,19 +291,20 @@ function QuizVisualStage({
       ) : (
         <>
           <img
+            key={question.id}
             src={safeSrc}
             alt="Quiz challenge"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className={`w-full h-full transition-all duration-500 select-none ${
-              question.mode === 'character' ? 'object-contain p-4 bg-gradient-to-b from-slate-200 to-slate-300 dark:from-slate-800 dark:to-slate-900' : 'object-cover'
+            className={`w-full h-full select-none ${
+              question.mode === 'character'
+                ? 'object-contain p-4'
+                : 'object-cover transition-all duration-500'
             }`}
             style={
               question.mode === 'character'
                 ? {
-                    filter: revealed
-                      ? 'none'
-                      : `brightness(${charProgress * 0.72}) contrast(${1 + (1 - charProgress) * 0.4})`,
+                    filter: revealed ? 'none' : 'brightness(0) saturate(0)',
                   }
                 : question.mode === 'cg' && question.revealStyle !== 'grid'
                   ? {
@@ -300,15 +315,16 @@ function QuizVisualStage({
             }
           />
 
-          {/* Character Silhouette Spotlight Mask */}
-          {question.mode === 'character' && !revealed && (
-            <div
-              className="pointer-events-none absolute inset-0 transition-all duration-500"
+          {/* Hint-only clipped reveal layer for Character Silhouette (keeps unrevealed pixels 100% pitch black) */}
+          {question.mode === 'character' && !revealed && hintsUsed > 0 && (
+            <img
+              src={safeSrc}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute inset-0 w-full h-full object-contain p-4 select-none transition-all duration-500"
               style={{
-                background:
-                  hintsUsed === 0
-                    ? 'transparent'
-                    : `radial-gradient(circle at 50% ${hintsUsed >= 2 ? '44%' : '35%'}, rgba(255,255,255,0.18) 0%, transparent ${22 + hintsUsed * 14}%)`,
+                clipPath: charClipPath,
               }}
             />
           )}
@@ -376,12 +392,15 @@ export function QuizPage() {
     myUserRecord,
     quizQuestions,
     quizLeaderboard,
+    quizSettings,
     submitQuizScore,
+    adminSaveQuizSettings,
     openAdminEditor,
     showToast,
   } = useApp();
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
+  const quizOpen = quizSettings.enabled;
 
   const [view, setView] = useState<ViewMode>('lobby');
   const [selectedMode, setSelectedMode] = useState<'all' | QuizMode>('all');
@@ -390,6 +409,7 @@ export function QuizPage() {
 
   // Active game state
   const [deck, setDeck] = useState<QuizQuestion[]>([]);
+  const [roundSeed, setRoundSeed] = useState(0);
   const [qIdx, setQIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(30);
   const [hintsUsed, setHintsUsed] = useState(0);
@@ -411,16 +431,21 @@ export function QuizPage() {
     return byMode;
   }, [quizQuestions, selectedMode]);
 
+  const canStart = quizOpen && availablePool.length > 0;
+
   const startGame = () => {
+    if (!quizOpen) {
+      showToast(quizSettings.closedMessage || 'มินิเกมยังไม่เปิดให้เล่นครับ');
+      return;
+    }
     if (availablePool.length === 0) {
       showToast('ยังไม่มีโจทย์ในหมวดนี้ครับ');
       return;
     }
     audioEngine.playClick();
-    // Prefer matching difficulty questions first, then include others so players always get a fun round
-    const exactDiff = availablePool.filter((q) => q.difficulty === selectedDiff);
-    const others = availablePool.filter((q) => q.difficulty !== selectedDiff);
-    const ordered = [...exactDiff, ...others].slice(0, 8);
+    // Randomize both question order (prioritizing selected difficulty) and A/B/C/D choice positions
+    const ordered = buildRandomizedQuizDeck(availablePool, selectedDiff, 8);
+    setRoundSeed(Date.now());
     setDeck(ordered);
     setQIdx(0);
     setHintsUsed(0);
@@ -604,8 +629,55 @@ export function QuizPage() {
       {/* LOBBY VIEW */}
       {view === 'lobby' && (
         <div className="space-y-4">
+          {/* Closed / Waiting for Admin Banner */}
+          {(!quizOpen || quizQuestions.length === 0) && (
+            <section className="rounded-3xl border border-amber-500/40 bg-amber-500/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-500/35 flex items-center justify-center shrink-0">
+                  <Lock className="w-5 h-5 text-amber-600 dark:text-amber-300" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
+                    {!quizOpen
+                      ? 'มินิเกมยังไม่เปิดให้เล่นในขณะนี้'
+                      : 'ยังไม่มีโจทย์มินิเกมพร้อมเล่น'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                    {!quizOpen
+                      ? quizSettings.closedMessage
+                      : 'แอดมินกำลังเตรียมชุดโจทย์ใหม่ กรุณากลับมาลองเล่นภายหลังครับ'}
+                  </p>
+                </div>
+              </div>
+              {isAdmin && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => adminSaveQuizSettings({ enabled: !quizOpen })}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                      quizOpen
+                        ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    {quizOpen ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                    <span>{quizOpen ? 'ปิดชั่วคราว' : 'เปิดให้เล่นเลย'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAdminEditor('quiz')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-amber-500/45 bg-white/70 dark:bg-slate-900/70 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>จัดการโจทย์</span>
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
           {/* 1. Select Play Mode (4 types + All) */}
-          <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3">
+          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen ? 'opacity-70' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Layers className="w-5 h-5 text-emerald-500" />
@@ -665,7 +737,7 @@ export function QuizPage() {
           </section>
 
           {/* 2. Select Difficulty (linked to Grid & Multiplier) */}
-          <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3">
+          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen ? 'opacity-70' : ''}`}>
             <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
               <Grid className="w-5 h-5 text-sky-500" />
               <span>2. เลือกระดับความยาก (เชื่อมกับขนาดตาราง & คะแนน)</span>
@@ -712,18 +784,33 @@ export function QuizPage() {
                 type="button"
                 id="btnStartQuiz"
                 onClick={startGame}
-                disabled={availablePool.length === 0}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-display font-bold text-sm shadow-lg shadow-emerald-600/20 cursor-pointer transition-colors shrink-0"
+                disabled={!canStart}
+                className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-400 dark:disabled:bg-slate-700 disabled:text-slate-200 disabled:cursor-not-allowed disabled:shadow-none text-white font-display font-bold text-sm shadow-lg shadow-emerald-600/20 cursor-pointer transition-colors shrink-0"
               >
-                <Play className="w-4 h-4 fill-current" />
-                <span>เริ่มเล่นทายปริศนา!</span>
+                {canStart ? (
+                  <>
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>เริ่มเล่นทายปริศนา!</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4" />
+                    <span>{!quizOpen ? 'รอแอดมินเปิดให้เล่น' : 'ยังไม่มีโจทย์ในโหมดนี้'}</span>
+                  </>
+                )}
               </button>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                จำนวนโจทย์ที่พร้อมเล่นในโหมดนี้:{' '}
-                <strong className="text-slate-900 dark:text-white font-num">
-                  {Math.min(8, availablePool.length)} ข้อ
-                </strong>{' '}
-                (ยิ่งตอบไวและเปิดคำใบ้น้อย ยิ่งได้โบนัสสูง!)
+                {quizOpen ? (
+                  <>
+                    จำนวนโจทย์ที่พร้อมเล่นในโหมดนี้:{' '}
+                    <strong className="text-slate-900 dark:text-white font-num">
+                      {Math.min(8, availablePool.length)} ข้อ
+                    </strong>{' '}
+                    (ยิ่งตอบไวและเปิดคำใบ้น้อย ยิ่งได้โบนัสสูง!)
+                  </>
+                ) : (
+                  'สามารถดูตารางคะแนนด้านบนได้ระหว่างรอแอดมินเปิดให้เล่นครับ'
+                )}
               </div>
             </div>
           </section>
@@ -780,6 +867,7 @@ export function QuizPage() {
             difficulty={selectedDiff}
             hintsUsed={hintsUsed}
             revealed={answered}
+            roundSeed={roundSeed}
           />
 
           {/* Prompt + Hint Controls */}

@@ -41,6 +41,34 @@ export interface QuizLeaderboardEntry {
   ts: number;
 }
 
+export interface QuizSettings {
+  enabled: boolean;
+  closedMessage: string;
+  updatedAt: number;
+}
+
+export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
+  enabled: false,
+  closedMessage: 'ยังไม่มีมินิเกมเปิดให้เล่นในขณะนี้ กรุณารอแอดมินเปิดใช้งานครับ',
+  updatedAt: 0,
+};
+
+export function sanitizeQuizSettings(raw?: Partial<QuizSettings> | null): QuizSettings {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_QUIZ_SETTINGS };
+  }
+  const enabled = raw.enabled === true;
+  const closedMessage =
+    String(raw.closedMessage || '')
+      .trim()
+      .slice(0, 200) || DEFAULT_QUIZ_SETTINGS.closedMessage;
+  return {
+    enabled,
+    closedMessage,
+    updatedAt: Number(raw.updatedAt) || 0,
+  };
+}
+
 export interface QuizModeMeta {
   id: QuizMode;
   label: string;
@@ -176,6 +204,56 @@ export function getRevealedTileIndices(totalTiles: number, seedStr: string, coun
   return indices.slice(0, Math.min(safeTotal, Math.max(0, Math.floor(count))));
 }
 
+/** สุ่มลำดับอาร์เรย์แบบ Fisher-Yates (pure function ไม่แก้ค่าต้นฉบับ) */
+export function shuffleArray<T>(items: readonly T[], rng: () => number = Math.random): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.max(0, Math.min(0.9999999, rng())) * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+/** สลับตำแหน่งตัวเลือก A/B/C/D โดยย้าย correctIndex ตามคำตอบที่ถูกต้องเสมอ */
+export function shuffleQuestionChoices(
+  question: QuizQuestion,
+  rng: () => number = Math.random
+): QuizQuestion {
+  const tagged = question.choices.map((text, idx) => ({
+    text,
+    isCorrect: idx === question.correctIndex,
+  }));
+  const shuffled = shuffleArray(tagged, rng);
+  const newCorrectIdx = shuffled.findIndex((item) => item.isCorrect);
+  return {
+    ...question,
+    choices: shuffled.map((item) => item.text),
+    correctIndex: newCorrectIdx >= 0 ? newCorrectIdx : 0,
+  };
+}
+
+/** สร้างชุดคำถามแบบสุ่มทั้งลำดับข้อ (เน้นข้อระดับที่เลือกก่อน) และสุ่มตำแหน่งคำตอบทุกข้อ */
+export function buildRandomizedQuizDeck(
+  pool: readonly QuizQuestion[],
+  difficulty: QuizDifficulty,
+  maxCount = 8,
+  rng: () => number = Math.random
+): QuizQuestion[] {
+  const exactDiff = shuffleArray(
+    pool.filter((q) => q.difficulty === difficulty),
+    rng
+  );
+  const others = shuffleArray(
+    pool.filter((q) => q.difficulty !== difficulty),
+    rng
+  );
+  return [...exactDiff, ...others]
+    .slice(0, Math.max(1, maxCount))
+    .map((q) => shuffleQuestionChoices(q, rng));
+}
+
 /** คำนวณค่าความเบลอของโหมด Event CG ตามระดับความยากและคำใบ้ที่ใช้ */
 export function getCgBlurPx(difficulty: QuizDifficulty, hintsUsed: number, maxHints: number, revealed: boolean): number {
   if (revealed) return 0;
@@ -187,8 +265,29 @@ export function getCgBlurPx(difficulty: QuizDifficulty, hintsUsed: number, maxHi
 /** คำนวณความสว่าง/คอนทราสต์ของโหมดเงาดำตัวละคร (Silhouette) */
 export function getCharacterRevealProgress(hintsUsed: number, maxHints: number, revealed: boolean): number {
   if (revealed) return 1;
+  if (hintsUsed <= 0) return 0;
   const safeMax = Math.max(1, maxHints);
   return Math.min(0.85, Math.max(0, hintsUsed / safeMax));
+}
+
+/**
+ * สร้าง clip-path สำหรับเปิดเผยรายละเอียดเฉพาะส่วนบนเงาดำสนิท (Silhouette #000000)
+ * - ตอนยังไม่ใช้คำใบ้ (hintsUsed === 0) จะปิดสนิท 0% เพื่อไม่ให้เห็นรายละเอียดลางๆ
+ * - เมื่อกดเปิดคำใบ้ จะค่อยๆ เปิดช่องวงกลมให้เห็นบางส่วน โดยส่วนที่เหลือยังดำสนิท 100%
+ */
+export function getCharacterRevealClipPath(
+  hintsUsed: number,
+  maxHints: number,
+  revealed: boolean
+): string {
+  if (revealed) return 'none';
+  if (hintsUsed <= 0) return 'circle(0px at 50% 40%)';
+  const safeMax = Math.max(1, maxHints);
+  const ratio = Math.min(1, hintsUsed / safeMax);
+  // Fixed px radius prevents wide 16:9 containers from scaling % radius past the whole sprite
+  const radiusPx = Math.round(14 + ratio * 52);
+  const cyPct = hintsUsed === 1 ? 52 : hintsUsed === 2 ? 44 : 40;
+  return `circle(${radiusPx}px at 50% ${cyPct}%)`;
 }
 
 export function sanitizeSafeAudioSrc(raw: string | undefined | null): string {

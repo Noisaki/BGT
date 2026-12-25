@@ -4,6 +4,7 @@ import {
   Download,
   ExternalLink,
   Gamepad2,
+  Lock,
   Megaphone,
   Pencil,
   Plus,
@@ -11,6 +12,7 @@ import {
   ShieldCheck,
   Skull,
   Trash2,
+  Unlock,
   Upload,
   Users,
   Wrench,
@@ -19,6 +21,7 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { PROJECT_STATUS_META } from '../lib/constants';
 import {
+  DEFAULT_QUIZ_QUESTIONS,
   QUIZ_DIFFICULTY_META,
   QUIZ_MODE_META,
   sanitizeSafeAudioSrc,
@@ -51,7 +54,12 @@ function compressAdminImg(file: File, maxDim = 960, quality = 0.8): Promise<stri
           return;
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        const keepAlpha = file.type === 'image/png' || file.type === 'image/webp';
+        resolve(
+          keepAlpha
+            ? canvas.toDataURL('image/webp', quality)
+            : canvas.toDataURL('image/jpeg', quality)
+        );
       };
       img.onerror = reject;
       img.src = String(reader.result);
@@ -236,7 +244,9 @@ export function AdminModal() {
     adminSavePost,
     adminDeletePost,
     quizQuestions,
+    quizSettings,
     adminSaveQuizQuestion,
+    adminSaveQuizSettings,
     adminDeleteQuizQuestion,
     projects,
     adminSaveProject,
@@ -301,6 +311,7 @@ export function AdminModal() {
   const [quizBaseScore, setQuizBaseScore] = useState(200);
   const [quizChoices, setQuizChoices] = useState<string[]>(['', '', '', '']);
   const [quizCorrectIdx, setQuizCorrectIdx] = useState(0);
+  const [quizClosedMsg, setQuizClosedMsg] = useState('');
 
   useEffect(() => {
     if (!adminModalOpen) return;
@@ -311,7 +322,8 @@ export function AdminModal() {
     setHubPcUrl(thaiModHub.pcUrl);
     setHubMobileUrl(thaiModHub.mobileUrl);
     setHubCover(thaiModHub.cover);
-  }, [adminModalOpen, thaiModHub]);
+    setQuizClosedMsg(quizSettings.closedMessage);
+  }, [adminModalOpen, thaiModHub, quizSettings.closedMessage]);
 
   useEffect(() => {
     const target = posts.find((p) => p.id === adminEditPostId);
@@ -866,6 +878,74 @@ export function AdminModal() {
           {/* TAB 5: Quiz Minigame Question Manager */}
           {adminModalTab === 'quiz' && (
             <div className="space-y-4">
+              {/* Availability Toggle Control */}
+              <div
+                className={`rounded-2xl border p-4 space-y-3 ${
+                  quizSettings.enabled
+                    ? 'border-emerald-500/40 bg-emerald-500/10'
+                    : 'border-amber-500/40 bg-amber-500/10'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="font-semibold text-sm flex items-center gap-1.5 text-slate-900 dark:text-white">
+                      {quizSettings.enabled ? (
+                        <>
+                          <Unlock className="w-4 h-4 text-emerald-500" />
+                          <span>สถานะมินิเกม: เปิดให้เล่นแล้ว</span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-4 h-4 text-amber-500" />
+                          <span>สถานะมินิเกม: ปิดชั่วคราว (ยังไม่ให้เล่น)</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                      {quizSettings.enabled
+                        ? 'ผู้เล่นสามารถเข้าเริ่มทายปริศนาได้เมื่อมีโจทย์อย่างน้อย 1 ข้อ'
+                        : 'ผู้เล่นทั่วไปจะยังไม่สามารถกดเริ่มเล่นได้ จนกว่าแอดมินจะกดเปิดใช้งาน'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    id="btnToggleQuizEnabled"
+                    onClick={() =>
+                      adminSaveQuizSettings({
+                        enabled: !quizSettings.enabled,
+                        closedMessage: quizClosedMsg,
+                      })
+                    }
+                    className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                      quizSettings.enabled
+                        ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    {quizSettings.enabled ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                    <span>{quizSettings.enabled ? 'ปิดมินิเกมชั่วคราว' : 'เปิดให้เล่นมินิเกม'}</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={quizClosedMsg}
+                    onChange={(e) => setQuizClosedMsg(e.target.value)}
+                    maxLength={200}
+                    placeholder="ข้อความแจ้งผู้เล่นตอนปิดมินิเกม..."
+                    className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => adminSaveQuizSettings({ closedMessage: quizClosedMsg })}
+                    className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer shrink-0"
+                  >
+                    บันทึกข้อความ
+                  </button>
+                </div>
+              </div>
+
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-sm">
@@ -1107,9 +1187,29 @@ export function AdminModal() {
 
               {/* Existing Questions List */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-slate-500">
-                  โจทย์ทั้งหมด ({quizQuestions.length} ข้อ)
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-semibold text-slate-500">
+                    โจทย์ทั้งหมด ({quizQuestions.length} ข้อ)
+                  </div>
+                  {quizQuestions.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        for (const item of DEFAULT_QUIZ_QUESTIONS) {
+                          await adminSaveQuizQuestion(item);
+                        }
+                      }}
+                      className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      + โหลดชุดโจทย์ตัวอย่าง (8 ข้อ)
+                    </button>
+                  )}
                 </div>
+                {quizQuestions.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 text-center text-xs text-slate-500">
+                    ยังไม่มีโจทย์ในระบบ — กรุณาสร้างโจทย์ใหม่ด้านบนก่อนเปิดให้ผู้เล่นเริ่มเกมครับ
+                  </div>
+                )}
                 {quizQuestions.map((q) => (
                   <div
                     key={q.id}

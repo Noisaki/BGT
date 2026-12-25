@@ -118,6 +118,16 @@
         }
       }
     },
+    "quizSettings": {
+      ".read": true,
+      ".write": "auth != null && auth.token.admin === true",
+      "enabled": {
+        ".validate": "newData.isBoolean()"
+      },
+      "closedMessage": {
+        ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 200)"
+      }
+    },
     "quizLeaderboard": {
       ".read": true,
       "$entryId": {

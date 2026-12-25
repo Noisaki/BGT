@@ -62,11 +62,13 @@ import type {
   UserRecord,
 } from '../lib/types';
 import {
-  DEFAULT_QUIZ_QUESTIONS,
+  DEFAULT_QUIZ_SETTINGS,
   sanitizeQuizQuestion,
+  sanitizeQuizSettings,
   sortQuizLeaderboard,
   type QuizLeaderboardEntry,
   type QuizQuestion,
+  type QuizSettings,
 } from '../lib/quiz';
 
 export interface ToastItem {
@@ -128,6 +130,7 @@ interface AppContextValue {
   posts: CommunityPost[];
   quizQuestions: QuizQuestion[];
   quizLeaderboard: QuizLeaderboardEntry[];
+  quizSettings: QuizSettings;
   lkArchive: { id: string; name: string; avatar?: string; score: number }[];
   dbConnected: boolean;
 
@@ -262,6 +265,7 @@ interface AppContextValue {
   adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<void>;
   adminDeletePost: (id: string) => Promise<void>;
   adminSaveQuizQuestion: (q: Partial<QuizQuestion> & { id?: string }) => Promise<void>;
+  adminSaveQuizSettings: (patch: Partial<QuizSettings>) => Promise<void>;
   adminDeleteQuizQuestion: (id: string) => Promise<void>;
   submitQuizScore: (entry: Omit<QuizLeaderboardEntry, 'id' | 'ts'>) => Promise<void>;
   adminSaveProject: (proj: Partial<TranslationProject> & { id?: string }) => Promise<void>;
@@ -390,12 +394,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const saved = localStorage.getItem(STORAGE_KEYS.quizQuestions);
       if (saved) {
         const parsed = JSON.parse(saved) as QuizQuestion[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
       // ignore
     }
-    return DEFAULT_QUIZ_QUESTIONS;
+    return [];
+  });
+  const [quizSettings, setQuizSettings] = useState<QuizSettings>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.quizSettings);
+      if (saved) {
+        return sanitizeQuizSettings(JSON.parse(saved) as Partial<QuizSettings>);
+      }
+    } catch {
+      // ignore
+    }
+    return { ...DEFAULT_QUIZ_SETTINGS };
   });
   const [quizLeaderboard, setQuizLeaderboard] = useState<QuizLeaderboardEntry[]>(() => {
     try {
@@ -945,20 +960,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ref(db, 'quizQuestions'),
         (snap) => {
           const raw = snap.val() as Record<string, Partial<QuizQuestion>> | null;
-          if (!raw) return;
           const list: QuizQuestion[] = [];
-          Object.entries(raw).forEach(([id, v]) => {
-            const clean = sanitizeQuizQuestion({ ...v, id });
-            if (clean) list.push(clean);
-          });
-          if (list.length > 0) {
+          if (raw) {
+            Object.entries(raw).forEach(([id, v]) => {
+              const clean = sanitizeQuizQuestion({ ...v, id });
+              if (clean) list.push(clean);
+            });
             list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
-            setQuizQuestions(list);
-            try {
-              localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(list));
-            } catch {
-              // ignore
-            }
+          }
+          setQuizQuestions(list);
+          try {
+            localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(list));
+          } catch {
+            // ignore
+          }
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'quizSettings'),
+        (snap) => {
+          const raw = snap.val() as Partial<QuizSettings> | null;
+          if (!raw) return;
+          const clean = sanitizeQuizSettings(raw);
+          setQuizSettings(clean);
+          try {
+            localStorage.setItem(STORAGE_KEYS.quizSettings, JSON.stringify(clean));
+          } catch {
+            // ignore
           }
         },
         () => {}
@@ -1920,6 +1952,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, showToast]
   );
 
+  const adminSaveQuizSettings = useCallback(
+    async (patch: Partial<QuizSettings>) => {
+      if (!isVerifiedVoteAdmin(currentUser)) return;
+      const next = sanitizeQuizSettings({
+        ...quizSettings,
+        ...patch,
+        updatedAt: Date.now(),
+      });
+      setQuizSettings(next);
+      try {
+        localStorage.setItem(STORAGE_KEYS.quizSettings, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      if (db) {
+        try {
+          await set(ref(db, 'quizSettings'), next);
+        } catch {
+          // local fallback updated
+        }
+      }
+      showToast(
+        next.enabled
+          ? '✅ เปิดให้ผู้เล่นเข้าเล่นมินิเกมทายปริศนาแล้ว'
+          : '🔒 ปิดมินิเกมชั่วคราวแล้ว ผู้เล่นจะยังไม่สามารถเริ่มเล่นได้'
+      );
+    },
+    [currentUser, quizSettings, showToast]
+  );
+
   const adminDeleteQuizQuestion = useCallback(
     async (id: string) => {
       if (!isVerifiedVoteAdmin(currentUser)) return;
@@ -2236,6 +2298,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     posts,
     quizQuestions,
     quizLeaderboard,
+    quizSettings,
     lkArchive,
     dbConnected,
 
@@ -2336,6 +2399,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminSavePost,
     adminDeletePost,
     adminSaveQuizQuestion,
+    adminSaveQuizSettings,
     adminDeleteQuizQuestion,
     submitQuizScore,
     adminSaveProject,

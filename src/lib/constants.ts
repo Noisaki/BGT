@@ -71,6 +71,7 @@ export const STORAGE_KEYS = {
   protoCorrupted: 'bgt_proto_corrupted_v1',
   quizQuestions: 'bgt_quiz_questions_v1',
   quizLeaderboard: 'bgt_quiz_leaderboard_v1',
+  quizSettings: 'bgt_quiz_settings_v1',
 } as const;
 
 export const DEFAULT_THAI_MOD_HUB = {
