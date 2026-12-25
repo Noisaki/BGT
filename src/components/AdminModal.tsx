@@ -1798,50 +1798,29 @@ export function AdminModal() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-500">โหมดเกม (4 ประเภท)</label>
-                    <select
-                      value={quizMode}
-                      onChange={(e) => {
-                        const nextMode = e.target.value as QuizMode;
-                        setQuizMode(nextMode);
-                        setQuizMedia('');
-                        if (!adminEditQuizId) {
-                          setQuizAnswerType(nextMode === 'character' ? 'character' : 'game');
-                        }
-                      }}
-                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                    >
-                      {(Object.keys(QUIZ_MODE_META) as QuizMode[]).map((m) => (
-                        <option key={m} value={m}>
-                          {QUIZ_MODE_META[m].label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-500">ระดับความยาก</label>
-                    <select
-                      value={quizDiff}
-                      onChange={(e) => {
-                        const next = e.target.value as QuizDifficulty;
-                        setQuizDiff(next);
-                        if (!adminEditQuizId) {
-                          setQuizTime(QUIZ_DIFFICULTY_META[next].defaultTimeSec);
-                          setQuizBaseScore(QUIZ_DIFFICULTY_META[next].defaultBaseScore);
-                        }
-                      }}
-                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                    >
-                      {(Object.keys(QUIZ_DIFFICULTY_META) as QuizDifficulty[]).map((d) => (
-                        <option key={d} value={d}>
-                          {QUIZ_DIFFICULTY_META[d].label} ({QUIZ_DIFFICULTY_META[d].gridSize}×{QUIZ_DIFFICULTY_META[d].gridSize} • {QUIZ_DIFFICULTY_META[d].defaultTimeSec} วิ)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-500">โหมดเกม (4 ประเภท)</label>
+                  <select
+                    value={quizMode}
+                    onChange={(e) => {
+                      const nextMode = e.target.value as QuizMode;
+                      setQuizMode(nextMode);
+                      setQuizMedia('');
+                      if (!adminEditQuizId) {
+                        setQuizAnswerType(nextMode === 'character' ? 'character' : 'game');
+                      }
+                    }}
+                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                  >
+                    {(Object.keys(QUIZ_MODE_META) as QuizMode[]).map((m) => (
+                      <option key={m} value={m}>
+                        {QUIZ_MODE_META[m].label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    ระบบใช้คลังโจทย์ชุดเดียวกันทุกความยาก — ระดับความยากและเวลาตอบกำหนดจากฝั่งผู้เล่นตอนเริ่มเกม
+                  </p>
                 </div>
 
                 {/* v4 Metadata: gameId, answerType, characterTier, modDownloadUrl */}
@@ -1991,18 +1970,7 @@ export function AdminModal() {
                   />
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-500">เวลาตอบแนะนำ (วินาที)</label>
-                    <input
-                      type="number"
-                      min={3}
-                      max={180}
-                      value={quizTime}
-                      onChange={(e) => setQuizTime(Math.max(3, Math.min(180, Number(e.target.value) || 10)))}
-                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-num"
-                    />
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                   <div>
                     <label className="text-[11px] font-semibold text-slate-500">ฐานคะแนนของข้อนี้</label>
                     <input
@@ -2013,6 +1981,9 @@ export function AdminModal() {
                       onChange={(e) => setQuizBaseScore(Math.max(10, Math.min(10000, Number(e.target.value) || 100)))}
                       className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-num"
                     />
+                  </div>
+                  <div className="px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 text-[11px] text-slate-500 dark:text-slate-400">
+                    เวลาตอบตามระดับที่ผู้เล่นเลือกอัตโนมัติ: ง่าย {QUIZ_DIFFICULTY_META.easy.defaultTimeSec} วิ • ปานกลาง {QUIZ_DIFFICULTY_META.medium.defaultTimeSec} วิ • ยาก {QUIZ_DIFFICULTY_META.hard.defaultTimeSec} วิ
                   </div>
                 </div>
 
@@ -2273,9 +2244,7 @@ export function AdminModal() {
                         <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
                           <span>{QUIZ_MODE_META[q.mode].shortLabel}</span>
                           <span>•</span>
-                          <span>{QUIZ_DIFFICULTY_META[q.difficulty].label}</span>
-                          <span>•</span>
-                          <span>{q.timeLimitSec} วิ / {q.baseScore} แต้ม</span>
+                          <span>{q.baseScore} แต้ม</span>
                           {qGame && (
                             <>
                               <span>•</span>
