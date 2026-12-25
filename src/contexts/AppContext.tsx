@@ -19,10 +19,13 @@ import {
   fetchDiscordProfile,
   formatFirebaseAuthErrorTH,
   getSavedDiscordToken,
+  linkGoogleForFirebaseSync,
   signInWithFacebookBGT,
   signInWithGoogleBGT,
   signOutAll,
   startDiscordOAuth,
+  unlinkFirebaseAuthOnly,
+  type FirebaseLinkedAdmin,
 } from '../lib/auth';
 import { audioEngine, type BgmStatus } from '../lib/audio';
 import { auth, db } from '../lib/firebase';
@@ -201,9 +204,12 @@ interface AppContextValue {
   // Auth
   currentUser: CurrentUser | null;
   authLoading: boolean;
+  firebaseAdminAuth: FirebaseLinkedAdmin | null;
   loginWithDiscord: () => void;
   loginWithGoogle: () => Promise<void>;
   loginWithFacebook: () => Promise<void>;
+  linkFirebaseAdminWithGoogle: () => Promise<boolean>;
+  unlinkFirebaseAdmin: () => Promise<void>;
   refreshRoles: () => Promise<void>;
   logout: () => Promise<void>;
 
@@ -478,6 +484,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [firebaseAdminAuth, setFirebaseAdminAuth] = useState<FirebaseLinkedAdmin | null>(null);
 
   // Realtime DB states
   const [dbConnected, setDbConnected] = useState(false);
@@ -881,7 +888,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let unsubFb: (() => void) | undefined;
     if (auth) {
       unsubFb = onAuthStateChanged(auth, (fbUser) => {
-        if (!active || !fbUser) return;
+        if (!active) return;
+        if (!fbUser) {
+          setFirebaseAdminAuth(null);
+          return;
+        }
+        setFirebaseAdminAuth({
+          uid: fbUser.uid,
+          email: fbUser.email || '',
+          displayName: fbUser.displayName || fbUser.email || 'Google Admin',
+        });
+        // Preserve Discord session (including while Discord token is still restoring on page load)
+        if (getSavedDiscordToken()) return;
         setCurrentUser((prev) => {
           if (prev?.provider === 'discord') return prev;
           const providerId = fbUser.providerData?.[0]?.providerId || '';
@@ -2036,9 +2054,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [currentUser, effectiveTier, showToast, syncUserToFirebase]);
 
+  const linkFirebaseAdminWithGoogle = useCallback(async (): Promise<boolean> => {
+    if (!isVerifiedVoteAdmin(currentUser)) {
+      showToast('⚠️ เฉพาะแอดมินที่ล็อกอินด้วย Discord เท่านั้นครับ');
+      return false;
+    }
+    try {
+      const linked = await linkGoogleForFirebaseSync();
+      setFirebaseAdminAuth(linked);
+      showToast(`✅ เชื่อมสิทธิ์ Google (${linked.email || linked.uid}) สำเร็จแล้ว!`);
+      return true;
+    } catch (err) {
+      const msg = formatFirebaseAuthErrorTH(err, 'Google');
+      showToast(`⚠️ ${msg}`);
+      return false;
+    }
+  }, [currentUser, showToast]);
+
+  const unlinkFirebaseAdmin = useCallback(async () => {
+    await unlinkFirebaseAuthOnly();
+    setFirebaseAdminAuth(null);
+    showToast('ยกเลิกการเชื่อมบัญชี Google แล้ว (เซสชัน Discord ยังอยู่ปกติ)');
+  }, [showToast]);
+
   const logout = useCallback(async () => {
     await signOutAll();
     setCurrentUser(null);
+    setFirebaseAdminAuth(null);
     setLoginGateOpen(true);
     showToast('ออกจากระบบเรียบร้อยแล้วครับ 👋');
   }, [showToast]);
@@ -2919,9 +2961,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     currentUser,
     authLoading,
+    firebaseAdminAuth,
     loginWithDiscord,
     loginWithGoogle,
     loginWithFacebook,
+    linkFirebaseAdminWithGoogle,
+    unlinkFirebaseAdmin,
     refreshRoles,
     logout,
 

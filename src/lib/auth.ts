@@ -321,13 +321,39 @@ export async function signInWithFacebookBGT(): Promise<CurrentUser | null> {
   }
 }
 
+export interface FirebaseLinkedAdmin {
+  uid: string;
+  email: string;
+  displayName: string;
+}
+
+/**
+ * Signs in with Google via Firebase Auth solely to attach a Firebase Auth session
+ * for Realtime Database rules without replacing the app's Discord admin session.
+ */
+export async function linkGoogleForFirebaseSync(): Promise<FirebaseLinkedAdmin> {
+  if (!auth) throw new Error('ยังไม่ได้เชื่อมต่อระบบ Firebase Auth ครับ');
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const result = await signInWithPopup(auth, provider);
+  return {
+    uid: result.user.uid,
+    email: result.user.email || '',
+    displayName: result.user.displayName || result.user.email || 'Google Admin',
+  };
+}
+
+/** Signs out only Firebase Auth (used when switching the linked Google sync account). */
+export async function unlinkFirebaseAuthOnly(): Promise<void> {
+  if (!auth) return;
+  try {
+    await fbSignOut(auth);
+  } catch {
+    // ignore
+  }
+}
+
 export async function signOutAll(): Promise<void> {
   clearDiscordToken();
-  if (auth) {
-    try {
-      await fbSignOut(auth);
-    } catch {
-      // ignore
-    }
-  }
+  await unlinkFirebaseAuthOnly();
 }

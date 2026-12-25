@@ -66,6 +66,7 @@ import {
   validateImageUploadFile,
 } from '../lib/rules';
 import type { ProjectStatus } from '../lib/types';
+import { FirebaseAdminLinkCard } from './FirebaseAdminLinkCard';
 import { SmartImage } from './SmartImage';
 
 function compressAdminImg(file: File, maxDim = 960, quality = 0.8): Promise<string> {
@@ -2368,6 +2369,9 @@ export function AdminModal() {
                   </div>
                 )}
 
+                {/* One-time Google link for Firebase RTDB write access (keeps Discord admin UI/roles) */}
+                <FirebaseAdminLinkCard />
+
                 {/* Firebase Sync Error / Unsynced Local Questions Banner */}
                 {(quizLoadDiagnostics.unsyncedIds.length > 0 || quizLoadDiagnostics.syncError) && (
                   <div className="rounded-xl border border-rose-500/45 bg-rose-500/10 p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -2386,7 +2390,7 @@ export function AdminModal() {
                         )}
                         {/PERMISSION_DENIED|permission denied/i.test(quizLoadDiagnostics.syncError || '') && (
                           <div className="text-[11px] font-normal text-rose-700/90 dark:text-rose-200/90">
-                            สาเหตุ: กฎสิทธิ์ของฐานข้อมูล Firebase ไม่อนุญาตให้บัญชีที่ล็อกอินด้วย Discord เขียนทับได้โดยตรง — โจทย์ของคุณยังเก็บไว้อย่างปลอดภัยในเครื่อง แนะนำกดปุ่ม &quot;สำรอง JSON&quot; เก็บไว้ด้วยนะครับ
+                            กดปุ่ม &quot;เชื่อมสิทธิ์ด้วย Google&quot; ด้านบน แล้วนำกฎไปวางใน Firebase Console → Rules แล้วกด Publish จากนั้นกดซิงก์ได้เลยครับ
                           </div>
                         )}
                       </div>
@@ -2620,6 +2624,7 @@ export function AdminModal() {
           {/* TAB 6: System Tests */}
           {adminModalTab === 'system' && (
             <div className="space-y-3">
+              <FirebaseAdminLinkCard />
               <div className="rounded-2xl border border-rose-500/35 bg-rose-500/5 p-4 space-y-2.5">
                 <div className="font-semibold text-sm flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
                   <Skull className="w-4 h-4" />
