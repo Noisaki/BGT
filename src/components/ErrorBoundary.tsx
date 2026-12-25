@@ -1,0 +1,105 @@
+import React from 'react';
+import { AlertTriangle, Home, RefreshCw, RotateCcw } from 'lucide-react';
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+}
+
+/**
+ * Prevents uncaught React render errors from leaving the user on a blank dark screen.
+ */
+export class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  ErrorBoundaryState
+> {
+  public state: ErrorBoundaryState = {
+    hasError: false,
+    errorMessage: '',
+  };
+
+  public static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error?.message ? String(error.message).slice(0, 240) : 'เกิดข้อผิดพลาดที่ไม่คาดคิด',
+    };
+  }
+
+  public componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    console.error('[BGT ErrorBoundary]', error, info.componentStack);
+  }
+
+  private handleReset = (): void => {
+    this.setState({ hasError: false, errorMessage: '' });
+  };
+
+  private handleGoHome = (): void => {
+    try {
+      window.location.hash = '#/';
+    } catch {
+      // ignore
+    }
+    this.setState({ hasError: false, errorMessage: '' });
+  };
+
+  private handleReload = (): void => {
+    try {
+      window.location.reload();
+    } catch {
+      this.handleReset();
+    }
+  };
+
+  public render(): React.ReactNode {
+    if (!this.state.hasError) {
+      return this.props.children;
+    }
+
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 px-4 py-10">
+        <div className="w-full max-w-md rounded-2xl border border-rose-500/35 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 text-center">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-500 flex items-center justify-center">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-extrabold">ขออภัย หน้านี้เกิดข้อผิดพลาดชั่วคราว</h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              ระบบหยุดแสดงผลส่วนที่มีปัญหาไว้เพื่อไม่ให้หน้าจอดำ ข้อมูลที่บันทึกไว้ยังคงอยู่ครับ
+            </p>
+          </div>
+          {this.state.errorMessage && (
+            <div className="rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2 text-[11px] font-mono text-rose-600 dark:text-rose-300 break-words text-left">
+              {this.state.errorMessage}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={this.handleReset}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>ลองใหม่อีกครั้ง</span>
+            </button>
+            <button
+              type="button"
+              onClick={this.handleGoHome}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>กลับหน้าหลัก</span>
+            </button>
+            <button
+              type="button"
+              onClick={this.handleReload}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>โหลดหน้าใหม่</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}

@@ -2,6 +2,7 @@ import { AppProvider, useApp } from './contexts/AppContext';
 import { AdminModal } from './components/AdminModal';
 import { AudioToolbar } from './components/AudioToolbar';
 import { ChristmasTheme } from './components/ChristmasTheme';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { HorrorSystem } from './components/HorrorSystem';
 import { LoginGate } from './components/LoginGate';
@@ -59,7 +60,7 @@ function AppShell() {
         <>
           <TopNav />
           <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-6 sm:pt-8 pb-24 sm:pb-14">
-            {renderPage()}
+            <ErrorBoundary key={page}>{renderPage()}</ErrorBoundary>
           </main>
           <Footer />
         </>
@@ -77,8 +78,10 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <AppShell />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <AppShell />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

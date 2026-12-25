@@ -15,18 +15,18 @@
     "users": {
       "$uid": {
         ".read": true,
-        ".write": "auth != null && ($uid === 'g_' + auth.uid || $uid === 'fb_' + auth.uid)",
+        ".write": "auth != null && ($uid === 'g_' + auth.uid || $uid === 'fb_' + auth.uid || auth.token.admin === true)",
         "roleTier": {
-          ".validate": "!newData.exists() || newData.val() === data.val() || (newData.val() === 0 && !data.exists())"
+          ".validate": "!newData.exists() || auth.token.admin === true || newData.val() === data.val() || (newData.val() === 0 && !data.exists())"
         },
         "roles": {
-          ".validate": "!newData.exists() || newData.val() === data.val()"
+          ".validate": "!newData.exists() || auth.token.admin === true || newData.val() === data.val()"
         },
         "donateAmount": {
-          ".validate": "!newData.exists() || newData.val() === data.val() || (newData.val() === 0 && !data.exists())"
+          ".validate": "!newData.exists() || auth.token.admin === true || newData.val() === data.val() || (newData.val() === 0 && !data.exists())"
         },
         "profileBanned": {
-          ".validate": "!newData.exists() || newData.val() === data.val()"
+          ".validate": "!newData.exists() || auth.token.admin === true || newData.val() === data.val()"
         },
         "customName": {
           ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
@@ -49,9 +49,9 @@
       }
     },
     "donate_slips": {
-      ".read": "auth != null",
+      ".read": "auth != null && auth.token.admin === true",
       "$slipId": {
-        ".write": "auth != null && !data.exists() && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000"
+        ".write": "(auth != null && !data.exists() && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000) || (auth != null && auth.token.admin === true)"
       }
     },
     "game_requests": {
@@ -69,6 +69,7 @@
     "translation_projects": {
       ".read": true,
       "$projId": {
+        ".write": "auth != null && auth.token.admin === true",
         "hypeCount": {
           ".write": "newData.isNumber() && (!data.exists() || (newData.val() >= data.val() && newData.val() <= data.val() + 5))"
         }
@@ -77,6 +78,7 @@
     "developers": {
       ".read": true,
       "$devId": {
+        ".write": "auth != null && auth.token.admin === true",
         "hearts": {
           ".write": "auth != null && newData.isNumber() && (!data.exists() || (newData.val() >= data.val() && newData.val() <= data.val() + 5))"
         },

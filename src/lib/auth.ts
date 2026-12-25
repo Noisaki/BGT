@@ -196,7 +196,8 @@ function buildDiscordAvatarUrl(user: { id: string; avatar?: string | null; discr
     const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
     return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=256`;
   }
-  const idx = (BigInt(user.id || '0') >> 22n) % 6n;
+  const safeDigits = /^\d+$/.test(user.id || '') ? user.id : '0';
+  const idx = (BigInt(safeDigits) >> 22n) % 6n;
   return `https://cdn.discordapp.com/embed/avatars/${idx.toString()}.png`;
 }
 

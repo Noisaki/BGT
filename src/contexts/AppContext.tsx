@@ -355,10 +355,10 @@ interface AppContextValue {
   adminApproveSlip: (slip: DonateSlip) => Promise<void>;
   adminDeleteSlip: (slip: DonateSlip) => Promise<void>;
   adminUpdateDonate: (uid: string, amount: number, mode: 'add' | 'set') => Promise<void>;
-  adminSaveThaiModHub: (cfg: Partial<ThaiModHubConfig>) => Promise<void>;
-  adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<void>;
+  adminSaveThaiModHub: (cfg: Partial<ThaiModHubConfig>) => Promise<boolean>;
+  adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<boolean>;
   adminDeletePost: (id: string) => Promise<void>;
-  adminSaveQuizQuestion: (q: Partial<QuizQuestion> & { id?: string }) => Promise<void>;
+  adminSaveQuizQuestion: (q: Partial<QuizQuestion> & { id?: string }) => Promise<boolean>;
   adminImportQuizQuestions: (questions: QuizQuestion[]) => Promise<{ imported: number; failed: number; synced: number; syncError?: string }>;
   adminSyncPendingQuizQuestions: () => Promise<void>;
   adminDuplicateQuizQuestion: (q: QuizQuestion) => Promise<void>;
@@ -369,11 +369,11 @@ interface AppContextValue {
   adminDismissQuizReport: (id: string) => Promise<void>;
   adminClearQuizReports: () => Promise<void>;
   markDailyQuizCompleted: (dateKey?: string) => void;
-  adminSaveProject: (proj: Partial<TranslationProject> & { id?: string }) => Promise<void>;
+  adminSaveProject: (proj: Partial<TranslationProject> & { id?: string }) => Promise<boolean>;
   adminDeleteProject: (id: string) => Promise<void>;
-  adminSaveDeveloper: (dev: Partial<DeveloperItem> & { id?: string }) => Promise<void>;
+  adminSaveDeveloper: (dev: Partial<DeveloperItem> & { id?: string }) => Promise<boolean>;
   adminDeleteDeveloper: (id: string) => Promise<void>;
-  adminAddWish: (wish: { title: string; url?: string; hostLabel?: string; cover?: string; note?: string; genre?: string }) => Promise<void>;
+  adminAddWish: (wish: { title: string; url?: string; hostLabel?: string; cover?: string; note?: string; genre?: string }) => Promise<boolean>;
   voteWish: (wishId: string) => Promise<boolean>;
   sendDevHeart: (devId: string) => Promise<boolean>;
   addDevComment: (devId: string, text: string) => Promise<boolean>;
@@ -2047,14 +2047,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const adminResetProfile = useCallback(
     async (uid: string) => {
       if (!isVerifiedVoteAdmin(currentUser) || !db) return;
-      await update(ref(db), {
-        [`users/${uid}/customName`]: '',
-        [`users/${uid}/customAvatar`]: '',
-        [`users/${uid}/banner`]: '',
-        [`users/${uid}/cardBg`]: '',
-        [`users/${uid}/bio`]: '',
-      });
-      showToast('ล้างชื่อ รูป และประวัติของผู้ใช้เรียบร้อย');
+      try {
+        await update(ref(db), {
+          [`users/${uid}/customName`]: '',
+          [`users/${uid}/customAvatar`]: '',
+          [`users/${uid}/banner`]: '',
+          [`users/${uid}/cardBg`]: '',
+          [`users/${uid}/bio`]: '',
+        });
+        showToast('ล้างชื่อ รูป และประวัติของผู้ใช้เรียบร้อย');
+      } catch (err) {
+        showToast(`⚠️ ล้างข้อมูลโปรไฟล์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+      }
     },
     [currentUser, showToast]
   );
@@ -2063,8 +2067,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (uid: string) => {
       if (!isVerifiedVoteAdmin(currentUser) || !db) return;
       const next = !usersCache[uid]?.profileBanned;
-      await set(ref(db, `users/${uid}/profileBanned`), next);
-      showToast(next ? 'แบนการแก้ไขโปรไฟล์ผู้ใช้แล้ว' : 'ปลดแบนการแก้ไขโปรไฟล์แล้ว');
+      try {
+        await set(ref(db, `users/${uid}/profileBanned`), next);
+        showToast(next ? 'แบนการแก้ไขโปรไฟล์ผู้ใช้แล้ว' : 'ปลดแบนการแก้ไขโปรไฟล์แล้ว');
+      } catch (err) {
+        showToast(`⚠️ อัปเดตสถานะแบนไม่สำเร็จ: ${formatFirebaseError(err)}`);
+      }
     },
     [currentUser, showToast, usersCache]
   );
@@ -2073,11 +2081,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (slip: DonateSlip) => {
       if (!isVerifiedVoteAdmin(currentUser) || !db) return;
       const safeAmt = Math.min(1_000_000, Math.max(1, Math.floor(Number(slip.amount) || 0)));
-      await update(ref(db), {
-        [`donate_slips/${slip.id}/status`]: 'approved',
-        [`users/${slip.uid}/donateAmount`]: increment(safeAmt),
-      });
-      showToast(`อนุมัติยอด +${safeAmt.toLocaleString()}฿ ให้ ${slip.name} เรียบร้อย!`);
+      try {
+        await update(ref(db), {
+          [`donate_slips/${slip.id}/status`]: 'approved',
+          [`users/${slip.uid}/donateAmount`]: increment(safeAmt),
+        });
+        showToast(`อนุมัติยอด +${safeAmt.toLocaleString()}฿ ให้ ${slip.name} เรียบร้อย!`);
+      } catch (err) {
+        showToast(`⚠️ อนุมัติสลิปไม่สำเร็จ: ${formatFirebaseError(err)}`);
+      }
     },
     [currentUser, showToast]
   );
@@ -2099,8 +2111,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           // ignore
         }
       }
-      await remove(ref(db, `donate_slips/${slip.id}`));
-      showToast('สำรองไฟล์และลบสลิปเรียบร้อย');
+      try {
+        await remove(ref(db, `donate_slips/${slip.id}`));
+        showToast('สำรองไฟล์และลบสลิปเรียบร้อย');
+      } catch (err) {
+        showToast(`⚠️ ลบสลิปไม่สำเร็จ: ${formatFirebaseError(err)}`);
+      }
     },
     [currentUser, showToast]
   );
@@ -2109,33 +2125,51 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (uid: string, amount: number, mode: 'add' | 'set') => {
       if (!isVerifiedVoteAdmin(currentUser) || !db) return;
       const safeAmt = Math.min(10_000_000, Math.max(0, Math.floor(Number(amount) || 0)));
-      await set(
-        ref(db, `users/${uid}/donateAmount`),
-        mode === 'add' ? increment(safeAmt) : safeAmt
-      );
-      showToast('อัปเดตยอดสนับสนุนเรียบร้อยแล้ว');
+      try {
+        await set(
+          ref(db, `users/${uid}/donateAmount`),
+          mode === 'add' ? increment(safeAmt) : safeAmt
+        );
+        showToast('อัปเดตยอดสนับสนุนเรียบร้อยแล้ว');
+      } catch (err) {
+        showToast(`⚠️ อัปเดตยอดสนับสนุนไม่สำเร็จ: ${formatFirebaseError(err)}`);
+      }
     },
     [currentUser, showToast]
   );
 
   const adminSaveThaiModHub = useCallback(
-    async (cfg: Partial<ThaiModHubConfig>) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+    async (cfg: Partial<ThaiModHubConfig>): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser)) return false;
+      if (!db) {
+        showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
+        return false;
+      }
       const clean = sanitizeThaiModHubConfig({ ...thaiModHub, ...cfg });
-      const payload = { ...clean, updatedAt: Date.now() };
-      await set(ref(db, 'siteConfig/thaiModHub'), payload);
-      setThaiModHub(payload);
-      showToast('✅ อัปเดตข้อมูล Thai Mod Hub เรียบร้อยแล้ว');
+      const payload = stripUndefinedDeep({ ...clean, updatedAt: Date.now() });
+      try {
+        await set(ref(db, 'siteConfig/thaiModHub'), payload);
+        setThaiModHub(payload);
+        showToast('✅ อัปเดตข้อมูล Thai Mod Hub เรียบร้อยแล้ว');
+        return true;
+      } catch (err) {
+        showToast(`⚠️ บันทึก Thai Mod Hub ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
     },
     [currentUser, showToast, thaiModHub]
   );
 
   const adminSavePost = useCallback(
-    async (post: Partial<CommunityPost> & { id?: string }) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+    async (post: Partial<CommunityPost> & { id?: string }): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser)) return false;
+      if (!db) {
+        showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
+        return false;
+      }
       const targetId = post.id || `post_${Date.now()}`;
       const existing = posts.find((p) => p.id === targetId);
-      const payload: CommunityPost = {
+      const payload: CommunityPost = stripUndefinedDeep({
         id: targetId,
         title: String(post.title || 'ประกาศใหม่').trim().slice(0, 160),
         body: String(post.body || '').trim().slice(0, 2000),
@@ -2145,9 +2179,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         pinned: Boolean(post.pinned),
         createdAt: existing?.createdAt || Date.now(),
         updatedAt: Date.now(),
-      };
-      await set(ref(db, `posts/${targetId}`), payload);
-      showToast('✅ บันทึกโพสต์ข่าวสารเรียบร้อยแล้ว');
+      });
+      try {
+        await set(ref(db, `posts/${targetId}`), payload);
+        showToast('✅ บันทึกโพสต์ข่าวสารเรียบร้อยแล้ว');
+        return true;
+      } catch (err) {
+        showToast(`⚠️ บันทึกโพสต์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
     },
     [currentUser, posts, showToast]
   );
@@ -2155,19 +2195,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const adminDeletePost = useCallback(
     async (id: string) => {
       if (!isVerifiedVoteAdmin(currentUser) || !db) return;
-      await remove(ref(db, `posts/${id}`));
-      showToast('ลบโพสต์เรียบร้อยแล้ว');
+      try {
+        await remove(ref(db, `posts/${id}`));
+        showToast('ลบโพสต์เรียบร้อยแล้ว');
+      } catch (err) {
+        showToast(`⚠️ ลบโพสต์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+      }
     },
     [currentUser, showToast]
   );
 
   const adminSaveQuizQuestion = useCallback(
-    async (q: Partial<QuizQuestion> & { id?: string }) => {
-      if (!isVerifiedVoteAdmin(currentUser)) return;
+    async (q: Partial<QuizQuestion> & { id?: string }): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser)) return false;
       const rawClean = sanitizeQuizQuestion(q);
       if (!rawClean) {
         showToast('⚠️ กรุณากรอกคำถามและตัวเลือกอย่างน้อย 2 ข้อ');
-        return;
+        return false;
       }
       const clean = stripUndefinedDeep(rawClean);
       setQuizQuestions((prev) => {
@@ -2189,7 +2233,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           syncError: 'ยังไม่ได้เชื่อมต่อ Firebase — บันทึกไว้เฉพาะในเครื่องนี้',
         }));
         showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase (บันทึกไว้ในเครื่องนี้เท่านั้น)');
-        return;
+        return true;
       }
       try {
         await set(ref(db, `quizQuestions/${clean.id}`), clean);
@@ -2201,6 +2245,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           syncError: nextUnsynced.length === 0 ? '' : prev.syncError,
         }));
         showToast('✅ บันทึกโจทย์ขึ้น Firebase เรียบร้อยแล้ว');
+        return true;
       } catch (err) {
         const reason = formatFirebaseError(err);
         const nextUnsynced = Array.from(new Set([...readUnsyncedQuizIds(), clean.id]));
@@ -2211,6 +2256,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           syncError: `บันทึกขึ้น Firebase ไม่สำเร็จ: ${reason}`,
         }));
         showToast(`⚠️ บันทึกไว้ในเครื่องชั่วคราวเท่านั้น — Firebase ปฏิเสธ: ${reason}`);
+        return true;
       }
     },
     [currentUser, showToast]
@@ -2466,14 +2512,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
+      let syncedRemote = false;
+      let syncErrMsg = '';
       if (db) {
         try {
-          await set(ref(db, `quizLeaderboard/${safeEntry.id}`), safeEntry);
-        } catch {
-          // local leaderboard still updated
+          await set(ref(db, `quizLeaderboard/${safeEntry.id}`), stripUndefinedDeep(safeEntry));
+          syncedRemote = true;
+        } catch (err) {
+          syncErrMsg = formatFirebaseError(err);
         }
       }
-      showToast(`🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มลงตารางอันดับแล้ว!`);
+      if (syncedRemote || !db) {
+        showToast(`🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มลงตารางอันดับแล้ว!`);
+      } else {
+        showToast(
+          `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มในเครื่องแล้ว (ซิงก์ Firebase ไม่สำเร็จ: ${syncErrMsg})`
+        );
+      }
     },
     [showToast]
   );
@@ -2497,8 +2552,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (db) {
         try {
           await set(ref(db, `quizReports/${clean.id}`), stripUndefinedDeep(clean));
-        } catch {
-          // local fallback preserved
+        } catch (err) {
+          showToast(`📨 บันทึกรายงานไว้ในเครื่องแล้ว (ส่งขึ้น Firebase ไม่สำเร็จ: ${formatFirebaseError(err)})`);
+          return true;
         }
       }
       showToast('📨 ส่งรายงานปัญหาโจทย์ให้แอดมินเรียบร้อยแล้ว ขอบคุณครับ!');
@@ -2522,8 +2578,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (db) {
         try {
           await remove(ref(db, `quizReports/${id}`));
-        } catch {
-          // ignore
+        } catch (err) {
+          showToast(`⚠️ ลบรายงานในเครื่องแล้ว แต่ลบจาก Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+          return;
         }
       }
       showToast('✅ จัดการลบรายงานปัญหาเรียบร้อยแล้ว');
@@ -2542,8 +2599,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (db) {
       try {
         await remove(ref(db, 'quizReports'));
-      } catch {
-        // ignore
+      } catch (err) {
+        showToast(`⚠️ ล้างในเครื่องแล้ว แต่ล้างบน Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return;
       }
     }
     showToast('✅ ล้างกล่องรายงานปัญหาทั้งหมดแล้ว');
@@ -2560,22 +2618,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const adminSaveProject = useCallback(
-    async (proj: Partial<TranslationProject> & { id?: string }) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+    async (proj: Partial<TranslationProject> & { id?: string }): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser)) return false;
+      if (!db) {
+        showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
+        return false;
+      }
       const targetId = proj.id || `proj_${Date.now()}`;
-      await update(ref(db, `translation_projects/${targetId}`), {
-        title: (proj.title || 'โปรเจกต์ใหม่').slice(0, 120),
+      const payload = stripUndefinedDeep({
+        title: String(proj.title || 'โปรเจกต์ใหม่').trim().slice(0, 120),
         status: proj.status || 'translating',
         progress: Math.min(100, Math.max(0, Number(proj.progress) || 0)),
         cover: sanitizeSafeImageSrc(proj.cover),
         url: sanitizeSafeHref(proj.url),
-        devName: (proj.devName || '').slice(0, 80),
+        devName: String(proj.devName || '').trim().slice(0, 80),
         pinned: Boolean(proj.pinned),
-        note: (proj.note || '').slice(0, 500),
-        genre: (proj.genre || 'VN').slice(0, 20),
+        note: String(proj.note || '').trim().slice(0, 500),
+        genre: String(proj.genre || 'VN').trim().slice(0, 20),
         updatedAt: Date.now(),
       });
-      showToast('บันทึกโปรเจกต์เรียบร้อยแล้ว');
+      try {
+        await update(ref(db, `translation_projects/${targetId}`), payload);
+        showToast('บันทึกโปรเจกต์เรียบร้อยแล้ว');
+        return true;
+      } catch (err) {
+        showToast(`⚠️ บันทึกโปรเจกต์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
     },
     [currentUser, showToast]
   );
@@ -2583,26 +2652,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const adminDeleteProject = useCallback(
     async (id: string) => {
       if (!isVerifiedVoteAdmin(currentUser) || !db) return;
-      await remove(ref(db, `translation_projects/${id}`));
-      showToast('ลบโปรเจกต์เรียบร้อยแล้ว');
+      try {
+        await remove(ref(db, `translation_projects/${id}`));
+        showToast('ลบโปรเจกต์เรียบร้อยแล้ว');
+      } catch (err) {
+        showToast(`⚠️ ลบโปรเจกต์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+      }
     },
     [currentUser, showToast]
   );
 
   const adminSaveDeveloper = useCallback(
-    async (dev: Partial<DeveloperItem> & { id?: string }) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+    async (dev: Partial<DeveloperItem> & { id?: string }): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser)) return false;
+      if (!db) {
+        showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
+        return false;
+      }
       const targetId = dev.id || `dev_${Date.now()}`;
-      await update(ref(db, `developers/${targetId}`), {
-        name: (dev.name || 'ผู้พัฒนาใหม่').slice(0, 80),
-        role: (dev.role || 'Original Creator').slice(0, 60),
-        bio: (dev.bio || '').slice(0, 300),
+      const payload = stripUndefinedDeep({
+        name: String(dev.name || 'ผู้พัฒนาใหม่').trim().slice(0, 80),
+        role: String(dev.role || 'Original Creator').trim().slice(0, 60),
+        bio: String(dev.bio || '').trim().slice(0, 300),
         avatar: sanitizeSafeImageSrc(dev.avatar),
         banner: sanitizeSafeImageSrc(dev.banner),
         url: sanitizeSafeHref(dev.url),
         xUrl: sanitizeSafeHref(dev.xUrl),
       });
-      showToast('บันทึกข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
+      try {
+        await update(ref(db, `developers/${targetId}`), payload);
+        showToast('บันทึกข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
+        return true;
+      } catch (err) {
+        showToast(`⚠️ บันทึกข้อมูลผู้พัฒนาไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
     },
     [currentUser, showToast]
   );
@@ -2610,30 +2694,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const adminDeleteDeveloper = useCallback(
     async (id: string) => {
       if (!isVerifiedVoteAdmin(currentUser) || !db) return;
-      await remove(ref(db, `developers/${id}`));
-      showToast('ลบข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
+      try {
+        await remove(ref(db, `developers/${id}`));
+        showToast('ลบข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
+      } catch (err) {
+        showToast(`⚠️ ลบข้อมูลผู้พัฒนาไม่สำเร็จ: ${formatFirebaseError(err)}`);
+      }
     },
     [currentUser, showToast]
   );
 
   const adminAddWish = useCallback(
-    async (wish: { title: string; url?: string; hostLabel?: string; cover?: string; note?: string; genre?: string }) => {
+    async (wish: { title: string; url?: string; hostLabel?: string; cover?: string; note?: string; genre?: string }): Promise<boolean> => {
       if (!currentUser) {
         setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนเสนอชื่อเกมนะครับ');
-        return;
+        return false;
       }
-      if (!db) return;
-      const newRef = push(ref(db, 'game_requests'));
-      await set(newRef, {
-        ...wish,
+      if (!db) {
+        showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
+        return false;
+      }
+      const safeTitle = String(wish.title || '').trim().slice(0, 120);
+      if (!safeTitle) {
+        showToast('⚠️ กรุณากรอกชื่อเกมก่อนครับ');
+        return false;
+      }
+      const payload = stripUndefinedDeep({
+        title: safeTitle,
+        url: sanitizeSafeHref(wish.url),
+        hostLabel: String(wish.hostLabel || '').trim().slice(0, 40),
+        cover: sanitizeSafeImageSrc(wish.cover, 400_000),
+        note: String(wish.note || '').trim().slice(0, 400),
+        genre: String(wish.genre || 'VN').trim().slice(0, 20),
         votes: 1,
         byUid: currentUser.id,
-        byName: myUserRecord.customName || currentUser.name,
+        byName: (myUserRecord.customName || currentUser.name).slice(0, 40),
         createdAt: Date.now(),
       });
-      unlockAchievement('wish_maker');
-      audioEngine.playCoin();
-      showToast('✨ ส่งคำขอเกมขึ้น Wish Board เรียบร้อยแล้ว!');
+      try {
+        const newRef = push(ref(db, 'game_requests'));
+        await set(newRef, payload);
+        unlockAchievement('wish_maker');
+        audioEngine.playCoin();
+        showToast('✨ ส่งคำขอเกมขึ้น Wish Board เรียบร้อยแล้ว!');
+        return true;
+      } catch (err) {
+        showToast(`⚠️ ส่งคำขอเกมไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
     },
     [currentUser, myUserRecord.customName, showToast, unlockAchievement]
   );
@@ -2697,32 +2805,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       if (!db) return false;
-      const cRef = push(ref(db, `developers/${devId}/comments`));
-      const today = getBangkokDateStr(0);
-      const isFirstToday = !myEco.commentBonusToday;
-      const updates: Record<string, unknown> = {
-        [`developers/${devId}/comments/${cRef.key}`]: {
-          uid: currentUser.id,
-          name: myUserRecord.customName || currentUser.name,
-          avatar: myUserRecord.customAvatar || currentUser.avatar,
-          text: text.trim(),
-          ts: Date.now(),
-        },
-      };
-      if (isFirstToday) {
-        updates[`users/${currentUser.id}/pawPoints`] = increment(100);
-        updates[`users/${currentUser.id}/ecoDate`] = today;
-        updates[`users/${currentUser.id}/ecoCommentBonus`] = true;
+      const cleanText = text.trim().slice(0, 300);
+      if (!cleanText) return false;
+      try {
+        const cRef = push(ref(db, `developers/${devId}/comments`));
+        const today = getBangkokDateStr(0);
+        const isFirstToday = !myEco.commentBonusToday;
+        const updates: Record<string, unknown> = {
+          [`developers/${devId}/comments/${cRef.key}`]: {
+            uid: currentUser.id,
+            name: (myUserRecord.customName || currentUser.name).slice(0, 40),
+            avatar: sanitizeSafeImageSrc(myUserRecord.customAvatar || currentUser.avatar),
+            text: cleanText,
+            ts: Date.now(),
+          },
+        };
+        if (isFirstToday) {
+          updates[`users/${currentUser.id}/pawPoints`] = increment(100);
+          updates[`users/${currentUser.id}/ecoDate`] = today;
+          updates[`users/${currentUser.id}/ecoCommentBonus`] = true;
+        }
+        await update(ref(db), updates);
+        unlockAchievement('dev_supporter');
+        audioEngine.playCoin();
+        showToast(
+          isFirstToday
+            ? '💬 ส่งคอมเมนต์สำเร็จ! รับโบนัสแรกของวัน +100 💠'
+            : '💬 ส่งคอมเมนต์ให้กำลังใจเรียบร้อย!'
+        );
+        return true;
+      } catch (err) {
+        showToast(`⚠️ ส่งคอมเมนต์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
       }
-      await update(ref(db), updates);
-      unlockAchievement('dev_supporter');
-      audioEngine.playCoin();
-      showToast(
-        isFirstToday
-          ? '💬 ส่งคอมเมนต์สำเร็จ! รับโบนัสแรกของวัน +100 💠'
-          : '💬 ส่งคอมเมนต์ให้กำลังใจเรียบร้อย!'
-      );
-      return true;
     },
     [currentUser, myEco.commentBonusToday, myUserRecord.customAvatar, myUserRecord.customName, showToast, unlockAchievement]
   );
@@ -2739,20 +2854,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       const safeAmt = Math.min(1_000_000, Math.max(1, Math.floor(Number(amount) || 0)));
-      const sRef = push(ref(db, 'donate_slips'));
-      await set(sRef, {
-        uid: currentUser.id,
-        name: (myUserRecord.customName || currentUser.name).slice(0, 40),
-        amount: safeAmt,
-        note: note.trim().slice(0, 200),
-        imageData: safeImg,
-        status: 'pending',
-        createdAt: Date.now(),
-      });
-      unlockAchievement('vip_patron');
-      audioEngine.playCoin();
-      showToast('✅ ส่งสลิปสำเร็จ! รอแอดมินตรวจสอบและอัปยศให้นะครับ 🎁');
-      return true;
+      try {
+        const sRef = push(ref(db, 'donate_slips'));
+        await set(sRef, {
+          uid: currentUser.id,
+          name: (myUserRecord.customName || currentUser.name).slice(0, 40),
+          amount: safeAmt,
+          note: note.trim().slice(0, 200),
+          imageData: safeImg,
+          status: 'pending',
+          createdAt: Date.now(),
+        });
+        unlockAchievement('vip_patron');
+        audioEngine.playCoin();
+        showToast('✅ ส่งสลิปสำเร็จ! รอแอดมินตรวจสอบและอัปยศให้นะครับ 🎁');
+        return true;
+      } catch (err) {
+        showToast(`⚠️ ส่งสลิปไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
     },
     [currentUser, myUserRecord.customName, showToast, unlockAchievement]
   );

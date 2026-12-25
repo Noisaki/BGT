@@ -639,7 +639,7 @@ export function Modals() {
                   showToast('⚠️ อนุญาตเฉพาะลิงก์จาก itch.io, Steam, VNDB, BOOTH, DLsite หรือ Game Jolt');
                   return;
                 }
-                await adminAddWish({
+                const ok = await adminAddWish({
                   title: wTitle.trim(),
                   url: checked.url,
                   hostLabel: checked.hostLabel,
@@ -647,11 +647,13 @@ export function Modals() {
                   note: wNote.trim(),
                   cover: wCover,
                 });
-                setWishModalOpen(false);
-                setWTitle('');
-                setWUrl('');
-                setWNote('');
-                setWCover('');
+                if (ok) {
+                  setWishModalOpen(false);
+                  setWTitle('');
+                  setWUrl('');
+                  setWNote('');
+                  setWCover('');
+                }
               }}
               className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
             >

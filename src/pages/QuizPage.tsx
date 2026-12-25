@@ -171,7 +171,12 @@ function AudioQuizPlayer({
     setAudioErr(false);
     if (audioRef.current) {
       audioRef.current.pause();
-      audioRef.current.currentTime = lockedRandomStartRef.current ?? (difficulty === 'easy' ? Math.max(0, startOffsetSec || 0) : 0);
+      try {
+        audioRef.current.currentTime =
+          lockedRandomStartRef.current ?? (difficulty === 'easy' ? Math.max(0, startOffsetSec || 0) : 0);
+      } catch {
+        // Ignore seek error before audio metadata is ready (e.g. Safari/iOS)
+      }
     }
   }, [autoPauseKey, src, snippetSec, startOffsetSec, difficulty]);
 
@@ -187,13 +192,13 @@ function AudioQuizPlayer({
       actualStartRef.current = lockedRandomStartRef.current;
       return lockedRandomStartRef.current;
     }
-    const chosen =
-      el.duration > 0
-        ? getRandomAudioStartSec(el.duration, difficulty, startOffsetSec || 0)
-        : difficulty === 'easy'
-          ? Math.max(0, startOffsetSec || 0)
-          : 0;
-    if (el.duration > 0) {
+    const hasFiniteDuration = Number.isFinite(el.duration) && el.duration > 0;
+    const chosen = hasFiniteDuration
+      ? getRandomAudioStartSec(el.duration, difficulty, startOffsetSec || 0)
+      : difficulty === 'easy'
+        ? Math.max(0, startOffsetSec || 0)
+        : 0;
+    if (hasFiniteDuration) {
       lockedRandomStartRef.current = chosen;
       setLockedStartDisplay(chosen);
     }

@@ -1107,7 +1107,7 @@ export function AdminModal() {
                       showToast('กรุณากรอกหัวข้อโพสต์');
                       return;
                     }
-                    await adminSavePost({
+                    const ok = await adminSavePost({
                       id: adminEditPostId || undefined,
                       title: postTitle,
                       body: postBody,
@@ -1116,13 +1116,15 @@ export function AdminModal() {
                       linkLabel: postLinkLabel,
                       pinned: postPinned,
                     });
-                    setAdminEditPostId(null);
-                    setPostTitle('');
-                    setPostBody('');
-                    setPostImage('');
-                    setPostLinkUrl('');
-                    setPostLinkLabel('');
-                    setPostPinned(false);
+                    if (ok) {
+                      setAdminEditPostId(null);
+                      setPostTitle('');
+                      setPostBody('');
+                      setPostImage('');
+                      setPostLinkUrl('');
+                      setPostLinkLabel('');
+                      setPostPinned(false);
+                    }
                   }}
                   className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold cursor-pointer"
                 >
@@ -1241,7 +1243,7 @@ export function AdminModal() {
                       showToast('กรุณากรอกชื่อเกม');
                       return;
                     }
-                    await adminSaveProject({
+                    const ok = await adminSaveProject({
                       id: adminEditProjectId || undefined,
                       title: projTitle,
                       status: projStatus,
@@ -1252,7 +1254,7 @@ export function AdminModal() {
                       note: projNote,
                       pinned: projPinned,
                     });
-                    setAdminEditProjectId(null);
+                    if (ok) setAdminEditProjectId(null);
                   }}
                   className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold cursor-pointer"
                 >
@@ -1312,7 +1314,7 @@ export function AdminModal() {
                       showToast('กรุณากรอกชื่อผู้พัฒนา');
                       return;
                     }
-                    await adminSaveDeveloper({
+                    const ok = await adminSaveDeveloper({
                       id: adminEditDevId || undefined,
                       name: devName,
                       role: devRole,
@@ -1322,7 +1324,7 @@ export function AdminModal() {
                       url: devUrl,
                       xUrl: devXUrl,
                     });
-                    setAdminEditDevId(null);
+                    if (ok) setAdminEditDevId(null);
                   }}
                   className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold cursor-pointer"
                 >
@@ -2208,7 +2210,7 @@ export function AdminModal() {
                         }
                         const parsedHints = parseHintsText(quizHint);
                         const saveMode = normalizeQuizMode(quizMode);
-                        await adminSaveQuizQuestion({
+                        const ok = await adminSaveQuizQuestion({
                           ...(adminEditQuizId ? { id: adminEditQuizId } : {}),
                           mode: saveMode,
                           difficulty: quizDiff,
@@ -2228,7 +2230,7 @@ export function AdminModal() {
                           correctIndex: 0,
                           ...sharedMeta,
                         });
-                        setAdminEditQuizId(null);
+                        if (ok) setAdminEditQuizId(null);
                         return;
                       }
                       const validChoices = quizChoices.map((c) => c.trim()).filter(Boolean);
@@ -2240,7 +2242,7 @@ export function AdminModal() {
                       const mappedCorrect = Math.max(0, validChoices.indexOf(chosenText));
                       const parsedHints = parseHintsText(quizHint);
                       const saveMode = normalizeQuizMode(quizMode);
-                      await adminSaveQuizQuestion({
+                      const ok = await adminSaveQuizQuestion({
                         ...(adminEditQuizId ? { id: adminEditQuizId } : {}),
                         mode: saveMode,
                         difficulty: quizDiff,
@@ -2259,7 +2261,7 @@ export function AdminModal() {
                         correctIndex: mappedCorrect,
                         ...sharedMeta,
                       });
-                      setAdminEditQuizId(null);
+                      if (ok) setAdminEditQuizId(null);
                     }}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
                   >
@@ -2380,6 +2382,11 @@ export function AdminModal() {
                         {quizLoadDiagnostics.syncError && (
                           <div className="text-[11px] font-normal break-words">
                             {quizLoadDiagnostics.syncError}
+                          </div>
+                        )}
+                        {/PERMISSION_DENIED|permission denied/i.test(quizLoadDiagnostics.syncError || '') && (
+                          <div className="text-[11px] font-normal text-rose-700/90 dark:text-rose-200/90">
+                            สาเหตุ: กฎสิทธิ์ของฐานข้อมูล Firebase ไม่อนุญาตให้บัญชีที่ล็อกอินด้วย Discord เขียนทับได้โดยตรง — โจทย์ของคุณยังเก็บไว้อย่างปลอดภัยในเครื่อง แนะนำกดปุ่ม &quot;สำรอง JSON&quot; เก็บไว้ด้วยนะครับ
                           </div>
                         )}
                       </div>
