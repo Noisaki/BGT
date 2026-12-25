@@ -7,9 +7,11 @@
   <link rel="icon" type="image/png" href="images/logo.png?v=2">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="bgt.css">
+  
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+
   <style>
     .ev-upg-grid {
       display: grid;
@@ -88,6 +90,7 @@
   </style>
 </head>
 <body>
+
 <div class="container">
   <div class="hero">
     <span class="pill">🎉 EVENTS, WORKSHOP V3 & ARCADE GACHA</span>
@@ -108,10 +111,11 @@
       <span class="pill" style="background:rgba(34,197,94,0.18); border-color:#4ade80; color:#86efac;">● LIVE • ช่วยกันกดทั้งเว็บ</span>
     </div>
     <h2 class="card-title" style="margin-bottom:12px;">💖 ส่งพลังใจให้ทีมแปล (กดรัวชาร์จบอลพลัง x2!)</h2>
-    <button type="button" class="btn btn-primary btn-big" onclick="sendHeart(event)">
+    <button type="button" class="btn btn-primary btn-big" aria-label="กดส่งหัวใจ" onclick="sendHeart(event)">
       ❤️ กดส่งหัวใจ! (<span id="totHearts">0</span>)
     </button>
     <div id="myHearts" style="margin-top:8px; font-size:0.86rem; color:#fda4af;"></div>
+    
     <div style="max-width:560px; margin:12px auto 0; text-align:left;">
       <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:#cbd5e1;">
         <span id="lvNextTxt">เลเวลถัดไป: Lv.2</span>
@@ -132,22 +136,22 @@
       <span id="wsStateTxt" style="color:#86efac;">⚡ เวลาผลิต: 15.0 วิ</span>
     </div>
     <div class="track"><div class="fill" id="wsFill"></div></div>
-
+    
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0;">
-      <select id="targetFriend" class="input" style="flex:1; min-width:190px; margin:0;">
+      <select id="targetFriend" class="input" style="flex:1; min-width:190px; margin:0;" aria-label="เลือกเพื่อนที่จะส่งของขวัญให้">
         <option value="random">🎲 สุ่มแจกเพื่อนในเว็บ (Secret Santa)</option>
       </select>
-      <button type="button" class="btn btn-green" id="cBtn" onclick="craftGift()">🔨 ผลิตของขวัญ</button>
-      <button type="button" class="btn btn-primary" id="gBtn" onclick="giveGifts(1)" disabled>🎁 ส่ง 1 กล่อง</button>
-      <button type="button" class="btn btn-blue" id="gAllBtn" onclick="giveGifts(bag)" disabled>⚡ ส่งทั้งหมด</button>
+      <button type="button" class="btn btn-green" id="cBtn" aria-label="ผลิตของขวัญ" onclick="craftGift()">🔨 ผลิตของขวัญ</button>
+      <button type="button" class="btn btn-primary" id="gBtn" aria-label="ส่งของขวัญ 1 กล่อง" onclick="giveGifts(1)" disabled>🎁 ส่ง 1 กล่อง</button>
+      <button type="button" class="btn btn-blue" id="gAllBtn" aria-label="ส่งของขวัญทั้งหมด" onclick="giveGifts(bag)" disabled>⚡ ส่งทั้งหมด</button>
     </div>
-
+    
     <div class="ev-upg-grid" id="wsUpgGrid"></div>
     <div class="ev-ms-row" id="wsMsRow"></div>
-
+    
     <div style="margin-top:12px; padding:10px 12px; border-radius:12px; background:rgba(15,23,42,0.75); border:1px solid rgba(244,114,182,0.45); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
       <span id="inboxTxt" style="font-size:0.86rem; color:#fbcfe8;">📬 กล่องจากเพื่อนรอฉีก: 0 กล่อง</span>
-      <button type="button" class="btn btn-primary" style="padding:6px 14px; font-size:0.82rem;" id="inboxBtn" onclick="openInbox()" disabled>🎉 ฉีกกล่องจากเพื่อน!</button>
+      <button type="button" class="btn btn-primary" style="padding:6px 14px; font-size:0.82rem;" id="inboxBtn" aria-label="ฉีกกล่องของขวัญ" onclick="openInbox()" disabled>🎉 ฉีกกล่องจากเพื่อน!</button>
     </div>
   </div>
 
@@ -167,8 +171,8 @@
       <span style="color:#64748b; font-size:0.84rem;">👇 กดปุ่มหมุนตู้ ลูกบอลจะร่วงลงช่องนี้!</span>
     </div>
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
-      <button type="button" class="btn btn-blue" style="flex:1; padding:13px;" id="gc1" onclick="spinGacha(1)">🔮 หมุน x1 ลูก (100 💠)</button>
-      <button type="button" class="btn btn-primary" style="flex:1; padding:13px;" id="gc10" onclick="spinGacha(10)">⚡ หมุน x10 ลูก (1,000 💠 • การันตี R!)</button>
+      <button type="button" class="btn btn-blue" style="flex:1; padding:13px;" id="gc1" aria-label="หมุนกาชา 1 ลูก" onclick="spinGacha(1)">🔮 หมุน x1 ลูก (100 💠)</button>
+      <button type="button" class="btn btn-primary" style="flex:1; padding:13px;" id="gc10" aria-label="หมุนกาชา 10 ลูก" onclick="spinGacha(10)">⚡ หมุน x10 ลูก (1,000 💠 • การันตี R!)</button>
     </div>
     <div id="gcLogs" style="margin-top:10px; font-size:0.78rem; color:#94a3b8;"></div>
   </div>
@@ -179,12 +183,12 @@
       <h2 class="card-title" id="voteTitle">🔥 แข่งกดใจโหวตเกม</h2>
       <span class="pill" id="voteTimer">⏳ รอเปิดรอบโหวต</span>
     </div>
-
+    
     <div id="voteAdminPanel" style="display:none; background:rgba(15,23,42,0.85); border:1.5px dashed #f43f5e; border-radius:14px; padding:14px; margin-bottom:14px;">
       <strong style="color:#fda4af; display:block; margin-bottom:8px;">👑 แอดมินจัดการรอบโหวต 6 เกม</strong>
       <div class="grid-2" style="gap:8px;">
-        <input id="vTitleInp" class="input" placeholder="หัวข้อรอบโหวต">
-        <input id="vHoursInp" type="number" class="input" value="24" min="1" placeholder="จำนวนชั่วโมง">
+        <input id="vTitleInp" class="input" placeholder="หัวข้อรอบโหวต" aria-label="หัวข้อรอบโหวต">
+        <input id="vHoursInp" type="number" class="input" value="24" min="1" placeholder="จำนวนชั่วโมง" aria-label="ระยะเวลาเปิดโหวต">
       </div>
       <div class="grid-2" style="gap:6px;" id="vAdminInputs"></div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
@@ -195,11 +199,15 @@
         <button type="button" class="btn btn-dark" onclick="db.ref('game_vote').remove().then(()=>toast('🗑️ ล้างรอบโหวตแล้ว'))">🗑️ ล้างรอบ</button>
       </div>
     </div>
-
+    
+    <!-- [BGT UPGRADE] เพิ่ม Skeleton ตอนระบบกำลังโหลดรายชื่อเกม -->
     <div class="grid-cards" id="voteGamesGrid">
-      <div class="item-sub">ยังไม่มีรอบโหวตที่เปิดอยู่ครับ</div>
+      <div class="skeleton" style="width: 100%; height: 210px;"></div>
+      <div class="skeleton" style="width: 100%; height: 210px;"></div>
+      <div class="skeleton" style="width: 100%; height: 210px;"></div>
     </div>
   </div>
+
 </div>
 
 <!-- Modal ผลกาชาปอง & ฉีกกล่องของขวัญ -->
@@ -213,7 +221,10 @@
   </div>
 </div>
 
+<!-- [BGT UPGRADE] เชื่อมต่อกับไฟล์ตั้งค่า Firebase -->
+<script src="firebase-config.js"></script>
 <script src="bgt.js"></script>
+
 <script>
   const ELF_MINS = [0, 10, 8, 6, 4, 2];
   const ELF_COSTS = [250, 450, 750, 1100, 1600];
@@ -267,7 +278,7 @@
     if (!currentUser) return (location.href = "login.html");
     playClickSound();
     feedGenkidama(e?.clientX, e?.clientY);
-    if (!checkStealthAntiAutoClick("ev_heart")) return;
+    if (!checkClickRateLimit("ev_heart")) return; // [BGT UPGRADE] ใช้ checkClickRateLimit ตามที่มีใน bgt.js
 
     addSoftCapFarmClick(currentUser.id);
     db.ref().update({
@@ -298,6 +309,7 @@
     const bagLv = Math.min(5, Number(u?.xmasBagLv) || 0);
     const maxBag = 5 + bagLv * 3;
     const luckLv = Math.min(5, Number(u?.xmasLuckLv) || 0);
+
     return {
       real, exp, lv: Math.min(25, Math.floor(exp / 12) + 1),
       craftMs, craftSec: (craftMs / 1000).toFixed(1),
@@ -317,6 +329,7 @@
     const now = Date.now();
     const last = parseInt(localStorage.getItem(k) || "0", 10);
     if (!last) { localStorage.setItem(k, String(now)); return; }
+
     const iv = st.elfMin * 60000;
     if (now - last >= iv) {
       const cycles = Math.floor((now - last) / iv);
@@ -346,6 +359,7 @@
     const l = m + (isInbox ? 1.5 : st.legC);
     const e = l + (isInbox ? 6 : st.epicC);
     const ra = e + (isInbox ? 25 : st.rareC);
+
     if (r < m) return { tier: "mythic", icon: "🌈", n: "MYTHIC", p: isInbox ? 3000 : 10000 };
     if (r < l) return { tier: "legend", icon: "👑", n: "LEGENDARY", p: isInbox ? 800 : 2000 };
     if (r < e) return { tier: "epic",   icon: "💜", n: "EPIC", p: isInbox ? 200 : 400 };
@@ -406,6 +420,7 @@
       totalPts += d.p;
       up[`users/${currentUser.id}/xmasInbox/${k}`] = null;
     });
+
     up[`users/${currentUser.id}/xmasInboxDate`] = today;
     up[`users/${currentUser.id}/xmasInboxClaimed`] = claimed + useKeys.length;
     up[`users/${currentUser.id}/pawPoints`] = firebase.database.ServerValue.increment(totalPts);
@@ -419,11 +434,14 @@
     if (!currentUser) return (location.href = "login.html");
     const u = usersCache[currentUser.id] || {}, st = getWsStats(u), eco = getUserEcoData(currentUser.id);
     let cost = 0, field = "", inc = 1;
+
     if (type === "elf") { if (st.elfLv >= 5) return; cost = ELF_COSTS[st.elfLv]; field = "xmasElfLv"; }
     else if (type === "elfCnt") { if (st.elfLv <= 0 || st.elfExtra >= 4) return toast("⚠️ ต้องมีเอลฟ์ Lv.1 ก่อน!"); cost = CNT_COSTS[st.elfExtra]; field = "xmasElfCount"; }
     else if (type === "bag") { if (st.bagLv >= 5) return; cost = BAG_COSTS[st.bagLv]; field = "xmasBagLv"; }
     else if (type === "luck") { if (st.luckLv >= 5) return; cost = LUCK_COSTS[st.luckLv]; field = "xmasLuckLv"; }
+
     if (eco.points < cost) return toast(`⚠️ ผลึกไม่พอ (ต้องใช้ ${fmt(cost)} 💠)`);
+
     playCoinSound();
     db.ref().update({
       [`users/${currentUser.id}/pawPoints`]: firebase.database.ServerValue.increment(-cost),
@@ -446,6 +464,7 @@
     const u = currentUser ? (usersCache[currentUser.id] || {}) : {};
     const st = getWsStats(u);
     syncOfflineElves(st);
+
     const now = Date.now();
     if (endAt > 0 && now >= endAt) {
       endAt = 0;
@@ -454,22 +473,25 @@
       localStorage.setItem("bgt_xmas_craft_end_v1", "0");
       toast("🎁 ผลิตของขวัญเสร็จแล้ว!");
     }
+
     const busy = endAt > now;
     document.getElementById("bagPill").textContent = `🎒 ${bag} / ${st.maxBag}`;
     document.getElementById("wsLvTxt").textContent = `🏭 โรงงาน Lv.${st.lv} (${st.exp}/300 EXP)`;
     document.getElementById("wsStateTxt").textContent = busy
       ? `⚙️ กำลังห่อ... ${( (endAt - now) / 1000 ).toFixed(1)} วิ`
       : `⚡ เวลาผลิต: ${st.craftSec} วิ • เอลฟ์: ${st.elfCnt} ตัว`;
+
     document.getElementById("wsFill").style.width = busy ? `${((st.craftMs - (endAt - now)) / st.craftMs) * 100}%` : (bag >= st.maxBag ? "100%" : "0%");
+
     document.getElementById("cBtn").disabled = busy || bag >= st.maxBag;
     document.getElementById("gBtn").disabled = bag <= 0;
     document.getElementById("gAllBtn").disabled = bag <= 0;
 
     document.getElementById("wsUpgGrid").innerHTML = `
-      <button class="ev-upg-btn" onclick="buyUpg('elf')" ${st.elfLv >= 5 ? "disabled" : ""}><strong>🧝 ความเร็วเอลฟ์ (Lv.${st.elfLv}/5)</strong><small>${st.elfLv >= 5 ? "MAX (2 นาที)" : `${ELF_COSTS[st.elfLv]} 💠`}</small></button>
-      <button class="ev-upg-btn" onclick="buyUpg('elfCnt')" ${st.elfExtra >= 4 ? "disabled" : ""}><strong>👥 จ้างเอลฟ์เพิ่ม (${st.elfCnt}/5 ตัว)</strong><small>${st.elfExtra >= 4 ? "MAX (5 ตัว)" : `${CNT_COSTS[st.elfExtra]} 💠`}</small></button>
-      <button class="ev-upg-btn" onclick="buyUpg('bag')" ${st.bagLv >= 5 ? "disabled" : ""}><strong>🎒 ขยายกระเป๋า (Lv.${st.bagLv}/5)</strong><small>${st.bagLv >= 5 ? "MAX (20 กล่อง)" : `${BAG_COSTS[st.bagLv]} 💠`}</small></button>
-      <button class="ev-upg-btn" onclick="buyUpg('luck')" ${st.luckLv >= 5 ? "disabled" : ""}><strong>🍀 เพิ่มดวงกาชา (Lv.${st.luckLv}/5)</strong><small>${st.luckLv >= 5 ? "MAX" : `${LUCK_COSTS[st.luckLv]} 💠`}</small></button>`;
+      <button class="ev-upg-btn" aria-label="อัปเกรดความเร็วเอลฟ์" onclick="buyUpg('elf')" ${st.elfLv >= 5 ? "disabled" : ""}><strong>🧝 ความเร็วเอลฟ์ (Lv.${st.elfLv}/5)</strong><small>${st.elfLv >= 5 ? "MAX (2 นาที)" : `${ELF_COSTS[st.elfLv]} 💠`}</small></button>
+      <button class="ev-upg-btn" aria-label="จ้างเอลฟ์เพิ่ม" onclick="buyUpg('elfCnt')" ${st.elfExtra >= 4 ? "disabled" : ""}><strong>👥 จ้างเอลฟ์เพิ่ม (${st.elfCnt}/5 ตัว)</strong><small>${st.elfExtra >= 4 ? "MAX (5 ตัว)" : `${CNT_COSTS[st.elfExtra]} 💠`}</small></button>
+      <button class="ev-upg-btn" aria-label="ขยายกระเป๋า" onclick="buyUpg('bag')" ${st.bagLv >= 5 ? "disabled" : ""}><strong>🎒 ขยายกระเป๋า (Lv.${st.bagLv}/5)</strong><small>${st.bagLv >= 5 ? "MAX (20 กล่อง)" : `${BAG_COSTS[st.bagLv]} 💠`}</small></button>
+      <button class="ev-upg-btn" aria-label="เพิ่มดวงกาชา" onclick="buyUpg('luck')" ${st.luckLv >= 5 ? "disabled" : ""}><strong>🍀 เพิ่มดวงกาชา (Lv.${st.luckLv}/5)</strong><small>${st.luckLv >= 5 ? "MAX" : `${LUCK_COSTS[st.luckLv]} 💠`}</small></button>`;
 
     const claimedObj = u.xmasMsClaimed || {};
     document.getElementById("wsMsRow").innerHTML = MS_LIST.map(m => {
@@ -499,10 +521,12 @@
       for (const x of POOL) if (r < (a += x.w)) return x;
       return POOL[7];
     });
-    if (n === 10 && !res.some(x => x.p >= 150)) res[9] = POOL[4];
-    const won = res.reduce((s, x) => s + x.p, 0), net = won - cost;
 
+    if (n === 10 && !res.some(x => x.p >= 150)) res[9] = POOL[4];
+
+    const won = res.reduce((s, x) => s + x.p, 0), net = won - cost;
     db.ref(`users/${currentUser.id}/pawPoints`).set(firebase.database.ServerValue.increment(net));
+
     const tray = document.getElementById("gcTray"), knob = document.getElementById("gcKnob");
     tray.innerHTML = "";
     globe.classList.add("tumbling");
@@ -559,8 +583,10 @@
       if (n) gamesObj[`g${i}`] = { name: n, img: im || `images/vote${i}.png`, hearts: 0 };
     }
     if (!Object.keys(gamesObj).length) return toast("⚠️ กรอกชื่อเกมอย่างน้อย 1 เกมครับ");
+
     db.ref("game_vote").set({ title, endTime: Date.now() + hrs * 3600000, games: gamesObj }).then(() => toast("🚀 เปิดรอบโหวตแล้ว!"));
   }
+
   function adminAddVoteHour(h) { if (voteData?.endTime) db.ref("game_vote/endTime").set(Math.max(Date.now(), voteData.endTime) + h * 3600000); }
   function adminEndVoteNow() { db.ref("game_vote/endTime").set(Date.now() - 1000); }
   function adminResetVoteScores() {
@@ -577,15 +603,18 @@
       grid.innerHTML = `<div class="item-sub">ยังไม่มีรอบโหวตที่เปิดอยู่ครับ</div>`;
       return;
     }
+
     document.getElementById("voteTitle").textContent = voteData.title || "🔥 แข่งกดใจโหวตเกม";
     const ended = !voteData.endTime || Date.now() >= voteData.endTime;
     const list = Object.keys(voteData.games).sort().map(k => ({ id: k, ...voteData.games[k] }));
+
+    // [BGT UPGRADE] เพิ่ม loading="lazy" และ alt attribute
     grid.innerHTML = list.map(g => `
       <div class="item-card">
-        <div class="item-thumb"><img src="${g.img}" onerror="this.src='images/logo.png'"><span class="tag-tr">❤️ ${fmtShort(g.hearts)}</span></div>
+        <div class="item-thumb"><img src="${g.img}" loading="lazy" alt="ปกเกม ${esc(g.name)}" onerror="this.src='images/logo.png'"><span class="tag-tr">❤️ ${fmtShort(g.hearts)}</span></div>
         <div class="item-body">
           <div class="item-title" style="text-align:center; margin-bottom:8px;">${esc(g.name)}</div>
-          <button type="button" class="btn btn-primary" style="width:100%;" ${ended ? "disabled" : ""} onclick="voteGame('${g.id}', event)">${ended ? "🏁 หมดเวลา" : "❤️ โหวตเกมนี้!"}</button>
+          <button type="button" class="btn btn-primary" style="width:100%;" aria-label="โหวตเกม ${esc(g.name)}" ${ended ? "disabled" : ""} onclick="voteGame('${g.id}', event)">${ended ? "🏁 หมดเวลา" : "❤️ โหวตเกมนี้!"}</button>
         </div>
       </div>`).join("");
   }
@@ -594,9 +623,11 @@
     if (!currentUser) return (location.href = "login.html");
     const eco = getUserEcoData(currentUser.id), vInfo = getNextVoteCost(eco.votesToday);
     if (eco.points < vInfo.cost) return toast(`⚠️ ผลึกไม่พอ (ต้องใช้ ${vInfo.cost} 💠)`);
+
     playClickSound();
     feedGenkidama(e?.clientX, e?.clientY);
     const today = todayTH();
+
     db.ref().update({
       [`users/${currentUser.id}/pawPoints`]: firebase.database.ServerValue.increment(-vInfo.cost),
       [`users/${currentUser.id}/ecoDate`]: today,
@@ -621,20 +652,24 @@
     const btn = document.getElementById("voteAdminPanel_ToggleBtn");
     if (btn) btn.style.display = isAdm ? "flex" : "none";
     if (!isAdm) document.getElementById("voteAdminPanel").style.display = "none";
-    if (!u) return;
 
+    if (!u) return;
     const d = usersCache[u.id] || {}, eco = getUserEcoData(u.id), lv = getLevelData(d.heartsClicked || 0);
+
     document.getElementById("evPts").textContent = "💠 แต้มของคุณ: " + fmt(eco.points);
     document.getElementById("evFarmPill").textContent = `⚡ ฟาร์มวันนี้: ${eco.farmedToday}/2,000 (${getFarmStepInfo(eco.farmedToday).rateText})`;
     document.getElementById("myHearts").textContent = "💝 หัวใจที่คุณส่ง: " + fmtShort(d.heartsClicked || 0);
+    
     document.getElementById("evLvBadge").className = "pill " + lv.rarityClass;
     document.getElementById("evLvBadge").textContent = lv.badge;
 
     const curMin = getHeartsForLevel(lv.level), nextMin = getHeartsForLevel(lv.level + 1);
     const pct = Math.min(100, Math.floor((((d.heartsClicked || 0) - curMin) / Math.max(1, nextMin - curMin)) * 100));
+    
     document.getElementById("lvNextTxt").textContent = `เลเวลถัดไป Lv.${lv.level + 1} (ต้องการอีก ${fmtShort(Math.max(0, nextMin - (d.heartsClicked || 0)))} ❤️)`;
     document.getElementById("lvPctTxt").textContent = pct + "%";
     document.getElementById("lvFill").style.width = pct + "%";
+    
     tickWs();
   };
 
@@ -656,5 +691,6 @@
     db?.ref("game_vote").on("value", s => { voteData = s.val(); renderVoteGames(); });
   };
 </script>
+
 </body>
 </html>
