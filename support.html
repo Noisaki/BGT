@@ -7,11 +7,23 @@
   <link rel="icon" type="image/png" href="images/logo.png?v=2">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="bgt.css">
+  
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  
+  <style>
+    /* [BGT UPGRADE] สไตล์ Skeleton ทรงกลมสำหรับรูปโปรไฟล์ผู้พัฒนา */
+    .skeleton-circle {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      margin: 0 auto 8px;
+    }
+  </style>
 </head>
 <body>
+
 <div class="container">
   <div class="hero">
     <span class="pill">🎁 SUPPORT & CREATORS</span>
@@ -29,11 +41,12 @@
           <div class="item-card" style="padding:10px;"><strong>💖 ผู้พิทักษ์หัวใจ</strong><div class="item-sub">ครบ 500฿</div></div>
           <div class="item-card" style="padding:10px; border-color:#fbbf24;"><strong>👑 ภาคีผู้พิทักษ์</strong><div class="item-sub">ครบ 1,000฿</div></div>
         </div>
-        <button type="button" class="btn btn-green" style="width:100%; margin-bottom:8px;" onclick="openSlip()">📤 แจ้งโอน & แนบสลิปหน้าเว็บ</button>
-        <a href="https://discord.gg/xCvMpAcR74" target="_blank" class="btn btn-blue" style="width:100%;">💬 แจ้งสลิปผ่าน Discord</a>
+        <button type="button" class="btn btn-green" style="width:100%; margin-bottom:8px;" aria-label="แจ้งโอนและแนบสลิปหน้าเว็บ" onclick="openSlip()">📤 แจ้งโอน & แนบสลิปหน้าเว็บ</button>
+        <a href="https://discord.gg/xCvMpAcR74" target="_blank" class="btn btn-blue" style="width:100%;" aria-label="แจ้งสลิปผ่าน Discord">💬 แจ้งสลิปผ่าน Discord</a>
       </div>
       <div style="text-align:center; background:linear-gradient(145deg,#14532d,#7f1d1d); padding:18px; border-radius:18px; border:2px solid #fbbf24;">
-        <img src="images/qr.png" alt="QR" style="width:190px; background:#fff; padding:6px; border-radius:12px;" onerror="this.src='qr.png'">
+        <!-- [BGT UPGRADE] เติม loading="lazy" -->
+        <img src="images/qr.png" alt="QR Code รับโดเนท PromptPay" loading="lazy" style="width:190px; background:#fff; padding:6px; border-radius:12px;" onerror="this.src='qr.png'">
         <div style="margin-top:8px; font-weight:700; color:#fef3c7;">PromptPay: นาย เบญจพล</div>
       </div>
     </div>
@@ -41,16 +54,33 @@
 
   <div class="card">
     <div class="card-head"><h2 class="card-title">🤝 ผู้พัฒนาต้นฉบับ & พันธมิตร</h2></div>
-    <div class="grid-cards" id="devGrid"><div class="item-sub">กำลังโหลด...</div></div>
+    <div class="grid-cards" id="devGrid">
+      <!-- [BGT UPGRADE] Skeleton Loading สำหรับผู้พัฒนา -->
+      <div class="item-card" style="padding:14px; text-align:center; display:flex; flex-direction:column; justify-content:space-between; height: 160px;">
+        <div class="skeleton skeleton-circle"></div>
+        <div class="skeleton" style="width: 80%; height: 16px; margin: 0 auto;"></div>
+        <div class="skeleton" style="width: 100%; height: 32px; border-radius: 8px;"></div>
+      </div>
+      <div class="item-card" style="padding:14px; text-align:center; display:flex; flex-direction:column; justify-content:space-between; height: 160px;">
+        <div class="skeleton skeleton-circle"></div>
+        <div class="skeleton" style="width: 80%; height: 16px; margin: 0 auto;"></div>
+        <div class="skeleton" style="width: 100%; height: 32px; border-radius: 8px;"></div>
+      </div>
+      <div class="item-card" style="padding:14px; text-align:center; display:flex; flex-direction:column; justify-content:space-between; height: 160px;">
+        <div class="skeleton skeleton-circle"></div>
+        <div class="skeleton" style="width: 80%; height: 16px; margin: 0 auto;"></div>
+        <div class="skeleton" style="width: 100%; height: 32px; border-radius: 8px;"></div>
+      </div>
+    </div>
   </div>
 </div>
 
 <div class="modal-overlay" id="slipModal" onclick="if(event.target===this)this.style.display='none';">
   <div class="modal-box">
     <h3 style="margin:0 0 10px; color:#fde047;">📤 แนบสลิปแจ้งโอน</h3>
-    <input type="number" id="sAmt" class="input" min="1" placeholder="ยอดเงินที่โอน (บาท) *">
-    <input type="file" id="sFile" accept="image/*" style="margin-bottom:10px;" onchange="readSlip(this)">
-    <input id="sNote" class="input" maxlength="100" placeholder="ข้อความถึงทีมแปล (ไม่บังคับ)">
+    <input type="number" id="sAmt" class="input" min="1" placeholder="ยอดเงินที่โอน (บาท) *" aria-label="ยอดเงินที่โอน">
+    <input type="file" id="sFile" accept="image/*" style="margin-bottom:10px;" aria-label="เลือกไฟล์รูปสลิป" onchange="readSlip(this)">
+    <input id="sNote" class="input" maxlength="100" placeholder="ข้อความถึงทีมแปล (ไม่บังคับ)" aria-label="ข้อความถึงทีมแปล">
     <div style="display:flex; gap:8px; justify-content:flex-end;">
       <button type="button" class="btn btn-dark" onclick="document.getElementById('slipModal').style.display='none';">ยกเลิก</button>
       <button type="button" class="btn btn-green" onclick="sendSlip()">✅ ส่งสลิป</button>
@@ -58,37 +88,64 @@
   </div>
 </div>
 
+<!-- [BGT UPGRADE] เชื่อมต่อกับไฟล์ตั้งค่า Firebase แยก -->
+<script src="firebase-config.js"></script>
 <script src="bgt.js"></script>
+
 <script>
   let slipImg = "";
-  function openSlip() { if (!currentUser) return (location.href = "login.html"); slipImg = ""; document.getElementById("slipModal").style.display = "flex"; }
+  
+  function openSlip() { 
+    if (!currentUser) return (location.href = "login.html"); 
+    slipImg = ""; 
+    document.getElementById("slipModal").style.display = "flex"; 
+  }
+  
   function readSlip(inp) {
-    const f = inp.files?.[0]; if (!f) return;
-    const r = new FileReader(); r.onload = ev => {
-      const i = new Image(); i.onload = () => {
+    const f = inp.files?.[0]; 
+    if (!f) return;
+    const r = new FileReader(); 
+    r.onload = ev => {
+      const i = new Image(); 
+      i.onload = () => {
         const sc = Math.min(1, 500 / i.width), c = document.createElement("canvas");
         c.width = i.width * sc; c.height = i.height * sc;
         c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
         slipImg = c.toDataURL("image/jpeg", 0.72);
-      }; i.src = ev.target.result;
-    }; r.readAsDataURL(f);
+      }; 
+      i.src = ev.target.result;
+    }; 
+    r.readAsDataURL(f);
   }
+  
   function sendSlip() {
     const amt = Math.floor(Number(document.getElementById("sAmt").value) || 0);
     if (amt <= 0 || !slipImg) return toast("⚠️ ใส่ยอดเงินและเลือกรูปสลิปครับ");
-    db.ref("donate_slips").push({ uid: currentUser.id, name: currentUser.displayName, amount: amt, note: document.getElementById("sNote").value.trim(), slipImg, createdAt: Date.now() }).then(() => {
-      document.getElementById("slipModal").style.display = "none"; toast("✅ ส่งสลิปเรียบร้อย!");
+    
+    db.ref("donate_slips").push({ 
+      uid: currentUser.id, 
+      name: currentUser.displayName, 
+      amount: amt, 
+      note: document.getElementById("sNote").value.trim(), 
+      slipImg, 
+      createdAt: Date.now() 
+    }).then(() => {
+      document.getElementById("slipModal").style.display = "none"; 
+      toast("✅ ส่งสลิปเรียบร้อย!");
     });
   }
+
   window.onBgtReady = () => {
     db?.ref("developers").on("value", s => {
       const d = s.val() || {}, list = Object.keys(d).map(k => ({ k, ...d[k] }));
+      
+      // [BGT UPGRADE] เติม loading="lazy" ให้รูปโปรไฟล์ผู้พัฒนา
       document.getElementById("devGrid").innerHTML = list.map(x => `
         <div class="item-card" style="padding:14px; text-align:center;">
-          <img src="${x.img || 'images/logo.png'}" style="width:68px; height:68px; border-radius:50%; object-fit:cover; margin:0 auto 8px; border:2px solid #fbbf24;">
+          <img src="${x.img || 'images/logo.png'}" loading="lazy" alt="รูปโปรไฟล์ ${esc(x.name)}" style="width:68px; height:68px; border-radius:50%; object-fit:cover; margin:0 auto 8px; border:2px solid #fbbf24;">
           <div class="item-title">${esc(x.name)}</div>
           <div class="item-sub" style="margin-bottom:10px;">${esc(x.role || '')}</div>
-          <button type="button" class="btn btn-primary" style="width:100%;" onclick="if(!currentUser)return(location.href='login.html');blip();db.ref('developers/${x.k}/hearts').set(firebase.database.ServerValue.increment(1))">💖 ส่งกำลังใจ (${fmtShort(x.hearts || 0)})</button>
+          <button type="button" class="btn btn-primary" style="width:100%;" aria-label="ส่งหัวใจให้ ${esc(x.name)}" onclick="if(!currentUser)return(location.href='login.html');blip();db.ref('developers/${x.k}/hearts').set(firebase.database.ServerValue.increment(1))">💖 ส่งกำลังใจ (${fmtShort(x.hearts || 0)})</button>
         </div>`).join("") || `<div class="item-sub">ยังไม่มีข้อมูลผู้พัฒนา</div>`;
     });
   };
