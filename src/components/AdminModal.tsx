@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Database,
   Download,
@@ -14,6 +15,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Search,
   ShieldCheck,
   Skull,
   Trash2,
@@ -45,8 +47,10 @@ import {
   validateAudioUploadFile,
   type CgRevealStyle,
   type QuizAnswerType,
+  type QuizCharacterItem,
   type QuizCharacterTier,
   type QuizDifficulty,
+  type QuizGameItem,
   type QuizMode,
 } from '../lib/quiz';
 import { slugifyGameId } from '../lib/quizDatabase';
@@ -228,6 +232,340 @@ function AudioField({
           >
             <X className="w-3.5 h-3.5" />
           </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface AnswerPickerOption {
+  key: string;
+  value: string;
+  secondary?: string;
+  badge?: string;
+  badgeCls?: string;
+  group: 'same_game' | 'other_game' | 'game' | 'legacy';
+  searchText: string;
+  gameId?: string;
+  tier?: QuizCharacterTier;
+}
+
+function AnswerPickerField({
+  value,
+  onChange,
+  onSelectMeta,
+  answerType,
+  gameId,
+  gamePool,
+  characterPool,
+  legacyPool,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  onSelectMeta?: (meta: { gameId?: string; tier?: QuizCharacterTier }) => void;
+  answerType: QuizAnswerType;
+  gameId: string;
+  gamePool: QuizGameItem[];
+  characterPool: QuizCharacterItem[];
+  legacyPool: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const [isFiltering, setIsFiltering] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setIsFiltering(false);
+        setActiveIdx(-1);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const allOptions = useMemo<AnswerPickerOption[]>(() => {
+    const items: AnswerPickerOption[] = [];
+    const seen = new Set<string>();
+    const gameMap = new Map(gamePool.map((g) => [g.id, g]));
+
+    if (answerType === 'character') {
+      const sortedChars = [...characterPool].sort((a, b) => {
+        const aSame = gameId && a.gameId === gameId ? 0 : 1;
+        const bSame = gameId && b.gameId === gameId ? 0 : 1;
+        return aSame - bSame;
+      });
+      for (const c of sortedChars) {
+        const label = formatCharLabel(c);
+        const gObj = gameMap.get(c.gameId);
+        const tMeta = QUIZ_CHARACTER_TIER_META[c.tier];
+        const gameText = gObj ? `${gObj.en} ${gObj.th}` : c.gameId;
+        items.push({
+          key: `char_${c.id}`,
+          value: label,
+          secondary: gObj ? gObj.en : c.gameId,
+          badge: tMeta.shortLabel,
+          badgeCls: tMeta.badgeCls,
+          group: gameId && c.gameId === gameId ? 'same_game' : 'other_game',
+          searchText: `${c.en} ${c.th} ${label} ${gameText}`.toLowerCase(),
+          gameId: c.gameId,
+          tier: c.tier,
+        });
+        seen.add(label.toLowerCase());
+      }
+    } else {
+      for (const g of gamePool) {
+        const label = formatGameLabel(g);
+        items.push({
+          key: `game_${g.id}`,
+          value: label,
+          secondary: g.th && g.th !== g.en ? g.th : undefined,
+          group: 'game',
+          searchText: `${g.en} ${g.th} ${label}`.toLowerCase(),
+          gameId: g.id,
+        });
+        seen.add(label.toLowerCase());
+      }
+    }
+
+    for (const raw of legacyPool) {
+      const clean = raw.trim();
+      if (!clean || seen.has(clean.toLowerCase())) continue;
+      seen.add(clean.toLowerCase());
+      items.push({
+        key: `legacy_${clean.toLowerCase()}`,
+        value: clean,
+        badge: 'คลังสำรอง',
+        badgeCls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30',
+        group: 'legacy',
+        searchText: clean.toLowerCase(),
+      });
+    }
+
+    return items;
+  }, [answerType, gameId, gamePool, characterPool, legacyPool]);
+
+  const query = isFiltering ? value.trim().toLowerCase() : '';
+  const filteredOptions = useMemo(() => {
+    if (!query) return allOptions;
+    return allOptions.filter((opt) => opt.searchText.includes(query));
+  }, [allOptions, query]);
+
+  const exactMatch = useMemo(() => {
+    const clean = value.trim().toLowerCase();
+    if (!clean) return undefined;
+    return allOptions.find(
+      (opt) => opt.value.toLowerCase() === clean
+    );
+  }, [allOptions, value]);
+
+  const visibleOptions = filteredOptions.slice(0, 60);
+  const selectedGameName = gameId ? gamePool.find((g) => g.id === gameId)?.en : '';
+
+  const selectOption = (opt: AnswerPickerOption) => {
+    onChange(opt.value);
+    if (onSelectMeta && (opt.gameId || opt.tier)) {
+      onSelectMeta({ gameId: opt.gameId, tier: opt.tier });
+    }
+    setOpen(false);
+    setIsFiltering(false);
+    setActiveIdx(-1);
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+          คำตอบที่ถูกต้อง 1 ข้อ
+        </label>
+        <span className="text-[10px] text-slate-400">
+          {exactMatch
+            ? `✓ จากฐานข้อมูล${exactMatch.secondary ? ` (${exactMatch.secondary})` : ''}`
+            : value.trim()
+              ? '✎ พิมพ์เอง'
+              : 'เลือกจากคลังหรือพิมพ์เอง'}
+        </span>
+      </div>
+
+      <div className="relative mt-1">
+        <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={value}
+          onFocus={() => {
+            setOpen(true);
+            setActiveIdx(-1);
+          }}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setIsFiltering(true);
+            setOpen(true);
+            setActiveIdx(-1);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setOpen(false);
+              setIsFiltering(false);
+              setActiveIdx(-1);
+              return;
+            }
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setOpen(true);
+              setActiveIdx((prev) => Math.min(visibleOptions.length - 1, prev + 1));
+              return;
+            }
+            if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setActiveIdx((prev) => Math.max(-1, prev - 1));
+              return;
+            }
+            if (e.key === 'Enter' && open && activeIdx >= 0 && visibleOptions[activeIdx]) {
+              e.preventDefault();
+              selectOption(visibleOptions[activeIdx]);
+            }
+          }}
+          placeholder={
+            answerType === 'character'
+              ? 'ค้นหา/เลือกตัวละคร หรือพิมพ์คำตอบเอง เช่น Chase Hunter'
+              : 'ค้นหา/เลือกเกม หรือพิมพ์คำตอบเอง เช่น Echo'
+          }
+          className="w-full pl-8 pr-15 py-2 rounded-xl border border-emerald-500/40 bg-white dark:bg-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+        />
+        <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+          {value && (
+            <button
+              type="button"
+              aria-label="ล้างคำตอบ"
+              onClick={() => {
+                onChange('');
+                setIsFiltering(false);
+                setOpen(true);
+                setActiveIdx(-1);
+                inputRef.current?.focus();
+              }}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="เปิดรายการคำตอบจากฐานข้อมูล"
+            onClick={() => {
+              setIsFiltering(false);
+              setActiveIdx(-1);
+              setOpen((prev) => !prev);
+              inputRef.current?.focus();
+            }}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+          <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+            <span>
+              {answerType === 'character'
+                ? `คลังตัวละคร (${filteredOptions.length} รายการ)${selectedGameName ? ` • เน้นเกม ${selectedGameName} ก่อน` : ''}`
+                : `คลังเกม (${filteredOptions.length} รายการ)`}
+            </span>
+            <span className="shrink-0">พิมพ์เพื่อกรองหรือใช้คำตอบเอง</span>
+          </div>
+
+          <div className="max-h-56 overflow-y-auto bgt-scroll divide-y divide-slate-100 dark:divide-slate-800/70">
+            {visibleOptions.length > 0 ? (
+              visibleOptions.map((opt, idx) => {
+                const isSelected = value.trim().toLowerCase() === opt.value.toLowerCase();
+                const isActive = idx === activeIdx;
+                const prevOpt = idx > 0 ? visibleOptions[idx - 1] : null;
+                const showOtherHeader =
+                  answerType === 'character' &&
+                  Boolean(gameId) &&
+                  opt.group === 'other_game' &&
+                  prevOpt?.group === 'same_game';
+                const showLegacyHeader = opt.group === 'legacy' && prevOpt?.group !== 'legacy';
+
+                return (
+                  <div key={opt.key}>
+                    {showOtherHeader && (
+                      <div className="px-3 py-1 text-[10px] font-semibold bg-slate-100/80 dark:bg-slate-800/60 text-slate-500">
+                        ตัวละครจากเกมอื่น
+                      </div>
+                    )}
+                    {showLegacyHeader && (
+                      <div className="px-3 py-1 text-[10px] font-semibold bg-slate-100/80 dark:bg-slate-800/60 text-slate-500">
+                        คลังรวมสำรอง
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        selectOption(opt);
+                      }}
+                      onMouseEnter={() => setActiveIdx(idx)}
+                      className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : isActive
+                            ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold truncate">{opt.value}</div>
+                        {answerType === 'character' && opt.secondary && (
+                          <div className="text-[10px] text-slate-400 truncate">{opt.secondary}</div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {opt.badge && opt.badgeCls && (
+                          <span className={`px-1.5 py-0.5 rounded border text-[9px] font-bold ${opt.badgeCls}`}>
+                            {opt.badge}
+                          </span>
+                        )}
+                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
+                      </div>
+                    </button>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="px-3 py-3 text-[11px] text-slate-500 text-center">
+                ไม่พบ "{value.trim()}" ในฐานข้อมูล — สามารถใช้เป็นคำตอบที่พิมพ์เองได้ทันที
+              </div>
+            )}
+
+            {filteredOptions.length > 60 && (
+              <div className="px-3 py-1.5 text-center text-[10px] text-slate-400 bg-slate-50/70 dark:bg-slate-950/40">
+                แสดง 60 รายการแรก จาก {filteredOptions.length} รายการ (พิมพ์ค้นหาเพื่อกรองเพิ่มเติม)
+              </div>
+            )}
+          </div>
+
+          {value.trim() && !exactMatch && (
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setOpen(false);
+                setIsFiltering(false);
+                setActiveIdx(-1);
+              }}
+              className="w-full px-3 py-2 border-t border-slate-100 dark:border-slate-800 bg-emerald-500/10 hover:bg-emerald-500/20 text-left text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Pencil className="w-3 h-3 shrink-0" />
+              <span className="truncate">ใช้คำตอบที่พิมพ์เอง: "{value.trim()}"</span>
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1738,14 +2076,29 @@ export function AdminModal() {
                   {quizUsePool ? (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div className="sm:col-span-2">
-                        <label className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                          คำตอบที่ถูกต้อง 1 ข้อ
-                        </label>
-                        <input
+                        <AnswerPickerField
                           value={quizCorrectAnswer}
-                          onChange={(e) => setQuizCorrectAnswer(e.target.value)}
-                          placeholder="พิมพ์คำตอบที่ถูกต้อง เช่น Echo"
-                          className="w-full mt-1 px-3 py-2 rounded-xl border border-emerald-500/40 bg-white dark:bg-slate-900 text-xs"
+                          onChange={setQuizCorrectAnswer}
+                          onSelectMeta={({ gameId: pickedGameId, tier: pickedTier }) => {
+                            if (pickedGameId) {
+                              setQuizGameId(pickedGameId);
+                              const gObj = getGameById(
+                                pickedGameId,
+                                quizSettings.gamePool || DEFAULT_GAME_POOL
+                              );
+                              if (gObj?.modDownloadUrl && !quizModUrl.trim()) {
+                                setQuizModUrl(gObj.modDownloadUrl);
+                              }
+                            }
+                            if (pickedTier) {
+                              setQuizCharTier(pickedTier);
+                            }
+                          }}
+                          answerType={quizAnswerType}
+                          gameId={quizGameId}
+                          gamePool={quizSettings.gamePool || DEFAULT_GAME_POOL}
+                          characterPool={quizSettings.characterPool || DEFAULT_CHARACTER_POOL}
+                          legacyPool={quizSettings.answerPool || []}
                         />
                       </div>
                       <div>
