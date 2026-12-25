@@ -51,7 +51,7 @@ describe('v4 difficulty config & unified pool rules', () => {
     assert.equal(QUIZ_DIFFICULTY_META.easy.tileCount, 4);
     assert.equal(QUIZ_DIFFICULTY_META.easy.audioSnippetSec, 5.0);
     assert.equal(QUIZ_DIFFICULTY_META.easy.maxHints, 2);
-    assert.equal(QUIZ_DIFFICULTY_META.easy.charSilhouetteMode, 'color');
+    assert.equal(QUIZ_DIFFICULTY_META.easy.charSilhouetteMode, 'silhouette_full');
 
     assert.equal(QUIZ_DIFFICULTY_META.medium.multiplier, 1.5);
     assert.equal(QUIZ_DIFFICULTY_META.medium.defaultTimeSec, 15);
@@ -59,7 +59,7 @@ describe('v4 difficulty config & unified pool rules', () => {
     assert.equal(QUIZ_DIFFICULTY_META.medium.tileCount, 16);
     assert.equal(QUIZ_DIFFICULTY_META.medium.audioSnippetSec, 3.0);
     assert.equal(QUIZ_DIFFICULTY_META.medium.maxHints, 3);
-    assert.equal(QUIZ_DIFFICULTY_META.medium.charSilhouetteMode, 'silhouette_fade');
+    assert.equal(QUIZ_DIFFICULTY_META.medium.charSilhouetteMode, 'silhouette_partial');
 
     assert.equal(QUIZ_DIFFICULTY_META.hard.multiplier, 2.0);
     assert.equal(QUIZ_DIFFICULTY_META.hard.defaultTimeSec, 10);
@@ -67,7 +67,7 @@ describe('v4 difficulty config & unified pool rules', () => {
     assert.equal(QUIZ_DIFFICULTY_META.hard.tileCount, 36);
     assert.equal(QUIZ_DIFFICULTY_META.hard.audioSnippetSec, 1.8);
     assert.equal(QUIZ_DIFFICULTY_META.hard.maxHints, 4);
-    assert.equal(QUIZ_DIFFICULTY_META.hard.charSilhouetteMode, 'silhouette_strict');
+    assert.equal(QUIZ_DIFFICULTY_META.hard.charSilhouetteMode, 'hidden_box');
   });
 
   it('maps character tiers strictly to difficulty levels', () => {
@@ -400,12 +400,23 @@ describe('Canvas alpha pixel scanner & progressive auto-reveal', () => {
     assert.deepEqual(detectOpaqueGridCells(empty, 4, 4, 2), [0, 1, 2, 3]);
   });
 
-  it('shows Easy character tiles immediately while Medium/Hard start pitch-black', () => {
+  it('starts all character modes with 0 color tiles and opens progressively over time', () => {
     assert.equal(
       getProgressiveRevealedTileCount({
         totalTiles: 4,
         difficulty: 'easy',
         elapsedSec: 0,
+        timeLimitSec: 20,
+        revealed: false,
+        isCharacterMode: true,
+      }),
+      0
+    );
+    assert.equal(
+      getProgressiveRevealedTileCount({
+        totalTiles: 4,
+        difficulty: 'easy',
+        elapsedSec: 5,
         timeLimitSec: 20,
         revealed: false,
         isCharacterMode: true,

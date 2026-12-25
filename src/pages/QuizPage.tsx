@@ -36,6 +36,7 @@ import { audioEngine } from '../lib/audio';
 import {
   CHALLENGE_MULTIPLIER_ALL_MIX,
   CHAR_ALPHA_MIN_RATIO,
+  CHAR_MEDIUM_ZOOM_SCALE,
   DAILY_QUIZ_COUNT,
   QUIZ_DIFFICULTY_META,
   QUIZ_MIN_SCORE,
@@ -330,7 +331,11 @@ function AudioQuizPlayer({
  * สแกนพิกเซล HTML5 Canvas (object-contain ตรงกับ SVG viewBox 100×100)
  * เพื่อคืนเฉพาะช่องตารางที่มีเนื้อภาพตัวละครจริง (Alpha > 0 เกิน 5% ของช่อง)
  */
-function scanCharacterOpaqueCells(src: string, gridSize: number): Promise<number[]> {
+function scanCharacterOpaqueCells(
+  src: string,
+  gridSize: number,
+  zoomScale = 1
+): Promise<number[]> {
   const totalCells = gridSize * gridSize;
   const fallback = Array.from({ length: totalCells }, (_, i) => i);
   if (!src || typeof document === 'undefined') return Promise.resolve(fallback);
@@ -362,8 +367,8 @@ function scanCharacterOpaqueCells(src: string, gridSize: number): Promise<number
           return;
         }
         ctx.clearRect(0, 0, size, size);
-        // Center image using the exact same aspect-fit math as SVG preserveAspectRatio="xMidYMid meet"
-        const scale = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+        // Center image using the exact same aspect-fit + zoom math as SVG viewBox 100×100
+        const scale = Math.min(size / img.naturalWidth, size / img.naturalHeight) * zoomScale;
         const dw = img.naturalWidth * scale;
         const dh = img.naturalHeight * scale;
         const dx = (size - dw) / 2;
@@ -429,7 +434,9 @@ function QuizVisualStage({
   const safeSrc = sanitizeSafeImageSrc(question.mediaUrl);
   const isCharMode = question.mode === 'character';
   const charMode = diffMeta.charSilhouetteMode;
-  const isEasyCharColor = isCharMode && charMode === 'color';
+  const isEasyCharFull = isCharMode && charMode === 'silhouette_full';
+  const isMediumCharPartial = isCharMode && charMode === 'silhouette_partial';
+  const isHardCharHidden = isCharMode && charMode === 'hidden_box';
   const useGridMask =
     question.mode === 'background' || (question.mode === 'cg' && question.revealStyle !== 'blur');
   const showJigsawCount = isCharMode || useGridMask;
@@ -467,6 +474,23 @@ function QuizVisualStage({
     return new Set(pickedPositions.map((pos) => activePool[pos]));
   }, [revealableCount, activePool, question.id, roundSeed, difficulty, revealedTileCount]);
 
+  const mediumHiddenSilhouetteSet = useMemo(() => {
+    if (!isMediumCharPartial) return new Set<number>();
+    const hiddenCount = Math.ceil(totalGridCells * 0.5);
+    return new Set(
+      getRevealedTileIndices(
+        totalGridCells,
+        `med_hide_${question.id}_${roundSeed}`,
+        hiddenCount
+      )
+    );
+  }, [isMediumCharPartial, totalGridCells, question.id, roundSeed]);
+
+  const charZoomTransform =
+    !revealed && isMediumCharPartial
+      ? `translate(50 50) scale(${CHAR_MEDIUM_ZOOM_SCALE}) translate(-50 -50)`
+      : undefined;
+
   const blurPx =
     question.mode === 'cg' && question.revealStyle === 'blur'
       ? getCgBlurPx(difficulty, hintsUsed, diffMeta.maxHints, revealed)
@@ -478,7 +502,11 @@ function QuizVisualStage({
   return (
     <div
       className={`relative w-full h-[240px] sm:h-[272px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 flex items-center justify-center ${
-        isCharMode && !revealed ? 'bg-slate-200' : 'bg-slate-900'
+        isCharMode && !revealed
+          ? isHardCharHidden
+            ? 'bg-slate-950'
+            : 'bg-slate-200'
+          : 'bg-slate-900'
       }`}
     >
       {!safeSrc || imgFailed ? (
@@ -509,13 +537,14 @@ function QuizVisualStage({
             onError={() => setImgFailed(true)}
           />
           {/* Pixel-aligned SVG Character Stage:
-              - Easy: real color behind dark cover tiles (never black silhouette)
-              - Medium/Hard: 100% solid #000000 silhouette with color revealed ONLY in opened opaque cells */}
+              - Easy (silhouette_full): full-body black silhouette background + progressive 2×2 color tiles
+              - Medium (silhouette_partial): zoomed partial black silhouette + mystery tiles + progressive 4×4 color tiles
+              - Hard (hidden_box): 100% hidden mystery boxes (ZERO silhouette outline) + progressive 6×6 character tiles */}
           <svg
             key={question.id}
             viewBox="0 0 100 100"
             preserveAspectRatio="xMidYMid meet"
-            className="w-full h-full p-4 select-none"
+            className="w-full h-full p-4 select-none overflow-hidden"
             role="img"
             aria-label="Quiz character challenge"
           >
@@ -542,49 +571,85 @@ function QuizVisualStage({
               </mask>
             </defs>
 
-            {isEasyCharColor ? (
+            {revealed ? (
+              <image
+                href={safeSrc}
+                x="0"
+                y="0"
+                width="100"
+                height="100"
+                preserveAspectRatio="xMidYMid meet"
+              />
+            ) : isHardCharHidden ? (
               <>
-                {/* Easy mode: full real color right from start, unrevealed opaque tiles covered cleanly */}
-                <image
-                  href={safeSrc}
-                  x="0"
-                  y="0"
-                  width="100"
-                  height="100"
-                  preserveAspectRatio="xMidYMid meet"
-                />
-                {!revealed &&
-                  activePool.map((idx) => {
-                    if (revealedSet.has(idx)) return null;
+                {/* Hard mode: light backdrop drawn ONLY inside opened cells so transparent edges stay crisp */}
+                {revealedTileCount > 0 &&
+                  Array.from({ length: totalGridCells }, (_, idx) => {
+                    if (!revealedSet.has(idx)) return null;
                     const row = Math.floor(idx / gridSize);
                     const col = idx % gridSize;
                     return (
                       <rect
-                        key={`cov_${idx}`}
+                        key={`bg_open_${idx}`}
                         x={col * cellSize}
                         y={row * cellSize}
-                        width={cellSize}
-                        height={cellSize}
-                        fill="#0f172a"
+                        width={cellSize + 0.15}
+                        height={cellSize + 0.15}
+                        fill="#e2e8f0"
                       />
                     );
                   })}
+
+                {/* Hard mode: NEVER render silhouette or unmasked image — only render inside opened mask cells */}
+                {revealedTileCount > 0 && (
+                  <g mask={`url(#${maskId})`}>
+                    <image
+                      href={safeSrc}
+                      x="0"
+                      y="0"
+                      width="100"
+                      height="100"
+                      preserveAspectRatio="xMidYMid meet"
+                    />
+                  </g>
+                )}
+
+                {/* Hard mode: identical solid opaque mystery boxes over EVERY closed cell (no outline leak) */}
+                <g>
+                  {Array.from({ length: totalGridCells }, (_, idx) => {
+                    if (revealedSet.has(idx)) return null;
+                    const row = Math.floor(idx / gridSize);
+                    const col = idx % gridSize;
+                    return (
+                      <g key={`box_${idx}`}>
+                        <rect
+                          x={col * cellSize}
+                          y={row * cellSize}
+                          width={cellSize + 0.15}
+                          height={cellSize + 0.15}
+                          fill="#0f172a"
+                        />
+                        <text
+                          x={col * cellSize + cellSize / 2}
+                          y={row * cellSize + cellSize / 2}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fill="rgba(148,163,184,0.34)"
+                          fontSize="5.2"
+                          fontWeight="700"
+                          className="select-none pointer-events-none"
+                        >
+                          ?
+                        </text>
+                      </g>
+                    );
+                  })}
+                </g>
               </>
             ) : (
               <>
-                {/* Medium/Hard: base pure pitch-black (#000000) silhouette */}
-                <image
-                  href={safeSrc}
-                  x="0"
-                  y="0"
-                  width="100"
-                  height="100"
-                  preserveAspectRatio="xMidYMid meet"
-                  style={{ filter: revealed ? 'none' : 'brightness(0) saturate(0)' }}
-                />
-
-                {/* Full-color sprite revealed strictly inside opened opaque jigsaw cells */}
-                {!revealed && revealedTileCount > 0 && (
+                {/* Easy (full silhouette) & Medium (zoomed partial silhouette): base pure black silhouette */}
+                <g transform={charZoomTransform}>
                   <image
                     href={safeSrc}
                     x="0"
@@ -592,13 +657,63 @@ function QuizVisualStage({
                     width="100"
                     height="100"
                     preserveAspectRatio="xMidYMid meet"
-                    mask={`url(#${maskId})`}
+                    style={{ filter: 'brightness(0) saturate(0)' }}
                   />
+                </g>
+
+                {/* Medium mode: cover ~50% of closed cells with opaque mystery boxes so silhouette is partial */}
+                {isMediumCharPartial && (
+                  <g>
+                    {Array.from({ length: totalGridCells }, (_, idx) => {
+                      if (revealedSet.has(idx) || !mediumHiddenSilhouetteSet.has(idx)) return null;
+                      const row = Math.floor(idx / gridSize);
+                      const col = idx % gridSize;
+                      return (
+                        <g key={`med_box_${idx}`}>
+                          <rect
+                            x={col * cellSize}
+                            y={row * cellSize}
+                            width={cellSize + 0.15}
+                            height={cellSize + 0.15}
+                            fill="#0f172a"
+                          />
+                          <text
+                            x={col * cellSize + cellSize / 2}
+                            y={row * cellSize + cellSize / 2}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill="rgba(148,163,184,0.36)"
+                            fontSize="6.5"
+                            fontWeight="700"
+                            className="select-none pointer-events-none"
+                          >
+                            ?
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </g>
+                )}
+
+                {/* Full-color sprite revealed strictly inside opened jigsaw cells (mask stays in 0..100 grid coords) */}
+                {revealedTileCount > 0 && (
+                  <g mask={`url(#${maskId})`}>
+                    <g transform={charZoomTransform}>
+                      <image
+                        href={safeSrc}
+                        x="0"
+                        y="0"
+                        width="100"
+                        height="100"
+                        preserveAspectRatio="xMidYMid meet"
+                      />
+                    </g>
+                  </g>
                 )}
               </>
             )}
 
-            {/* Subtle jigsaw grid lines (highlighting skipped transparent cells faintly vs active character cells) */}
+            {/* Grid borders: completely uniform on closed cells in Medium/Hard so empty vs active cells NEVER leak shape */}
             {!revealed && (
               <g pointerEvents="none">
                 {Array.from({ length: totalGridCells }, (_, idx) => {
@@ -606,6 +721,15 @@ function QuizVisualStage({
                   const col = idx % gridSize;
                   const isActive = activePool.includes(idx);
                   const isOpen = revealedSet.has(idx);
+                  const strokeColor = isOpen
+                    ? 'rgba(16,185,129,0.75)'
+                    : isHardCharHidden
+                      ? 'rgba(71,85,105,0.45)'
+                      : isMediumCharPartial
+                        ? 'rgba(100,116,139,0.32)'
+                        : isActive
+                          ? 'rgba(100,116,139,0.36)'
+                          : 'rgba(148,163,184,0.16)';
                   return (
                     <rect
                       key={`g_${idx}`}
@@ -614,14 +738,8 @@ function QuizVisualStage({
                       width={cellSize}
                       height={cellSize}
                       fill="none"
-                      stroke={
-                        isOpen
-                          ? 'rgba(16,185,129,0.65)'
-                          : isActive
-                            ? 'rgba(100,116,139,0.34)'
-                            : 'rgba(148,163,184,0.12)'
-                      }
-                      strokeWidth={isOpen ? '0.6' : '0.35'}
+                      stroke={strokeColor}
+                      strokeWidth={isOpen ? '0.65' : '0.35'}
                     />
                   );
                 })}
@@ -688,12 +806,18 @@ function QuizVisualStage({
         {showJigsawCount && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-emerald-300 text-[11px] font-num font-semibold">
             {gridSize}×{gridSize} • เปิด {revealedTileCount}/{revealableCount}
-            {isCharMode && skippedTransparentCount > 0 ? ` (ข้ามช่องใส ${skippedTransparentCount})` : ''}
+            {isCharMode && !isHardCharHidden && skippedTransparentCount > 0
+              ? ` (ข้ามช่องใส ${skippedTransparentCount})`
+              : ''}
           </span>
         )}
         {isCharMode && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-fuchsia-300 text-[11px] font-semibold">
-            {isEasyCharColor ? 'เห็นสีจริง' : 'เงาดำ Silhouette'}
+            {isEasyCharFull
+              ? 'เงาดำเต็มตัว'
+              : isMediumCharPartial
+                ? 'เงาดำบางส่วน • ซูมภาพ'
+                : 'กล่องปริศนา (ซ่อนเงาดำ)'}
           </span>
         )}
         {question.mode === 'cg' && question.revealStyle === 'blur' && !revealed && (
@@ -812,15 +936,16 @@ export function QuizPage() {
     let cancelled = false;
     const allCells = Array.from({ length: diffMeta.tileCount }, (_, i) => i);
     setOpaqueCells(allCells);
+    const charZoomScale = diffMeta.charSilhouetteMode === 'silhouette_partial' ? CHAR_MEDIUM_ZOOM_SCALE : 1;
     if (safeSrc) {
-      scanCharacterOpaqueCells(safeSrc, diffMeta.gridSize).then((cells) => {
+      scanCharacterOpaqueCells(safeSrc, diffMeta.gridSize, charZoomScale).then((cells) => {
         if (!cancelled) setOpaqueCells(cells);
       });
     }
     return () => {
       cancelled = true;
     };
-  }, [currentQuestion?.id, currentQuestion?.mode, currentQuestion?.mediaUrl, diffMeta.gridSize, diffMeta.tileCount]);
+  }, [currentQuestion?.id, currentQuestion?.mode, currentQuestion?.mediaUrl, diffMeta.gridSize, diffMeta.tileCount, diffMeta.charSilhouetteMode]);
 
   const resetPerQuestionHelpers = () => {
     setHintsUsed(0);

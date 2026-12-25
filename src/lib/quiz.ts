@@ -32,7 +32,7 @@ export type QuizMode = 'character' | 'audio' | 'background' | 'cg';
 export type QuizDifficulty = 'easy' | 'medium' | 'hard';
 export type QuizChallengeMode = 'all_mix' | 'selected_games' | 'daily';
 export type CgRevealStyle = 'blur' | 'grid';
-export type CharacterSilhouetteMode = 'color' | 'silhouette_fade' | 'silhouette_strict';
+export type CharacterSilhouetteMode = 'silhouette_full' | 'silhouette_partial' | 'hidden_box';
 export type QuizReportReason = 'broken_image' | 'silent_audio' | 'wrong_answer' | 'other';
 
 export const HINT_MAX_CHARS = 80;
@@ -40,6 +40,7 @@ export const QUIZ_BASE_SCORE = 100;
 export const QUIZ_MIN_SCORE = 20;
 export const DEFAULT_HINT_PENALTY = 15;
 export const CHAR_ALPHA_MIN_RATIO = 0.05;
+export const CHAR_MEDIUM_ZOOM_SCALE = 1.3;
 export const AUDIO_HINT_EXTEND_SEC = 2.0;
 export const CHALLENGE_MULTIPLIER_ALL_MIX = 1.3;
 export const STREAK_START_COUNT = 3;
@@ -233,7 +234,7 @@ export const QUIZ_MODE_META: Record<QuizMode, QuizModeMeta> = {
     id: 'character',
     label: 'ทายภาพตัวละคร VN',
     shortLabel: 'ตัวละคร',
-    desc: 'สแกนพิกเซลข้ามพื้นหลังโปร่งใส สุ่มเปิดเฉพาะช่องที่มีตัวละครตามเวลาที่ลดลง',
+    desc: 'ง่าย: เงาดำเต็มตัวเปิดสี 2×2 • ปานกลาง: เงาดำบางส่วน+ซูม 4×4 • ยาก: ซ่อนเงาดำสนิทเปิดกล่องปริศนา 6×6',
     badgeCls: 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300 border-fuchsia-500/30',
   },
   audio: {
@@ -271,8 +272,8 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     maxRevealFraction: 1.0,
     defaultBaseScore: QUIZ_BASE_SCORE,
     maxHints: 2,
-    charSilhouetteMode: 'color',
-    charBehaviorLabel: 'เห็นสีจริงตั้งแต่เริ่ม',
+    charSilhouetteMode: 'silhouette_full',
+    charBehaviorLabel: 'เงาดำเต็มตัว เปิดช่องสี 2×2',
     badgeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
   },
   medium: {
@@ -286,8 +287,8 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     maxRevealFraction: 0.75,
     defaultBaseScore: QUIZ_BASE_SCORE,
     maxHints: 3,
-    charSilhouetteMode: 'silhouette_fade',
-    charBehaviorLabel: 'เริ่มเงาดำแล้วค่อยเผยสี',
+    charSilhouetteMode: 'silhouette_partial',
+    charBehaviorLabel: 'เงาดำบางส่วน & ซูมภาพ เปิดช่องสี 4×4',
     badgeCls: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30',
   },
   hard: {
@@ -301,8 +302,8 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     maxRevealFraction: 0.5,
     defaultBaseScore: QUIZ_BASE_SCORE,
     maxHints: 4,
-    charSilhouetteMode: 'silhouette_strict',
-    charBehaviorLabel: 'เงาดำสนิทจนกว่าจะเปิดเยอะ',
+    charSilhouetteMode: 'hidden_box',
+    charBehaviorLabel: 'ซ่อนเงาดำสนิท เปิดกล่องปริศนา 6×6',
     badgeCls: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30',
   },
 };
@@ -527,23 +528,11 @@ export function getProgressiveRevealedTileCount(params: {
   const progress = Math.min(1, Math.max(0, params.elapsedSec / safeLimit));
   const extraFromHint = Math.max(0, Math.floor(Number(params.bonusTilesFromHint) || 0));
 
-  // Easy character mode shows real color right away from tile 1 (never starts pitch-black)
-  if (params.isCharacterMode && diff.charSilhouetteMode === 'color') {
-    const starter = 1;
-    const maxOpen = Math.max(starter, safeTotal - (safeTotal > 2 ? 1 : 0));
-    const autoCount = Math.min(maxOpen, starter + Math.floor(progress * maxOpen));
-    return Math.min(safeTotal, autoCount + extraFromHint);
-  }
-
-  // Medium & Hard character mode start pitch-black (#000000) until elapsed passes first interval or hint used
-  if (params.isCharacterMode && diff.charSilhouetteMode === 'silhouette_strict') {
-    const revealPool = Math.max(1, Math.floor(safeTotal * diff.maxRevealFraction));
-    const intervalSec = safeLimit / Math.max(1, revealPool);
-    const autoOpen = Math.floor(params.elapsedSec / intervalSec);
-    return Math.min(safeTotal, Math.max(0, autoOpen + extraFromHint));
-  }
-
-  if (params.isCharacterMode && diff.charSilhouetteMode === 'silhouette_fade') {
+  // Character mode across all 3 difficulties starts from 0 color tiles and opens progressively over time:
+  // - Easy (silhouette_full): full black silhouette shown, opens 2×2 color tiles over time
+  // - Medium (silhouette_partial): zoomed partial black silhouette shown, opens 4×4 color tiles over time
+  // - Hard (hidden_box): completely hidden behind solid mystery boxes, opens 6×6 character tiles one by one
+  if (params.isCharacterMode) {
     const revealPool = Math.max(1, Math.floor(safeTotal * diff.maxRevealFraction));
     const intervalSec = safeLimit / Math.max(1, revealPool);
     const autoOpen = Math.floor(params.elapsedSec / intervalSec);
