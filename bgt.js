@@ -6,7 +6,7 @@
 
 // ⚠️ FIREBASE_CONFIG ถูกย้ายไปที่ไฟล์ firebase-config.js แล้วนะฮะ ⚠️
 
-const DISCORD_CLIENT_ID = "YOUR_DISCORD_CLIENT_ID";
+const DISCORD_CLIENT_ID = "1333105049286606950";
 const DISCORD_REDIRECT_URI = "https://noisaki.github.io/BGT/";
 const DISCORD_GUILD_ID = "561512623116386304";
 const VOTE_ADMIN_ROLE_ID = "1388417035842748506";
