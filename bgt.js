@@ -1,25 +1,16 @@
 /* =========================================================================
-   BGT CORE ENGINE (bgt.js)
+   BGT CORE ENGINE (bgt.js) — Clean & Enterprise-Safe Edition
    Firebase, Auth, Roles, 12-Tier Levels, Avatar Frames, Achievements,
    Hover Card, Genkidama Soft-Cap, PROTO-AI FM Synth & Admin Tools
    ========================================================================= */
 
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCROagwknWFSWuQen0zva0WEa_gb3vPlNU",
-  authDomain: "benzie-e1cee.firebaseapp.com",
-  databaseURL: "https://benzie-e1cee-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "benzie-e1cee",
-  storageBucket: "benzie-e1cee.firebasestorage.app",
-  messagingSenderId: "571478413749",
-  appId: "1:571478413749:web:cf4d53483669cd81f7c9fc"
-};
+// ⚠️ FIREBASE_CONFIG ถูกย้ายไปที่ไฟล์ firebase-config.js แล้วนะฮะ ⚠️
 
-const DISCORD_CLIENT_ID = "1333105049286606950";
+const DISCORD_CLIENT_ID = "YOUR_DISCORD_CLIENT_ID";
 const DISCORD_REDIRECT_URI = "https://noisaki.github.io/BGT/";
 const DISCORD_GUILD_ID = "561512623116386304";
 const VOTE_ADMIN_ROLE_ID = "1388417035842748506";
 const DISCORD_API = "https://discord.com/api/v10";
-
 const POINT_UNIT = "💠";
 const DAILY_FARM_CAP = 2000;
 const LOY_KRATHONG_END_MS = new Date("2026-11-26T23:59:59.999+07:00").getTime();
@@ -37,18 +28,18 @@ const ROLE_TIERS = [
 ];
 
 const BGT_GAMES = [
-  { name: "[VN] Tavern of Spear",          tag: "VN",  img: "images/tavern.jpg" },
-  { name: "[VN] Promises to Keep",         tag: "VN",  img: "images/promises.jpg" },
-  { name: "[RPG] Grove",                   tag: "RPG", img: "images/grove.jpg" },
-  { name: "[VN] Arches",                   tag: "VN",  img: "images/arches.jpg" },
-  { name: "[VN] Echo",                     tag: "VN",  img: "images/echo.jpg" },
-  { name: "[VN] 2 Hours",                  tag: "VN",  img: "images/2hours.jpg" },
-  { name: "[VN] Temptation's Ballad",      tag: "VN",  img: "images/temptation.jpg" },
-  { name: "[VN] Repeat",                   tag: "VN",  img: "images/repeat.jpg" },
-  { name: "[VN] Do Not Kill Me Jacob Extra", tag: "VN", img: "images/jacob.jpg" },
-  { name: "[VN] After Class",              tag: "VN",  img: "images/afterclass.jpg" },
-  { name: "[VN] Flaming Flagon",           tag: "VN",  img: "images/flagon.jpg" },
-  { name: "[VN] The Smoke Room",           tag: "VN",  img: "images/smoke.jpg" }
+  { name: "[VN] Tavern of Spear",     tag: "VN",  img: "images/tavern.jpg" },
+  { name: "[VN] Promises to Keep",    tag: "VN",  img: "images/promises.jpg" },
+  { name: "[RPG] Grove",              tag: "RPG", img: "images/grove.jpg" },
+  { name: "[VN] Arches",              tag: "VN",  img: "images/arches.jpg" },
+  { name: "[VN] Echo",                tag: "VN",  img: "images/echo.jpg" },
+  { name: "[VN] 2 Hours",             tag: "VN",  img: "images/2hours.jpg" },
+  { name: "[VN] Temptation's Ballad", tag: "VN",  img: "images/temptation.jpg" },
+  { name: "[VN] Repeat",              tag: "VN",  img: "images/repeat.jpg" },
+  { name: "[VN] Jacob Extra",         tag: "VN",  img: "images/jacob.jpg" },
+  { name: "[VN] After Class",         tag: "VN",  img: "images/afterclass.jpg" },
+  { name: "[VN] Flaming Flagon",      tag: "VN",  img: "images/flagon.jpg" },
+  { name: "[VN] The Smoke Room",      tag: "VN",  img: "images/smoke.jpg" }
 ];
 
 const BGM_PLAYLIST = [
@@ -72,14 +63,6 @@ const LEVEL_TITLES = [
   { minLv: 2000, title: "👑🔥 พระเจ้าสูงสุดแห่ง BGT" }
 ];
 
-const HORROR_ROLE_TIERS = [
-  { tier: 1, cls: "",            name: "🩸 คำสาป 1 ดาว" },
-  { tier: 2, cls: "horror-t2",   name: "👁️‍🗨️ คำสาป 2 ดาว" },
-  { tier: 3, cls: "horror-t3",   name: "💀🩸 คำสาป 3 ดาว" },
-  { tier: 4, cls: "horror-t4",   name: "👁️🩸 BGT.EXE 4 ดาว" },
-  { tier: 5, cls: "horror-king", name: "👑👁️ 『 ราชาคำสาป 』" }
-];
-
 const AUTO_CLICK_MYSTERY_TIERS = [
   { tier: 1, minSec: 300,  cls: "ac-tier-1", name: "🖱️ สงสารปุ่มเมาส์บ้างเถอะ" },
   { tier: 2, minSec: 600,  cls: "ac-tier-2", name: "🦾 นิ้วนี้มีใบรับประกันศูนย์" },
@@ -88,21 +71,19 @@ const AUTO_CLICK_MYSTERY_TIERS = [
 ];
 
 const BGT_ACHIEVEMENTS = [
-  { id: "first_checkin",  icon: "🐾", title: "ก้าวแรกสู่บ้าน BGT",       desc: "เช็กอินครบ 1 วัน",                   reward: 100,  rarity: "common" },
-  { id: "streak_7",       icon: "🌟", title: "แฟนพันธุ์แท้ 7 วัน",        desc: "เช็กอินสะสม 7 วัน",                  reward: 300,  rarity: "rare" },
-  { id: "lv_20",          icon: "🕯️", title: "ผู้จุดไฟแรงบันดาลใจ",      desc: "ถึง Lv.20 ขึ้นไป",                   reward: 150,  rarity: "common" },
-  { id: "lv_50",          icon: "🎖️", title: "แม่ทัพหัวใจ",              desc: "ถึง Lv.50 ขึ้นไป",                   reward: 300,  rarity: "rare" },
-  { id: "lv_100",         icon: "👑", title: "ราชวงศ์แห่งกำลังใจ",        desc: "ถึง Lv.100 ขึ้นไป",                  reward: 600,  rarity: "epic" },
-  { id: "softcap_farmer", icon: "⚡", title: "ฟาร์มจนนิ้วล็อก",           desc: "ฟาร์มครบ 2,000 แต้ม/วัน",            reward: 200,  rarity: "epic" },
-  { id: "first_eval",     icon: "📝", title: "นักวิจารณ์มือใหม่",         desc: "ส่งแบบประเมินครั้งแรก",              reward: 150,  rarity: "common" },
-  { id: "first_vote",     icon: "🔥", title: "เสียงเพื่อเกมที่รัก",        desc: "โหวต/ดันเกมครั้งแรก",                reward: 100,  rarity: "common" },
-  { id: "wish_maker",     icon: "✨", title: "นักล่าเกมแปลไทย",           desc: "ขอเกมใน Wish Board",                 reward: 150,  rarity: "common" },
-  { id: "dev_supporter",  icon: "🤝", title: "พลังใจผู้สร้าง",            desc: "ส่งใจหรือเม้นให้ผู้พัฒนา",            reward: 150,  rarity: "common" },
-  { id: "event_xmas",     icon: "🎄", title: "ซานต้าแห่ง BGT",            desc: "ร่วมกิจกรรมคริสต์มาส",               reward: 200,  rarity: "rare" },
-  { id: "vip_patron",     icon: "🎁", title: "ผู้พิทักษ์แห่ง BGT",        desc: "สนับสนุนทีมแปลหรือผู้พัฒนา",          reward: 500,  rarity: "epic" },
-  { id: "s1_heart_top3",  icon: "💖", title: "ตำนาน SS1 Top 3",          desc: "ติด Top 3 นักส่งหัวใจ SS1",          reward: 1000, rarity: "secret" },
-  { id: "secret_curse_1", icon: "🩸", title: "ผู้ต้องคำสาป 1 ดาว",        desc: "ค้นพบความลับในแบบประเมิน",           reward: 200,  rarity: "secret", secret: true },
-  { id: "secret_curse_king", icon: "👑", title: "ผู้พิชิตราชาคำสาป",      desc: "จบเส้นทางลับราชาคำสาป",              reward: 500,  rarity: "secret", secret: true }
+  { id: "first_checkin",  icon: "🐾", title: "ก้าวแรกสู่บ้าน BGT",       desc: "เช็กอินครบ 1 วัน",              reward: 100,  rarity: "common" },
+  { id: "streak_7",       icon: "🌟", title: "แฟนพันธุ์แท้ 7 วัน",        desc: "เช็กอินสะสม 7 วัน",             reward: 300,  rarity: "rare" },
+  { id: "lv_20",          icon: "🕯️", title: "ผู้จุดไฟแรงบันดาลใจ",      desc: "ถึง Lv.20 ขึ้นไป",              reward: 150,  rarity: "common" },
+  { id: "lv_50",          icon: "🎖️", title: "แม่ทัพหัวใจ",              desc: "ถึง Lv.50 ขึ้นไป",              reward: 300,  rarity: "rare" },
+  { id: "lv_100",         icon: "👑", title: "ราชวงศ์แห่งกำลังใจ",        desc: "ถึง Lv.100 ขึ้นไป",             reward: 600,  rarity: "epic" },
+  { id: "softcap_farmer", icon: "⚡", title: "ฟาร์มจนนิ้วล็อก",           desc: "ฟาร์มครบ 2,000 แต้ม/วัน",       reward: 200,  rarity: "epic" },
+  { id: "first_eval",     icon: "📝", title: "นักวิจารณ์มือใหม่",         desc: "ส่งแบบประเมินครั้งแรก",         reward: 150,  rarity: "common" },
+  { id: "first_vote",     icon: "🔥", title: "เสียงเพื่อเกมที่รัก",        desc: "โหวต/ดันเกมครั้งแรก",           reward: 100,  rarity: "common" },
+  { id: "wish_maker",     icon: "✨", title: "นักล่าเกมแปลไทย",           desc: "ขอเกมใน Wish Board",            reward: 150,  rarity: "common" },
+  { id: "dev_supporter",  icon: "🤝", title: "พลังใจผู้สร้าง",            desc: "ส่งใจหรือเม้นให้ผู้พัฒนา",       reward: 150,  rarity: "common" },
+  { id: "event_xmas",     icon: "🎄", title: "ซานต้าแห่ง BGT",            desc: "ร่วมกิจกรรมคริสต์มาส",          reward: 200,  rarity: "rare" },
+  { id: "vip_patron",     icon: "🎁", title: "ผู้พิทักษ์แห่ง BGT",        desc: "สนับสนุนทีมแปลหรือผู้พัฒนา",     reward: 500,  rarity: "epic" },
+  { id: "s1_heart_top3",  icon: "💖", title: "ตำนาน SS1 Top 3",          desc: "ติด Top 3 นักส่งหัวใจ SS1",     reward: 1000, rarity: "secret" }
 ];
 
 const AVATAR_DECORATIONS = [
@@ -156,27 +137,6 @@ const AVATAR_DECORATIONS = [
       </svg>`
   },
   {
-    id: "cursed", name: "🩸 คำสาป 1 ดาว", rarityLabel: "SECRET", reqText: "ปลดล็อกยศลับ",
-    svg: `
-      <svg viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="41.5" fill="none" stroke="#7f1d1d" stroke-width="4.4"/>
-        <circle cx="50" cy="50" r="45.8" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="12 6" class="d6-spin-rev"/>
-        <g class="curse-king-eye">
-          <ellipse cx="50" cy="9" rx="10" ry="5.5" fill="#090000" stroke="#ef4444" stroke-width="1.6"/>
-          <circle cx="50" cy="9" r="2.8" fill="#ef4444"/>
-        </g>
-      </svg>`
-  },
-  {
-    id: "curse_king", name: "👑👁️ ราชาคำสาป", rarityLabel: "TRUE CURSE", reqText: "???", isSecret: true,
-    svg: `
-      <svg viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="41.5" fill="none" stroke="#dc2626" stroke-width="5"/>
-        <circle cx="50" cy="50" r="46.5" fill="none" stroke="#fde047" stroke-width="1.8" stroke-dasharray="14 6" class="d6-spin-mid"/>
-        <polygon class="deco-float" points="31,15 37,2 45,10 50,0 55,10 63,2 69,15" fill="#dc2626" stroke="#fde047" stroke-width="1.4"/>
-      </svg>`
-  },
-  {
     id: "celestial", name: "👑 มงกุฎ VIP", rarityLabel: "VIP LEGEND", reqText: "ผู้สนับสนุน VIP",
     svg: `
       <svg viewBox="0 0 100 100">
@@ -221,8 +181,7 @@ const PROTO_SCRIPTS = {
     "ยินดีต้อนรับสู่ทำเนียบอันดับ Real-time! ลองแตะชื่อเพื่อนๆ เพื่อส่องโปรไฟล์สิครับ 🏆✨"
   ],
   eval: [
-    "เล่นเกมจบแล้วมาให้คะแนนและแจ้งคำผิดได้ที่นี่เลยครับ 📝",
-    "กระซิบ... อย่ากด 1 ดาวทุกข้อโดยไม่บอกเหตุผลล่ะ เดี๋ยวมีเรื่องหลอนๆ เกิดขึ้นนะ 👀"
+    "เล่นเกมจบแล้วมาให้คะแนนและแจ้งคำผิดได้ที่นี่เลยครับ 📝"
   ],
   support: [
     "ทุกเกมฟรี 100% หากอยากสนับสนุน แนบสลิปหน้าเว็บได้เลย ไม่ต้องใช้ Discord ☕"
@@ -245,7 +204,6 @@ let fxOn = localStorage.getItem("bgt_genki_fx") !== "0";
 let soundOn = localStorage.getItem("bgt_sound_on") !== "0";
 let musicVolume = parseFloat(localStorage.getItem("bgt_bgm_vol") || "0.45");
 let userPausedMusic = localStorage.getItem("bgt_bgm_paused") === "1";
-let isHorrorTriggered = false;
 
 const isLoyKrathongActive = () => Date.now() <= LOY_KRATHONG_END_MS;
 const isChristmasEventNow = () => {
@@ -387,20 +345,6 @@ function getTier(baseTier, donateAmt) {
 }
 
 const roleMeta = t => ROLE_TIERS.find(r => r.tier === Number(t)) || ROLE_TIERS[ROLE_TIERS.length - 1];
-
-function getHorrorTierOfUser(u, uid) {
-  if (u?.unlockedCurseKing || Number(u?.horrorTier) >= 5) return 5;
-  if (currentUser && uid === currentUser.id && localStorage.getItem("bgt_curse_king_unlocked") === "1") return 5;
-  let t = Number(u?.horrorTier) || (u?.unlockedHorrorRole ? 1 : 0);
-  if (currentUser && uid === currentUser.id) {
-    const localT = Number(localStorage.getItem("bgt_horror_tier") || 0);
-    const localOld = localStorage.getItem("bgt_secret_horror_unlocked") === "1" ? 1 : 0;
-    t = Math.max(t, localT, localOld);
-  }
-  return Math.min(5, Math.max(0, t));
-}
-
-const getHorrorRoleMeta = t => HORROR_ROLE_TIERS.find(x => x.tier === Number(t)) || null;
 const getS1HeartLegendMeta = r => (r === 1 ? { name: "💖👑 ราชันหัวใจ #1 (SS1)" } : r === 2 ? { name: "💖🥈 เทพหัวใจ #2 (SS1)" } : r === 3 ? { name: "💖🥉 อัศวินหัวใจ #3 (SS1)" } : null);
 const getWorkshopRankMeta = n => (n >= 500 ? { cls: "ws-5", name: "🎅👑 จักรพรรดิซานต้า" } : n >= 250 ? { cls: "ws-4", name: "🏭✨ เจ้าสัวโรงงาน" } : n >= 100 ? { cls: "ws-3", name: "🎁💜 ปรมาจารย์ห่อของขวัญ" } : n >= 30 ? { cls: "ws-2", name: "🧝‍♂️ เอลฟ์ช่างฝีมือ" } : n >= 1 ? { cls: "ws-1", name: "🎄 เอลฟ์ฝึกหัด" } : null);
 
@@ -408,7 +352,6 @@ function isDecorationUnlocked(id, u, uid) {
   if (!id || id === "none") return true;
   const days = Number(u?.totalCheckins) || 0;
   const lv = getLv(u?.heartsClicked || 0);
-  const ht = getHorrorTierOfUser(u, uid);
   const vip = !!(Number(u?.donateAmount) > 0 || u?.devSupporter || Number(u?.roleTier) > 0);
 
   if (id === "fox_ears") return days >= 1;
@@ -416,8 +359,6 @@ function isDecorationUnlocked(id, u, uid) {
   if (id === "xmas") return days >= 5;
   if (id === "cyber") return days >= 7;
   if (id === "fire") return lv >= 20;
-  if (id === "cursed") return ht >= 1;
-  if (id === "curse_king") return ht >= 5;
   if (id === "celestial") return vip;
   if (id === "s1_heart_legend") return (Number(u?.s1HeartTopRank) || 0) >= 1;
   if (id === "admin_cosmic") return !!(Number(u?.roleTier) === 99 || (currentUser && uid === currentUser.id && currentUser.isVoteAdmin));
@@ -436,17 +377,11 @@ function applyAvatarDecoration(el, decoId) {
 function getUnlockedTitlesForUser(uid, u) {
   const lvInfo = getLevelData(u?.heartsClicked || 0);
   const list = [{ id: "level", label: lvInfo.title }];
-
-  const hm = getHorrorRoleMeta(getHorrorTierOfUser(u, uid));
-  if (hm) list.push({ id: "horror", label: hm.name });
   if (u?.devSupporter) list.push({ id: "patron", label: "🕊️💎 『 ผู้พิทักษ์ผู้สร้าง 』" });
-
   const s1 = getS1HeartLegendMeta(Number(u?.s1HeartTopRank));
   if (s1) list.push({ id: "s1_heart", label: s1.name });
-
   const ws = getWorkshopRankMeta(Number(u?.xmasGiftCountV2));
   if (ws) list.push({ id: "xmas_ws", label: ws.name });
-
   return list;
 }
 
@@ -490,15 +425,15 @@ function playTone(type, f1, f2, dur, vol) {
   } catch (e) {}
 }
 
-const playHoverSound = () => !isHorrorTriggered && playTone("sine", 680, 980, 0.04, 0.035);
-const playClickSound = () => playTone(isHorrorTriggered ? "sine" : "triangle", isHorrorTriggered ? 140 : 784, isHorrorTriggered ? 80 : 1175, 0.08, 0.08);
+const playHoverSound = () => playTone("sine", 680, 980, 0.04, 0.035);
+const playClickSound = () => playTone("triangle", 784, 1175, 0.08, 0.08);
 const blip = f => playTone("triangle", f || 820, null, 0.07, 0.06);
 const playCoinSound = () => { blip(987); setTimeout(() => blip(1318), 70); };
 const playSuccessSound = () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => blip(f), i * 70));
 const playMilestoneFanfare = () => [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => blip(f), i * 70));
 
 function startChristmasMusic() {
-  if (isHorrorTriggered || getPage() === "login" || userPausedMusic || musicVolume <= 0) return;
+  if (getPage() === "login" || userPausedMusic || musicVolume <= 0) return;
   const au = document.getElementById("bgmAudio");
   if (!au) return;
   au.volume = musicVolume;
@@ -513,11 +448,10 @@ function stopChristmasMusic() {
   const au = document.getElementById("bgmAudio");
   if (au) au.pause();
   const ic = document.getElementById("musicStateIcon");
-  if (ic && !isHorrorTriggered) ic.textContent = "▶️";
+  if (ic) ic.textContent = "▶️";
 }
 
 function toggleChristmasMusic() {
-  if (isHorrorTriggered) return;
   const au = document.getElementById("bgmAudio");
   if (au && !au.paused) {
     userPausedMusic = true;
@@ -578,7 +512,7 @@ document.addEventListener("visibilitychange", () => {
     audioCtx?.suspend().catch(() => {});
   } else {
     audioCtx?.resume().catch(() => {});
-    if (!userPausedMusic && !isHorrorTriggered) startChristmasMusic();
+    if (!userPausedMusic) startChristmasMusic();
   }
 });
 
@@ -624,11 +558,11 @@ function getGenkiStageData(norm) {
 }
 
 function feedGenkidama(cx, cy) {
-  if (isHorrorTriggered) return;
   genkiLast = Date.now();
   genkiCharge = Math.min(300, genkiCharge + 3.2);
   triggerProtoComboCheer();
   if (!fxOn) return;
+
   const pal = getGenkiStageData(genkiCharge / 300);
   const c = document.getElementById("genkidamaCanvas");
   if (!c) return;
@@ -659,6 +593,7 @@ function animGenki() {
   const ty = c.height * 0.25;
 
   if (Date.now() - genkiLast > 350) genkiCharge = Math.max(0, genkiCharge - 3);
+
   ctx.clearRect(0, 0, c.width, c.height);
 
   for (let i = genkiParts.length - 1; i >= 0; i--) {
@@ -689,6 +624,7 @@ function animGenki() {
     ctx.arc(tx, ty, rad * 1.4, 0, 6.28);
     ctx.fillStyle = gr;
     ctx.fill();
+
     ctx.font = "800 16px Kanit, sans-serif";
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
@@ -699,7 +635,7 @@ function animGenki() {
   else genkiRunning = false;
 }
 
-function checkStealthAntiAutoClick(key) {
+function checkClickRateLimit(key) {
   const now = Date.now();
   if (!_clickGuards[key]) _clickGuards[key] = { stamps: [], last: 0 };
   const g = _clickGuards[key];
@@ -747,14 +683,18 @@ function addSoftCapFarmClick(uid) {
   const eco = getUserEcoData(uid);
   const step = getFarmStepInfo(eco.farmedToday);
   const mult = getGenkiStageData(Math.min(1, genkiCharge / 300)).mult;
+
   _farmBuf += step.rate * mult;
   const gain = Math.floor(_farmBuf);
+
   if (gain > 0) {
     _farmBuf -= gain;
     _pendingFarmPts += gain;
     clearTimeout(_farmTimer);
     _farmTimer = setTimeout(flushPendingFarmPoints, 1000);
+
     if (eco.farmedToday + gain >= DAILY_FARM_CAP) unlockAchievement("softcap_farmer");
+
     updateNavEcoUI();
     window.onAuthUpdated?.(currentUser);
   }
@@ -787,6 +727,7 @@ function unlockAchievement(id) {
   if (!db || !currentUser) return;
   const eco = getUserEcoData(currentUser.id);
   if (eco.achUnlocked[id] || _localAch.has(id)) return;
+
   const m = BGT_ACHIEVEMENTS.find(a => a.id === id);
   if (!m) return;
 
@@ -817,8 +758,6 @@ function checkAutoAchievements() {
   if (lv >= 100) unlockAchievement("lv_100");
   if ((Number(u.xmasGiftCountV2) || 0) > 0) unlockAchievement("event_xmas");
   if ((Number(u.donateAmount) || 0) > 0 || u.devSupporter) unlockAchievement("vip_patron");
-  if (getHorrorTierOfUser(u, currentUser.id) >= 1) unlockAchievement("secret_curse_1");
-  if (getHorrorTierOfUser(u, currentUser.id) >= 5) unlockAchievement("secret_curse_king");
 }
 
 function openAchievementModal() {
@@ -865,6 +804,7 @@ function claimAchReward(id) {
   const eco = getUserEcoData(currentUser.id);
   const m = BGT_ACHIEVEMENTS.find(a => a.id === id);
   if (!m || !eco.achUnlocked[id] || eco.achClaimed[id]) return;
+
   playCoinSound();
   db.ref().update({
     [`users/${currentUser.id}/achievements/claimed/${id}`]: true,
@@ -881,6 +821,7 @@ function togglePinAch(id) {
   if (next.includes(id)) next = next.filter(x => x !== id);
   else if (next.length >= 3) return toast("📌 ปักหมุดได้สูงสุด 3 อันครับ");
   else next.push(id);
+
   db.ref(`users/${currentUser.id}/achievements/pinned`).set(next).then(() => openAchievementModal());
 }
 
@@ -893,6 +834,7 @@ function renderAchShowcaseInto(elId, uid) {
     box.innerHTML = "";
     return;
   }
+
   const tiles = pinned.map(id => {
     const m = BGT_ACHIEVEMENTS.find(a => a.id === id);
     if (!m) return "";
@@ -939,7 +881,7 @@ let _pCheerEndT = null;
 let _pLastCheer = 0;
 
 function playProtoRobotBlip() {
-  if (!soundOn || isHorrorTriggered || !audioCtx || audioCtx.state !== "running") return;
+  if (!soundOn || !audioCtx || audioCtx.state !== "running") return;
   try {
     const now = audioCtx.currentTime;
     const o = audioCtx.createOscillator();
@@ -997,7 +939,7 @@ function setProtoMin(min) {
 function speakProto(text) {
   const box = document.getElementById("protoBox");
   const txt = document.getElementById("protoTxt");
-  if (!box || !txt || box.classList.contains("min") || isHorrorTriggered) return;
+  if (!box || !txt || box.classList.contains("min")) return;
 
   clearInterval(_pTypeT);
   clearInterval(_pTalkT);
@@ -1007,9 +949,9 @@ function speakProto(text) {
   box.classList.remove("blushing", "cheering");
   box.classList.add("talking");
   txt.textContent = "";
-
   let open = true;
   setProtoSprite("talk");
+
   _pTalkT = setInterval(() => {
     open = !open;
     setProtoSprite(open ? "talk" : "blink");
@@ -1066,7 +1008,7 @@ function pokeProto() {
 function triggerProtoComboCheer() {
   const box = document.getElementById("protoBox");
   const txt = document.getElementById("protoTxt");
-  if (!box || !txt || box.classList.contains("min") || isHorrorTriggered || genkiCharge < 12) return;
+  if (!box || !txt || box.classList.contains("min") || genkiCharge < 12) return;
 
   const now = Date.now();
   if (!_pCheering) {
@@ -1110,12 +1052,12 @@ function initProtoLoop() {
   }
   setTimeout(nextProtoLine, 450);
   setInterval(() => {
-    if (!_pBusy && !isHorrorTriggered && !document.getElementById("protoBox")?.classList.contains("min")) {
+    if (!_pBusy && !document.getElementById("protoBox")?.classList.contains("min")) {
       nextProtoLine();
     }
   }, 10000);
   setInterval(() => {
-    if (!_pBusy && !isHorrorTriggered && !document.getElementById("protoBox")?.classList.contains("min")) {
+    if (!_pBusy && !document.getElementById("protoBox")?.classList.contains("min")) {
       setProtoSprite("blink");
       setTimeout(() => {
         if (!_pBusy) setProtoSprite("idle");
@@ -1183,7 +1125,8 @@ function buildShell() {
         <button type="button" class="nav-pts-chip" id="navPts" onclick="openAchievementModal()">💠 0</button>
         <button type="button" class="nav-profile-pill" id="navProfilePill" onclick="toggleMenu(event)">
           <span class="nav-avatar-frame" id="navAvatarFrame">
-            <img id="navAv" src="" referrerpolicy="no-referrer">
+            <!-- [BGT UPGRADE] เพิ่ม loading="lazy" ให้รูปโหลดไวขึ้น -->
+            <img id="navAv" src="" loading="lazy" referrerpolicy="no-referrer">
             <span class="avatar-deco-overlay" id="navAvatarDeco"></span>
           </span>
           <span class="nav-profile-meta">
@@ -1201,7 +1144,6 @@ function buildShell() {
           <button type="button" class="nd-item" onclick="openEditProfile()"><span>✏️ แต่งโปรไฟล์ & กรอบ</span></button>
           <button type="button" class="nd-item" onclick="openAchievementModal()"><span>🏆 หอเกียรติยศอชีฟเม้น</span><span class="nd-pill-tag" id="ndAchTag">💠 0</span></button>
           <button type="button" class="nd-item" id="ndRefreshRoleBtn" onclick="refreshDiscordRole()"><span>🔄 รีเฟรชยศ Discord</span></button>
-          <button type="button" class="nd-item" id="navTestCurseBtn" style="display:none; color:#fca5a5;" onclick="adminTestCurseKing()"><span>👁️ ทดสอบฉากราชาคำสาป</span><span class="nd-pill-tag">ADMIN</span></button>
           <div class="nd-divider"></div>
           <button type="button" class="nd-item" onclick="toggleTheme()"><span>🌗 สลับมืด/สว่าง</span></button>
           <button type="button" class="nd-item notranslate" onclick="toggleSiteLanguage()"><span>🌐 เปลี่ยนภาษา (TH/EN)</span></button>
@@ -1243,7 +1185,6 @@ function buildShell() {
   const extra = document.createElement("div");
   extra.innerHTML = `
     <div class="toast-msg" id="toastMsg"></div>
-
     <div id="bgtAchUnlockPopup">
       <div id="achPopIcon" style="font-size:2rem;">🏆</div>
       <div>
@@ -1252,7 +1193,6 @@ function buildShell() {
         <div id="achPopReward" style="font-size:0.75rem; color:#7dd3fc;"></div>
       </div>
     </div>
-
     <div class="modal-overlay" id="bgtAchModal" onclick="if(event.target===this)this.style.display='none';">
       <div class="ach-modal-box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -1306,7 +1246,8 @@ function buildShell() {
       <div class="uhc-banner" id="uhcBanner"></div>
       <div class="uhc-body">
         <div class="uhc-avatar-wrap">
-          <img id="uhcAvatar" src="" referrerpolicy="no-referrer">
+          <!-- [BGT UPGRADE] เพิ่ม loading="lazy" ให้ Hover Card โหลดไวขึ้น -->
+          <img id="uhcAvatar" src="" loading="lazy" referrerpolicy="no-referrer">
           <div class="avatar-deco-overlay" id="uhcAvatarDeco"></div>
         </div>
         <div>
@@ -1482,7 +1423,6 @@ async function fetchDiscordUser(token) {
   const av = u.avatar
     ? `https://cdn.discordapp.com/avatars/${uid}/${u.avatar}.png?size=128`
     : "https://cdn.discordapp.com/embed/avatars/0.png";
-
   return {
     id: uid,
     name: nick || u.global_name || u.username,
@@ -1519,9 +1459,10 @@ function setAuthUser(profile, redirectHome = false) {
   profile.displayName = u.customName || profile.name;
   profile.displayAvatar = u.customAvatar || profile.avatarUrl || "https://cdn.discordapp.com/embed/avatars/0.png";
   profile.roleTier = getTier(profile.roleTier, u.donateAmount);
-  currentUser = profile;
 
+  currentUser = profile;
   const info = roleMeta(profile.roleTier);
+
   db?.ref("users/" + profile.id).update({
     name: profile.name,
     avatarUrl: profile.avatarUrl || "",
@@ -1532,6 +1473,7 @@ function setAuthUser(profile, redirectHome = false) {
 
   document.getElementById("navLoginBtn").style.display = "none";
   document.getElementById("navUserBox").style.display = "flex";
+
   document.getElementById("navAv").src = profile.displayAvatar;
   document.getElementById("navNm").textContent = profile.displayName;
   document.getElementById("navRole").textContent = info.name;
@@ -1541,22 +1483,14 @@ function setAuthUser(profile, redirectHome = false) {
   const frame = document.getElementById("navAvatarFrame");
   frame.className = "nav-avatar-frame" + (profile.roleTier === 99 ? " tier-99" : "") + (u.devSupporter ? " dev-patron-frame" : "");
   applyAvatarDecoration(document.getElementById("navAvatarDeco"), u.avatarDecoration || "none");
-
   document.getElementById("ndRefreshRoleBtn").style.display = profile.provider === "discord" ? "flex" : "none";
-  document.getElementById("navTestCurseBtn").style.display = profile.isVoteAdmin ? "flex" : "none";
-  document.getElementById("ndCheckinTag").textContent = u.lastCheckinDate === todayTH(0) ? `เช็กอินแล้ว (${u.checkinStreak || 1}d)` : "รับ +200 💠";
 
+  document.getElementById("ndCheckinTag").textContent = u.lastCheckinDate === todayTH(0) ? `เช็กอินแล้ว (${u.checkinStreak || 1}d)` : "รับ +200 💠";
   updateNavEcoUI();
   checkAutoAchievements();
+
   window.onAuthUpdated?.(profile);
   if (redirectHome && getPage() === "login") location.href = "index.html";
-}
-
-function adminTestCurseKing() {
-  if (currentUser?.isVoteAdmin) {
-    sessionStorage.setItem("bgt_admin_test_ck", "1");
-    location.href = "eval.html";
-  }
 }
 
 let draftAv = null;
@@ -1591,7 +1525,6 @@ function openEditProfile() {
     };
     grid.appendChild(c);
   });
-
   updateEditPreview();
   document.getElementById("editModal").style.display = "flex";
 }
@@ -1633,6 +1566,7 @@ function saveProfile() {
   if (usersCache[currentUser.id]?.profileBanned) return toast("🚫 บัญชีนี้ถูกจำกัดสิทธิ์การแก้ไขโปรไฟล์");
   const customName = document.getElementById("epName").value.trim().slice(0, 32) || null;
   const bio = document.getElementById("epBio").value.trim().slice(0, 120) || null;
+
   db.ref("users/" + currentUser.id).update({
     customName,
     bio,
@@ -1650,6 +1584,7 @@ function claimCheckin() {
   const u = usersCache[currentUser.id] || {};
   const today = todayTH(0);
   const yest = todayTH(-1);
+
   if (u.lastCheckinDate === today) return toast(`✅ วันนี้เช็กอินแล้ว (สตรีค ${u.checkinStreak || 1} วัน)`);
 
   const streak = u.lastCheckinDate === yest ? (Number(u.checkinStreak) || 0) + 1 : 1;
@@ -1667,6 +1602,7 @@ function claimCheckin() {
     [`users/${currentUser.id}/heartsClicked`]: firebase.database.ServerValue.increment(h),
     bgt_hearts: firebase.database.ServerValue.increment(h)
   };
+
   if (days === 1 && !u.avatarDecoration) up[`users/${currentUser.id}/avatarDecoration`] = "fox_ears";
 
   db.ref().update(up).then(() => {
@@ -1690,7 +1626,6 @@ function showUserHoverCard(uid, anchorEl) {
   document.getElementById("uhcName").textContent = u.customName || u.name || "สมาชิก BGT";
   document.getElementById("uhcProvider").className = "provider-pill " + prov.key;
   document.getElementById("uhcProvider").textContent = prov.label;
-
   const bioEl = document.getElementById("uhcBio");
   bioEl.textContent = u.bio || "";
   bioEl.style.display = u.bio ? "block" : "none";
@@ -1698,10 +1633,9 @@ function showUserHoverCard(uid, anchorEl) {
   const roles = document.getElementById("uhcRoles");
   roles.innerHTML = `<span class="role-pill tier-${tier}">${rInfo.name}</span> <span class="title-pill ${lvInfo.rarityClass}">${lvInfo.badge}</span>`;
   if (u.devSupporter) roles.innerHTML += `<span class="dev-patron-pill">🕊️💎 ผู้สร้าง</span>`;
-  const hm = getHorrorRoleMeta(getHorrorTierOfUser(u, uid));
-  if (hm) roles.innerHTML += `<span class="secret-horror-pill ${hm.cls}">${hm.name}</span>`;
 
   renderAchShowcaseInto("uhcAchShowcase", uid);
+
   document.getElementById("uhcHeartsStat").textContent = `❤️ ${fmtShort(u.heartsClicked || 0)}`;
   document.getElementById("uhcDonateStat").textContent = `🎁 ฿${fmt(u.donateAmount || 0)}`;
 
@@ -1738,6 +1672,7 @@ function buildLbRow(rank, id, u, scoreText) {
   const av = u.customAvatar || u.avatarUrl || "https://cdn.discordapp.com/embed/avatars/0.png";
   const eco = getUserEcoData(id);
   const pinned = eco.achPinned.filter(aid => eco.achUnlocked[aid]).slice(0, 3);
+
   const pinnedHtml = pinned.map(aid => {
     const m = BGT_ACHIEVEMENTS.find(x => x.id === aid);
     return m ? `<span class="lb-medal-chip"><span class="lb-hex-mini">${m.icon}</span>${esc(m.title)}</span>` : "";
@@ -1746,7 +1681,8 @@ function buildLbRow(rank, id, u, scoreText) {
   row.innerHTML = `
     <div class="lb-rank">${rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : "#" + rank}</div>
     <div class="lb-avatar-wrap">
-      <img class="lb-avatar" src="${av}" referrerpolicy="no-referrer">
+      <!-- [BGT UPGRADE] เพิ่ม loading="lazy" -->
+      <img class="lb-avatar" src="${av}" loading="lazy" referrerpolicy="no-referrer">
       <div class="avatar-deco-overlay"></div>
     </div>
     <div class="lb-meta">
@@ -1758,7 +1694,6 @@ function buildLbRow(rank, id, u, scoreText) {
       ${pinnedHtml ? `<div class="lb-ach-row">${pinnedHtml}</div>` : ""}
     </div>
     <div class="lb-score">${scoreText}</div>`;
-
   applyAvatarDecoration(row.querySelector(".avatar-deco-overlay"), u.avatarDecoration || "none");
   return row;
 }
@@ -1771,18 +1706,20 @@ function renderPodiumStage(stageId, list, fmtFn, emptyMsg) {
     stage.innerHTML = `<div class="item-sub" style="text-align:center; width:100%;">${emptyMsg}</div>`;
     return;
   }
-
   const slots = [{ r: 2, m: "🥈", x: top3[1] }, { r: 1, m: "🥇", x: top3[0] }, { r: 3, m: "🥉", x: top3[2] }].filter(s => s.x);
+
   stage.innerHTML = slots.map(s => {
     const u = s.x.u || {};
     const lvInfo = getLevelData(u.heartsClicked || 0);
     const av = u.customAvatar || u.avatarUrl || "https://cdn.discordapp.com/embed/avatars/0.png";
     const crownHtml = s.r === 1 ? `<span class="podium-crown">👑</span><span class="podium-flame left">🔥</span><span class="podium-flame right">🔥</span>` : "";
+
     return `
       <div class="podium-slot p-${s.r}" data-uid="${s.x.id}">
         <div class="podium-avatar-wrap">
           ${crownHtml}
-          <img class="podium-av" src="${av}" referrerpolicy="no-referrer">
+          <!-- [BGT UPGRADE] เพิ่ม loading="lazy" -->
+          <img class="podium-av" src="${av}" loading="lazy" referrerpolicy="no-referrer">
           <div class="avatar-deco-overlay"></div>
         </div>
         <div class="podium-name">${esc(u.customName || u.name || "User")}</div>
@@ -1837,10 +1774,10 @@ function startSnow() {
   (function loop() {
     if (!document.hidden && fxOn) {
       ctx.clearRect(0, 0, c.width, c.height);
-      const lk = !isHorrorTriggered && isLoyKrathongActive();
+      const lk = isLoyKrathongActive();
       for (const f of flakes) {
         f.ang += 0.015;
-        f.y += isHorrorTriggered ? f.v * 2.5 : lk ? -f.v * 0.65 : f.v;
+        f.y += lk ? -f.v * 0.65 : f.v;
         f.x += Math.sin(f.ang) * 0.4;
         if (lk && f.y < -15) {
           f.y = c.height + 15;
@@ -1851,9 +1788,7 @@ function startSnow() {
         }
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, 6.28);
-        ctx.fillStyle = isHorrorTriggered
-          ? "rgba(220,20,20,0.88)"
-          : lk ? "rgba(251,146,60,0.85)" : f.gold ? "rgba(253,224,71,0.9)" : "rgba(255,255,255,0.85)";
+        ctx.fillStyle = lk ? "rgba(251,146,60,0.85)" : f.gold ? "rgba(253,224,71,0.9)" : "rgba(255,255,255,0.85)";
         ctx.fill();
       }
     }
@@ -1872,15 +1807,25 @@ window.addEventListener("DOMContentLoaded", async () => {
   if (typeof firebase !== "undefined") {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     db = firebase.database();
+
     db.ref("users").on("value", s => {
       usersCache = s.val() || {};
       if (currentUser) setAuthUser(currentUser);
       window.onUsersUpdated?.(usersCache);
+
+      // [BGT UPGRADE] ซ่อน Skeleton แบบ Smooth หลังจากได้ข้อมูลแล้ว!
+      document.querySelectorAll('.skeleton').forEach(el => {
+        el.style.transition = 'opacity 0.3s ease';
+        el.style.opacity = '0';
+        setTimeout(() => el.style.display = 'none', 300);
+      });
     });
+
     db.ref("itch_stats").on("value", s => {
       itchCache = s.val();
       window.onItchUpdated?.(itchCache);
     });
+
     db.ref("translation_projects").on("value", s => {
       projectsCache = s.val() || {};
       window.onProjectsUpdated?.(projectsCache);
@@ -1923,8 +1868,5 @@ window.addEventListener("DOMContentLoaded", async () => {
       });
     }
   }
-
-  const cursed = localStorage.getItem("bgt_horror_cursed_v4") === "1" || ["1", "2"].includes(localStorage.getItem("bgt_ck_active_phase_v1"));
-  if (cursed && getPage() !== "eval") return (location.href = "eval.html");
   window.onBgtReady?.();
 });
