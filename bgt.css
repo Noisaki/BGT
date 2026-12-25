@@ -719,3 +719,63 @@ body.horror-mode #horrorStaticOverlay { display: block; }
   .lg-mascot-stage { position: relative; right: auto; bottom: auto; width: 220px; margin: 10px auto 0; }
   .lg-mascot-img { max-height: 220px; }
 }
+
+/* =========================================================================
+   16. Accessibility, Performance & Loading States (BGT UPGRADES)
+   ========================================================================= */
+
+/* --- Skeleton Loading (โครงร่างจำลองระหว่างรอข้อมูล) --- */
+@keyframes skeletonShine {
+  to { background-position-x: -200%; }
+}
+
+.skeleton {
+  background: #e2e8f0;
+  background: linear-gradient(110deg, #e2e8f0 8%, #f1f5f9 18%, #e2e8f0 33%);
+  border-radius: 12px;
+  background-size: 200% 100%;
+  animation: skeletonShine 1.5s linear infinite;
+  color: transparent !important;
+  pointer-events: none;
+  border: none !important;
+}
+
+/* Skeleton สำหรับ Dark Mode ให้เข้ากับโทน BGT */
+body.bgt-dark-mode .skeleton {
+  background: rgba(30, 41, 59, 0.6);
+  background: linear-gradient(110deg, rgba(30,41,59,0.6) 8%, rgba(71,85,105,0.6) 18%, rgba(30,41,59,0.6) 33%);
+  background-size: 200% 100%;
+}
+
+body.horror-mode .skeleton {
+  background: rgba(69, 10, 10, 0.6);
+  background: linear-gradient(110deg, rgba(69,10,10,0.6) 8%, rgba(153,27,27,0.6) 18%, rgba(69,10,10,0.6) 33%);
+  background-size: 200% 100%;
+}
+
+/* --- Reduced Motion (โหมดประหยัดแบต / ลดแอนิเมชันสำหรับเครื่องสเปคต่ำ) --- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  
+  /* ปิดเอฟเฟกต์ GPU หนักๆ อัตโนมัติเมื่อเปิดโหมดประหยัดพลังงาน */
+  .bg-effects, 
+  .orb,
+  #snowCanvas, 
+  #genkidamaCanvas,
+  .blood-vignette {
+    display: none !important;
+  }
+  
+  .logo-band img {
+    animation: none !important;
+    transform: translateY(0) !important;
+  }
+}
+
