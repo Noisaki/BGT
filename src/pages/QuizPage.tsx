@@ -27,15 +27,19 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { audioEngine } from '../lib/audio';
 import {
+  CHAR_ALPHA_MIN_RATIO,
   QUIZ_DIFFICULTY_META,
+  QUIZ_MIN_SCORE,
   QUIZ_MODE_META,
   buildRandomizedQuizDeck,
   calculateQuizScore,
+  detectOpaqueGridCells,
   getCgBlurPx,
-  getEffectiveHintText,
   getProgressiveRevealedTileCount,
   getRevealedTileIndices,
   getTickIntervalMs,
+  resolveModeHintAction,
+  shuffleArray,
   sortQuizLeaderboard,
   type QuizDifficulty,
   type QuizMode,
@@ -267,10 +271,71 @@ function AudioQuizPlayer({
   );
 }
 
+/**
+ * สแกนพิกเซล HTML5 Canvas (object-contain ตรงกับ SVG viewBox 100×100)
+ * เพื่อคืนเฉพาะช่องตารางที่มีเนื้อภาพตัวละครจริง (Alpha > 0 เกิน 5% ของช่อง)
+ */
+function scanCharacterOpaqueCells(src: string, gridSize: number): Promise<number[]> {
+  const totalCells = gridSize * gridSize;
+  const fallback = Array.from({ length: totalCells }, (_, i) => i);
+  if (!src || typeof document === 'undefined') return Promise.resolve(fallback);
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    // Set crossOrigin only for remote URLs so data: URIs and same-origin files always scan cleanly
+    if (/^https?:\/\//i.test(src)) {
+      img.crossOrigin = 'anonymous';
+    }
+    let settled = false;
+    const finish = (cells: number[]) => {
+      if (settled) return;
+      settled = true;
+      resolve(cells.length > 0 ? cells : fallback);
+    };
+    const timer = window.setTimeout(() => finish(fallback), 2500);
+
+    img.onload = () => {
+      window.clearTimeout(timer);
+      try {
+        const size = 120;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx || !img.naturalWidth || !img.naturalHeight) {
+          finish(fallback);
+          return;
+        }
+        ctx.clearRect(0, 0, size, size);
+        // Center image using the exact same aspect-fit math as SVG preserveAspectRatio="xMidYMid meet"
+        const scale = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+        const dw = img.naturalWidth * scale;
+        const dh = img.naturalHeight * scale;
+        const dx = (size - dw) / 2;
+        const dy = (size - dh) / 2;
+        ctx.drawImage(img, dx, dy, dw, dh);
+        const imageData = ctx.getImageData(0, 0, size, size);
+        finish(detectOpaqueGridCells(imageData.data, size, size, gridSize, CHAR_ALPHA_MIN_RATIO));
+      } catch {
+        // CORS-tainted canvas gracefully falls back to all grid cells
+        finish(fallback);
+      }
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      finish(fallback);
+    };
+    img.src = src;
+  });
+}
+
 function QuizVisualStage({
   question,
   difficulty,
   hintsUsed,
+  bonusTilesFromHint,
+  audioBonusSec,
+  opaqueCells,
   revealed,
   roundSeed,
   elapsedSec,
@@ -279,6 +344,9 @@ function QuizVisualStage({
   question: QuizQuestion;
   difficulty: QuizDifficulty;
   hintsUsed: number;
+  bonusTilesFromHint: number;
+  audioBonusSec: number;
+  opaqueCells: number[];
   revealed: boolean;
   roundSeed: number;
   elapsedSec: number;
@@ -296,7 +364,7 @@ function QuizVisualStage({
       <AudioQuizPlayer
         src={question.mediaUrl}
         autoPauseKey={question.id}
-        snippetSec={diffMeta.audioSnippetSec}
+        snippetSec={+(diffMeta.audioSnippetSec + audioBonusSec).toFixed(1)}
         startOffsetSec={question.audioStartSec || 0}
       />
     );
@@ -304,28 +372,44 @@ function QuizVisualStage({
 
   const safeSrc = sanitizeSafeImageSrc(question.mediaUrl);
   const isCharMode = question.mode === 'character';
+  const charMode = diffMeta.charSilhouetteMode;
+  const isEasyCharColor = isCharMode && charMode === 'color';
   const useGridMask =
     question.mode === 'background' || (question.mode === 'cg' && question.revealStyle !== 'blur');
   const showJigsawCount = isCharMode || useGridMask;
   const gridSize = diffMeta.gridSize;
-  const totalTiles = diffMeta.tileCount;
+  const totalGridCells = diffMeta.tileCount;
 
-  // Progressive jigsaw reveal linked to elapsed time, difficulty, and hints
+  // For character mode, ONLY reveal cells that actually contain opaque sprite pixels (Alpha > 0 > 5%)
+  const activePool = useMemo(() => {
+    if (isCharMode && opaqueCells.length > 0) return opaqueCells;
+    return Array.from({ length: totalGridCells }, (_, i) => i);
+  }, [isCharMode, opaqueCells, totalGridCells]);
+
+  const revealableCount = activePool.length;
+  const skippedTransparentCount = Math.max(0, totalGridCells - revealableCount);
+
+  // Auto-reveal jigsaw cells by elapsed time ratio + manual hint bonus tiles
   const revealedTileCount = getProgressiveRevealedTileCount({
-    totalTiles,
+    totalTiles: revealableCount,
     difficulty,
     elapsedSec,
     timeLimitSec,
     hintsUsed,
+    bonusTilesFromHint,
     maxHints: diffMeta.maxHints,
     revealed,
     isCharacterMode: isCharMode,
   });
 
-  const revealedSet = useMemo(
-    () => new Set(getRevealedTileIndices(totalTiles, `${question.id}_${roundSeed}`, revealedTileCount)),
-    [totalTiles, question.id, roundSeed, revealedTileCount]
-  );
+  const revealedSet = useMemo(() => {
+    const pickedPositions = getRevealedTileIndices(
+      revealableCount,
+      `${question.id}_${roundSeed}_${difficulty}`,
+      revealedTileCount
+    );
+    return new Set(pickedPositions.map((pos) => activePool[pos]));
+  }, [revealableCount, activePool, question.id, roundSeed, difficulty, revealedTileCount]);
 
   const blurPx =
     question.mode === 'cg' && question.revealStyle === 'blur'
@@ -368,21 +452,23 @@ function QuizVisualStage({
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
           />
-          {/* Pixel-aligned SVG Silhouette + Jigsaw reveal mask (100% solid #000000 where unrevealed) */}
+          {/* Pixel-aligned SVG Character Stage:
+              - Easy: real color behind dark cover tiles (never black silhouette)
+              - Medium/Hard: 100% solid #000000 silhouette with color revealed ONLY in opened opaque cells */}
           <svg
             key={question.id}
             viewBox="0 0 100 100"
             preserveAspectRatio="xMidYMid meet"
             className="w-full h-full p-4 select-none"
             role="img"
-            aria-label="Quiz character silhouette challenge"
+            aria-label="Quiz character challenge"
           >
             <defs>
               <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
                 <rect x="0" y="0" width="100" height="100" fill="black" />
                 {revealed && <rect x="0" y="0" width="100" height="100" fill="white" />}
                 {!revealed &&
-                  Array.from({ length: totalTiles }, (_, idx) => {
+                  Array.from({ length: totalGridCells }, (_, idx) => {
                     if (!revealedSet.has(idx)) return null;
                     const row = Math.floor(idx / gridSize);
                     const col = idx % gridSize;
@@ -400,36 +486,69 @@ function QuizVisualStage({
               </mask>
             </defs>
 
-            {/* Base pure pitch-black (#000000) silhouette */}
-            <image
-              href={safeSrc}
-              x="0"
-              y="0"
-              width="100"
-              height="100"
-              preserveAspectRatio="xMidYMid meet"
-              style={{ filter: revealed ? 'none' : 'brightness(0) saturate(0)' }}
-            />
+            {isEasyCharColor ? (
+              <>
+                {/* Easy mode: full real color right from start, unrevealed opaque tiles covered cleanly */}
+                <image
+                  href={safeSrc}
+                  x="0"
+                  y="0"
+                  width="100"
+                  height="100"
+                  preserveAspectRatio="xMidYMid meet"
+                />
+                {!revealed &&
+                  activePool.map((idx) => {
+                    if (revealedSet.has(idx)) return null;
+                    const row = Math.floor(idx / gridSize);
+                    const col = idx % gridSize;
+                    return (
+                      <rect
+                        key={`cov_${idx}`}
+                        x={col * cellSize}
+                        y={row * cellSize}
+                        width={cellSize}
+                        height={cellSize}
+                        fill="#0f172a"
+                      />
+                    );
+                  })}
+              </>
+            ) : (
+              <>
+                {/* Medium/Hard: base pure pitch-black (#000000) silhouette */}
+                <image
+                  href={safeSrc}
+                  x="0"
+                  y="0"
+                  width="100"
+                  height="100"
+                  preserveAspectRatio="xMidYMid meet"
+                  style={{ filter: revealed ? 'none' : 'brightness(0) saturate(0)' }}
+                />
 
-            {/* Full-color sprite revealed strictly inside opened jigsaw cells */}
-            {!revealed && revealedTileCount > 0 && (
-              <image
-                href={safeSrc}
-                x="0"
-                y="0"
-                width="100"
-                height="100"
-                preserveAspectRatio="xMidYMid meet"
-                mask={`url(#${maskId})`}
-              />
+                {/* Full-color sprite revealed strictly inside opened opaque jigsaw cells */}
+                {!revealed && revealedTileCount > 0 && (
+                  <image
+                    href={safeSrc}
+                    x="0"
+                    y="0"
+                    width="100"
+                    height="100"
+                    preserveAspectRatio="xMidYMid meet"
+                    mask={`url(#${maskId})`}
+                  />
+                )}
+              </>
             )}
 
-            {/* Subtle jigsaw grid lines when playing */}
+            {/* Subtle jigsaw grid lines (highlighting skipped transparent cells faintly vs active character cells) */}
             {!revealed && (
               <g pointerEvents="none">
-                {Array.from({ length: totalTiles }, (_, idx) => {
+                {Array.from({ length: totalGridCells }, (_, idx) => {
                   const row = Math.floor(idx / gridSize);
                   const col = idx % gridSize;
+                  const isActive = activePool.includes(idx);
                   const isOpen = revealedSet.has(idx);
                   return (
                     <rect
@@ -439,7 +558,13 @@ function QuizVisualStage({
                       width={cellSize}
                       height={cellSize}
                       fill="none"
-                      stroke={isOpen ? 'rgba(16,185,129,0.55)' : 'rgba(100,116,139,0.28)'}
+                      stroke={
+                        isOpen
+                          ? 'rgba(16,185,129,0.65)'
+                          : isActive
+                            ? 'rgba(100,116,139,0.34)'
+                            : 'rgba(148,163,184,0.12)'
+                      }
                       strokeWidth={isOpen ? '0.6' : '0.35'}
                     />
                   );
@@ -476,7 +601,7 @@ function QuizVisualStage({
                 gridTemplateRows: `repeat(${gridSize}, minmax(0, 1fr))`,
               }}
             >
-              {Array.from({ length: totalTiles }, (_, idx) => {
+              {Array.from({ length: totalGridCells }, (_, idx) => {
                 const isOpen = revealedSet.has(idx);
                 return (
                   <div
@@ -506,12 +631,13 @@ function QuizVisualStage({
         </span>
         {showJigsawCount && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-emerald-300 text-[11px] font-num font-semibold">
-            {gridSize}×{gridSize} • เปิด {revealedTileCount}/{totalTiles}
+            {gridSize}×{gridSize} • เปิด {revealedTileCount}/{revealableCount}
+            {isCharMode && skippedTransparentCount > 0 ? ` (ข้ามช่องใส ${skippedTransparentCount})` : ''}
           </span>
         )}
         {isCharMode && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-fuchsia-300 text-[11px] font-semibold">
-            เงาดำ Silhouette
+            {isEasyCharColor ? 'เห็นสีจริง' : 'เงาดำ Silhouette'}
           </span>
         )}
         {question.mode === 'cg' && question.revealStyle === 'blur' && !revealed && (
@@ -557,6 +683,12 @@ export function QuizPage() {
   const [timeLeft, setTimeLeft] = useState(QUIZ_DIFFICULTY_META.medium.defaultTimeSec);
   const [roundTimeLimit, setRoundTimeLimit] = useState(QUIZ_DIFFICULTY_META.medium.defaultTimeSec);
   const [hintsUsed, setHintsUsed] = useState(0);
+  const [textHintsShown, setTextHintsShown] = useState(0);
+  const [hintMessages, setHintMessages] = useState<string[]>([]);
+  const [bonusTilesFromHint, setBonusTilesFromHint] = useState(0);
+  const [audioBonusSec, setAudioBonusSec] = useState(0);
+  const [eliminatedChoices, setEliminatedChoices] = useState<number[]>([]);
+  const [opaqueCells, setOpaqueCells] = useState<number[]>([]);
   const [answered, setAnswered] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [lastScoreInfo, setLastScoreInfo] = useState<ReturnType<typeof calculateQuizScore> | null>(null);
@@ -572,6 +704,35 @@ export function QuizPage() {
 
   const currentQuestion = deck[qIdx] || null;
   const diffMeta = QUIZ_DIFFICULTY_META[selectedDiff];
+
+  // Scan transparent PNG/WebP character pixels via offscreen HTML5 Canvas to skip empty cells
+  useEffect(() => {
+    if (!currentQuestion || currentQuestion.mode !== 'character') {
+      setOpaqueCells([]);
+      return;
+    }
+    const safeSrc = sanitizeSafeImageSrc(currentQuestion.mediaUrl);
+    let cancelled = false;
+    const allCells = Array.from({ length: diffMeta.tileCount }, (_, i) => i);
+    setOpaqueCells(allCells);
+    if (safeSrc) {
+      scanCharacterOpaqueCells(safeSrc, diffMeta.gridSize).then((cells) => {
+        if (!cancelled) setOpaqueCells(cells);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [currentQuestion?.id, currentQuestion?.mode, currentQuestion?.mediaUrl, diffMeta.gridSize, diffMeta.tileCount]);
+
+  const resetPerQuestionHelpers = () => {
+    setHintsUsed(0);
+    setTextHintsShown(0);
+    setHintMessages([]);
+    setBonusTilesFromHint(0);
+    setAudioBonusSec(0);
+    setEliminatedChoices([]);
+  };
 
   const availablePool = useMemo(() => {
     const byMode =
@@ -599,7 +760,7 @@ export function QuizPage() {
       return;
     }
     audioEngine.playClick();
-    // Randomize question order, resolve Master Answer Pool auto-distractors, and shuffle A/B/C/D positions
+    // Draw from unified shared pool across all difficulties & shuffle A/B/C/D positions
     const ordered = buildRandomizedQuizDeck(
       availablePool,
       selectedDiff,
@@ -611,7 +772,7 @@ export function QuizPage() {
     setRoundSeed(Date.now());
     setDeck(ordered);
     setQIdx(0);
-    setHintsUsed(0);
+    resetPerQuestionHelpers();
     setAnswered(false);
     setSelectedChoice(null);
     setLastScoreInfo(null);
@@ -708,9 +869,59 @@ export function QuizPage() {
   };
 
   const handleRevealHint = () => {
-    if (answered || hintsUsed >= diffMeta.maxHints) return;
+    if (answered || !currentQuestion || hintsUsed >= diffMeta.maxHints) return;
     audioEngine.playClick();
+
+    const activePoolLen =
+      currentQuestion.mode === 'character' && opaqueCells.length > 0
+        ? opaqueCells.length
+        : diffMeta.tileCount;
+    const elapsedNow = Math.max(0, +(roundTimeLimit - timeLeft).toFixed(2));
+    const currentOpen = getProgressiveRevealedTileCount({
+      totalTiles: activePoolLen,
+      difficulty: selectedDiff,
+      elapsedSec: elapsedNow,
+      timeLimitSec: roundTimeLimit,
+      hintsUsed,
+      bonusTilesFromHint,
+      maxHints: diffMeta.maxHints,
+      revealed: false,
+      isCharacterMode: currentQuestion.mode === 'character',
+    });
+
+    const wrongCandidates = currentQuestion.choices
+      .map((_, i) => i)
+      .filter((i) => i !== currentQuestion.correctIndex && !eliminatedChoices.includes(i));
+
+    const canRevealMoreTiles =
+      currentQuestion.mode !== 'audio' &&
+      !(currentQuestion.mode === 'cg' && currentQuestion.revealStyle === 'blur') &&
+      currentOpen < activePoolLen;
+
+    const action = resolveModeHintAction({
+      question: currentQuestion,
+      textHintsShownCount: textHintsShown,
+      canRevealMoreTiles,
+      canEliminateChoice: wrongCandidates.length >= 2,
+      currentAudioBonusSec: audioBonusSec,
+    });
+
     setHintsUsed((h) => h + 1);
+    setHintMessages((prev) => [...prev, action.message]);
+
+    if (action.type === 'text') {
+      setTextHintsShown((n) => n + 1);
+    } else if (action.type === 'reveal_tiles') {
+      setBonusTilesFromHint((b) => b + action.revealTiles);
+    } else if (action.type === 'extend_audio') {
+      setAudioBonusSec((s) => +(s + action.extendAudioSec).toFixed(1));
+      if (action.message.includes('•')) {
+        setTextHintsShown((n) => n + 1);
+      }
+    } else if (action.type === 'eliminate_choice' && wrongCandidates.length > 0) {
+      const dropIdx = shuffleArray(wrongCandidates)[0];
+      setEliminatedChoices((prev) => [...prev, dropIdx]);
+    }
   };
 
   const handleNext = () => {
@@ -719,7 +930,7 @@ export function QuizPage() {
       const nextIdx = qIdx + 1;
       const limitSec = diffMeta.defaultTimeSec;
       setQIdx(nextIdx);
-      setHintsUsed(0);
+      resetPerQuestionHelpers();
       setAnswered(false);
       setSelectedChoice(null);
       setLastScoreInfo(null);
@@ -1009,12 +1220,17 @@ export function QuizPage() {
             </div>
           </section>
 
-          {/* 2. Select Difficulty (linked to Grid, Timer, Audio Snippet & Multiplier) */}
+          {/* 2. Select Difficulty (shared pool across all difficulties) */}
           <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
-            <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
-              <Grid className="w-5 h-5 text-sky-500" />
-              <span>2. เลือกระดับความยาก (เวลา • ตารางจิ๊กซอว์ • ท่อนเสียง)</span>
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                <Grid className="w-5 h-5 text-sky-500" />
+                <span>2. เลือกระดับความยาก (ใช้คลังโจทย์ชุดเดียวร่วมกัน)</span>
+              </h2>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                ฐาน 100 แต้ม • ขั้นต่ำ {QUIZ_MIN_SCORE} แต้ม • หักคำใบ้ -{quizSettings.hintPenaltyPoints}/ครั้ง
+              </span>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {DIFF_ORDER.map((diffId) => {
                 const d = QUIZ_DIFFICULTY_META[diffId];
@@ -1042,13 +1258,10 @@ export function QuizPage() {
                       </span>
                     </div>
                     <div className="text-xs text-slate-600 dark:text-slate-300 pt-1">
-                      เวลา <strong>{d.defaultTimeSec} วิ</strong> • เสียง <strong>{d.audioSnippetSec} วิ</strong> • ตาราง <strong>{d.gridSize}×{d.gridSize}</strong>
+                      เวลา <strong>{d.defaultTimeSec} วิ</strong> • ตาราง <strong>{d.gridSize}×{d.gridSize}</strong> • เสียง <strong>{d.audioSnippetSec} วิ</strong>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      คำใบ้สูงสุด {d.maxHints} ครั้ง
-                      {quizSettings.hintPenaltyPoints > 0
-                        ? ` (หักครั้งละ -${quizSettings.hintPenaltyPoints} แต้ม)`
-                        : ''}
+                      {d.charBehaviorLabel} • คำใบ้สูงสุด {d.maxHints} ครั้ง
                     </div>
                   </button>
                 );
@@ -1113,7 +1326,7 @@ export function QuizPage() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2.5 text-xs">
+            <div className="flex items-center gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setTickSfxEnabled((v) => !v)}
@@ -1126,9 +1339,19 @@ export function QuizPage() {
               >
                 {tickSfxEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
               </button>
-              <div className="inline-flex items-center gap-1.5 font-num font-bold text-emerald-600 dark:text-emerald-400">
-                <Trophy className="w-4 h-4" />
-                <span>{totalScore.toLocaleString()} แต้ม</span>
+              {!answered && potentialScore && (
+                <div
+                  id="livePotentialScore"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-num font-bold"
+                  title="คะแนนสุทธิที่จะได้รับหากตอบถูกตอนนี้ (ลดลงตามเวลาและคำใบ้)"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>+{potentialScore.total} แต้ม</span>
+                </div>
+              )}
+              <div className="inline-flex items-center gap-1.5 font-num font-bold text-slate-700 dark:text-slate-200">
+                <Trophy className="w-4 h-4 text-amber-500" />
+                <span>{totalScore.toLocaleString()}</span>
               </div>
               <div
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-num font-bold border ${
@@ -1160,6 +1383,9 @@ export function QuizPage() {
             question={currentQuestion}
             difficulty={selectedDiff}
             hintsUsed={hintsUsed}
+            bonusTilesFromHint={bonusTilesFromHint}
+            audioBonusSec={audioBonusSec}
+            opaqueCells={opaqueCells}
             revealed={answered}
             roundSeed={roundSeed}
             elapsedSec={elapsedSec}
@@ -1168,14 +1394,23 @@ export function QuizPage() {
 
           {/* Prompt + Hint Controls */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white">
                 {currentQuestion.prompt}
               </h2>
-              {hintsUsed > 0 && (
-                <div className="inline-flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-300 font-medium">
-                  <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-                  <span>คำใบ้: {getEffectiveHintText(currentQuestion)}</span>
+              {hintMessages.length > 0 && (
+                <div className="flex flex-col gap-0.5">
+                  {hintMessages.map((msg, i) => (
+                    <div
+                      key={i}
+                      className="inline-flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-300 font-medium"
+                    >
+                      <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        คำใบ้ #{i + 1}: {msg}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -1205,6 +1440,7 @@ export function QuizPage() {
             {currentQuestion.choices.map((choice, idx) => {
               const isCorrectChoice = idx === currentQuestion.correctIndex;
               const isPicked = idx === selectedChoice;
+              const isEliminated = !answered && eliminatedChoices.includes(idx);
               let btnCls =
                 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-emerald-500 hover:bg-emerald-500/10 text-slate-900 dark:text-slate-100';
               if (answered) {
@@ -1217,13 +1453,16 @@ export function QuizPage() {
                   btnCls =
                     'border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/40 text-slate-400 opacity-70';
                 }
+              } else if (isEliminated) {
+                btnCls =
+                  'border-slate-200 dark:border-slate-800 bg-slate-100/40 dark:bg-slate-900/30 text-slate-400 line-through opacity-45';
               }
 
               return (
                 <button
                   key={idx}
                   type="button"
-                  disabled={answered}
+                  disabled={answered || isEliminated}
                   onClick={() => handleAnswer(idx)}
                   className={`w-full text-left px-4 py-3.5 rounded-2xl border font-semibold text-sm flex items-center gap-3 transition-all cursor-pointer disabled:cursor-default ${btnCls}`}
                 >
@@ -1231,6 +1470,9 @@ export function QuizPage() {
                     {String.fromCharCode(65 + idx)}
                   </span>
                   <span className="flex-1 break-words">{choice}</span>
+                  {isEliminated && (
+                    <span className="text-[10px] font-semibold text-slate-400 shrink-0">ตัดออก</span>
+                  )}
                   {answered && isCorrectChoice && (
                     <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                   )}
@@ -1242,21 +1484,17 @@ export function QuizPage() {
             })}
           </div>
 
-          {/* Live Potential Speed Score / Answer Feedback */}
+          {/* Live Potential Dynamic Score / Answer Feedback */}
           {!answered && potentialScore && (
             <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 border-t border-slate-100 dark:border-slate-800">
               <span>
-                ถ้าตอบถูกตอนนี้จะได้ประมาณ{' '}
+                คะแนนสุทธิตอนนี้:{' '}
                 <strong className="text-emerald-600 dark:text-emerald-400 font-num">
                   +{potentialScore.total.toLocaleString()} แต้ม
                 </strong>{' '}
-                (ฐาน {potentialScore.basePart} + ความเร็ว {potentialScore.speedBonus} × {potentialScore.multiplier}
-                {potentialScore.hintPenaltyApplied > 0
-                  ? ` − คำใบ้ ${potentialScore.hintPenaltyApplied}`
-                  : potentialScore.hintFactor < 1
-                    ? ` × ${Math.round(potentialScore.hintFactor * 100)}%`
-                    : ''}
-                )
+                (100 × {Math.round(potentialScore.timeRatio * 100)}%
+                {potentialScore.hintPenaltyApplied > 0 ? ` − คำใบ้ ${potentialScore.hintPenaltyApplied}` : ''}
+                ) × {potentialScore.multiplier.toFixed(1)} • ขั้นต่ำ {QUIZ_MIN_SCORE}
               </span>
               <button
                 type="button"
@@ -1279,7 +1517,7 @@ export function QuizPage() {
               <div className="space-y-0.5 text-xs">
                 <div className="font-bold text-sm text-slate-900 dark:text-white">
                   {selectedChoice === currentQuestion.correctIndex
-                    ? `ถูกต้อง! +${lastScoreInfo.total.toLocaleString()} แต้ม (โบนัสความเร็ว +${lastScoreInfo.speedBonus}${
+                    ? `ถูกต้อง! +${lastScoreInfo.total.toLocaleString()} แต้ม (คูณ ×${lastScoreInfo.multiplier.toFixed(1)}${
                         lastScoreInfo.hintPenaltyApplied > 0
                           ? ` • หักคำใบ้ -${lastScoreInfo.hintPenaltyApplied} แต้ม`
                           : ''

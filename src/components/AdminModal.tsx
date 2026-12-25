@@ -28,7 +28,9 @@ import {
   HINT_MAX_CHARS,
   QUIZ_DIFFICULTY_META,
   QUIZ_MODE_META,
+  getQuestionHintsList,
   parseAnswerPoolText,
+  parseHintsText,
   sanitizeSafeAudioSrc,
   validateAudioUploadFile,
   type CgRevealStyle,
@@ -413,7 +415,7 @@ export function AdminModal() {
       setQuizRevealStyle(target.revealStyle || 'grid');
       setQuizPrompt(target.prompt);
       setQuizMedia(target.mediaUrl);
-      setQuizHint(target.hintText || '');
+      setQuizHint(getQuestionHintsList(target).join('\n'));
       setQuizNote(target.answerNote || '');
       setQuizTime(target.timeLimitSec);
       setQuizBaseScore(target.baseScore);
@@ -1253,23 +1255,24 @@ export function AdminModal() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-[11px] font-semibold text-slate-500">
-                      คำใบ้สั้นกระชับ ({quizHint.length}/{HINT_MAX_CHARS})
+                      คำใบ้แบบกดเอง (ไม่บังคับ • บรรทัดละ 1 ข้อ, สูงสุด {HINT_MAX_CHARS} ตัวอักษร/บรรทัด)
                     </label>
-                    <input
+                    <textarea
+                      rows={3}
                       value={quizHint}
-                      maxLength={HINT_MAX_CHARS}
-                      onChange={(e) => setQuizHint(e.target.value.slice(0, HINT_MAX_CHARS))}
-                      placeholder="เว้นว่าง = ใบ้หมวดหมู่อัตโนมัติ"
-                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                      onChange={(e) => setQuizHint(e.target.value)}
+                      placeholder={'เว้นว่างได้ ระบบจะใช้ Fallback อัตโนมัติตามโหมด\n(เปิดช่อง +2 / เพิ่มเสียง +2 วิ / ตัดช้อยส์ผิด)'}
+                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs leading-relaxed"
                     />
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-500">คำอธิบายเฉลย (ไม่บังคับ)</label>
-                    <input
+                    <textarea
+                      rows={3}
                       value={quizNote}
                       onChange={(e) => setQuizNote(e.target.value)}
                       placeholder="แสดงหลังผู้เล่นตอบเสร็จ"
-                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                      className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs leading-relaxed"
                     />
                   </div>
                 </div>
@@ -1379,6 +1382,7 @@ export function AdminModal() {
                           showToast('กรุณากรอกคำตอบที่ถูกต้อง 1 ข้อ');
                           return;
                         }
+                        const parsedHints = parseHintsText(quizHint);
                         await adminSaveQuizQuestion({
                           id: adminEditQuizId || undefined,
                           mode: quizMode,
@@ -1386,7 +1390,8 @@ export function AdminModal() {
                           revealStyle: quizMode === 'cg' ? quizRevealStyle : undefined,
                           prompt: quizPrompt,
                           mediaUrl: quizMedia,
-                          hintText: quizHint,
+                          hints: parsedHints,
+                          hintText: parsedHints[0] || '',
                           answerNote: quizNote,
                           timeLimitSec: quizTime,
                           baseScore: quizBaseScore,
@@ -1407,6 +1412,7 @@ export function AdminModal() {
                       }
                       const chosenText = quizChoices[quizCorrectIdx]?.trim();
                       const mappedCorrect = Math.max(0, validChoices.indexOf(chosenText));
+                      const parsedHints = parseHintsText(quizHint);
                       await adminSaveQuizQuestion({
                         id: adminEditQuizId || undefined,
                         mode: quizMode,
@@ -1414,7 +1420,8 @@ export function AdminModal() {
                         revealStyle: quizMode === 'cg' ? quizRevealStyle : undefined,
                         prompt: quizPrompt,
                         mediaUrl: quizMedia,
-                        hintText: quizHint,
+                        hints: parsedHints,
+                        hintText: parsedHints[0] || '',
                         answerNote: quizNote,
                         timeLimitSec: quizTime,
                         baseScore: quizBaseScore,

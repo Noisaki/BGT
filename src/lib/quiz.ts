@@ -3,24 +3,33 @@ import { sanitizeSafeImageSrc } from './rules';
 export type QuizMode = 'character' | 'audio' | 'background' | 'cg';
 export type QuizDifficulty = 'easy' | 'medium' | 'hard';
 export type CgRevealStyle = 'blur' | 'grid';
+export type CharacterSilhouetteMode = 'color' | 'silhouette_fade' | 'silhouette_strict';
 
 export const HINT_MAX_CHARS = 80;
+export const QUIZ_BASE_SCORE = 100;
+export const QUIZ_MIN_SCORE = 20;
+export const DEFAULT_HINT_PENALTY = 15;
+export const CHAR_ALPHA_MIN_RATIO = 0.05;
+export const AUDIO_HINT_EXTEND_SEC = 2.0;
 
 export interface QuizQuestion {
   id: string;
   mode: QuizMode;
+  /** แท็กอ้างอิงเดิม (ในการเล่นจริงระบบใช้คลังโจทย์ชุดเดียวร่วมกันทุกความยาก) */
   difficulty: QuizDifficulty;
   prompt: string;
   mediaUrl: string;
   /** ใช้เฉพาะโหมด cg: เบลอภาพ (blur) หรือ ตารางเปิดภาพ (grid) */
   revealStyle?: CgRevealStyle;
-  /** คำใบ้สั้นกระชับ (จำกัด 80 ตัวอักษร ถ้าเว้นว่างจะใบ้หมวดหมู่อัตโนมัติ) */
+  /** คำใบ้ข้อความแบบ Optional หลายข้อเรียงตามลำดับการกด (hints[0], hints[1], ...) */
+  hints?: string[];
+  /** ฟิลด์คำใบ้เดิมเพื่อความเข้ากันได้ย้อนหลัง */
   hintText?: string;
   /** คำอธิบายเฉลยสั้นๆ หลังตอบ */
   answerNote?: string;
-  /** ระยะเวลาในการตอบ (วินาที) */
+  /** ระยะเวลาในการตอบ (วินาที - อ้างอิงสำรอง) */
   timeLimitSec: number;
-  /** คะแนนฐานของข้อนั้น */
+  /** คะแนนฐานของข้อนั้น (อ้างอิงสำรอง สูตรหลักใช้ QUIZ_BASE_SCORE = 100) */
   baseScore: number;
   /** ตำแหน่งเริ่มตัดเล่นเสียงท่อนสั้น (วินาที) ใช้เฉพาะโหมดเสียง */
   audioStartSec?: number;
@@ -66,7 +75,7 @@ export const DEFAULT_QUIZ_SETTINGS: QuizSettings = {
   closedMessage: 'ยังไม่มีมินิเกมเปิดให้เล่นในขณะนี้ กรุณารอแอดมินเปิดใช้งานครับ',
   maintenanceMode: false,
   maintenanceMessage: 'ระบบมินิเกมกำลังปิดปรับปรุงเพื่ออัปเดตโจทย์ใหม่ กรุณากลับมาเล่นภายหลังครับ',
-  hintPenaltyPoints: 30,
+  hintPenaltyPoints: DEFAULT_HINT_PENALTY,
   answerPool: [],
   updatedAt: 0,
 };
@@ -138,6 +147,8 @@ export interface QuizDifficultyMeta {
   maxRevealFraction: number;
   defaultBaseScore: number;
   maxHints: number;
+  charSilhouetteMode: CharacterSilhouetteMode;
+  charBehaviorLabel: string;
   badgeCls: string;
 }
 
@@ -146,28 +157,28 @@ export const QUIZ_MODE_META: Record<QuizMode, QuizModeMeta> = {
     id: 'character',
     label: 'ทายภาพตัวละคร VN',
     shortLabel: 'ตัวละคร',
-    desc: 'เงาดำสนิท (Silhouette) ค่อยๆ สุ่มเปิดช่องตารางจิ๊กซอว์ตามเวลาที่เหลือ',
+    desc: 'สแกนพิกเซลข้ามพื้นหลังโปร่งใส สุ่มเปิดเฉพาะช่องที่มีตัวละครตามเวลาที่ลดลง',
     badgeCls: 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300 border-fuchsia-500/30',
   },
   audio: {
     id: 'audio',
     label: 'ทายเสียงเพลง / ซาวด์เอฟเฟกต์',
     shortLabel: 'เสียง/เพลง',
-    desc: 'ตัดเล่นเฉพาะท่อนสั้นๆ (ง่าย 5 วิ / ปานกลาง 3 วิ / ยาก 1.8 วิ)',
+    desc: 'ตัดเล่นท่อนสั้นๆ (ง่าย 5 วิ / ปานกลาง 3 วิ / ยาก 1.8 วิ) กดคำใบ้เพิ่ม +2 วิได้',
     badgeCls: 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/30',
   },
   background: {
     id: 'background',
     label: 'ทายพื้นหลังเกม (Background)',
     shortLabel: 'พื้นหลัง',
-    desc: 'แบ่งตารางปิดภาพพื้นหลังแล้วค่อยๆ เปิดทีละช่องสัมพันธ์กับเวลาที่เหลือ',
+    desc: 'เปิดช่องตารางจิ๊กซอว์อัตโนมัติตามสัดส่วนเวลาที่เหลือ กดคำใบ้เร่งเปิดเพิ่มได้',
     badgeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
   },
   cg: {
     id: 'cg',
     label: 'ทายฉากภาพ (Event CG)',
     shortLabel: 'Event CG',
-    desc: 'ทายฉากสำคัญแบบเปิดตารางจิ๊กซอว์ตามเวลาหรือเบลอภาพ',
+    desc: 'ทายฉากสำคัญแบบเปิดตารางจิ๊กซอว์ตามเวลาหรือเบลอภาพ กดคำใบ้เร่งเปิดเพิ่มได้',
     badgeCls: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30',
   },
 };
@@ -181,9 +192,11 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     multiplier: 1.0,
     defaultTimeSec: 20,
     audioSnippetSec: 5.0,
-    maxRevealFraction: 0.78,
-    defaultBaseScore: 100,
+    maxRevealFraction: 1.0,
+    defaultBaseScore: QUIZ_BASE_SCORE,
     maxHints: 2,
+    charSilhouetteMode: 'color',
+    charBehaviorLabel: 'เห็นสีจริงตั้งแต่เริ่ม',
     badgeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
   },
   medium: {
@@ -192,11 +205,13 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     gridSize: 4,
     tileCount: 16,
     multiplier: 1.5,
-    defaultTimeSec: 10,
+    defaultTimeSec: 15,
     audioSnippetSec: 3.0,
-    maxRevealFraction: 0.52,
-    defaultBaseScore: 200,
-    maxHints: 2,
+    maxRevealFraction: 0.75,
+    defaultBaseScore: QUIZ_BASE_SCORE,
+    maxHints: 3,
+    charSilhouetteMode: 'silhouette_fade',
+    charBehaviorLabel: 'เริ่มเงาดำแล้วค่อยเผยสี',
     badgeCls: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30',
   },
   hard: {
@@ -205,28 +220,34 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     gridSize: 6,
     tileCount: 36,
     multiplier: 2.0,
-    defaultTimeSec: 5,
+    defaultTimeSec: 10,
     audioSnippetSec: 1.8,
-    maxRevealFraction: 0.28,
-    defaultBaseScore: 300,
-    maxHints: 1,
+    maxRevealFraction: 0.5,
+    defaultBaseScore: QUIZ_BASE_SCORE,
+    maxHints: 4,
+    charSilhouetteMode: 'silhouette_strict',
+    charBehaviorLabel: 'เงาดำสนิทจนกว่าจะเปิดเยอะ',
     badgeCls: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30',
   },
 };
 
-/** คำนวณคะแนนตามความเร็วและหักคะแนนตามจำนวนคำใบ้ที่ใช้ */
+/**
+ * สูตรคำนวณคะแนนสุทธิแบบเรียลไทม์ (Dynamic Score):
+ * คะแนนสุทธิ = Math.max(20, Math.round(((100 * (เวลาที่เหลือ / เวลาเต็ม)) - (จำนวนคำใบ้ * ค่าหักคำใบ้)) * ตัวคูณความยาก))
+ */
 export function calculateQuizScore(params: {
   isCorrect: boolean;
-  baseScore: number;
+  baseScore?: number;
   difficulty: QuizDifficulty;
   timeLeftSec: number;
   timeLimitSec: number;
   hintsUsed: number;
-  maxHints: number;
+  maxHints?: number;
   hintPenaltyPoints?: number;
 }): {
   total: number;
   basePart: number;
+  timeRatio: number;
   speedBonus: number;
   multiplier: number;
   hintFactor: number;
@@ -237,6 +258,7 @@ export function calculateQuizScore(params: {
     return {
       total: 0,
       basePart: 0,
+      timeRatio: 0,
       speedBonus: 0,
       multiplier: diff.multiplier,
       hintFactor: 1,
@@ -245,19 +267,28 @@ export function calculateQuizScore(params: {
   }
   const safeLimit = Math.max(1, Number(params.timeLimitSec) || diff.defaultTimeSec);
   const safeLeft = Math.min(safeLimit, Math.max(0, Number(params.timeLeftSec) || 0));
-  const safeBase = Math.max(10, Math.round(Number(params.baseScore) || diff.defaultBaseScore));
   const safeMaxHints = Math.max(1, Number(params.maxHints) || diff.maxHints);
   const safeHints = Math.min(safeMaxHints, Math.max(0, Math.floor(Number(params.hintsUsed) || 0)));
-  const flatPerHint = Math.max(0, Math.round(Number(params.hintPenaltyPoints) || 0));
+  const penaltyPerHint =
+    params.hintPenaltyPoints !== undefined && Number.isFinite(Number(params.hintPenaltyPoints))
+      ? Math.max(0, Math.round(Number(params.hintPenaltyPoints)))
+      : DEFAULT_HINT_PENALTY;
 
-  const speedRatio = safeLeft / safeLimit;
-  const speedBonus = Math.round(safeBase * 0.8 * speedRatio);
-  const hintFactor =
-    flatPerHint > 0 ? 1 : +(1 - (safeHints / safeMaxHints) * 0.45).toFixed(2);
-  const hintPenaltyApplied = flatPerHint > 0 ? safeHints * flatPerHint : 0;
-  const rawTotal = Math.round((safeBase + speedBonus) * diff.multiplier * hintFactor) - hintPenaltyApplied;
-  const total = Math.max(10, rawTotal);
-  return { total, basePart: safeBase, speedBonus, multiplier: diff.multiplier, hintFactor, hintPenaltyApplied };
+  const timeRatio = safeLeft / safeLimit;
+  const scaledBase = QUIZ_BASE_SCORE * timeRatio;
+  const hintPenaltyApplied = safeHints * penaltyPerHint;
+  const rawAfterPenalty = scaledBase - hintPenaltyApplied;
+  const total = Math.max(QUIZ_MIN_SCORE, Math.round(rawAfterPenalty * diff.multiplier));
+
+  return {
+    total,
+    basePart: Math.round(scaledBase),
+    timeRatio: +timeRatio.toFixed(3),
+    speedBonus: 0,
+    multiplier: diff.multiplier,
+    hintFactor: 1,
+    hintPenaltyApplied,
+  };
 }
 
 /** จังหวะเสียงนาฬิกานับถอยหลัง (Tick-Tock) ยิ่งใกล้หมดเวลายิ่งเร่งเร็วขึ้น */
@@ -267,45 +298,275 @@ export function getTickIntervalMs(timeLeftSec: number): number {
   return 1000;
 }
 
-/** คำนวณจำนวนช่องจิ๊กซอว์ที่เปิดตามเวลาที่ผ่านไป + ระดับความยาก + คำใบ้ */
+/**
+ * ฟังก์ชันบริสุทธิ์สำหรับสแกนพิกเซลของแต่ละช่องตาราง (Alpha > 0 เกิน minOpaqueRatio ของช่อง)
+ * ใช้ร่วมกับ HTML5 Canvas getImageData เพื่อข้ามช่องพื้นหลังโปร่งใสในโหมดตัวละคร VN
+ */
+export function detectOpaqueGridCells(
+  rgbaData: ArrayLike<number>,
+  width: number,
+  height: number,
+  gridSize: number,
+  minOpaqueRatio = CHAR_ALPHA_MIN_RATIO
+): number[] {
+  const safeW = Math.max(1, Math.floor(width));
+  const safeH = Math.max(1, Math.floor(height));
+  const safeGrid = Math.max(1, Math.floor(gridSize));
+  const totalCells = safeGrid * safeGrid;
+  const opaqueCells: number[] = [];
+
+  for (let row = 0; row < safeGrid; row++) {
+    const y0 = Math.floor((row * safeH) / safeGrid);
+    const y1 = Math.max(y0 + 1, Math.floor(((row + 1) * safeH) / safeGrid));
+    for (let col = 0; col < safeGrid; col++) {
+      const x0 = Math.floor((col * safeW) / safeGrid);
+      const x1 = Math.max(x0 + 1, Math.floor(((col + 1) * safeW) / safeGrid));
+
+      let totalPx = 0;
+      let opaquePx = 0;
+      for (let y = y0; y < y1 && y < safeH; y++) {
+        const rowOffset = y * safeW;
+        for (let x = x0; x < x1 && x < safeW; x++) {
+          const alphaIdx = (rowOffset + x) * 4 + 3;
+          if (alphaIdx < rgbaData.length) {
+            totalPx++;
+            if (rgbaData[alphaIdx] > 0) opaquePx++;
+          }
+        }
+      }
+
+      if (totalPx > 0 && opaquePx / totalPx > minOpaqueRatio) {
+        opaqueCells.push(row * safeGrid + col);
+      }
+    }
+  }
+
+  // Fallback safely if image happens to be fully transparent or tiny
+  return opaqueCells.length > 0
+    ? opaqueCells
+    : Array.from({ length: totalCells }, (_, i) => i);
+}
+
+/**
+ * คำนวณจำนวนช่องจิ๊กซอว์ที่เปิดโดยอัตโนมัติตามสัดส่วนเวลาที่เหลือ
+ * ช่วงเวลาเปิด = เวลาเต็ม ÷ จำนวนช่องที่เปิดได้ (+ ช่องโบนัสจากการกดคำใบ้ด้วยตนเอง)
+ */
 export function getProgressiveRevealedTileCount(params: {
   totalTiles: number;
   difficulty: QuizDifficulty;
   elapsedSec: number;
   timeLimitSec: number;
-  hintsUsed: number;
-  maxHints: number;
+  hintsUsed?: number;
+  bonusTilesFromHint?: number;
+  maxHints?: number;
   revealed: boolean;
   isCharacterMode?: boolean;
 }): number {
   const safeTotal = Math.max(1, Math.floor(params.totalTiles));
   if (params.revealed) return safeTotal;
+
   const diff = QUIZ_DIFFICULTY_META[params.difficulty];
   const safeLimit = Math.max(1, params.timeLimitSec || diff.defaultTimeSec);
   const progress = Math.min(1, Math.max(0, params.elapsedSec / safeLimit));
-  // Character silhouette starts strictly at 0 revealed tiles (100% solid pitch black #000000)
-  if (params.isCharacterMode && progress < 0.08 && params.hintsUsed === 0) {
-    return 0;
+  const extraFromHint = Math.max(0, Math.floor(Number(params.bonusTilesFromHint) || 0));
+
+  // Easy character mode shows real color right away from tile 1 (never starts pitch-black)
+  if (params.isCharacterMode && diff.charSilhouetteMode === 'color') {
+    const starter = 1;
+    const maxOpen = Math.max(starter, safeTotal - (safeTotal > 2 ? 1 : 0));
+    const autoCount = Math.min(maxOpen, starter + Math.floor(progress * maxOpen));
+    return Math.min(safeTotal, autoCount + extraFromHint);
   }
-  const maxAllowed = Math.max(1, safeTotal - 1);
-  const maxByTime = Math.max(
-    params.isCharacterMode ? 0 : 1,
-    Math.floor(safeTotal * diff.maxRevealFraction)
-  );
-  const starter = params.isCharacterMode ? 0 : 1;
-  const fromTime =
-    params.isCharacterMode && progress < 0.08
-      ? 0
-      : Math.round(starter + (maxByTime - starter) * progress);
-  const bonusPerHint = Math.max(1, Math.floor(safeTotal * 0.08));
-  const fromHints = Math.max(0, params.hintsUsed) * bonusPerHint;
-  return Math.min(maxAllowed, Math.max(0, fromTime + fromHints));
+
+  // Medium & Hard character mode start pitch-black (#000000) until elapsed passes first interval or hint used
+  if (params.isCharacterMode && diff.charSilhouetteMode === 'silhouette_strict') {
+    const revealPool = Math.max(1, Math.floor(safeTotal * diff.maxRevealFraction));
+    const intervalSec = safeLimit / Math.max(1, revealPool);
+    const autoOpen = Math.floor(params.elapsedSec / intervalSec);
+    return Math.min(safeTotal, Math.max(0, autoOpen + extraFromHint));
+  }
+
+  if (params.isCharacterMode && diff.charSilhouetteMode === 'silhouette_fade') {
+    const revealPool = Math.max(1, Math.floor(safeTotal * diff.maxRevealFraction));
+    const intervalSec = safeLimit / Math.max(1, revealPool);
+    const autoOpen = Math.floor(params.elapsedSec / intervalSec);
+    return Math.min(safeTotal, Math.max(0, autoOpen + extraFromHint));
+  }
+
+  // Background & Event CG (Grid mode): auto-reveal progressively across time ratio
+  const revealPool = Math.max(1, Math.ceil(safeTotal * diff.maxRevealFraction));
+  const intervalSec = safeLimit / Math.max(1, revealPool);
+  const autoCount = 1 + Math.floor(params.elapsedSec / intervalSec);
+  const maxBeforeReveal = Math.max(1, safeTotal - 1);
+  return Math.min(maxBeforeReveal, Math.max(1, autoCount + extraFromHint));
+}
+
+/** รวมและทำความสะอาดรายการคำใบ้ของโจทย์ (รองรับทั้ง hints[] และ hintText เดิม) */
+export function getQuestionHintsList(
+  question: Pick<QuizQuestion, 'hints' | 'hintText'>
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const pushClean = (raw?: string) => {
+    const clean = String(raw || '').trim().slice(0, HINT_MAX_CHARS);
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(clean);
+  };
+  if (Array.isArray(question.hints)) {
+    for (const h of question.hints) pushClean(h);
+  }
+  pushClean(question.hintText);
+  return out;
+}
+
+/** แปลงข้อความคำใบ้หลายบรรทัดเป็น string[] สำหรับฟอร์มแอดมิน */
+export function parseHintsText(raw: string | undefined | null): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const line of String(raw || '').split(/\r?\n/)) {
+    const clean = line.trim().slice(0, HINT_MAX_CHARS);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+export interface ModeHintAction {
+  type: 'text' | 'reveal_tiles' | 'eliminate_choice' | 'extend_audio';
+  message: string;
+  revealTiles: number;
+  extendAudioSec: number;
+  eliminateChoice: boolean;
+}
+
+/**
+ * ตัดสินใจผลลัพธ์ของปุ่มคำใบ้แบบกดเอง (Manual Hint) แยกตามโหมดทั้ง 4 ประเภท
+ * พร้อม Fallback อัตโนมัติเพื่อไม่ให้ปุ่มคำใบ้พังแม้แอดมินไม่ได้กรอกข้อความคำใบ้
+ */
+export function resolveModeHintAction(params: {
+  question: Pick<QuizQuestion, 'mode' | 'hints' | 'hintText'>;
+  textHintsShownCount: number;
+  canRevealMoreTiles: boolean;
+  canEliminateChoice: boolean;
+  currentAudioBonusSec?: number;
+}): ModeHintAction {
+  const hintsList = getQuestionHintsList(params.question);
+  const nextText = hintsList[params.textHintsShownCount];
+  const mode = params.question.mode;
+
+  if (mode === 'audio') {
+    if (nextText && params.textHintsShownCount === 0 && (params.currentAudioBonusSec || 0) >= AUDIO_HINT_EXTEND_SEC) {
+      return {
+        type: 'text',
+        message: nextText,
+        revealTiles: 0,
+        extendAudioSec: 0,
+        eliminateChoice: false,
+      };
+    }
+    // Always prioritize extending audio snippet by +2s on first audio hint (or show text alongside)
+    return {
+      type: 'extend_audio',
+      message: nextText
+        ? `เพิ่มความยาวเสียง +${AUDIO_HINT_EXTEND_SEC} วิ • ${nextText}`
+        : `เพิ่มความยาวเสียงที่ฟังได้อีก +${AUDIO_HINT_EXTEND_SEC} วินาที!`,
+      revealTiles: 0,
+      extendAudioSec: AUDIO_HINT_EXTEND_SEC,
+      eliminateChoice: false,
+    };
+  }
+
+  // Character, Background, Event CG: show next custom hint text first if available
+  if (nextText) {
+    return {
+      type: 'text',
+      message: nextText,
+      revealTiles: 0,
+      extendAudioSec: 0,
+      eliminateChoice: false,
+    };
+  }
+
+  // Automatic fallback per mode when custom hints are empty or already exhausted
+  if (mode === 'character') {
+    if (params.canRevealMoreTiles) {
+      return {
+        type: 'reveal_tiles',
+        message: 'เร่งเปิดช่องที่มีตัวละครเพิ่มทันที +2 ช่อง!',
+        revealTiles: 2,
+        extendAudioSec: 0,
+        eliminateChoice: false,
+      };
+    }
+    if (params.canEliminateChoice) {
+      return {
+        type: 'eliminate_choice',
+        message: 'ตัดตัวเลือกที่ผิดออกให้แล้ว 1 ข้อ!',
+        revealTiles: 0,
+        extendAudioSec: 0,
+        eliminateChoice: true,
+      };
+    }
+  } else if (mode === 'background') {
+    if (params.canRevealMoreTiles) {
+      return {
+        type: 'reveal_tiles',
+        message: 'เร่งเปิดช่องพื้นหลังเพิ่มทันที +2 ช่อง!',
+        revealTiles: 2,
+        extendAudioSec: 0,
+        eliminateChoice: false,
+      };
+    }
+    if (params.canEliminateChoice) {
+      return {
+        type: 'eliminate_choice',
+        message: 'ตัดตัวเลือกที่ผิดออกให้แล้ว 1 ข้อ!',
+        revealTiles: 0,
+        extendAudioSec: 0,
+        eliminateChoice: true,
+      };
+    }
+  } else if (mode === 'cg') {
+    if (params.canRevealMoreTiles) {
+      return {
+        type: 'reveal_tiles',
+        message: 'เร่งเปิดช่องภาพฉาก Event CG เพิ่มทันที +2 ช่อง!',
+        revealTiles: 2,
+        extendAudioSec: 0,
+        eliminateChoice: false,
+      };
+    }
+    if (params.canEliminateChoice) {
+      return {
+        type: 'eliminate_choice',
+        message: 'ตัดตัวเลือกที่ผิดออกให้แล้ว 1 ข้อ!',
+        revealTiles: 0,
+        extendAudioSec: 0,
+        eliminateChoice: true,
+      };
+    }
+  }
+
+  return {
+    type: 'text',
+    message: `หมวด: ${QUIZ_MODE_META[mode].label}`,
+    revealTiles: 0,
+    extendAudioSec: 0,
+    eliminateChoice: false,
+  };
 }
 
 /** ดึงข้อความคำใบ้แบบกระชับ (ถ้าแอดมินไม่ได้กรอก จะใบ้หมวดหมู่ให้อัตโนมัติ) */
-export function getEffectiveHintText(question: Pick<QuizQuestion, 'hintText' | 'mode'>): string {
-  const raw = String(question.hintText || '').trim().slice(0, HINT_MAX_CHARS);
-  if (raw) return raw;
+export function getEffectiveHintText(question: Pick<QuizQuestion, 'hintText' | 'hints' | 'mode'>): string {
+  const list = getQuestionHintsList(question);
+  if (list.length > 0) return list[0];
   return `หมวด: ${QUIZ_MODE_META[question.mode].label}`;
 }
 
@@ -405,23 +666,18 @@ export function resolveQuestionChoices(
   return { choices: shuffledQ.choices, correctIndex: shuffledQ.correctIndex };
 }
 
-/** สร้างชุดคำถามแบบสุ่มทั้งลำดับข้อ (เน้นข้อระดับที่เลือกก่อน) และสุ่มตำแหน่งคำตอบ/ดึงตัวเลือกหลอกจากคลังรวม */
+/**
+ * สร้างชุดคำถามแบบสุ่มจากคลังโจทย์ชุดเดียวร่วมกันทุกความยาก
+ * และสุ่มตำแหน่งคำตอบ/ดึงตัวเลือกหลอกจากคลังคำตอบรวมทุกครั้งที่เริ่มเกม
+ */
 export function buildRandomizedQuizDeck(
   pool: readonly QuizQuestion[],
-  difficulty: QuizDifficulty,
+  _difficulty: QuizDifficulty,
   maxCount = 8,
   rng: () => number = Math.random,
   answerPool: readonly string[] = []
 ): QuizQuestion[] {
-  const exactDiff = shuffleArray(
-    pool.filter((q) => q.difficulty === difficulty),
-    rng
-  );
-  const others = shuffleArray(
-    pool.filter((q) => q.difficulty !== difficulty),
-    rng
-  );
-  return [...exactDiff, ...others]
+  return shuffleArray(pool, rng)
     .slice(0, Math.max(1, maxCount))
     .map((q) => {
       const resolved = resolveQuestionChoices(q, answerPool, rng);
@@ -561,6 +817,8 @@ export function sanitizeQuizQuestion(raw: Partial<QuizQuestion> & { id?: string 
   const baseScore = Math.min(10000, Math.max(10, Math.round(Number(raw.baseScore) || diffMeta.defaultBaseScore)));
   const audioStartSec = Math.max(0, Math.min(300, Number(raw.audioStartSec) || 0));
 
+  const hintsList = getQuestionHintsList({ hints: raw.hints, hintText: raw.hintText });
+
   return {
     id: String(raw.id || `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`),
     mode,
@@ -568,7 +826,8 @@ export function sanitizeQuizQuestion(raw: Partial<QuizQuestion> & { id?: string 
     prompt,
     mediaUrl,
     revealStyle: mode === 'cg' ? revealStyle : undefined,
-    hintText: String(raw.hintText || '').trim().slice(0, HINT_MAX_CHARS),
+    hints: hintsList,
+    hintText: hintsList[0] || '',
     answerNote: String(raw.answerNote || '').trim().slice(0, 220),
     timeLimitSec,
     baseScore,
