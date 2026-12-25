@@ -40,6 +40,8 @@ export const QUIZ_BASE_SCORE = 100;
 export const QUIZ_MIN_SCORE = 20;
 export const DEFAULT_HINT_PENALTY = 15;
 export const CHAR_ALPHA_MIN_RATIO = 0.05;
+export const CHAR_INITIAL_DENSE_RATIO = 0.4;
+export const CHAR_INITIAL_TOP_K = 5;
 export const CHAR_MEDIUM_ZOOM_SCALE = 1.3;
 export const AUDIO_HINT_EXTEND_SEC = 2.0;
 export const CHALLENGE_MULTIPLIER_ALL_MIX = 1.3;
@@ -47,6 +49,76 @@ export const STREAK_START_COUNT = 3;
 export const STREAK_BONUS_PER_LEVEL = 0.1;
 export const STREAK_MAX_BONUS = 0.5;
 export const DAILY_QUIZ_COUNT = 5;
+
+export type QuizPowerUpType = 'reveal' | 'cut' | 'freeze';
+export type QuizPowerUpInventory = Record<QuizPowerUpType, number>;
+
+export const ENDLESS_FLOOR_TIME_SEC = 5;
+export const ENDLESS_ESCALATION_EVERY_CORRECT = 3;
+export const ENDLESS_ESCALATION_DROP_SEC = 1;
+export const POWERUP_MAX_STOCK = 2;
+export const POWERUP_FREEZE_SEC = 4;
+export const POWERUP_REVEAL_TILES = 2;
+export const POWERUP_REVEAL_AUDIO_SEC = 2;
+
+export const EMPTY_POWERUP_INVENTORY: QuizPowerUpInventory = {
+  reveal: 0,
+  cut: 0,
+  freeze: 0,
+};
+
+export interface QuizPowerUpMeta {
+  id: QuizPowerUpType;
+  emoji: string;
+  label: string;
+  shortLabel: string;
+  rarityLabel: string;
+  dropEveryStreak: number;
+  desc: string;
+  btnCls: string;
+  badgeCls: string;
+}
+
+export const QUIZ_POWERUP_ORDER: QuizPowerUpType[] = ['reveal', 'cut', 'freeze'];
+
+export const QUIZ_POWERUP_META: Record<QuizPowerUpType, QuizPowerUpMeta> = {
+  reveal: {
+    id: 'reveal',
+    emoji: '🟢',
+    label: 'เปิดภาพเพิ่ม',
+    shortLabel: 'เปิด +2',
+    rarityLabel: 'หาง่าย',
+    dropEveryStreak: 2,
+    desc: 'เปิดช่องจิ๊กซอว์เพิ่ม +2 ช่อง (โหมดเสียง: เพิ่มความยาว +2 วิ) ไม่หักแต้ม',
+    btnCls:
+      'border-emerald-500/45 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
+    badgeCls: 'bg-emerald-600 text-white',
+  },
+  cut: {
+    id: 'cut',
+    emoji: '🟡',
+    label: 'ตัดช้อยส์ผิด',
+    shortLabel: 'ตัดช้อยส์',
+    rarityLabel: 'หายาก',
+    dropEveryStreak: 4,
+    desc: 'ตัดตัวเลือกที่ผิดออก 1 ข้อ (หรือ 2 ข้อถ้าเหลือตัวเลือก 4 ข้อขึ้นไป) ไม่หักแต้ม',
+    btnCls:
+      'border-amber-500/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300',
+    badgeCls: 'bg-amber-500 text-slate-950',
+  },
+  freeze: {
+    id: 'freeze',
+    emoji: '🟣',
+    label: 'แช่เวลา',
+    shortLabel: 'แช่เวลา 4วิ',
+    rarityLabel: 'หายากมาก',
+    dropEveryStreak: 6,
+    desc: 'หยุดเวลานับถอยหลังและการลดแต้ม 4 วินาที (ใช้ได้สูงสุด 1 ครั้ง/ข้อ) ไม่หักแต้ม',
+    btnCls:
+      'border-fuchsia-500/45 bg-fuchsia-500/12 hover:bg-fuchsia-500/20 text-fuchsia-700 dark:text-fuchsia-300',
+    badgeCls: 'bg-fuchsia-600 text-white',
+  },
+};
 
 export const QUIZ_REPORT_REASON_META: Record<QuizReportReason, string> = {
   broken_image: 'รูปภาพไม่ขึ้น / เสีย',
@@ -340,6 +412,61 @@ export function getStreakMultiplier(
 }
 
 /**
+ * คำนวณเวลาเต็มของข้อถัดไปในโหมด Endless (All-Mix Challenge):
+ * - ทุกๆ 3 ข้อที่ตอบถูก เวลาเต็มจะลดลง 1 วินาที
+ * - กำหนดเวลาต่ำสุด (Floor Time) ไว้ที่ 5 วินาทีเสมอ
+ */
+export function getEscalatedTimeLimitSec(baseTimeSec: number, correctCount: number): number {
+  const safeBase = Math.max(ENDLESS_FLOOR_TIME_SEC, Math.round(Number(baseTimeSec) || 15));
+  const safeCorrect = Math.max(0, Math.floor(Number(correctCount) || 0));
+  const reduction = Math.floor(safeCorrect / ENDLESS_ESCALATION_EVERY_CORRECT) * ENDLESS_ESCALATION_DROP_SEC;
+  return Math.max(ENDLESS_FLOOR_TIME_SEC, safeBase - reduction);
+}
+
+/**
+ * ตรวจสอบการดรอปไอเทมตัวช่วย (Power-ups) จาก Streak การตอบถูกติดกันในโหมด Endless:
+ * - Streak หาร 2 ลงตัว: เปิดภาพเพิ่ม (reveal)
+ * - Streak หาร 4 ลงตัว: ตัดช้อยส์ผิด (cut)
+ * - Streak หาร 6 ลงตัว: แช่เวลา (freeze)
+ * จำกัดสต็อกสูงสุดชนิดละ POWERUP_MAX_STOCK (2 ชิ้น)
+ */
+export function rollPowerUpDropsForStreak(
+  streak: number,
+  currentInv: QuizPowerUpInventory
+): { nextInventory: QuizPowerUpInventory; dropped: QuizPowerUpType[] } {
+  const nextInventory: QuizPowerUpInventory = {
+    reveal: Math.min(POWERUP_MAX_STOCK, Math.max(0, Math.floor(Number(currentInv?.reveal) || 0))),
+    cut: Math.min(POWERUP_MAX_STOCK, Math.max(0, Math.floor(Number(currentInv?.cut) || 0))),
+    freeze: Math.min(POWERUP_MAX_STOCK, Math.max(0, Math.floor(Number(currentInv?.freeze) || 0))),
+  };
+  const dropped: QuizPowerUpType[] = [];
+  const safeStreak = Math.max(0, Math.floor(Number(streak) || 0));
+  if (safeStreak <= 0) return { nextInventory, dropped };
+
+  for (const type of QUIZ_POWERUP_ORDER) {
+    const every = QUIZ_POWERUP_META[type].dropEveryStreak;
+    if (safeStreak % every === 0 && nextInventory[type] < POWERUP_MAX_STOCK) {
+      nextInventory[type] += 1;
+      dropped.push(type);
+    }
+  }
+  return { nextInventory, dropped };
+}
+
+/**
+ * จำนวนตัวเลือกที่ผิดที่ไอเทม "ตัดช้อยส์ผิด" สามารถตัดออกได้:
+ * - หากมีตัวเลือกที่ยังเหลืออยู่ >= 4 ข้อ -> ตัดออก 2 ข้อ
+ * - หากเหลือ 3 ข้อ -> ตัดออก 1 ข้อ
+ * - หากเหลือ <= 2 ข้อ -> ตัดออกไม่ได้ (0)
+ */
+export function getCutEliminationCount(remainingVisibleCount: number): number {
+  const safe = Math.floor(Number(remainingVisibleCount) || 0);
+  if (safe >= 4) return 2;
+  if (safe === 3) return 1;
+  return 0;
+}
+
+/**
  * สูตรคำนวณคะแนนสุทธิ v4 แบบเรียลไทม์ (Dynamic Score + Challenge Bonus + Streak Bonus):
  * rawScore = Math.max(20, (baseScore * (timeLeft / maxTime)) - (hintsUsed * hintPenalty))
  * finalScore = Math.round(rawScore * difficultyMultiplier * challengeModeMultiplier * streakMultiplier)
@@ -456,22 +583,27 @@ export function getTickIntervalMs(timeLeftSec: number): number {
   return 1000;
 }
 
+export interface OpaqueCellInfo {
+  index: number;
+  opaqueRatio: number;
+}
+
 /**
- * ฟังก์ชันบริสุทธิ์สำหรับสแกนพิกเซลของแต่ละช่องตาราง (Alpha > 0 เกิน minOpaqueRatio ของช่อง)
- * ใช้ร่วมกับ HTML5 Canvas getImageData เพื่อข้ามช่องพื้นหลังโปร่งใสในโหมดตัวละคร VN
+ * สแกนสัดส่วนพิกเซลทึบ (Alpha > 0) ของแต่ละช่องตารางที่เกิน minOpaqueRatio
+ * คืนรายการพร้อมค่า opaqueRatio เพื่อให้เลือกช่องแรกที่มีเนื้อภาพหนาแน่นที่สุดได้
  */
-export function detectOpaqueGridCells(
+export function analyzeOpaqueGridCells(
   rgbaData: ArrayLike<number>,
   width: number,
   height: number,
   gridSize: number,
   minOpaqueRatio = CHAR_ALPHA_MIN_RATIO
-): number[] {
+): OpaqueCellInfo[] {
   const safeW = Math.max(1, Math.floor(width));
   const safeH = Math.max(1, Math.floor(height));
   const safeGrid = Math.max(1, Math.floor(gridSize));
   const totalCells = safeGrid * safeGrid;
-  const opaqueCells: number[] = [];
+  const opaqueCells: OpaqueCellInfo[] = [];
 
   for (let row = 0; row < safeGrid; row++) {
     const y0 = Math.floor((row * safeH) / safeGrid);
@@ -493,8 +625,9 @@ export function detectOpaqueGridCells(
         }
       }
 
-      if (totalPx > 0 && opaquePx / totalPx > minOpaqueRatio) {
-        opaqueCells.push(row * safeGrid + col);
+      const ratio = totalPx > 0 ? opaquePx / totalPx : 0;
+      if (ratio > minOpaqueRatio) {
+        opaqueCells.push({ index: row * safeGrid + col, opaqueRatio: ratio });
       }
     }
   }
@@ -502,12 +635,59 @@ export function detectOpaqueGridCells(
   // Fallback safely if image happens to be fully transparent or tiny
   return opaqueCells.length > 0
     ? opaqueCells
-    : Array.from({ length: totalCells }, (_, i) => i);
+    : Array.from({ length: totalCells }, (_, i) => ({ index: i, opaqueRatio: 1 }));
+}
+
+/**
+ * ฟังก์ชันบริสุทธิ์สำหรับสแกนพิกเซลของแต่ละช่องตาราง (Alpha > 0 เกิน minOpaqueRatio ของช่อง)
+ * ใช้ร่วมกับ HTML5 Canvas getImageData เพื่อข้ามช่องพื้นหลังโปร่งใสในโหมดตัวละคร VN
+ */
+export function detectOpaqueGridCells(
+  rgbaData: ArrayLike<number>,
+  width: number,
+  height: number,
+  gridSize: number,
+  minOpaqueRatio = CHAR_ALPHA_MIN_RATIO
+): number[] {
+  return analyzeOpaqueGridCells(rgbaData, width, height, gridSize, minOpaqueRatio).map(
+    (c) => c.index
+  );
+}
+
+/**
+ * จัดลำดับการเปิดช่องสำหรับโหมดตัวละคร VN:
+ * - ช่องแรก (index 0) เลือกสุ่มแบบคงที่จากช่องที่มีเนื้อภาพหนาแน่น (>= 40% หรือ Top 5 ที่หนาแน่นที่สุด)
+ *   เพื่อหลีกเลี่ยงการเปิดโดนปลายขอบที่แทบมองไม่เห็นอะไร
+ * - ช่องที่เหลือทั้งหมดต่อท้ายตามลำดับสุ่มแบบคงที่เพื่อทยอยเปิดตามเวลา
+ */
+export function orderCharacterRevealPool(
+  cells: readonly OpaqueCellInfo[],
+  seedStr: string,
+  minDenseRatio = CHAR_INITIAL_DENSE_RATIO,
+  topK = CHAR_INITIAL_TOP_K
+): number[] {
+  if (cells.length === 0) return [];
+  if (cells.length === 1) return [cells[0].index];
+
+  const sorted = [...cells].sort((a, b) =>
+    b.opaqueRatio !== a.opaqueRatio ? b.opaqueRatio - a.opaqueRatio : a.index - b.index
+  );
+  const densePool = sorted.filter((c) => c.opaqueRatio >= minDenseRatio);
+  const safeTopK = Math.max(1, Math.floor(topK));
+  const candidates = densePool.length > 0 ? densePool.slice(0, safeTopK) : sorted.slice(0, safeTopK);
+
+  const pickedFirstPos = getRevealedTileIndices(candidates.length, `${seedStr}_init`, 1)[0] ?? 0;
+  const firstIndex = candidates[pickedFirstPos].index;
+
+  const rest = cells.map((c) => c.index).filter((idx) => idx !== firstIndex);
+  const restOrder = getRevealedTileIndices(rest.length, `${seedStr}_rest`, rest.length);
+  return [firstIndex, ...restOrder.map((pos) => rest[pos])];
 }
 
 /**
  * คำนวณจำนวนช่องจิ๊กซอว์ที่เปิดโดยอัตโนมัติตามสัดส่วนเวลาที่เหลือ
- * ช่วงเวลาเปิด = เวลาเต็ม ÷ จำนวนช่องที่เปิดได้ (+ ช่องโบนัสจากการกดคำใบ้ด้วยตนเอง)
+ * - ทุกโหมดภาพ (ตัวละคร VN / พื้นหลัง / Event CG) และทุกระดับ (Easy / Medium / Hard)
+ *   เริ่มต้นเปิดทันที 1 ช่อง (1/N) ตั้งแต่วินาทีแรก แล้วค่อยทยอยเปิดช่องที่เหลือตามเวลา
  */
 export function getProgressiveRevealedTileCount(params: {
   totalTiles: number;
@@ -528,21 +708,19 @@ export function getProgressiveRevealedTileCount(params: {
   const progress = Math.min(1, Math.max(0, params.elapsedSec / safeLimit));
   const extraFromHint = Math.max(0, Math.floor(Number(params.bonusTilesFromHint) || 0));
 
-  // Character mode across all 3 difficulties starts from 0 color tiles and opens progressively over time:
-  // - Easy (silhouette_full): full black silhouette shown, opens 2×2 color tiles over time
-  // - Medium (silhouette_partial): zoomed partial black silhouette shown, opens 4×4 color tiles over time
-  // - Hard (hidden_box): completely hidden behind solid mystery boxes, opens 6×6 character tiles one by one
   if (params.isCharacterMode) {
-    const revealPool = Math.max(1, Math.floor(safeTotal * diff.maxRevealFraction));
-    const intervalSec = safeLimit / Math.max(1, revealPool);
-    const autoOpen = Math.floor(params.elapsedSec / intervalSec);
-    return Math.min(safeTotal, Math.max(0, autoOpen + extraFromHint));
+    const maxAutoCount = Math.max(1, Math.floor(safeTotal * diff.maxRevealFraction));
+    const remainingAuto = Math.max(0, maxAutoCount - 1);
+    const extraAuto = remainingAuto > 0 ? Math.floor(progress * remainingAuto) : 0;
+    const autoCount = 1 + extraAuto;
+    return Math.min(safeTotal, Math.max(1, autoCount + extraFromHint));
   }
 
-  // Background & Event CG (Grid mode): auto-reveal progressively across time ratio
-  const revealPool = Math.max(1, Math.ceil(safeTotal * diff.maxRevealFraction));
-  const intervalSec = safeLimit / Math.max(1, revealPool);
-  const autoCount = 1 + Math.floor(params.elapsedSec / intervalSec);
+  // Background & Event CG (Grid mode): start immediately at 1 tile and reveal progressively over time
+  const maxAutoCount = Math.max(1, Math.ceil(safeTotal * diff.maxRevealFraction));
+  const remainingAuto = Math.max(0, maxAutoCount - 1);
+  const extraAuto = remainingAuto > 0 ? Math.floor(progress * remainingAuto) : 0;
+  const autoCount = 1 + extraAuto;
   const maxBeforeReveal = Math.max(1, safeTotal - 1);
   return Math.min(maxBeforeReveal, Math.max(1, autoCount + extraFromHint));
 }

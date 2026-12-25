@@ -7,9 +7,13 @@ import {
   DEFAULT_GAME_POOL,
   DEFAULT_HINT_PENALTY,
   DEFAULT_QUIZ_SETTINGS,
+  EMPTY_POWERUP_INVENTORY,
+  ENDLESS_FLOOR_TIME_SEC,
+  POWERUP_MAX_STOCK,
   QUIZ_BASE_SCORE,
   QUIZ_DIFFICULTY_META,
   QUIZ_MIN_SCORE,
+  analyzeOpaqueGridCells,
   buildDailyQuizDeck,
   buildQuizShareEmojiGrid,
   buildQuizShareText,
@@ -23,17 +27,21 @@ import {
   getChallengeModeMultiplier,
   getCharacterRevealClipPath,
   getCharacterRevealProgress,
+  getCutEliminationCount,
   getEffectiveHintText,
+  getEscalatedTimeLimitSec,
   getProgressiveRevealedTileCount,
   getQuestionHintsList,
   getRandomAudioStartSec,
   getRevealedTileIndices,
   getStreakMultiplier,
   getTickIntervalMs,
+  orderCharacterRevealPool,
   parseAnswerPoolText,
   parseHintsText,
   resolveModeHintAction,
   resolveQuestionChoices,
+  rollPowerUpDropsForStreak,
   sanitizeQuizQuestion,
   sanitizeQuizReport,
   sanitizeQuizSettings,
@@ -400,51 +408,91 @@ describe('Canvas alpha pixel scanner & progressive auto-reveal', () => {
     assert.deepEqual(detectOpaqueGridCells(empty, 4, 4, 2), [0, 1, 2, 3]);
   });
 
-  it('starts all character modes with 0 color tiles and opens progressively over time', () => {
-    assert.equal(
-      getProgressiveRevealedTileCount({
-        totalTiles: 4,
-        difficulty: 'easy',
-        elapsedSec: 0,
-        timeLimitSec: 20,
-        revealed: false,
-        isCharacterMode: true,
-      }),
-      0
-    );
-    assert.equal(
-      getProgressiveRevealedTileCount({
-        totalTiles: 4,
-        difficulty: 'easy',
-        elapsedSec: 5,
-        timeLimitSec: 20,
-        revealed: false,
-        isCharacterMode: true,
-      }),
-      1
-    );
-    assert.equal(
+  it('starts all visual modes and difficulties immediately with 1 revealed tile (1/N)', () => {
+    for (const isCharacterMode of [true, false]) {
+      assert.equal(
+        getProgressiveRevealedTileCount({
+          totalTiles: 4,
+          difficulty: 'easy',
+          elapsedSec: 0,
+          timeLimitSec: 20,
+          revealed: false,
+          isCharacterMode,
+        }),
+        1
+      );
+      assert.equal(
+        getProgressiveRevealedTileCount({
+          totalTiles: 16,
+          difficulty: 'medium',
+          elapsedSec: 0,
+          timeLimitSec: 15,
+          revealed: false,
+          isCharacterMode,
+        }),
+        1
+      );
+      assert.equal(
+        getProgressiveRevealedTileCount({
+          totalTiles: 36,
+          difficulty: 'hard',
+          elapsedSec: 0,
+          timeLimitSec: 10,
+          revealed: false,
+          isCharacterMode,
+        }),
+        1
+      );
+    }
+
+    // Progressive reveal still grows after start
+    assert.ok(
       getProgressiveRevealedTileCount({
         totalTiles: 16,
-        difficulty: 'medium',
-        elapsedSec: 0,
-        timeLimitSec: 15,
-        revealed: false,
-        isCharacterMode: true,
-      }),
-      0
-    );
-    assert.equal(
-      getProgressiveRevealedTileCount({
-        totalTiles: 36,
         difficulty: 'hard',
-        elapsedSec: 0,
+        elapsedSec: 5,
         timeLimitSec: 10,
         revealed: false,
         isCharacterMode: true,
-      }),
-      0
+      }) > 1
     );
+  });
+
+  it('picks initial VN character tile from dense cells (>= 40% opaque or Top 5 densest)', () => {
+    const rgba = new Uint8ClampedArray(4 * 4 * 4);
+    const setAlpha = (x: number, y: number, a: number) => {
+      rgba[(y * 4 + x) * 4 + 3] = a;
+    };
+    setAlpha(2, 0, 255);
+    setAlpha(3, 0, 255);
+    setAlpha(2, 1, 255);
+    setAlpha(3, 1, 255);
+    setAlpha(1, 2, 200);
+
+    const analyzed = analyzeOpaqueGridCells(rgba, 4, 4, 2, 0.05);
+    assert.deepEqual(analyzed, [
+      { index: 1, opaqueRatio: 1 },
+      { index: 2, opaqueRatio: 0.25 },
+    ]);
+
+    const denseOrder = orderCharacterRevealPool(analyzed, 'seed_a');
+    assert.equal(denseOrder[0], 1);
+    assert.deepEqual(denseOrder, [1, 2]);
+
+    // When no cell reaches 40%, falls back to Top 5 densest cells
+    const sparse = [
+      { index: 0, opaqueRatio: 0.06 },
+      { index: 1, opaqueRatio: 0.32 },
+      { index: 2, opaqueRatio: 0.28 },
+      { index: 3, opaqueRatio: 0.25 },
+      { index: 4, opaqueRatio: 0.21 },
+      { index: 5, opaqueRatio: 0.19 },
+      { index: 6, opaqueRatio: 0.08 },
+    ];
+    const sparseOrder = orderCharacterRevealPool(sparse, 'seed_b');
+    assert.ok([1, 2, 3, 4, 5].includes(sparseOrder[0]));
+    assert.equal(sparseOrder.length, sparse.length);
+    assert.equal(new Set(sparseOrder).size, sparse.length);
   });
 
   it('produces deterministic unique tile indices bounded by totalTiles', () => {
@@ -605,5 +653,62 @@ describe('unified pool randomization, filtering, sanitization & leaderboard', ()
       { id: '3', uid: 'u3', name: 'Top', difficulty: 'hard', totalScore: 300, totalTimeSec: 15, correctCount: 3, totalQuestions: 3, ts: 1 },
     ]);
     assert.deepEqual(sortedAll.map((e) => e.id), ['3', '2', '1']);
+  });
+});
+
+describe('Endless Challenge speed escalation & Power-ups', () => {
+  it('reduces full time limit by 1s every 3 correct answers and floors strictly at 5s', () => {
+    assert.equal(ENDLESS_FLOOR_TIME_SEC, 5);
+    assert.equal(getEscalatedTimeLimitSec(15, 0), 15);
+    assert.equal(getEscalatedTimeLimitSec(15, 2), 15);
+    assert.equal(getEscalatedTimeLimitSec(15, 3), 14);
+    assert.equal(getEscalatedTimeLimitSec(15, 6), 13);
+    assert.equal(getEscalatedTimeLimitSec(15, 9), 12);
+    assert.equal(getEscalatedTimeLimitSec(10, 15), 5);
+    assert.equal(getEscalatedTimeLimitSec(10, 99), 5);
+    assert.equal(getEscalatedTimeLimitSec(20, 45), 5);
+    assert.equal(getEscalatedTimeLimitSec(20, 60), 5);
+    assert.equal(getEscalatedTimeLimitSec(3, 0), 5);
+  });
+
+  it('drops Reveal@2, Cut@4, Freeze@6 independently and caps stock at 2 per item', () => {
+    assert.equal(POWERUP_MAX_STOCK, 2);
+    // Streak 1 -> no drop
+    const s1 = rollPowerUpDropsForStreak(1, EMPTY_POWERUP_INVENTORY);
+    assert.deepEqual(s1.dropped, []);
+    assert.deepEqual(s1.nextInventory, { reveal: 0, cut: 0, freeze: 0 });
+
+    // Streak 2 -> Reveal
+    const s2 = rollPowerUpDropsForStreak(2, s1.nextInventory);
+    assert.deepEqual(s2.dropped, ['reveal']);
+    assert.deepEqual(s2.nextInventory, { reveal: 1, cut: 0, freeze: 0 });
+
+    // Streak 4 -> Reveal & Cut
+    const s4 = rollPowerUpDropsForStreak(4, s2.nextInventory);
+    assert.deepEqual(s4.dropped, ['reveal', 'cut']);
+    assert.deepEqual(s4.nextInventory, { reveal: 2, cut: 1, freeze: 0 });
+
+    // Streak 6 -> Reveal capped at 2, so only Freeze drops
+    const s6 = rollPowerUpDropsForStreak(6, s4.nextInventory);
+    assert.deepEqual(s6.dropped, ['freeze']);
+    assert.deepEqual(s6.nextInventory, { reveal: 2, cut: 1, freeze: 1 });
+
+    // Streak 12 on empty inventory -> drops all three milestones simultaneously
+    const s12 = rollPowerUpDropsForStreak(12, EMPTY_POWERUP_INVENTORY);
+    assert.deepEqual(s12.dropped, ['reveal', 'cut', 'freeze']);
+    assert.deepEqual(s12.nextInventory, { reveal: 1, cut: 1, freeze: 1 });
+
+    // All items already capped at 2 -> no drops
+    const capped = rollPowerUpDropsForStreak(12, { reveal: 2, cut: 2, freeze: 2 });
+    assert.deepEqual(capped.dropped, []);
+    assert.deepEqual(capped.nextInventory, { reveal: 2, cut: 2, freeze: 2 });
+  });
+
+  it('calculates Cut wrong-choice elimination count accurately', () => {
+    assert.equal(getCutEliminationCount(4), 2);
+    assert.equal(getCutEliminationCount(5), 2);
+    assert.equal(getCutEliminationCount(3), 1);
+    assert.equal(getCutEliminationCount(2), 0);
+    assert.equal(getCutEliminationCount(1), 0);
   });
 });

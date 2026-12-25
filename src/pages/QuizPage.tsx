@@ -22,6 +22,7 @@ import {
   RotateCcw,
   ShieldCheck,
   SkipForward,
+  Snowflake,
   Sparkles,
   Trophy,
   Unlock,
@@ -38,30 +39,45 @@ import {
   CHAR_ALPHA_MIN_RATIO,
   CHAR_MEDIUM_ZOOM_SCALE,
   DAILY_QUIZ_COUNT,
+  EMPTY_POWERUP_INVENTORY,
+  ENDLESS_ESCALATION_EVERY_CORRECT,
+  ENDLESS_FLOOR_TIME_SEC,
+  POWERUP_FREEZE_SEC,
+  POWERUP_MAX_STOCK,
+  POWERUP_REVEAL_AUDIO_SEC,
+  POWERUP_REVEAL_TILES,
   QUIZ_DIFFICULTY_META,
   QUIZ_MIN_SCORE,
   QUIZ_MODE_META,
+  QUIZ_POWERUP_META,
   STREAK_START_COUNT,
+  analyzeOpaqueGridCells,
   buildDailyQuizDeck,
   buildRandomizedQuizDeck,
   calculateQuizScore,
-  detectOpaqueGridCells,
   formatGameLabel,
   getAllowedCharacterTiersForDifficulty,
   getBangkokDateKey,
   getCgBlurPx,
+  getCutEliminationCount,
+  getEscalatedTimeLimitSec,
   getGameById,
   getProgressiveRevealedTileCount,
   getRandomAudioStartSec,
   getRevealedTileIndices,
   getStreakMultiplier,
   getTickIntervalMs,
+  orderCharacterRevealPool,
   resolveModeHintAction,
+  rollPowerUpDropsForStreak,
   shuffleArray,
   sortQuizLeaderboard,
+  type OpaqueCellInfo,
   type QuizChallengeMode,
   type QuizDifficulty,
   type QuizMode,
+  type QuizPowerUpInventory,
+  type QuizPowerUpType,
   type QuizQuestion,
 } from '../lib/quiz';
 import { isVerifiedVoteAdmin, sanitizeSafeHref, sanitizeSafeImageSrc } from '../lib/rules';
@@ -329,15 +345,18 @@ function AudioQuizPlayer({
 
 /**
  * สแกนพิกเซล HTML5 Canvas (object-contain ตรงกับ SVG viewBox 100×100)
- * เพื่อคืนเฉพาะช่องตารางที่มีเนื้อภาพตัวละครจริง (Alpha > 0 เกิน 5% ของช่อง)
+ * เพื่อคืนเฉพาะช่องตารางที่มีเนื้อภาพตัวละครจริงพร้อมค่าความหนาแน่น (opaqueRatio)
  */
 function scanCharacterOpaqueCells(
   src: string,
   gridSize: number,
   zoomScale = 1
-): Promise<number[]> {
+): Promise<OpaqueCellInfo[]> {
   const totalCells = gridSize * gridSize;
-  const fallback = Array.from({ length: totalCells }, (_, i) => i);
+  const fallback: OpaqueCellInfo[] = Array.from({ length: totalCells }, (_, i) => ({
+    index: i,
+    opaqueRatio: 1,
+  }));
   if (!src || typeof document === 'undefined') return Promise.resolve(fallback);
 
   return new Promise((resolve) => {
@@ -347,7 +366,7 @@ function scanCharacterOpaqueCells(
       img.crossOrigin = 'anonymous';
     }
     let settled = false;
-    const finish = (cells: number[]) => {
+    const finish = (cells: OpaqueCellInfo[]) => {
       if (settled) return;
       settled = true;
       resolve(cells.length > 0 ? cells : fallback);
@@ -375,7 +394,7 @@ function scanCharacterOpaqueCells(
         const dy = (size - dh) / 2;
         ctx.drawImage(img, dx, dy, dw, dh);
         const imageData = ctx.getImageData(0, 0, size, size);
-        finish(detectOpaqueGridCells(imageData.data, size, size, gridSize, CHAR_ALPHA_MIN_RATIO));
+        finish(analyzeOpaqueGridCells(imageData.data, size, size, gridSize, CHAR_ALPHA_MIN_RATIO));
       } catch {
         // CORS-tainted canvas gracefully falls back to all grid cells
         finish(fallback);
@@ -396,6 +415,7 @@ function QuizVisualStage({
   bonusTilesFromHint,
   audioBonusSec,
   opaqueCells,
+  cellsReady,
   revealed,
   roundSeed,
   elapsedSec,
@@ -406,7 +426,8 @@ function QuizVisualStage({
   hintsUsed: number;
   bonusTilesFromHint: number;
   audioBonusSec: number;
-  opaqueCells: number[];
+  opaqueCells: OpaqueCellInfo[];
+  cellsReady: boolean;
   revealed: boolean;
   roundSeed: number;
   elapsedSec: number;
@@ -443,17 +464,22 @@ function QuizVisualStage({
   const gridSize = diffMeta.gridSize;
   const totalGridCells = diffMeta.tileCount;
 
-  // For character mode, ONLY reveal cells that actually contain opaque sprite pixels (Alpha > 0 > 5%)
-  const activePool = useMemo(() => {
-    if (isCharMode && opaqueCells.length > 0) return opaqueCells;
-    return Array.from({ length: totalGridCells }, (_, i) => i);
-  }, [isCharMode, opaqueCells, totalGridCells]);
+  // For character mode, ONLY reveal opaque sprite cells (Alpha > 0 > 5%),
+  // picking the very 1st tile from the densest region (>= 40% opaque or Top 5 densest).
+  const orderedPool = useMemo(() => {
+    const seedKey = `${question.id}_${roundSeed}_${difficulty}`;
+    if (isCharMode && opaqueCells.length > 0) {
+      return orderCharacterRevealPool(opaqueCells, seedKey);
+    }
+    return getRevealedTileIndices(totalGridCells, seedKey, totalGridCells);
+  }, [isCharMode, opaqueCells, totalGridCells, question.id, roundSeed, difficulty]);
 
+  const activePool = orderedPool;
   const revealableCount = activePool.length;
   const skippedTransparentCount = Math.max(0, totalGridCells - revealableCount);
 
-  // Auto-reveal jigsaw cells by elapsed time ratio + manual hint bonus tiles
-  const revealedTileCount = getProgressiveRevealedTileCount({
+  // Auto-reveal starts immediately at 1 tile (1/N) on all visual modes & difficulties
+  const rawRevealedTileCount = getProgressiveRevealedTileCount({
     totalTiles: revealableCount,
     difficulty,
     elapsedSec,
@@ -465,14 +491,13 @@ function QuizVisualStage({
     isCharacterMode: isCharMode,
   });
 
-  const revealedSet = useMemo(() => {
-    const pickedPositions = getRevealedTileIndices(
-      revealableCount,
-      `${question.id}_${roundSeed}_${difficulty}`,
-      revealedTileCount
-    );
-    return new Set(pickedPositions.map((pos) => activePool[pos]));
-  }, [revealableCount, activePool, question.id, roundSeed, difficulty, revealedTileCount]);
+  // Avoid flashing an arbitrary corner tile during the brief (~15ms) pixel density scan on character mode
+  const revealedTileCount = isCharMode && !revealed && !cellsReady ? 0 : rawRevealedTileCount;
+
+  const revealedSet = useMemo(
+    () => new Set(activePool.slice(0, revealedTileCount)),
+    [activePool, revealedTileCount]
+  );
 
   const mediumHiddenSilhouetteSet = useMemo(() => {
     if (!isMediumCharPartial) return new Set<number>();
@@ -877,7 +902,10 @@ export function QuizPage() {
   const [bonusTilesFromHint, setBonusTilesFromHint] = useState(0);
   const [audioBonusSec, setAudioBonusSec] = useState(0);
   const [eliminatedChoices, setEliminatedChoices] = useState<number[]>([]);
-  const [opaqueCells, setOpaqueCells] = useState<number[]>([]);
+  const [opaqueScan, setOpaqueScan] = useState<{ key: string; cells: OpaqueCellInfo[] }>({
+    key: '',
+    cells: [],
+  });
   const [streakCount, setStreakCount] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
   const [answered, setAnswered] = useState(false);
@@ -885,14 +913,30 @@ export function QuizPage() {
   const [lastSkipped, setLastSkipped] = useState(false);
   const [lastScoreInfo, setLastScoreInfo] = useState<ReturnType<typeof calculateQuizScore> | null>(null);
   const [records, setRecords] = useState<RoundRecord[]>([]);
+  const [powerUps, setPowerUps] = useState<QuizPowerUpInventory>({ ...EMPTY_POWERUP_INVENTORY });
+  const [freezeLeftSec, setFreezeLeftSec] = useState(0);
+  const [freezeUsedThisQuestion, setFreezeUsedThisQuestion] = useState(false);
+  const [lastDroppedPowerUps, setLastDroppedPowerUps] = useState<QuizPowerUpType[]>([]);
+  const [powerUpPopup, setPowerUpPopup] = useState<QuizPowerUpType[]>([]);
+  const [powerUpFeedback, setPowerUpFeedback] = useState('');
   const [guestName, setGuestName] = useState('');
   const [scoreSaved, setScoreSaved] = useState(false);
 
   const timeLeftRef = useRef(timeLeft);
+  const freezeLeftRef = useRef(0);
+  const popupTimerRef = useRef<number | null>(null);
   const tickBeatRef = useRef(true);
   useEffect(() => {
     timeLeftRef.current = timeLeft;
   }, [timeLeft]);
+  useEffect(() => {
+    freezeLeftRef.current = freezeLeftSec;
+  }, [freezeLeftSec]);
+  useEffect(() => {
+    return () => {
+      if (popupTimerRef.current !== null) window.clearTimeout(popupTimerRef.current);
+    };
+  }, []);
 
   const currentQuestion = deck[qIdx] || null;
   const diffMeta = QUIZ_DIFFICULTY_META[selectedDiff];
@@ -926,26 +970,36 @@ export function QuizPage() {
     );
   };
 
-  // Scan transparent PNG/WebP character pixels via offscreen HTML5 Canvas to skip empty cells
+  const currentScanKey =
+    currentQuestion && currentQuestion.mode === 'character'
+      ? `${currentQuestion.id}_${currentQuestion.mediaUrl}_${diffMeta.gridSize}_${diffMeta.charSilhouetteMode}`
+      : '';
+  const opaqueCells = opaqueScan.key === currentScanKey ? opaqueScan.cells : [];
+  const cellsReady = Boolean(currentScanKey) && opaqueScan.key === currentScanKey;
+
+  // Scan transparent PNG/WebP character pixels via offscreen HTML5 Canvas to rank opaque density
   useEffect(() => {
-    if (!currentQuestion || currentQuestion.mode !== 'character') {
-      setOpaqueCells([]);
+    if (!currentQuestion || currentQuestion.mode !== 'character' || !currentScanKey) {
       return;
     }
     const safeSrc = sanitizeSafeImageSrc(currentQuestion.mediaUrl);
     let cancelled = false;
-    const allCells = Array.from({ length: diffMeta.tileCount }, (_, i) => i);
-    setOpaqueCells(allCells);
+    const allCells: OpaqueCellInfo[] = Array.from({ length: diffMeta.tileCount }, (_, i) => ({
+      index: i,
+      opaqueRatio: 1,
+    }));
     const charZoomScale = diffMeta.charSilhouetteMode === 'silhouette_partial' ? CHAR_MEDIUM_ZOOM_SCALE : 1;
-    if (safeSrc) {
-      scanCharacterOpaqueCells(safeSrc, diffMeta.gridSize, charZoomScale).then((cells) => {
-        if (!cancelled) setOpaqueCells(cells);
-      });
+    if (!safeSrc) {
+      setOpaqueScan({ key: currentScanKey, cells: allCells });
+      return;
     }
+    scanCharacterOpaqueCells(safeSrc, diffMeta.gridSize, charZoomScale).then((cells) => {
+      if (!cancelled) setOpaqueScan({ key: currentScanKey, cells });
+    });
     return () => {
       cancelled = true;
     };
-  }, [currentQuestion?.id, currentQuestion?.mode, currentQuestion?.mediaUrl, diffMeta.gridSize, diffMeta.tileCount, diffMeta.charSilhouetteMode]);
+  }, [currentScanKey, currentQuestion?.mode, currentQuestion?.mediaUrl, diffMeta.gridSize, diffMeta.tileCount, diffMeta.charSilhouetteMode]);
 
   const resetPerQuestionHelpers = () => {
     setHintsUsed(0);
@@ -955,6 +1009,11 @@ export function QuizPage() {
     setAudioBonusSec(0);
     setEliminatedChoices([]);
     setLastSkipped(false);
+    freezeLeftRef.current = 0;
+    setFreezeLeftSec(0);
+    setFreezeUsedThisQuestion(false);
+    setLastDroppedPowerUps([]);
+    setPowerUpFeedback('');
   };
 
   const canStart =
@@ -969,11 +1028,17 @@ export function QuizPage() {
       return;
     }
     const limitSec = QUIZ_DIFFICULTY_META[runDiff].defaultTimeSec;
+    if (popupTimerRef.current !== null) {
+      window.clearTimeout(popupTimerRef.current);
+      popupTimerRef.current = null;
+    }
     setSelectedDiff(runDiff);
     setActiveChallengeMode(modeToRun);
     setRoundSeed(Date.now());
     setDeck(orderedDeck);
     setQIdx(0);
+    setPowerUps({ ...EMPTY_POWERUP_INVENTORY });
+    setPowerUpPopup([]);
     resetPerQuestionHelpers();
     setStreakCount(0);
     setMaxStreak(0);
@@ -1009,10 +1074,11 @@ export function QuizPage() {
       return;
     }
     audioEngine.playClick();
+    const deckCount = challengeMode === 'all_mix' ? availablePool.length : 8;
     const ordered = buildRandomizedQuizDeck(
       availablePool,
       selectedDiff,
-      8,
+      deckCount,
       Math.random,
       quizSettings.answerPool,
       {
@@ -1055,10 +1121,17 @@ export function QuizPage() {
     launchRound(dailyDeck, 'daily', 'medium');
   };
 
-  // Countdown timer while question is active
+  // Countdown timer while question is active (pauses cleanly during Freeze power-up)
   useEffect(() => {
     if (view !== 'playing' || answered || !currentQuestion) return;
     const timer = setInterval(() => {
+      if (freezeLeftRef.current > 0) {
+        const nextFreeze =
+          freezeLeftRef.current <= 0.15 ? 0 : +(freezeLeftRef.current - 0.1).toFixed(1);
+        freezeLeftRef.current = nextFreeze;
+        setFreezeLeftSec(nextFreeze);
+        return;
+      }
       setTimeLeft((prev) => {
         if (prev <= 0.15) {
           clearInterval(timer);
@@ -1070,7 +1143,7 @@ export function QuizPage() {
     return () => clearInterval(timer);
   }, [view, answered, currentQuestion]);
 
-  // Web Audio API Tick-Tock countdown SFX (accelerates in final 5s and 3s)
+  // Web Audio API Tick-Tock countdown SFX (pauses during Freeze, accelerates in final 5s and 3s)
   useEffect(() => {
     if (view !== 'playing' || answered || !tickSfxEnabled || !currentQuestion) return;
     let cancelled = false;
@@ -1078,6 +1151,10 @@ export function QuizPage() {
 
     const scheduleTick = () => {
       if (cancelled) return;
+      if (freezeLeftRef.current > 0) {
+        timeoutId = window.setTimeout(scheduleTick, 200);
+        return;
+      }
       const t = timeLeftRef.current;
       if (t <= 0) return;
       audioEngine.playQuizTick(tickBeatRef.current, t <= 5, t <= 3);
@@ -1119,12 +1196,33 @@ export function QuizPage() {
       streakCount: isCorrect ? nextStreak : 0,
     });
 
+    freezeLeftRef.current = 0;
+    setFreezeLeftSec(0);
     setStreakCount(nextStreak);
     if (nextStreak > maxStreak) setMaxStreak(nextStreak);
     setLastSkipped(skipped);
     setAnswered(true);
     setSelectedChoice(skipped ? null : choiceIdx);
     setLastScoreInfo(scoreInfo);
+
+    if (isCorrect && activeChallengeMode === 'all_mix') {
+      const { nextInventory, dropped } = rollPowerUpDropsForStreak(nextStreak, powerUps);
+      if (dropped.length > 0) {
+        setPowerUps(nextInventory);
+        setLastDroppedPowerUps(dropped);
+        setPowerUpPopup(dropped);
+        if (popupTimerRef.current !== null) window.clearTimeout(popupTimerRef.current);
+        popupTimerRef.current = window.setTimeout(() => {
+          setPowerUpPopup([]);
+          popupTimerRef.current = null;
+        }, 3000);
+      } else {
+        setLastDroppedPowerUps([]);
+      }
+    } else {
+      setLastDroppedPowerUps([]);
+    }
+
     setRecords((prev) => [
       ...prev,
       {
@@ -1207,8 +1305,134 @@ export function QuizPage() {
     }
   };
 
+  // Power-ups (Endless mode only — zero score penalty!)
+  const activePoolLenForPowerUp =
+    currentQuestion && currentQuestion.mode === 'character' && opaqueCells.length > 0
+      ? opaqueCells.length
+      : diffMeta.tileCount;
+  const elapsedForPowerUp = Math.max(0, +(roundTimeLimit - timeLeft).toFixed(2));
+  const currentOpenForPowerUp = currentQuestion
+    ? getProgressiveRevealedTileCount({
+        totalTiles: activePoolLenForPowerUp,
+        difficulty: selectedDiff,
+        elapsedSec: elapsedForPowerUp,
+        timeLimitSec: roundTimeLimit,
+        hintsUsed,
+        bonusTilesFromHint,
+        maxHints: diffMeta.maxHints,
+        revealed: false,
+        isCharacterMode: currentQuestion.mode === 'character',
+      })
+    : 0;
+  const wrongChoicesRemaining = currentQuestion
+    ? currentQuestion.choices
+        .map((_, i) => i)
+        .filter((i) => i !== currentQuestion.correctIndex && !eliminatedChoices.includes(i))
+    : [];
+  const visibleChoicesCount = currentQuestion
+    ? currentQuestion.choices.length - eliminatedChoices.length
+    : 0;
+  const cutCountAvailable = getCutEliminationCount(visibleChoicesCount);
+  const canUseRevealPowerUp =
+    Boolean(currentQuestion) &&
+    !answered &&
+    powerUps.reveal > 0 &&
+    (currentQuestion?.mode === 'audio' ||
+      (!(currentQuestion?.mode === 'cg' && currentQuestion?.revealStyle === 'blur') &&
+        currentOpenForPowerUp < activePoolLenForPowerUp));
+  const canUseCutPowerUp =
+    Boolean(currentQuestion) &&
+    !answered &&
+    powerUps.cut > 0 &&
+    cutCountAvailable > 0 &&
+    wrongChoicesRemaining.length > 0;
+  const canUseFreezePowerUp =
+    Boolean(currentQuestion) &&
+    !answered &&
+    powerUps.freeze > 0 &&
+    !freezeUsedThisQuestion &&
+    freezeLeftSec <= 0;
+
+  const handleUseRevealPowerUp = () => {
+    if (!canUseRevealPowerUp || !currentQuestion) return;
+    audioEngine.playCoin();
+    setPowerUps((prev) => ({ ...prev, reveal: Math.max(0, prev.reveal - 1) }));
+    if (currentQuestion.mode === 'audio') {
+      setAudioBonusSec((s) => +(s + POWERUP_REVEAL_AUDIO_SEC).toFixed(1));
+      setPowerUpFeedback(`🟢 ใช้เปิดภาพเพิ่ม: เพิ่มความยาวเสียง +${POWERUP_REVEAL_AUDIO_SEC} วิ (ไม่หักแต้ม)`);
+    } else {
+      setBonusTilesFromHint((b) => b + POWERUP_REVEAL_TILES);
+      setPowerUpFeedback(`🟢 ใช้เปิดภาพเพิ่ม: เปิดช่องจิ๊กซอว์เพิ่ม +${POWERUP_REVEAL_TILES} ช่อง (ไม่หักแต้ม)`);
+    }
+  };
+
+  const handleUseCutPowerUp = () => {
+    if (!canUseCutPowerUp || !currentQuestion) return;
+    const toDrop = Math.min(cutCountAvailable, wrongChoicesRemaining.length);
+    if (toDrop <= 0) return;
+    audioEngine.playCoin();
+    const picked = shuffleArray(wrongChoicesRemaining).slice(0, toDrop);
+    setPowerUps((prev) => ({ ...prev, cut: Math.max(0, prev.cut - 1) }));
+    setEliminatedChoices((prev) => [...prev, ...picked]);
+    setPowerUpFeedback(`🟡 ใช้ตัดช้อยส์ผิด: ตัดตัวเลือกหลอกออก ${toDrop} ข้อ (ไม่หักแต้ม)`);
+  };
+
+  const handleUseFreezePowerUp = () => {
+    if (!canUseFreezePowerUp || !currentQuestion) return;
+    audioEngine.playCoin();
+    setPowerUps((prev) => ({ ...prev, freeze: Math.max(0, prev.freeze - 1) }));
+    setFreezeUsedThisQuestion(true);
+    freezeLeftRef.current = POWERUP_FREEZE_SEC;
+    setFreezeLeftSec(POWERUP_FREEZE_SEC);
+    setPowerUpFeedback(`🟣 ใช้แช่เวลา: หยุดเวลาและการลดแต้ม ${POWERUP_FREEZE_SEC} วินาที!`);
+  };
+
   const handleNext = () => {
     audioEngine.playClick();
+    const lastRecord = records[records.length - 1];
+    const lastWasCorrect = lastRecord ? lastRecord.isCorrect : false;
+
+    if (activeChallengeMode === 'all_mix') {
+      if (!lastWasCorrect) {
+        setPowerUpPopup([]);
+        setView('summary');
+        return;
+      }
+      const nextTimeLimit = getEscalatedTimeLimitSec(diffMeta.defaultTimeSec, correctCount);
+      const nextIdx = qIdx + 1;
+
+      if (nextIdx >= deck.length) {
+        const refillSource = availablePool.length > 0 ? availablePool : quizQuestions;
+        const freshCycle = buildRandomizedQuizDeck(
+          refillSource,
+          selectedDiff,
+          Math.max(1, refillSource.length),
+          Math.random,
+          quizSettings.answerPool,
+          {
+            gamePool: quizSettings.gamePool,
+            characterPool: quizSettings.characterPool,
+          }
+        );
+        if (freshCycle.length > 1 && currentQuestion && freshCycle[0].id === currentQuestion.id) {
+          const [first, second, ...rest] = freshCycle;
+          setDeck((prev) => [...prev, second, first, ...rest]);
+        } else {
+          setDeck((prev) => [...prev, ...freshCycle]);
+        }
+      }
+
+      setQIdx(nextIdx);
+      resetPerQuestionHelpers();
+      setAnswered(false);
+      setSelectedChoice(null);
+      setLastScoreInfo(null);
+      setRoundTimeLimit(nextTimeLimit);
+      setTimeLeft(nextTimeLimit);
+      tickBeatRef.current = true;
+      return;
+    }
+
     if (qIdx + 1 < deck.length) {
       const nextIdx = qIdx + 1;
       const limitSec = diffMeta.defaultTimeSec;
@@ -1247,7 +1471,7 @@ export function QuizPage() {
       totalScore,
       totalTimeSec,
       correctCount,
-      totalQuestions: deck.length || 1,
+      totalQuestions: activeChallengeMode === 'all_mix' ? Math.max(1, records.length) : deck.length || 1,
       maxStreak,
     });
     setScoreSaved(true);
@@ -1505,14 +1729,14 @@ export function QuizPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm text-slate-900 dark:text-white">
                     <Flame className="w-4 h-4 text-orange-500" />
-                    <span>โหมดท้าทายมัดรวมทุกเกม (All-Mix Challenge)</span>
+                    <span>โหมดท้าทายไม่รู้จบ (All-Mix Endless)</span>
                   </span>
                   <span className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-num text-[11px] font-bold shrink-0">
-                    ×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} + Streak
+                    ×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} • Endless
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  สุ่มโจทย์จากทุกเกมรวมกัน ({quizQuestions.length} ข้อ) รับตัวคูณพิเศษ ×1.3 ซ้อนกับความยาก พร้อมเปิดระบบ Streak Bonus สูงสุด +50% เมื่อตอบถูกติดกัน 3 ข้อขึ้นไป!
+                  สุ่มโจทย์ต่อเนื่องไม่จำกัดข้อจากทุกเกม ({quizQuestions.length} ข้อ) จบเมื่อตอบผิด ข้าม หรือหมดเวลา! ทุก {ENDLESS_ESCALATION_EVERY_CORRECT} ข้อที่ถูกเวลาลดลง 1 วิ (ต่ำสุด {ENDLESS_FLOOR_TIME_SEC} วิ) พร้อมดรอปไอเทมตัวช่วยไม่หักแต้ม: 🟢 เปิดภาพ (+2) • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา ({POWERUP_FREEZE_SEC} วิ)
                 </p>
               </button>
 
@@ -1739,7 +1963,7 @@ export function QuizPage() {
                       {isTestActive
                         ? 'เริ่มทดสอบโจทย์!'
                         : challengeMode === 'all_mix'
-                          ? 'เริ่ม All-Mix (×1.3)!'
+                          ? 'เริ่ม Endless (×1.3)!'
                           : 'เริ่มเล่นทายปริศนา!'}
                     </span>
                   </>
@@ -1761,10 +1985,22 @@ export function QuizPage() {
               <div className="text-xs text-slate-500 dark:text-slate-400">
                 {quizOpen || isTestActive ? (
                   <>
-                    พร้อมสุ่มเล่น:{' '}
-                    <strong className="text-slate-900 dark:text-white font-num">
-                      {Math.min(8, availablePool.length)} ข้อ
-                    </strong>{' '}
+                    {challengeMode === 'all_mix' ? (
+                      <>
+                        รูปแบบ:{' '}
+                        <strong className="text-slate-900 dark:text-white">
+                          Endless ไม่จำกัดข้อ (คลัง {availablePool.length} ข้อ)
+                        </strong>{' '}
+                        • เร่งเวลาทุก {ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูก (ต่ำสุด {ENDLESS_FLOOR_TIME_SEC} วิ)
+                      </>
+                    ) : (
+                      <>
+                        พร้อมสุ่มเล่น:{' '}
+                        <strong className="text-slate-900 dark:text-white font-num">
+                          {Math.min(8, availablePool.length)} ข้อ
+                        </strong>
+                      </>
+                    )}{' '}
                     • ตัวคูณรวมเริ่มต้น{' '}
                     <strong className="text-emerald-600 dark:text-emerald-400 font-num">
                       ×{(diffMeta.multiplier * (challengeMode === 'all_mix' ? CHALLENGE_MULTIPLIER_ALL_MIX : 1)).toFixed(2)}
@@ -1786,14 +2022,25 @@ export function QuizPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-num font-bold text-xs">
-                ข้อ {qIdx + 1} / {deck.length}
+                {activeChallengeMode === 'all_mix'
+                  ? `ข้อที่ ${qIdx + 1} (Endless)`
+                  : `ข้อ ${qIdx + 1} / ${deck.length}`}
               </span>
               <span className={`px-2.5 py-1 rounded-xl border text-xs font-bold ${diffMeta.badgeCls}`}>
                 {diffMeta.label}
               </span>
               {activeChallengeMode === 'all_mix' && (
                 <span className="px-2.5 py-1 rounded-xl border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-num text-xs font-bold">
-                  All-Mix ×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)}
+                  Endless ×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)}
+                </span>
+              )}
+              {activeChallengeMode === 'all_mix' && roundTimeLimit < diffMeta.defaultTimeSec && (
+                <span
+                  className="px-2.5 py-1 rounded-xl border border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300 font-num text-xs font-bold"
+                  title={`เวลาเต็มลดลงตามจำนวนข้อที่ตอบถูก (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วินาที)`}
+                >
+                  ⚡ เวลาเต็ม {roundTimeLimit} วิ
+                  {roundTimeLimit <= ENDLESS_FLOOR_TIME_SEC ? ' (ต่ำสุด)' : ''}
                 </span>
               )}
               {activeChallengeMode === 'daily' && (
@@ -1836,10 +2083,18 @@ export function QuizPage() {
               {!answered && potentialScore && (
                 <div
                   id="livePotentialScore"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-num font-bold"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border font-num font-bold transition-colors ${
+                    freezeLeftSec > 0
+                      ? 'border-cyan-400/70 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200 shadow-sm shadow-cyan-400/25'
+                      : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                  }`}
                   title="คะแนนสุทธิที่จะได้รับหากตอบถูกตอนนี้ (ลดลงตามเวลาและคำใบ้)"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  {freezeLeftSec > 0 ? (
+                    <Snowflake className="w-3.5 h-3.5" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
                   <span>+{potentialScore.total} แต้ม</span>
                 </div>
               )}
@@ -1848,29 +2103,71 @@ export function QuizPage() {
                 <span>{totalScore.toLocaleString()}</span>
               </div>
               <div
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-num font-bold border ${
-                  timeLeft <= 5
-                    ? 'border-rose-500/50 bg-rose-500/15 text-rose-600 dark:text-rose-300 animate-pulse'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800'
+                id="quizTimerBadge"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-num font-bold border transition-all ${
+                  freezeLeftSec > 0
+                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-700 dark:text-cyan-100 ring-2 ring-cyan-400/40 shadow-md shadow-cyan-400/25'
+                    : timeLeft <= 5
+                      ? 'border-rose-500/50 bg-rose-500/15 text-rose-600 dark:text-rose-300 animate-pulse'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800'
                 }`}
               >
-                <Clock className="w-3.5 h-3.5" />
-                <span>{timeLeft.toFixed(1)} วิ</span>
+                {freezeLeftSec > 0 ? (
+                  <>
+                    <Snowflake className="w-3.5 h-3.5 animate-spin" />
+                    <span>
+                      แช่เวลา {freezeLeftSec.toFixed(1)}วิ • {timeLeft.toFixed(1)}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{timeLeft.toFixed(1)} วิ</span>
+                  </>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Timer Bar */}
-          <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          {/* Timer Bar (icy-blue freeze state when Freeze power-up is active) */}
+          <div
+            className={`h-2.5 w-full rounded-full overflow-hidden transition-all ${
+              freezeLeftSec > 0
+                ? 'bg-cyan-950/30 dark:bg-cyan-950/80 ring-1 ring-cyan-400/70 shadow-sm shadow-cyan-400/30'
+                : 'bg-slate-200 dark:bg-slate-800'
+            }`}
+          >
             <div
               className={`h-full transition-all duration-100 ${
-                timeLeft <= 5 ? 'bg-rose-500' : 'bg-emerald-500'
+                freezeLeftSec > 0
+                  ? 'bg-gradient-to-r from-sky-300 via-cyan-400 to-blue-400 animate-pulse'
+                  : timeLeft <= 5
+                    ? 'bg-rose-500'
+                    : 'bg-emerald-500'
               }`}
               style={{
                 width: `${Math.min(100, (timeLeft / Math.max(1, roundTimeLimit)) * 100)}%`,
               }}
             />
           </div>
+
+          {/* Power-up Drop Popup Banner */}
+          {powerUpPopup.length > 0 && (
+            <div
+              id="powerUpDropBanner"
+              role="status"
+              className="rounded-2xl border border-fuchsia-400/50 bg-gradient-to-r from-emerald-500/15 via-amber-500/15 to-fuchsia-500/20 px-4 py-2.5 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-white shadow-sm animate-pulse"
+            >
+              <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>
+                ได้รับไอเทม:{' '}
+                {powerUpPopup
+                  .map((p) => `${QUIZ_POWERUP_META[p].emoji} ${QUIZ_POWERUP_META[p].label} x1`)
+                  .join(' • ')}
+                !
+              </span>
+            </div>
+          )}
 
           {/* Visual / Audio Stage */}
           <QuizVisualStage
@@ -1880,6 +2177,7 @@ export function QuizPage() {
             bonusTilesFromHint={bonusTilesFromHint}
             audioBonusSec={audioBonusSec}
             opaqueCells={opaqueCells}
+            cellsReady={cellsReady}
             revealed={answered}
             roundSeed={roundSeed}
             elapsedSec={elapsedSec}
@@ -1907,6 +2205,12 @@ export function QuizPage() {
                   ))}
                 </div>
               )}
+              {powerUpFeedback && !answered && (
+                <div className="inline-flex items-center gap-1.5 text-xs text-cyan-700 dark:text-cyan-300 font-semibold">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>{powerUpFeedback}</span>
+                </div>
+              )}
             </div>
 
             {!answered && (
@@ -1930,7 +2234,11 @@ export function QuizPage() {
                   id="btnSkipQuestion"
                   onClick={handleSkipQuestion}
                   className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
-                  title="ข้ามข้อนี้ (ได้ 0 แต้ม และรีเซ็ต Streak)"
+                  title={
+                    activeChallengeMode === 'all_mix'
+                      ? 'ข้ามข้อนี้ (จบโหมด Endless ทันที)'
+                      : 'ข้ามข้อนี้ (ได้ 0 แต้ม และรีเซ็ต Streak)'
+                  }
                 >
                   <SkipForward className="w-3.5 h-3.5" />
                   <span>ข้ามข้อ</span>
@@ -1949,6 +2257,80 @@ export function QuizPage() {
               </div>
             )}
           </div>
+
+          {/* Endless Power-up Bar (no score penalty!) */}
+          {activeChallengeMode === 'all_mix' && !answered && (
+            <div
+              id="quizPowerUpBar"
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
+            >
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                ไอเทมตัวช่วย (ไม่หักแต้ม • เก็บได้สูงสุด {POWERUP_MAX_STOCK}/ชิ้น)
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  id="btnPowerUpReveal"
+                  disabled={!canUseRevealPowerUp}
+                  onClick={handleUseRevealPowerUp}
+                  title={QUIZ_POWERUP_META.reveal.desc}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.reveal.btnCls}`}
+                >
+                  <span>{QUIZ_POWERUP_META.reveal.emoji}</span>
+                  <span>
+                    {currentQuestion.mode === 'audio'
+                      ? `เสียง +${POWERUP_REVEAL_AUDIO_SEC}วิ`
+                      : `เปิดภาพ +${POWERUP_REVEAL_TILES}`}
+                  </span>
+                  <span className={`px-1.5 py-0.5 rounded-md font-num text-[10px] ${QUIZ_POWERUP_META.reveal.badgeCls}`}>
+                    x{powerUps.reveal}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  id="btnPowerUpCut"
+                  disabled={!canUseCutPowerUp}
+                  onClick={handleUseCutPowerUp}
+                  title={QUIZ_POWERUP_META.cut.desc}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.cut.btnCls}`}
+                >
+                  <span>{QUIZ_POWERUP_META.cut.emoji}</span>
+                  <span>
+                    ตัดช้อยส์{cutCountAvailable > 0 ? ` -${cutCountAvailable}` : ''}
+                  </span>
+                  <span className={`px-1.5 py-0.5 rounded-md font-num text-[10px] ${QUIZ_POWERUP_META.cut.badgeCls}`}>
+                    x{powerUps.cut}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  id="btnPowerUpFreeze"
+                  disabled={!canUseFreezePowerUp}
+                  onClick={handleUseFreezePowerUp}
+                  title={
+                    freezeUsedThisQuestion
+                      ? 'ใช้แช่เวลาไปแล้วในข้อนี้ (สูงสุด 1 ครั้ง/ข้อ)'
+                      : QUIZ_POWERUP_META.freeze.desc
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.freeze.btnCls}`}
+                >
+                  <span>{QUIZ_POWERUP_META.freeze.emoji}</span>
+                  <span>
+                    {freezeLeftSec > 0
+                      ? `กำลังแช่ ${freezeLeftSec.toFixed(1)}วิ`
+                      : freezeUsedThisQuestion
+                        ? 'ใช้แล้วในข้อนี้'
+                        : `แช่เวลา ${POWERUP_FREEZE_SEC}วิ`}
+                  </span>
+                  <span className={`px-1.5 py-0.5 rounded-md font-num text-[10px] ${QUIZ_POWERUP_META.freeze.badgeCls}`}>
+                    x{powerUps.freeze}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Multiple Choice Options */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2050,6 +2432,18 @@ export function QuizPage() {
                 {currentQuestion.answerNote && (
                   <div className="text-slate-600 dark:text-slate-300">{currentQuestion.answerNote}</div>
                 )}
+                {lastDroppedPowerUps.length > 0 && (
+                  <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 font-bold text-[11px]">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      ได้รับไอเทม:{' '}
+                      {lastDroppedPowerUps
+                        .map((p) => `${QUIZ_POWERUP_META[p].emoji} ${QUIZ_POWERUP_META[p].label} x1`)
+                        .join(' • ')}
+                      !
+                    </span>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
                   {activeModUrl && (
                     <a
@@ -2077,7 +2471,13 @@ export function QuizPage() {
                 onClick={handleNext}
                 className="shrink-0 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer"
               >
-                {qIdx + 1 < deck.length ? 'ข้อถัดไป →' : 'ดูสรุปคะแนน'}
+                {activeChallengeMode === 'all_mix'
+                  ? selectedChoice === currentQuestion.correctIndex
+                    ? 'ข้อถัดไป →'
+                    : 'ดูสรุปคะแนน'
+                  : qIdx + 1 < deck.length
+                    ? 'ข้อถัดไป →'
+                    : 'ดูสรุปคะแนน'}
               </button>
             </div>
           )}
@@ -2090,10 +2490,14 @@ export function QuizPage() {
           <div className="text-center space-y-2">
             <Trophy className="w-12 h-12 text-amber-500 mx-auto" />
             <h2 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
-              จบเกมแล้ว! คะแนนรวม {totalScore.toLocaleString()} แต้ม
+              {activeChallengeMode === 'all_mix'
+                ? `จบโหมด Endless! คะแนนรวม ${totalScore.toLocaleString()} แต้ม`
+                : `จบเกมแล้ว! คะแนนรวม ${totalScore.toLocaleString()} แต้ม`}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              ตอบถูก {correctCount}/{deck.length} ข้อ
+              {activeChallengeMode === 'all_mix'
+                ? `ตอบถูก ${correctCount} ข้อ • ผ่านไป ${records.length} ข้อ`
+                : `ตอบถูก ${correctCount}/${deck.length} ข้อ`}
               {skippedCount > 0 ? ` • ข้าม ${skippedCount}` : ''} • ใช้เวลารวม {totalTimeSec.toFixed(1)} วินาที • ระดับ{' '}
               {diffMeta.label}
               {activeChallengeMode === 'all_mix' && maxStreak >= STREAK_START_COUNT
