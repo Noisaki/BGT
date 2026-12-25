@@ -466,8 +466,8 @@ export function sanitizeSafeHref(raw: string | undefined | null): string {
 export function sanitizeSafeImageSrc(raw: string | undefined | null, maxLen = 400_000): string {
   const s = String(raw || '').trim();
   if (!s || s.length > maxLen) return '';
-  // Allow clean local relative asset path under images/ without traversal
-  if (/^images\/[a-zA-Z0-9._-]+$/.test(s)) return s;
+  // Allow clean local relative asset path under images/ (including subfolders) without traversal
+  if (/^images\/[a-zA-Z0-9._-]+(?:\/[a-zA-Z0-9._-]+)*$/.test(s) && !s.includes('..')) return s;
   // Allow safe raster data URIs only (explicitly blocks image/svg+xml!)
   if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) {
     return s;

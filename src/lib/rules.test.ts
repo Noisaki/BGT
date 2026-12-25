@@ -221,6 +221,8 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.equal(sanitizeSafeHref('data:text/html,<script>alert(1)</script>'), '');
 
     assert.equal(sanitizeSafeImageSrc('images/xmas.png'), 'images/xmas.png');
+    assert.equal(sanitizeSafeImageSrc('images/quiz/bg/bg_01.webp'), 'images/quiz/bg/bg_01.webp');
+    assert.equal(sanitizeSafeImageSrc('images/quiz/../secret.txt'), '');
     assert.equal(sanitizeSafeImageSrc('images/../secret.txt'), '');
     assert.equal(sanitizeSafeImageSrc('data:image/svg+xml;base64,PHN2Zz4='), '');
     assert.equal(sanitizeSafeImageSrc('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
