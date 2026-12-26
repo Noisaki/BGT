@@ -345,14 +345,14 @@ export function ProtoAssistant() {
                 ) : (
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 )}
-                {protoCorrupted ? 'PR0T0.EXE' : 'PROTO-AI'}
+                {protoCorrupted ? 'PR0T0#000' : 'PROTO-AI'}
               </span>
               <span
                 className={`text-[10px] truncate ${
                   protoCorrupted ? 'text-rose-300/75 font-mono' : 'text-slate-400'
                 }`}
               >
-                • {protoCorrupted ? 'CORRUPTED' : cfg.role}
+                • {protoCorrupted ? 'SIGNAL_ERR' : cfg.role}
               </span>
             </div>
             <button

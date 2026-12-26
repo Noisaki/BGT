@@ -88,8 +88,8 @@ export const DEFAULT_THAI_MOD_HUB = {
 } as const;
 
 export const CURSED_TITLES = [
-  '🩸 ผู้ต้องคำสาป (.EXE)',
-  '👑👁️ ราชาคำสาป (TRUE CURSE)',
+  '∅ [666] บัญชีที่ถูกลบ',
+  '▓▒░ ARCHIVE #000 • ผู้เฝ้าดูรอยร้าว',
 ] as const;
 
 export const QUIZ_FAN_TITLES = {
@@ -108,7 +108,7 @@ export const PROFILE_BG_PRESETS: {
   { id: 'forest_mint', label: '🌲 ป่ามรกต BGT', className: 'bg-gradient-to-br from-emerald-950/90 via-teal-950/85 to-slate-900/90 text-white border-emerald-400/35' },
   { id: 'sunset_fox', label: '🦊 อาทิตย์อัสดง', className: 'bg-gradient-to-br from-amber-950/85 via-orange-950/85 to-rose-950/85 text-white border-amber-400/35' },
   { id: 'sakura_night', label: '🌸 ซากุระราตรี', className: 'bg-gradient-to-br from-fuchsia-950/85 via-purple-950/85 to-slate-950/90 text-white border-pink-400/35' },
-  { id: 'crimson_exe', label: '🩸 รอยข่วน .EXE', className: 'bg-gradient-to-br from-red-950/95 via-zinc-950 to-black text-rose-100 border-rose-500/50' },
+  { id: 'crimson_exe', label: '▓▒░ สัญญาณขาด #000', className: 'bg-gradient-to-br from-red-950/95 via-zinc-950 to-black text-rose-100 border-rose-500/50' },
 ];
 
 export const POINT_UNIT = '💠';
@@ -238,47 +238,47 @@ export const AVATAR_DECORATIONS: AvatarDecoration[] = [
   },
   {
     id: 'cursed',
-    name: '🩸 คำสาป 1 ดาว',
+    name: '▓ [666] สัญญาณขาด I',
     rarity: 'epic',
-    rarityLabel: 'SECRET',
-    reqText: 'ปลดล็อกยศลับ',
-    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#991b1b" stroke-width="4"/><g class="deco-spin-rev"><circle cx="50" cy="50" r="45.5" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="10 6 3 6"/></g><path d="M22,82 Q22,98 25.5,98 Q29,98 29,82 Z" fill="#dc2626"/><path d="M72,80 Q72,99 75.5,99 Q79,99 79,80 Z" fill="#991b1b"/><ellipse cx="50" cy="9" rx="9" ry="5" fill="#090000" stroke="#ef4444" stroke-width="1.5"/><circle cx="50" cy="9" r="2.5" fill="#ef4444"/></svg>`,
+    rarityLabel: 'SIGNAL 666',
+    reqText: 'ค้นพบแฟ้มต้องห้าม #000',
+    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#991b1b" stroke-width="2.4" stroke-dasharray="18 4 6 4"/><circle cx="50" cy="50" r="44.5" fill="none" stroke="#27272a" stroke-width="1.2" stroke-dasharray="2 5"/><path d="M10,20 L10,10 L20,10 M80,10 L90,10 L90,20 M90,80 L90,90 L80,90 M20,90 L10,90 L10,80" fill="none" stroke="#dc2626" stroke-width="1.8"/><rect x="34" y="85" width="32" height="10" rx="1.5" fill="#09090b" stroke="#991b1b" stroke-width="1"/><text x="50" y="92.8" text-anchor="middle" fill="#f87171" font-size="6.8" font-weight="700" font-family="monospace" letter-spacing="1.2">666</text></svg>`,
   },
   {
     id: 'cursed_2',
-    name: '👁️‍🗨️ เนตรอาฆาต 2 ดาว',
+    name: '∅ บันทึกสูญหาย II',
     rarity: 'legendary',
-    rarityLabel: 'CURSED II',
-    reqText: 'ปลดล็อกคำสาปขั้น 2',
+    rarityLabel: 'VOID LOG II',
+    reqText: 'เข้าถึงแฟ้ม #000 ระดับ 2',
     isSecret: true,
-    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#450a0a" stroke-width="5"/><g class="deco-spin-rev"><circle cx="50" cy="50" r="45.5" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="12 5 3 5"/></g><ellipse cx="50" cy="7" rx="11" ry="6" fill="#000" stroke="#ef4444" stroke-width="1.6"/><circle cx="50" cy="7" r="3" fill="#ef4444"/><ellipse cx="50" cy="93" rx="11" ry="6" fill="#000" stroke="#ef4444" stroke-width="1.6"/><circle cx="50" cy="93" r="3" fill="#ef4444"/></svg>`,
+    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#52525b" stroke-width="2.6" stroke-dasharray="24 5 2 5"/><g class="deco-spin-rev"><circle cx="50" cy="50" r="45.2" fill="none" stroke="#b91c1c" stroke-width="1.5" stroke-dasharray="14 8 3 8"/></g><line x1="6" y1="50" x2="15" y2="50" stroke="#ef4444" stroke-width="1.6"/><line x1="85" y1="50" x2="94" y2="50" stroke="#ef4444" stroke-width="1.6"/><rect x="38" y="3" width="24" height="11" rx="1.5" fill="#09090b" stroke="#7f1d1d" stroke-width="1"/><text x="50" y="11.2" text-anchor="middle" fill="#fecaca" font-size="8.2" font-weight="700" font-family="monospace">∅</text><rect x="34" y="86" width="32" height="10" rx="1.5" fill="#09090b" stroke="#71717a" stroke-width="1"/><text x="50" y="93.6" text-anchor="middle" fill="#e4e4e7" font-size="6.2" font-weight="700" font-family="monospace" letter-spacing="1">ERR</text></svg>`,
   },
   {
     id: 'cursed_3',
-    name: '💀🩸 โซ่ตรวนวิญญาณ 3 ดาว',
+    name: '▒░ รอยร้าวสัญญาณ III',
     rarity: 'limited',
-    rarityLabel: 'CURSED III',
-    reqText: 'ปลดล็อกคำสาปขั้น 3',
+    rarityLabel: 'STATIC III',
+    reqText: 'เข้าถึงแฟ้ม #000 ระดับ 3',
     isSecret: true,
-    svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#090000" stroke-width="6"/><g class="deco-spin"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 4"/></g><g class="deco-spin-fast"><circle cx="50" cy="50" r="46" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="16 10"/></g><path d="M18,78 Q18,98 22,98 Q26,98 26,78 Z" fill="#dc2626"/><path d="M74,76 Q74,99 78,99 Q82,99 82,76 Z" fill="#991b1b"/><polygon points="50,0 56,11 44,11" fill="#ef4444" stroke="#000" stroke-width="1.2"/></svg>`,
+    svg: `<svg viewBox="0 0 100 100"><circle cx="49" cy="50" r="41.5" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="16 6 8 4" opacity="0.85"/><circle cx="51" cy="50" r="41.5" fill="none" stroke="#0891b2" stroke-width="1.4" stroke-dasharray="12 10 4 8" opacity="0.65"/><g class="deco-spin"><circle cx="50" cy="50" r="46" fill="none" stroke="#f4f4f5" stroke-width="1" stroke-dasharray="3 9"/></g><path d="M12,18 L18,12 M88,18 L82,12 M12,82 L18,88 M88,82 L82,88" stroke="#ef4444" stroke-width="1.8"/><rect x="6" y="46" width="8" height="2" fill="#ef4444"/><rect x="86" y="52" width="8" height="2" fill="#06b6d4"/><rect x="32" y="86" width="36" height="10" rx="1.5" fill="#09090b" stroke="#dc2626" stroke-width="1"/><text x="50" y="93.6" text-anchor="middle" fill="#fca5a5" font-size="6.2" font-weight="700" font-family="monospace" letter-spacing="1.2">#000</text></svg>`,
   },
   {
     id: 'cursed_4',
-    name: '🩸👁️‍🗨️ BGT.EXE 4 ดาว (MAX)',
+    name: '█ USER_666 // NO_SIGNAL',
     rarity: 'mythic',
-    rarityLabel: 'CURSED.EXE',
-    reqText: 'ผ่านคำสาปครบทั้ง 4 ขั้น',
+    rarityLabel: 'NO SIGNAL',
+    reqText: 'รอดพ้นแฟ้ม #000 ครบ 4 ระดับ',
     isSecret: true,
-    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="exeRed" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#000000"/><stop offset="45%" stop-color="#dc2626"/><stop offset="75%" stop-color="#ef4444"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs><g class="deco-fire"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#exeRed)" stroke-width="4.8"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="14 6 3 6"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="37.5" fill="none" stroke="#06b6d4" stroke-width="1.3" stroke-dasharray="6 12"/></g><ellipse cx="50" cy="6" rx="13" ry="7" fill="#000" stroke="#ef4444" stroke-width="1.8"/><circle cx="50" cy="6" r="3.4" fill="#ff0000"/><path d="M22,82 Q22,99 25.5,99 Q29,99 29,82 Z" fill="#dc2626"/><path d="M71,82 Q71,99 74.5,99 Q78,99 78,82 Z" fill="#dc2626"/></g></svg>`,
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="vhs666" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#09090b"/><stop offset="40%" stop-color="#991b1b"/><stop offset="72%" stop-color="#e4e4e7"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient></defs><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#vhs666)" stroke-width="3.2" stroke-dasharray="22 3 5 3"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="46" fill="none" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="10 6 2 6"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="38" fill="none" stroke="#e4e4e7" stroke-width="0.9" stroke-dasharray="4 12" opacity="0.65"/></g><rect x="2" y="42" width="6" height="1.8" fill="#ef4444"/><rect x="92" y="56" width="6" height="1.8" fill="#22d3ee"/><rect x="28" y="2" width="44" height="9.5" rx="1.5" fill="#09090b" stroke="#dc2626" stroke-width="1"/><text x="50" y="9" text-anchor="middle" fill="#fecaca" font-size="5.6" font-weight="700" font-family="monospace" letter-spacing="0.8">NO_SIGNAL</text><rect x="31" y="88" width="38" height="9.5" rx="1.5" fill="#09090b" stroke="#a1a1aa" stroke-width="1"/><text x="50" y="95" text-anchor="middle" fill="#ffffff" font-size="6.1" font-weight="700" font-family="monospace" letter-spacing="1.1">USER_666</text></svg>`,
   },
   {
     id: 'curse_king',
-    name: '👑👁️ ราชาคำสาป (TRUE)',
+    name: '▓▒░ ARCHIVE #000',
     rarity: 'mythic',
-    rarityLabel: 'TRUE CURSE',
-    reqText: '???',
+    rarityLabel: 'ARCHIVE #000',
+    reqText: 'ปิดผนึกแฟ้มต้องห้าม #000 สำเร็จ',
     isSecret: true,
-    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="ckGoldRed" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#000000"/><stop offset="35%" stop-color="#dc2626"/><stop offset="70%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ef4444"/></linearGradient></defs><g class="deco-fire"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#ckGoldRed)" stroke-width="5"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#fde047" stroke-width="1.8" stroke-dasharray="14 6 3 6"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="37" fill="none" stroke="#ef4444" stroke-width="1.4" stroke-dasharray="8 10"/></g><polygon points="32,14 38,2 45,10 50,0 55,10 62,2 68,14" fill="url(#ckGoldRed)" stroke="#fde047" stroke-width="1.3"/><g class="curse-king-eye"><ellipse cx="50" cy="91" rx="13" ry="7" fill="#090000" stroke="#fde047" stroke-width="1.6"/><circle cx="50" cy="91" r="4.2" fill="#dc2626"/><circle cx="50" cy="91" r="1.8" fill="#000000"/><circle cx="51.4" cy="89.6" r="0.9" fill="#ffffff"/></g><g class="curse-king-eye"><ellipse cx="10" cy="50" rx="5.5" ry="9" fill="#090000" stroke="#ef4444" stroke-width="1.3"/><circle cx="10" cy="50" r="2.6" fill="#dc2626"/></g><g class="curse-king-eye"><ellipse cx="90" cy="50" rx="5.5" ry="9" fill="#090000" stroke="#ef4444" stroke-width="1.3"/><circle cx="90" cy="50" r="2.6" fill="#dc2626"/></g></g></svg>`,
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="arch000" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#09090b"/><stop offset="32%" stop-color="#7f1d1d"/><stop offset="56%" stop-color="#ef4444"/><stop offset="82%" stop-color="#f4f4f5"/><stop offset="100%" stop-color="#52525b"/></linearGradient></defs><circle cx="50" cy="50" r="41.5" fill="none" stroke="#09090b" stroke-width="4.4"/><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#arch000)" stroke-width="2.4" stroke-dasharray="20 4 4 4"/><g class="deco-spin-rev"><circle cx="50" cy="50" r="46.2" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="12 5 2 5"/></g><g class="deco-pulse"><path d="M9,22 L9,9 L22,9 M78,9 L91,9 L91,22 M91,78 L91,91 L78,91 M22,91 L9,91 L9,78" fill="none" stroke="#f4f4f5" stroke-width="1.6" opacity="0.85"/></g><rect x="26" y="1" width="48" height="10" rx="1.5" fill="#09090b" stroke="#ef4444" stroke-width="1.1"/><text x="50" y="8.4" text-anchor="middle" fill="#fecaca" font-size="6.1" font-weight="700" font-family="monospace" letter-spacing="1.1">ARCHIVE</text><rect x="28" y="88.5" width="44" height="10" rx="1.5" fill="#09090b" stroke="#f4f4f5" stroke-width="1"/><text x="50" y="95.8" text-anchor="middle" fill="#ffffff" font-size="6.3" font-weight="700" font-family="monospace" letter-spacing="1.2">#000•666</text></svg>`,
   },
   {
     id: 'celestial',
@@ -388,9 +388,9 @@ export const BGT_ACHIEVEMENTS: AchievementItem[] = [
   { id: 'ws_hit_epic', icon: '💜', title: 'กล่องคริสตัลนำโชค', desc: 'สุ่มแจกได้กล่องคุณภาพ EPIC (+400 💠)', reward: 300, rarity: 'rare', secret: false },
   { id: 'ws_hit_leg', icon: '👑', title: 'ซานต้าทองคำมาโปรด', desc: 'สุ่มแจกได้กล่องคุณภาพ LEGENDARY (+2,000 💠)', reward: 800, rarity: 'epic', secret: false },
   { id: 'ws_hit_myth', icon: '🌈', title: 'ปาฏิหาริย์ 0.01% (MYTHIC)', desc: 'สุ่มได้กล่องจักรวาลทองคำ 0.01% (+10,000 💠)!', reward: 3000, rarity: 'secret', secret: false },
-  { id: 'secret_curse_1', icon: '🩸', title: 'ผู้ต้องคำสาป 1 ดาว', desc: 'ค้นพบความลับต้องห้ามในแบบประเมิน', reward: 200, rarity: 'secret', secret: true },
-  { id: 'secret_reload_5', icon: '👁️', title: 'หนีไม่พ้นหรอกนะ...', desc: 'พยายามกดรีเฟรชหนีราชาคำสาปครบ 5 รอบ', reward: 300, rarity: 'secret', secret: true },
-  { id: 'secret_curse_king', icon: '👑', title: 'ผู้พิชิตราชาคำสาป', desc: 'เล่นเส้นทางลับราชาคำสาปจนจบ', reward: 500, rarity: 'secret', secret: true },
+  { id: 'secret_curse_1', icon: '∅', title: 'บัญชีที่ถูกลบ [666]', desc: 'ค้นพบสัญญาณผิดปกติของแฟ้ม #000', reward: 200, rarity: 'secret', secret: true },
+  { id: 'secret_reload_5', icon: '▓', title: 'โหลดซ้ำไม่ได้ลบมัน...', desc: 'รีเฟรชหน้าเว็บเกิน 5 ครั้งจนแฟ้ม #000 รั่วซึม', reward: 300, rarity: 'secret', secret: true },
+  { id: 'secret_curse_king', icon: '░', title: 'ผู้ปิดผนึกแฟ้ม #000', desc: 'แก้ปริศนาและปิดผนึก ARCHIVE #000 สำเร็จ', reward: 500, rarity: 'secret', secret: true },
 ];
 
 export const CAPSULE_POOL: CapsuleItem[] = [
@@ -423,11 +423,11 @@ export const WORKSHOP_CONSTANTS = {
 };
 
 export const HORROR_ROLE_TIERS = [
-  { tier: 1, cls: '', name: '🩸 คำสาป 1 ดาว • ผู้หลงผิด' },
-  { tier: 2, cls: 'horror-t2', name: '👁️‍🗨️ คำสาป 2 ดาว • เหยื่อความอาฆาต' },
-  { tier: 3, cls: 'horror-t3', name: '💀🩸 คำสาป 3 ดาว • วิญญาณต้องสาป' },
-  { tier: 4, cls: 'horror-t4', name: '👁️🩸 คำสาป 4 ดาว • BGT.EXE' },
-  { tier: 5, cls: 'horror-t5', name: '👑👁️ ราชาคำสาป • TRUE CURSE' },
+  { tier: 1, cls: '', name: '▓ [666] สัญญาณขาด I' },
+  { tier: 2, cls: 'horror-t2', name: '∅ บันทึกสูญหาย II' },
+  { tier: 3, cls: 'horror-t3', name: '▒░ รอยร้าวสัญญาณ III' },
+  { tier: 4, cls: 'horror-t4', name: '█ USER_666 // NO_SIGNAL' },
+  { tier: 5, cls: 'horror-t5', name: '▓▒░ ARCHIVE #000 • ผู้เฝ้าดูรอยร้าว' },
 ];
 
 export const HORROR_ROUNDS_CONFIG = [

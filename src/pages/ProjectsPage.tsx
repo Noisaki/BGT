@@ -26,6 +26,7 @@ import {
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
 } from '../lib/rules';
+import { matchesArchive666Query } from '../lib/horror';
 import { SmartImage } from '../components/SmartImage';
 
 type FilterStatus = 'all' | 'translating' | 'updating' | 'qc' | 'testing' | 'paused';
@@ -85,6 +86,7 @@ export function ProjectsPage() {
     adminDeleteProject,
     openAdminEditor,
     openConfirm,
+    triggerHorrorMode,
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
 
@@ -204,7 +206,13 @@ export function ProjectsPage() {
               <input
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearch(val);
+                  if (matchesArchive666Query(val)) {
+                    triggerHorrorMode(1, 'search_666');
+                  }
+                }}
                 placeholder={t({ th: 'ค้นหาชื่อโปรเจกต์...', en: 'Search projects...', ja: 'プロジェクト検索...' })}
                 className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />

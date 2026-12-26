@@ -9,10 +9,8 @@ import {
 } from '../lib/constants';
 import { getEvalTierLocalized, pickLang, type SiteLang } from '../lib/i18n';
 import {
-  checkHorrorEasterEggCondition,
   getBangkokDateStr,
   getEvalScoreTier,
-  isLowEvaluationScore,
 } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
@@ -68,9 +66,6 @@ export function EvalPage() {
     addPoints,
     unlockAchievement,
     setThankYouModal,
-    triggerHorrorMode,
-    recordLowRatingStrike,
-    resetLowRatingStrikes,
     copyCurrentPageLink,
     openLoginGate,
     showToast,
@@ -112,21 +107,6 @@ export function EvalPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const ratingArr = [ratings.q1, ratings.q2, ratings.q3, ratings.q4];
-
-    if (checkHorrorEasterEggCondition(ratingArr, praise, fix)) {
-      triggerHorrorMode(undefined, 'all_one');
-      return;
-    }
-    if (isLowEvaluationScore(ratingArr)) {
-      const strikes = recordLowRatingStrike();
-      if (strikes >= 2) {
-        triggerHorrorMode(undefined, 'low_repeat');
-        return;
-      }
-    } else if (totalScore >= 14) {
-      resetLowRatingStrikes();
-    }
 
     setSubmitting(true);
     try {

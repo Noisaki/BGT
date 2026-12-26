@@ -72,11 +72,14 @@ export function TopNav() {
     setEditProfileOpen,
     setAchievementsOpen,
     openAdminEditor,
+    triggerHorrorMode,
   } = useApp();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileDrawer, setMobileDrawer] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const logoClicksRef = useRef(0);
+  const logoResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -100,7 +103,18 @@ export function TopNav() {
         {/* Brand */}
         <button
           type="button"
-          onClick={() => setPage('home')}
+          onClick={() => {
+            setPage('home');
+            logoClicksRef.current += 1;
+            if (logoResetTimerRef.current) clearTimeout(logoResetTimerRef.current);
+            logoResetTimerRef.current = setTimeout(() => {
+              logoClicksRef.current = 0;
+            }, 2500);
+            if (logoClicksRef.current >= 6) {
+              logoClicksRef.current = 0;
+              triggerHorrorMode(1, 'logo_clicks');
+            }
+          }}
           className="flex items-center gap-2.5 shrink-0 text-left group cursor-pointer"
         >
           <div className="w-9 h-9 rounded-xl overflow-hidden border border-emerald-500/30 bg-emerald-500/10 flex items-center justify-center shrink-0">

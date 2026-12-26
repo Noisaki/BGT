@@ -10,6 +10,14 @@ class BgtAudioEngine {
   private bgmSrcLoaded = '';
   private bgmPlaySeq = 0;
   private scareEl: HTMLAudioElement | null = null;
+  private droneNodes: {
+    oscA: OscillatorNode;
+    oscB: OscillatorNode;
+    lfo: OscillatorNode;
+    lfoGain: GainNode;
+    filter: BiquadFilterNode;
+    gain: GainNode;
+  } | null = null;
   private statusListeners = new Set<(status: BgmStatus) => void>();
   private noiseBuffer: AudioBuffer | null = null;
   private lastTileFlipAt = 0;
@@ -400,21 +408,183 @@ class BgtAudioEngine {
     }
   }
 
-  /** Single non-overlapping jumpscare MP3 (no synthesized screech stacking) */
-  public playHorrorJumpscare(): void {
+  /** Subtle low analog sub-drone for psychological dread (no loud scare) */
+  public startHorrorDrone(intensity = 1): void {
     if (!this.soundEnabled) return;
+    const ctx = this.unlock();
+    if (!ctx) return;
+    const level = Math.min(4, Math.max(1, intensity));
+    const targetGain = 0.018 + level * 0.011;
     try {
-      if (!this.scareEl) {
-        this.scareEl = new Audio(SFX_FILES.jumpscare);
-      } else {
-        this.scareEl.pause();
-        this.scareEl.currentTime = 0;
+      if (this.droneNodes) {
+        const now = ctx.currentTime;
+        this.droneNodes.gain.gain.cancelScheduledValues(now);
+        this.droneNodes.gain.gain.linearRampToValueAtTime(targetGain, now + 1.2);
+        this.droneNodes.filter.frequency.linearRampToValueAtTime(110 + level * 32, now + 1.2);
+        this.droneNodes.oscB.frequency.linearRampToValueAtTime(51.5 + level * 1.1, now + 1.2);
+        return;
       }
-      this.scareEl.volume = 0.72;
-      this.scareEl.play().catch(() => {});
+      const now = ctx.currentTime;
+      const oscA = ctx.createOscillator();
+      const oscB = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      oscA.type = 'sawtooth';
+      oscA.frequency.setValueAtTime(48, now);
+      oscB.type = 'triangle';
+      oscB.frequency.setValueAtTime(51.5 + level * 1.1, now);
+
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(0.14, now);
+      lfoGain.gain.setValueAtTime(18, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(110 + level * 32, now);
+      filter.Q.setValueAtTime(2.2, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(targetGain, now + 1.8);
+
+      lfo.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+      oscA.connect(filter);
+      oscB.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      oscA.start(now);
+      oscB.start(now);
+      lfo.start(now);
+      this.droneNodes = { oscA, oscB, lfo, lfoGain, filter, gain };
     } catch {
       // ignore
     }
+  }
+
+  public stopHorrorDrone(fadeSec = 0.6): void {
+    const nodes = this.droneNodes;
+    const ctx = this.ctx;
+    this.droneNodes = null;
+    if (!nodes) return;
+    try {
+      const now = ctx ? ctx.currentTime : 0;
+      if (ctx) {
+        nodes.gain.gain.cancelScheduledValues(now);
+        nodes.gain.gain.setValueAtTime(Math.max(0.0001, nodes.gain.gain.value), now);
+        nodes.gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.08, fadeSec));
+      }
+      const stopAt = now + Math.max(0.1, fadeSec + 0.05);
+      nodes.oscA.stop(stopAt);
+      nodes.oscB.stop(stopAt);
+      nodes.lfo.stop(stopAt);
+      setTimeout(() => {
+        try {
+          nodes.oscA.disconnect();
+          nodes.oscB.disconnect();
+          nodes.lfo.disconnect();
+          nodes.lfoGain.disconnect();
+          nodes.filter.disconnect();
+          nodes.gain.disconnect();
+        } catch {
+          // ignore
+        }
+      }, Math.ceil((fadeSec + 0.25) * 1000));
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Soft analog tape static tick — deliberately quiet & unsettling */
+  public playHorrorStaticTick(intensity = 1): void {
+    if (!this.soundEnabled) return;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const buffer = this.getNoiseBuffer(ctx);
+    if (!buffer) return;
+    try {
+      const now = ctx.currentTime;
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(900 + Math.random() * 1400, now);
+      filter.Q.setValueAtTime(1.4, now);
+      const gain = ctx.createGain();
+      const peak = Math.min(0.045, 0.015 + intensity * 0.006);
+      gain.gain.setValueAtTime(peak, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      this.autoDisconnect(noise, [filter, gain]);
+      noise.start(now);
+      noise.stop(now + 0.085);
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Quiet VHS micro-glitch blip when scripts toggle or stage shifts */
+  public playHorrorGlitch(): void {
+    if (!this.soundEnabled) return;
+    const ctx = this.unlock();
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140 + Math.random() * 45, now);
+      osc.frequency.exponentialRampToValueAtTime(64, now + 0.14);
+      gain.gain.setValueAtTime(0.032, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      this.autoDisconnect(osc, [gain]);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Calm warm harmonic tone when Archive #000 is sealed & restored */
+  public playHorrorRecover(): void {
+    this.stopHorrorDrone(0.25);
+    if (!this.soundEnabled) return;
+    const ctx = this.unlock();
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      [261.63, 329.63, 392.0].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const start = now + idx * 0.16;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.045, start + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        this.autoDisconnect(osc, [gain]);
+        osc.start(start);
+        osc.stop(start + 1.35);
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Kept for compatibility — now triggers a subtle psychological glitch instead of a loud jumpscare */
+  public playHorrorJumpscare(): void {
+    this.playHorrorGlitch();
+    this.playHorrorStaticTick(2);
+    void SFX_FILES;
+    void this.scareEl;
   }
 
   /** Web Audio API countdown Tick-Tock SFX for Quiz Minigame (never auto-unlocks from timers) */

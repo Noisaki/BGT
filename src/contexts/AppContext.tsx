@@ -62,6 +62,15 @@ import {
   sanitizeThaiModHubConfig,
 } from '../lib/rules';
 import { CURSED_TITLES, LEVEL_TITLES, QUIZ_FAN_TITLES } from '../lib/constants';
+import {
+  ARCHIVE_REOPEN_GAP_MS,
+  pickSessionArchiveCode,
+  readArchiveState,
+  recordPageReloadBurst,
+  writeArchiveState,
+  type ArchiveStage,
+  type ArchiveTriggerSource,
+} from '../lib/horror';
 import type {
   CommunityPost,
   ConfirmDialogState,
@@ -357,7 +366,7 @@ interface AppContextValue {
 
   // Horror & Curse King Easter Egg
   isHorrorTriggered: boolean;
-  horrorReason: 'all_one' | 'low_repeat' | 'admin';
+  horrorReason: 'all_one' | 'low_repeat' | 'admin' | ArchiveTriggerSource;
   lowRatingStrikes: number;
   recordLowRatingStrike: () => number;
   resetLowRatingStrikes: () => void;
@@ -370,7 +379,7 @@ interface AppContextValue {
   bottomApologyClicks: number;
   curseKingWarningOpen: boolean;
   curseKingStageOpen: boolean;
-  triggerHorrorMode: (forceRound?: number, reason?: 'all_one' | 'low_repeat' | 'admin') => void;
+  triggerHorrorMode: (forceRound?: number, reason?: 'all_one' | 'low_repeat' | 'admin' | ArchiveTriggerSource) => void;
   recordHorrorEyeClick: () => void;
   recordHorrorConfess: () => void;
   recordTopApology: () => void;
@@ -712,7 +721,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return 0;
     }
   });
-  const [horrorReason, setHorrorReason] = useState<'all_one' | 'low_repeat' | 'admin'>('all_one');
+  const [horrorReason, setHorrorReason] = useState<'all_one' | 'low_repeat' | 'admin' | ArchiveTriggerSource>('search_666');
   const [lowRatingStrikes, setLowRatingStrikes] = useState<number>(() => {
     try {
       return Math.max(0, Number(localStorage.getItem(STORAGE_KEYS.lowRatingStrikes) || 0));
@@ -2376,10 +2385,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Horror & Curse King actions (strictly COSMETIC title/frame — never grants roleTier or admin!)
+  // Archive #000 / Username 666 psychological horror actions (strictly COSMETIC title/frame — never grants roleTier or admin!)
   const triggerHorrorMode = useCallback(
-    (forceRound?: number, reason: 'all_one' | 'low_repeat' | 'admin' = 'all_one') => {
-      const nextRound = forceRound || Math.min(4, curseCount + 1);
+    (forceRound?: number, reason: 'all_one' | 'low_repeat' | 'admin' | ArchiveTriggerSource = 'search_666') => {
+      const prev = readArchiveState();
+      const nextRound = Math.min(4, Math.max(1, forceRound ?? (prev.active ? prev.stage + 1 : 1))) as ArchiveStage;
+      const curUid = currentUser?.id ?? 'guest';
+      const curName = currentUser?.name ?? null;
+      const now = Date.now();
+
+      writeArchiveState({
+        ...prev,
+        active: true,
+        stage: nextRound,
+        triggeredBy: (reason === 'search_666' || reason === 'reload_burst' || reason === 'logo_clicks' || reason === 'admin')
+          ? reason
+          : 'search_666',
+        originUid: prev.active && prev.originUid ? prev.originUid : curUid,
+        originName: prev.active && prev.originName ? prev.originName : curName,
+        lastSeenTs: now,
+        puzzleCode: prev.active && prev.puzzleCode ? prev.puzzleCode : pickSessionArchiveCode(),
+        reloadCount: Math.max(prev.reloadCount, nextRound),
+      });
+
       setHorrorReason(reason);
       setCurseCount(nextRound);
       setIsHorrorTriggered(true);
@@ -2404,13 +2432,75 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           [`users/${currentUser.id}/horrorTier`]: nextTier,
         }).catch(() => {});
         unlockAchievement('secret_curse_1');
+        if (reason === 'reload_burst') {
+          unlockAchievement('secret_reload_5');
+        }
       }
     },
-    [curseCount, currentUser, myUserRecord.horrorTier, unlockAchievement]
+    [currentUser, myUserRecord.horrorTier, unlockAchievement]
   );
 
+  // Detect >5 page reloads in rolling 10-minute window & reopening mid-anomaly
+  const reloadBurstCheckedRef = useRef(false);
+  useEffect(() => {
+    if (reloadBurstCheckedRef.current) return;
+    reloadBurstCheckedRef.current = true;
+    const prev = readArchiveState();
+    const burst = recordPageReloadBurst();
+    const now = Date.now();
+    const reopened = Boolean(prev.active && now - (prev.lastSeenTs || 0) > ARCHIVE_REOPEN_GAP_MS);
+
+    if (prev.active) {
+      const nextStage = Math.min(4, Math.max(prev.stage || 1, burst.stageFromReloads || (prev.stage + 1))) as ArchiveStage;
+      writeArchiveState({
+        ...prev,
+        active: true,
+        stage: nextStage,
+        reloadCount: Math.max(prev.reloadCount, burst.count),
+        reopenedMidAnomaly: reopened || prev.reopenedMidAnomaly,
+        lastSeenTs: now,
+      });
+      setCurseCount(nextStage);
+      setIsHorrorTriggered(true);
+      if (burst.triggered) {
+        setHorrorReason('reload_burst');
+      }
+      return;
+    }
+
+    if (burst.triggered) {
+      const nextStage = Math.min(4, Math.max(1, burst.stageFromReloads)) as ArchiveStage;
+      writeArchiveState({
+        ...prev,
+        active: true,
+        stage: nextStage,
+        triggeredBy: 'reload_burst',
+        originUid: currentUser?.id ?? 'guest',
+        originName: currentUser?.name ?? null,
+        reloadCount: burst.count,
+        reopenedMidAnomaly: false,
+        puzzleCode: pickSessionArchiveCode(),
+        lastSeenTs: now,
+      });
+      setHorrorReason('reload_burst');
+      setCurseCount(nextStage);
+      setIsHorrorTriggered(true);
+      try {
+        localStorage.setItem(STORAGE_KEYS.cursed, '1');
+        localStorage.setItem(STORAGE_KEYS.secretHorrorUnlocked, '1');
+        const prevTier = Number(localStorage.getItem(STORAGE_KEYS.horrorTier) || 0);
+        localStorage.setItem(STORAGE_KEYS.horrorTier, String(Math.max(prevTier, nextStage)));
+      } catch {
+        // ignore
+      }
+      if (currentUser && db) {
+        unlockAchievement('secret_reload_5');
+      }
+    }
+  }, [currentUser?.id, currentUser?.name, unlockAchievement]);
+
   const recordHorrorEyeClick = useCallback(() => {
-    audioEngine.playHorrorScare();
+    audioEngine.playHorrorGlitch();
     setHorrorEyesClosed((c) => c + 1);
   }, []);
 
@@ -2433,19 +2523,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setIsHorrorTriggered(false);
     setCurseKingWarningOpen(false);
     setCurseKingStageOpen(false);
+    audioEngine.stopHorrorDrone(0.3);
+    const prev = readArchiveState();
+    writeArchiveState({
+      ...prev,
+      active: false,
+      reopenedMidAnomaly: false,
+      lastSeenTs: Date.now(),
+    });
     try {
       localStorage.removeItem(STORAGE_KEYS.cursed);
     } catch {
       // ignore
     }
     if (!silent) {
-      audioEngine.playCoin();
-      showToast('✨ ผมยกโทษให้แล้วนะครับ... ขอบคุณที่ใจดีกับผมนะ 🐾');
+      audioEngine.playHorrorRecover();
+      showToast('สัญญาณกลับคืนสู่ปกติแล้ว');
     }
   }, [showToast]);
 
   const openCurseKingWarning = useCallback(() => {
-    audioEngine.playHorrorScare();
+    audioEngine.playHorrorGlitch();
     setCurseKingWarningOpen(true);
   }, []);
 
@@ -2456,14 +2554,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const startCurseKingRoute = useCallback(() => {
     setCurseKingWarningOpen(false);
     setCurseKingStageOpen(true);
-    audioEngine.playHorrorScare();
+    audioEngine.playHorrorGlitch();
   }, []);
 
   const finishCurseKingRoute = useCallback(() => {
     setCurseKingStageOpen(false);
     setIsHorrorTriggered(false);
+    audioEngine.stopHorrorDrone(0.25);
     try {
       localStorage.removeItem(STORAGE_KEYS.cursed);
+      localStorage.setItem(STORAGE_KEYS.secretHorrorUnlocked, '1');
       localStorage.setItem(STORAGE_KEYS.curseKingUnlocked, '1');
       localStorage.setItem(STORAGE_KEYS.horrorTier, '5');
     } catch {
@@ -2475,11 +2575,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [`users/${currentUser.id}/unlockedHorrorRole`]: true,
         [`users/${currentUser.id}/horrorTier`]: 5,
       }).catch(() => {});
+      unlockAchievement('secret_curse_1');
       unlockAchievement('secret_curse_king');
     }
-    audioEngine.playCoin();
-    showToast('👑👁️ ปลดล็อกยศ & กรอบลับ "ราชาคำสาป (TRUE CURSE)" แล้ว!');
-  }, [currentUser, unlockAchievement]);
+    audioEngine.playHorrorRecover();
+    showToast(`ปลดล็อกฉายา & กรอบลับ "${CURSED_TITLES[1]}" แล้ว!`);
+  }, [currentUser, showToast, unlockAchievement]);
 
   // Auth Actions
   const loginWithDiscord = useCallback(() => {

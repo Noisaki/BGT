@@ -620,10 +620,13 @@ html:not(.dark) .title-tier-rare {
   box-shadow: 0 0 16px rgba(168, 85, 247, 0.48), 0 0 8px rgba(56, 189, 248, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 .title-tier-cursed {
-  background: linear-gradient(120deg, #18181b 0%, #7f1d1d 55%, #09090b 100%);
+  background: linear-gradient(125deg, #09090b 0%, #3f0a12 45%, #7f1d1d 70%, #09090b 100%);
   color: #fecdd3;
-  border: 1px solid rgba(244, 63, 94, 0.75);
-  box-shadow: 0 0 12px rgba(225, 29, 72, 0.48), inset 0 0 6px rgba(225, 29, 72, 0.35);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.03em;
+  border: 1px solid rgba(239, 68, 68, 0.72);
+  text-shadow: 0.8px 0 rgba(239, 68, 68, 0.75), -0.8px 0 rgba(34, 211, 238, 0.45);
+  box-shadow: 0 0 12px rgba(185, 28, 28, 0.42), inset 0 0 8px rgba(0, 0, 0, 0.65);
 }
 .xmas-tree-star {
   transform-origin: center;
@@ -700,7 +703,99 @@ html:not(.dark) .title-tier-rare {
   .fan-title-badge::after,
   .title-tier-mythic,
   .xmas-tree-star,
-  .xmas-ornament {
+  .xmas-ornament,
+  .archive-rgb-text,
+  .archive-tracking-drift {
     animation: none !important;
   }
 }
+
+/* =====================================================================
+ * ARCHIVE #000 / USERNAME 666 — Progressive Psychological Corruption
+ * Pure atmospheric dread (zero character sprites, zero flashing strobes)
+ * ===================================================================== */
+@keyframes archiveRgbDrift {
+  0%, 92%, 100% {
+    text-shadow: 0.6px 0 rgba(220, 38, 38, 0.45), -0.6px 0 rgba(34, 211, 238, 0.25);
+    transform: translateX(0);
+  }
+  94% {
+    text-shadow: 2.2px 0 rgba(220, 38, 38, 0.85), -2px 0 rgba(34, 211, 238, 0.6);
+    transform: translateX(-1px);
+  }
+  96% {
+    text-shadow: -1.8px 0 rgba(220, 38, 38, 0.7), 1.6px 0 rgba(34, 211, 238, 0.55);
+    transform: translateX(1px);
+  }
+}
+
+@keyframes archiveTrackingDrift {
+  0%, 88%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  90% {
+    transform: translate3d(0, 22vh, 0);
+    opacity: 0.28;
+  }
+  94% {
+    transform: translate3d(0, 58vh, 0);
+    opacity: 0.16;
+  }
+  97% {
+    transform: translate3d(0, 84vh, 0);
+    opacity: 0.24;
+  }
+}
+
+.archive-rgb-text {
+  animation: archiveRgbDrift 6.5s steps(1, end) infinite;
+}
+
+.archive-tracking-drift {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(220, 38, 38, 0.18) 40%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(34, 211, 238, 0.1) 62%,
+    transparent 100%
+  );
+  animation: archiveTrackingDrift 7.5s linear infinite;
+}
+
+.archive-vhs-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.24) 3px
+  );
+}
+
+body.archive-stage-1 main {
+  filter: saturate(0.84) contrast(1.03);
+  transition: filter 1.2s ease;
+}
+
+body.archive-stage-2 main {
+  filter: saturate(0.58) contrast(1.08) hue-rotate(-8deg);
+  transition: filter 1.2s ease;
+}
+
+body.archive-stage-3 main {
+  filter: saturate(0.32) contrast(1.16) brightness(0.86) hue-rotate(-14deg);
+  transition: filter 1.2s ease;
+}
+
+body.archive-stage-4 main {
+  filter: saturate(0.18) contrast(1.24) brightness(0.74) sepia(0.22) hue-rotate(-28deg);
+  transition: filter 1.2s ease;
+}
+
+body.archive-stage-2 header,
+body.archive-stage-3 header,
+body.archive-stage-4 header {
+  border-color: rgba(185, 28, 28, 0.45) !important;
+}
+

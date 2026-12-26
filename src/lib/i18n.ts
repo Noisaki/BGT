@@ -155,8 +155,8 @@ export function getLocalizedLevelTitle(minLv: number, fallback: string, lang: Si
 export function getLocalizedTitleByThai(thTitle: string, minLv: number, lang: SiteLang): string {
   if (lang === 'th') return thTitle;
   if (!thTitle) return getLocalizedLevelTitle(minLv, thTitle, lang);
-  if (thTitle.includes('ผู้ต้องคำสาป')) return pickLang(lang, { th: thTitle, en: '🩸 The Cursed One (.EXE)', ja: '🩸 呪われし者 (.EXE)' });
-  if (thTitle.includes('ราชาคำสาป')) return pickLang(lang, { th: thTitle, en: '👑👁️ Curse King (TRUE CURSE)', ja: '👑👁️ 呪いの王 (TRUE CURSE)' });
+  if (thTitle.includes('บัญชีที่ถูกลบ') || thTitle.includes('[666]') || thTitle.includes('ผู้ต้องคำสาป')) return pickLang(lang, { th: thTitle, en: '∅ [666] Deleted Account', ja: '∅ [666] 削除されたアカウント' });
+  if (thTitle.includes('ARCHIVE #000') || thTitle.includes('ผู้เฝ้าดูรอยร้าว') || thTitle.includes('ราชาคำสาป')) return pickLang(lang, { th: thTitle, en: '▓▒░ ARCHIVE #000 • Rift Watcher', ja: '▓▒░ ARCHIVE #000 • 亀裂の観測者' });
   if (thTitle.includes('แฟนตัวยงอันดับ 1')) return pickLang(lang, { th: thTitle, en: '🏆 #1 BGT Superfan', ja: '🏆 BGTガチ勢 #1' });
   if (thTitle.includes('แฟนตัวยงอันดับ 2')) return pickLang(lang, { th: thTitle, en: '🥈 #2 BGT Superfan', ja: '🥈 BGTガチ勢 #2' });
   if (thTitle.includes('แฟนตัวยงอันดับ 3')) return pickLang(lang, { th: thTitle, en: '🥉 #3 BGT Superfan', ja: '🥉 BGTガチ勢 #3' });
@@ -185,9 +185,9 @@ const ACH_MAP: Record<string, { titleEn: string; descEn: string; titleJa: string
   ws_hit_epic: { titleEn: 'Lucky Crystal Box', descEn: 'Roll an EPIC gift box (+400 💠)', titleJa: '幸運のクリスタル箱', descJa: 'EPICギフトボックス(+400 💠)を獲得' },
   ws_hit_leg: { titleEn: 'Golden Santa Blessing', descEn: 'Roll a LEGENDARY gift box (+2,000 💠)', titleJa: '黄金サンタの祝福', descJa: 'LEGENDARYギフトボックス(+2,000 💠)を獲得' },
   ws_hit_myth: { titleEn: '0.01% Miracle (MYTHIC)', descEn: 'Roll the 0.01% Cosmic Gold box (+10,000 💠)!', titleJa: '0.01%の奇跡 (MYTHIC)', descJa: '0.01%の宇宙黄金箱(+10,000 💠)を獲得！' },
-  secret_curse_1: { titleEn: '1-Star Cursed One', descEn: 'Discover the forbidden secret in the review form', titleJa: '1つ星の呪われし者', descJa: '評価フォームの禁断の秘密を発見' },
-  secret_reload_5: { titleEn: 'No Escape...', descEn: 'Try refreshing away from the Curse King 5 times', titleJa: '逃げられないよ…', descJa: '呪いの王から5回リロードで逃げようとする' },
-  secret_curse_king: { titleEn: 'Curse King Conqueror', descEn: 'Complete the secret Curse King route', titleJa: '呪いの王を制す者', descJa: '隠し呪いの王ルートをクリア' },
+  secret_curse_1: { titleEn: 'Deleted Account [666]', descEn: 'Discover the Archive #000 signal anomaly', titleJa: '削除されたアカウント [666]', descJa: 'アーカイブ#000の異常信号を発見' },
+  secret_reload_5: { titleEn: 'Reloading Won\'t Erase It', descEn: 'Reload more than 5 times until Archive #000 leaks', titleJa: '更新しても消えない…', descJa: '5回以上リロードしてアーカイブ#000を流出させる' },
+  secret_curse_king: { titleEn: 'Archive #000 Sealer', descEn: 'Solve and seal ARCHIVE #000', titleJa: 'アーカイブ#000の封印者', descJa: 'ARCHIVE #000の謎を解き封印する' },
 };
 
 export function getAchievementText(
@@ -211,11 +211,11 @@ const DECO_MAP: Record<string, { nameEn: string; reqEn: string; nameJa: string; 
   xmas: { nameEn: '🎄 Xmas Wreath', reqEn: '5 total check-ins', nameJa: '🎄 クリスマスリース', reqJa: '累計5日チェックイン' },
   cyber: { nameEn: '⚡ Cyber Neon', reqEn: '7 total check-ins', nameJa: '⚡ サイバーネオン', reqJa: '累計7日チェックイン' },
   fire: { nameEn: '🔥 Hellfire', reqEn: 'Reach Lv.20+', nameJa: '🔥 煉獄の炎', reqJa: 'Lv.20以上に到達' },
-  cursed: { nameEn: '🩸 Curse I', reqEn: 'Secret role unlock', nameJa: '🩸 呪い ★1', reqJa: '隠しランク解放' },
-  cursed_2: { nameEn: '👁️‍🗨️ Vengeance Eye II', reqEn: 'Unlock Curse II', nameJa: '👁️‍🗨️ 怨眼 ★2', reqJa: '呪い段階2を解放' },
-  cursed_3: { nameEn: '💀🩸 Soul Chains III', reqEn: 'Unlock Curse III', nameJa: '💀🩸 魂の鎖 ★3', reqJa: '呪い段階3を解放' },
-  cursed_4: { nameEn: '🩸👁️‍🗨️ BGT.EXE IV (MAX)', reqEn: 'Clear all 4 curse stages', nameJa: '🩸👁️‍🗨️ BGT.EXE ★4 (MAX)', reqJa: '呪い全4段階を突破' },
-  curse_king: { nameEn: '👑👁️ Curse King (TRUE)', reqEn: '???', nameJa: '👑👁️ 呪いの王 (TRUE)', reqJa: '???' },
+  cursed: { nameEn: '▓ [666] Broken Signal I', reqEn: 'Discover Archive #000', nameJa: '▓ [666] 信号断絶 I', reqJa: 'アーカイブ#000を発見' },
+  cursed_2: { nameEn: '∅ Lost Log II', reqEn: 'Reach Archive #000 Stage 2', nameJa: '∅ 喪失ログ II', reqJa: 'アーカイブ#000 段階2' },
+  cursed_3: { nameEn: '▒░ Signal Rift III', reqEn: 'Reach Archive #000 Stage 3', nameJa: '▒░ 信号の亀裂 III', reqJa: 'アーカイブ#000 段階3' },
+  cursed_4: { nameEn: '█ USER_666 // NO_SIGNAL', reqEn: 'Survive all 4 Archive #000 stages', nameJa: '█ USER_666 // NO_SIGNAL', reqJa: '全4段階の異常を突破' },
+  curse_king: { nameEn: '▓▒░ ARCHIVE #000', reqEn: 'Seal Archive #000', nameJa: '▓▒░ ARCHIVE #000', reqJa: 'アーカイブ#000を封印' },
   celestial: { nameEn: '👑 VIP Guardian Crown', reqEn: 'Supporter / VIP', nameJa: '👑 VIP守護の王冠', reqJa: 'サポーター / VIP限定' },
   krathong_supreme: { nameEn: '🪷✨ Golden Lotus 2026', reqEn: 'Top 3 Loy Krathong 2026', nameJa: '🪷✨ 黄金の蓮2026', reqJa: 'ロイクラトン2026 Top3' },
   admin_cosmic: { nameEn: '🌌👑 Cosmic Emperor BGT', reqEn: 'Admin exclusive', nameJa: '🌌👑 BGT宇宙皇帝', reqJa: '管理者専用' },
@@ -250,7 +250,7 @@ export function getProfileBgLabel(id: string, fallback: string, lang: SiteLang):
     forest_mint: { en: '🌲 Emerald Forest', ja: '🌲 エメラルドの森' },
     sunset_fox: { en: '🦊 Sunset Fox', ja: '🦊 夕暮れの狐' },
     sakura_night: { en: '🌸 Sakura Night', ja: '🌸 夜桜' },
-    crimson_exe: { en: '🩸 Crimson .EXE', ja: '🩸 深紅 .EXE' },
+    crimson_exe: { en: '▓▒░ Lost Signal #000', ja: '▓▒░ 信号喪失 #000' },
   };
   return map[id]?.[lang] ?? fallback;
 }

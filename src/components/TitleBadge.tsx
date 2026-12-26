@@ -49,6 +49,10 @@ export function resolveTitleRarityTier(params: {
   const raw = params.rawTitle || '';
   if (
     CURSED_TITLES.some((t) => raw === t) ||
+    raw.includes('บัญชีที่ถูกลบ') ||
+    raw.includes('ผู้เฝ้าดูรอยร้าว') ||
+    raw.includes('ARCHIVE #000') ||
+    raw.includes('[666]') ||
     raw.includes('ผู้ต้องคำสาป') ||
     raw.includes('ราชาคำสาป') ||
     raw.includes('.EXE')
