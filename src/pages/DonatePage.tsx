@@ -69,11 +69,26 @@ export function DonatePage() {
     currentUser,
     donateSlips,
     setSlipModalOpen,
+    openLoginInfo,
     adminApproveSlip,
     adminDeleteSlip,
     openConfirm,
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+
+  const handleOpenSlipModal = () => {
+    if (!currentUser) {
+      openLoginInfo(
+        t({
+          th: '🔐 กรุณาเข้าสู่ระบบก่อนแนบสลิปเพื่อรับยศและโบนัสผลึก BGT ครับ',
+          en: '🔐 Please sign in before uploading a receipt to claim your supporter role and crystal bonus.',
+          ja: '🔐 サポーターランクとボーナス受け取りのため、先にログインしてから明細を添付してください。',
+        })
+      );
+      return;
+    }
+    setSlipModalOpen(true);
+  };
 
   return (
     <div className="space-y-8">
@@ -116,7 +131,7 @@ export function DonatePage() {
           <div className="flex flex-wrap gap-2.5 pt-1">
             <button
               type="button"
-              onClick={() => setSlipModalOpen(true)}
+              onClick={handleOpenSlipModal}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
             >
               <Upload className="w-4 h-4" />

@@ -33,6 +33,7 @@ import {
   getDocumentTitle,
   isValidSiteLang,
   nextSiteLang,
+  pickLang,
   type SiteLang,
 } from '../lib/i18n';
 import {
@@ -438,6 +439,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return 'th';
     }
   });
+  const siteLangRef = useRef<SiteLang>(siteLang);
+  siteLangRef.current = siteLang;
+  const lt = useCallback(
+    (th: string, en: string, ja: string) => pickLang(siteLangRef.current, { th, en, ja }),
+    []
+  );
   const [genkiFx, setGenkiFx] = useState<boolean>(() => {
     try {
       return localStorage.getItem(STORAGE_KEYS.genkiFx) !== '0';
@@ -1066,28 +1073,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     unsubs.push(
       onValue(
-        ref(db, 'donate_slips'),
-        (snap) => {
-          const raw = (snap.val() as Record<string, Partial<DonateSlip>>) || {};
-          const list: DonateSlip[] = Object.entries(raw).map(([id, v]) => ({
-            id,
-            uid: v.uid || '',
-            name: v.name || 'ผู้สนับสนุน',
-            amount: Number(v.amount) || 0,
-            note: v.note || '',
-            imageData: v.imageData || '',
-            status: v.status || 'pending',
-            createdAt: Number(v.createdAt) || 0,
-          }));
-          list.sort((a, b) => b.createdAt - a.createdAt);
-          setDonateSlips(list);
-        },
-        () => {}
-      )
-    );
-
-    unsubs.push(
-      onValue(
         ref(db, 'siteConfig/thaiModHub'),
         (snap) => {
           const val = (snap.val() as Partial<ThaiModHubConfig>) || null;
@@ -1280,30 +1265,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     unsubs.push(
       onValue(
-        ref(db, 'quizReports'),
-        (snap) => {
-          const raw = snap.val() as Record<string, Partial<QuizReportItem>> | null;
-          const list: QuizReportItem[] = [];
-          if (raw && typeof raw === 'object') {
-            Object.entries(raw).forEach(([id, v]) => {
-              const clean = sanitizeQuizReport({ ...v, id });
-              if (clean) list.push(clean);
-            });
-            list.sort((a, b) => b.ts - a.ts);
-          }
-          setQuizReports(list);
-          try {
-            localStorage.setItem(STORAGE_KEYS.quizReports, JSON.stringify(list));
-          } catch {
-            // ignore
-          }
-        },
-        () => {}
-      )
-    );
-
-    unsubs.push(
-      onValue(
         ref(db, 'event_archives/loykrathong_2026'),
         (snap) => {
           const val = snap.val();
@@ -1330,6 +1291,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       unsubs.forEach((fn) => fn());
     };
   }, []);
+
+  // Admin-only RTDB subscriptions (avoid denied reads for guests and non-admin visitors)
+  useEffect(() => {
+    if (!db || !firebaseAdminAuth) {
+      setDonateSlips([]);
+      return;
+    }
+    const unsubs: (() => void)[] = [];
+    unsubs.push(
+      onValue(
+        ref(db, 'donate_slips'),
+        (snap) => {
+          const raw = (snap.val() as Record<string, Partial<DonateSlip>>) || {};
+          const list: DonateSlip[] = Object.entries(raw).map(([id, v]) => ({
+            id,
+            uid: v.uid || '',
+            name: v.name || 'ผู้สนับสนุน',
+            amount: Number(v.amount) || 0,
+            note: v.note || '',
+            imageData: v.imageData || '',
+            status: v.status || 'pending',
+            createdAt: Number(v.createdAt) || 0,
+          }));
+          list.sort((a, b) => b.createdAt - a.createdAt);
+          setDonateSlips(list);
+        },
+        () => {}
+      )
+    );
+    unsubs.push(
+      onValue(
+        ref(db, 'quizReports'),
+        (snap) => {
+          const raw = snap.val() as Record<string, Partial<QuizReportItem>> | null;
+          const list: QuizReportItem[] = [];
+          if (raw && typeof raw === 'object') {
+            Object.entries(raw).forEach(([id, v]) => {
+              const clean = sanitizeQuizReport({ ...v, id });
+              if (clean) list.push(clean);
+            });
+            list.sort((a, b) => b.ts - a.ts);
+          }
+          setQuizReports(list);
+          try {
+            localStorage.setItem(STORAGE_KEYS.quizReports, JSON.stringify(list));
+          } catch {
+            // ignore
+          }
+        },
+        () => {}
+      )
+    );
+    return () => {
+      unsubs.forEach((fn) => fn());
+    };
+  }, [firebaseAdminAuth]);
 
   const myUserRecord: UserRecord = useMemo(() => {
     if (!currentUser) return {};
@@ -1563,7 +1580,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const claimDailyCheckin = useCallback(() => {
     if (!currentUser) {
-      setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนเช็กอินรายวันนะครับ');
+      setLoginInfoMsg(
+        lt(
+          '🔐 กรุณาเข้าสู่ระบบก่อนเช็กอินรายวันนะครับ',
+          '🔐 Please sign in before claiming your daily check-in.',
+          '🔐 毎日チェックインを受け取るには先にログインしてください。'
+        )
+      );
       return;
     }
     const today = getBangkokDateStr(0);
@@ -1600,7 +1623,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const spendPoints = useCallback(
     async (amount: number, extraUpdates?: Record<string, unknown>) => {
       if (!currentUser) {
-        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนใช้ผลึก BGT นะครับ');
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบก่อนใช้ผลึก BGT นะครับ',
+            '🔐 Please sign in before spending BGT Crystals.',
+            '🔐 BGTクリスタルを使うには先にログインしてください。'
+          )
+        );
         return false;
       }
       const safeAmount = Math.floor(Number(amount));
@@ -1741,6 +1770,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Xmas Workshop actions
   const claimCraftedGift = useCallback(() => {
+    if (!currentUser) {
+      setLoginInfoMsg(
+        lt(
+          '🔐 กรุณาเข้าสู่ระบบก่อนผลิตและแจกของขวัญนะครับ 🎁',
+          '🔐 Please sign in before crafting and sending gifts. 🎁',
+          '🔐 ギフトの作成・配布を行うには先にログインしてください。🎁'
+        )
+      );
+      return;
+    }
     if (xmasBagCount >= xmasStats.maxBag) {
       showToast('กระเป๋าเต็มแล้ว! กดแจกของขวัญให้เพื่อนก่อนนะครับ 🎁');
       return;
@@ -1752,12 +1791,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setXmasBagCount((prev) => Math.min(xmasStats.maxBag, prev + 1));
     setXmasCraftEndAt(Date.now() + xmasStats.craftMs);
     showToast(`🎁 ผลิตของขวัญสำเร็จ! (${xmasBagCount + 1}/${xmasStats.maxBag})`);
-  }, [showToast, xmasBagCount, xmasCraftEndAt, xmasStats.craftMs, xmasStats.maxBag]);
+  }, [currentUser, lt, showToast, xmasBagCount, xmasCraftEndAt, xmasStats.craftMs, xmasStats.maxBag]);
 
   const buyXmasUpgrade = useCallback(
     async (type: 'exp' | 'bag' | 'luck' | 'elfSpeed' | 'elfCount') => {
       if (!currentUser) {
-        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนซื้ออัปเกรดโรงงานนะครับ 🏭');
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบก่อนซื้ออัปเกรดโรงงานนะครับ 🏭',
+            '🔐 Please sign in before purchasing workshop upgrades. 🏭',
+            '🔐 工房のアップグレードには先にログインしてください。🏭'
+          )
+        );
         return;
       }
       const uid = currentUser.id;
@@ -1797,13 +1842,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('🏭 อัปเกรดโรงงานสำเร็จแล้ว!');
       }
     },
-    [currentUser, showToast, spendPoints, xmasStats]
+    [currentUser, lt, showToast, spendPoints, xmasStats]
   );
 
   const sendXmasGift = useCallback(
     async (targetUid: string | null, qty = 1) => {
       if (!currentUser) {
-        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนแจกของขวัญคริสต์มาสนะครับ');
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบก่อนแจกของขวัญคริสต์มาสนะครับ',
+            '🔐 Please sign in before sending Christmas gifts.',
+            '🔐 クリスマスギフトを送るには先にログインしてください。'
+          )
+        );
         return null;
       }
       const sendQty = Math.min(xmasBagCount, Math.max(1, qty));
@@ -2591,7 +2642,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       let syncedRemote = false;
       let syncErrMsg = '';
-      if (db) {
+      if (db && currentUser && auth?.currentUser) {
         try {
           await set(ref(db, `quizLeaderboard/${safeEntry.id}`), stripUndefinedDeep(safeEntry));
           syncedRemote = true;
@@ -2600,21 +2651,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
       if (syncedRemote || !db) {
-        showToast(`🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มลงตารางอันดับแล้ว!`);
+        showToast(
+          lt(
+            `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มลงตารางอันดับแล้ว!`,
+            `🏆 Saved ${safeEntry.totalScore.toLocaleString()} pts to the leaderboard!`,
+            `🏆 ${safeEntry.totalScore.toLocaleString()} 点をランキングに保存しました！`
+          )
+        );
+      } else if (!currentUser) {
+        showToast(
+          lt(
+            `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มในเครื่องนี้แล้ว (เข้าสู่ระบบเพื่อขึ้นตารางอันดับออนไลน์)`,
+            `🏆 Saved ${safeEntry.totalScore.toLocaleString()} pts locally (sign in to join the online leaderboard).`,
+            `🏆 ${safeEntry.totalScore.toLocaleString()} 点をこの端末に保存しました（オンライン登録はログインが必要）。`
+          )
+        );
+      } else if (!auth?.currentUser) {
+        showToast(
+          lt(
+            `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มในเครื่องแล้ว (บัญชีนี้ยังไม่เชื่อมต่อ Firebase Auth)`,
+            `🏆 Saved ${safeEntry.totalScore.toLocaleString()} pts locally (Firebase Auth is not linked for online sync).`,
+            `🏆 ${safeEntry.totalScore.toLocaleString()} 点を端末に保存しました（オンライン同期にはFirebase認証連携が必要）。`
+          )
+        );
       } else {
         showToast(
-          `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มในเครื่องแล้ว (ซิงก์ Firebase ไม่สำเร็จ: ${syncErrMsg})`
+          lt(
+            `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มในเครื่องแล้ว (ซิงก์ Firebase ไม่สำเร็จ: ${syncErrMsg})`,
+            `🏆 Saved ${safeEntry.totalScore.toLocaleString()} pts locally (cloud sync failed: ${syncErrMsg}).`,
+            `🏆 ${safeEntry.totalScore.toLocaleString()} 点を端末に保存しました（同期失敗: ${syncErrMsg}）。`
+          )
         );
       }
     },
-    [showToast]
+    [currentUser, lt, showToast]
   );
 
   const submitQuizReport = useCallback(
     async (report: Omit<QuizReportItem, 'id' | 'ts'>) => {
+      if (!currentUser) {
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบก่อนส่งรายงานปัญหาโจทย์ให้แอดมินครับ',
+            '🔐 Please sign in before reporting a question issue to admins.',
+            '🔐 問題の報告を送信するには先にログインしてください。'
+          )
+        );
+        return false;
+      }
       const clean = sanitizeQuizReport(report);
       if (!clean) {
-        showToast('⚠️ ไม่สามารถส่งรายงานปัญหาได้ ข้อมูลโจทย์ไม่ครบ');
+        showToast(
+          lt(
+            '⚠️ ไม่สามารถส่งรายงานปัญหาได้ ข้อมูลโจทย์ไม่ครบ',
+            '⚠️ Could not submit report: missing question details.',
+            '⚠️ 問題情報が不足しているため報告を送信できませんでした。'
+          )
+        );
         return false;
       }
       setQuizReports((prev) => {
@@ -2626,18 +2719,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
-      if (db) {
+      if (db && auth?.currentUser) {
         try {
           await set(ref(db, `quizReports/${clean.id}`), stripUndefinedDeep(clean));
         } catch (err) {
-          showToast(`📨 บันทึกรายงานไว้ในเครื่องแล้ว (ส่งขึ้น Firebase ไม่สำเร็จ: ${formatFirebaseError(err)})`);
+          showToast(
+            lt(
+              `📨 บันทึกรายงานไว้ในเครื่องแล้ว (ส่งขึ้น Firebase ไม่สำเร็จ: ${formatFirebaseError(err)})`,
+              `📨 Report saved locally (cloud send failed: ${formatFirebaseError(err)}).`,
+              `📨 報告を端末に保存しました（送信失敗: ${formatFirebaseError(err)}）。`
+            )
+          );
           return true;
         }
+      } else if (db && !auth?.currentUser) {
+        showToast(
+          lt(
+            '📨 บันทึกรายงานไว้ในเครื่องแล้ว (กรุณาเชื่อมต่อ Firebase Auth เพื่อให้ส่งถึงแอดมินออนไลน์)',
+            '📨 Report saved locally (link Firebase Auth to forward it to admins online).',
+            '📨 報告を端末に保存しました（管理者へオンライン送信するにはFirebase認証連携が必要です）。'
+          )
+        );
+        return true;
       }
-      showToast('📨 ส่งรายงานปัญหาโจทย์ให้แอดมินเรียบร้อยแล้ว ขอบคุณครับ!');
+      showToast(
+        lt(
+          '📨 ส่งรายงานปัญหาโจทย์ให้แอดมินเรียบร้อยแล้ว ขอบคุณครับ!',
+          '📨 Issue report sent to admins. Thank you!',
+          '📨 管理者へ問題の報告を送信しました。ありがとうございます！'
+        )
+      );
       return true;
     },
-    [showToast]
+    [currentUser, lt, showToast]
   );
 
   const adminDismissQuizReport = useCallback(
@@ -2792,7 +2906,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const adminAddWish = useCallback(
     async (wish: { title: string; url?: string; hostLabel?: string; cover?: string; note?: string; genre?: string }): Promise<boolean> => {
       if (!currentUser) {
-        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนเสนอชื่อเกมนะครับ');
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบก่อนเสนอชื่อเกมนะครับ',
+            '🔐 Please sign in before requesting a game.',
+            '🔐 ゲームをリクエストするには先にログインしてください。'
+          )
+        );
         return false;
       }
       if (!db) {
@@ -2834,7 +2954,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const voteWish = useCallback(
     async (wishId: string) => {
       if (!currentUser) {
-        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนโหวตเกมนะครับ');
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบก่อนโหวตเกมนะครับ',
+            '🔐 Please sign in before voting on a game.',
+            '🔐 ゲームに投票するには先にログインしてください。'
+          )
+        );
         return false;
       }
       if (!isSafeDbKey(wishId)) return false;
@@ -2863,7 +2989,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const sendDevHeart = useCallback(
     async (devId: string) => {
       if (!currentUser) {
-        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนส่งหัวใจให้ผู้พัฒนานะครับ');
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบก่อนส่งหัวใจให้ผู้พัฒนานะครับ',
+            '🔐 Please sign in before sending a heart to a creator.',
+            '🔐 開発者にハートを送るには先にログインしてください。'
+          )
+        );
         return false;
       }
       if (!isSafeDbKey(devId)) return false;
@@ -2878,13 +3010,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       return ok;
     },
-    [currentUser, showToast, spendPoints, unlockAchievement]
+    [currentUser, lt, showToast, spendPoints, unlockAchievement]
   );
 
   const addDevComment = useCallback(
     async (devId: string, text: string) => {
       if (!currentUser) {
-        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนคอมเมนต์นะครับ');
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบก่อนคอมเมนต์นะครับ',
+            '🔐 Please sign in before posting a comment.',
+            '🔐 コメントを投稿するには先にログインしてください。'
+          )
+        );
         return false;
       }
       if (!isSafeDbKey(devId)) return false;
@@ -2937,7 +3075,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const submitSlip = useCallback(
     async (amount: number, note: string, imageData: string) => {
       if (!currentUser || !db) {
-        setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนแนบสลิปนะครับ');
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบก่อนแนบสลิปนะครับ',
+            '🔐 Please sign in before uploading a donation slip.',
+            '🔐 明細を添付するには先にログインしてください。'
+          )
+        );
         return false;
       }
       const safeImg = sanitizeSafeImageSrc(imageData, 400_000);
@@ -3009,7 +3153,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     loginInfoMsg,
     loginError,
     clearLoginError: () => setLoginError(null),
-    openLoginInfo: (msg) => setLoginInfoMsg(msg || 'กรุณาเข้าสู่ระบบเพื่อบันทึกความคืบหน้าและรับรางวัลผลึก BGT'),
+    openLoginInfo: (msg) =>
+      setLoginInfoMsg(
+        msg ||
+          lt(
+            'กรุณาเข้าสู่ระบบเพื่อบันทึกความคืบหน้าและรับรางวัลผลึก BGT',
+            'Please sign in to save your progress and earn BGT Crystal rewards.',
+            '進捗を保存しBGTクリスタルを受け取るにはログインしてください。'
+          )
+      ),
     closeLoginInfo: () => setLoginInfoMsg(null),
 
     currentUser,

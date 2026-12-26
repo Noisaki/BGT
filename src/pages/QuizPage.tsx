@@ -1162,6 +1162,8 @@ export function QuizPage() {
     submitQuizReport,
     adminSaveQuizSettings,
     openAdminEditor,
+    openLoginInfo,
+    openLoginGate,
     showToast,
     soundOn,
     bgmVolume,
@@ -2995,7 +2997,19 @@ export function QuizPage() {
                 <button
                   type="button"
                   id="btnReportQuestion"
-                  onClick={() => setReportOpen(true)}
+                  onClick={() => {
+                    if (!currentUser) {
+                      openLoginInfo(
+                        t(
+                          '🔐 กรุณาเข้าสู่ระบบก่อนส่งรายงานปัญหาโจทย์ให้แอดมินครับ',
+                          '🔐 Please sign in before reporting a question issue to admins.',
+                          '🔐 問題の報告を送信するには先にログインしてください。'
+                        )
+                      );
+                      return;
+                    }
+                    setReportOpen(true);
+                  }}
                   aria-label={t('แจ้งปัญหาโจทย์ข้อนี้', 'Report this question', 'この問題を報告')}
                   title={t('แจ้งปัญหาโจทย์ข้อนี้ (รูปเสีย/เสียงไม่ดัง/เฉลยผิด)', 'Report broken image/audio or wrong answer', '画像/音声不良や誤答を報告')}
                   className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 py-2 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
@@ -3330,9 +3344,9 @@ export function QuizPage() {
           ) : (
             <div className="max-w-md mx-auto rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
               {!currentUser && !scoreSaved && (
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    {t('ชื่อที่แสดงบนตารางคะแนน', 'Leaderboard Display Name', 'ランキング表示名')}
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    {t('ชื่อที่แสดง (บันทึกเฉพาะในเครื่องนี้)', 'Display Name (Saved on this device only)', '表示名（この端末のみ保存）')}
                   </label>
                   <input
                     value={guestName}
@@ -3341,6 +3355,22 @@ export function QuizPage() {
                     maxLength={40}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                   />
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                    <span>
+                      {t(
+                        'โหมดผู้เยี่ยมชมจะบันทึกคะแนนไว้ในเครื่องนี้เท่านั้น เข้าสู่ระบบเพื่อส่งคะแนนขึ้นตารางอันดับออนไลน์',
+                        'Guest scores save locally only. Sign in to submit to the online leaderboard.',
+                        'ゲストの記録はこの端末のみ保存されます。オンラインランキング登録はログインが必要です。'
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={openLoginGate}
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold shrink-0 cursor-pointer"
+                    >
+                      {t('เข้าสู่ระบบ', 'Sign In', 'ログイン')}
+                    </button>
+                  </div>
                 </div>
               )}
               <div className="flex flex-wrap gap-2 justify-center">
@@ -3350,7 +3380,13 @@ export function QuizPage() {
                   onClick={handleSaveScore}
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs cursor-pointer"
                 >
-                  {scoreSaved ? t('บันทึกอันดับเรียบร้อยแล้ว ✓', 'Score Saved ✓', 'ランキングに保存済 ✓') : t('บันทึกคะแนนลงตารางอันดับ', 'Save Score to Leaderboard', 'ランキングに保存')}
+                  {scoreSaved
+                    ? currentUser
+                      ? t('บันทึกอันดับเรียบร้อยแล้ว ✓', 'Score Saved ✓', 'ランキングに保存済 ✓')
+                      : t('บันทึกในเครื่องแล้ว ✓', 'Saved Locally ✓', '端末に保存済 ✓')
+                    : currentUser
+                      ? t('บันทึกคะแนนลงตารางอันดับ', 'Save Score to Leaderboard', 'ランキングに保存')
+                      : t('บันทึกคะแนนในเครื่องนี้', 'Save Score Locally', 'この端末に保存')}
                 </button>
                 <button
                   type="button"

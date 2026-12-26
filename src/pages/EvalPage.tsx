@@ -72,6 +72,7 @@ export function EvalPage() {
     recordLowRatingStrike,
     resetLowRatingStrikes,
     copyCurrentPageLink,
+    openLoginGate,
     showToast,
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
@@ -180,11 +181,17 @@ export function EvalPage() {
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">
               <span>
-                {t({
-                  th: `📝 TRANSLATION REVIEW • รับโบนัส +100 ${POINT_UNIT}/วัน`,
-                  en: `📝 TRANSLATION REVIEW • +100 ${POINT_UNIT}/day bonus`,
-                  ja: `📝 翻訳レビュー • 毎日ボーナス +100 ${POINT_UNIT}`,
-                })}
+                {currentUser
+                  ? t({
+                      th: `📝 TRANSLATION REVIEW • รับโบนัส +100 ${POINT_UNIT}/วัน`,
+                      en: `📝 TRANSLATION REVIEW • +100 ${POINT_UNIT}/day bonus`,
+                      ja: `📝 翻訳レビュー • 毎日ボーナス +100 ${POINT_UNIT}`,
+                    })
+                  : t({
+                      th: '📝 TRANSLATION REVIEW • ส่งได้โดยไม่ต้องล็อกอิน',
+                      en: '📝 TRANSLATION REVIEW • No sign-in required',
+                      ja: '📝 翻訳レビュー • ログイン不要で送信可能',
+                    })}
               </span>
             </div>
             <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
@@ -211,7 +218,9 @@ export function EvalPage() {
           {[
             t({ th: '1 เลือกเกมที่เล่นจบ', en: '1 Pick a game', ja: '1 ゲームを選ぶ' }),
             t({ th: '2 ให้คะแนน 4 หัวข้อ', en: '2 Rate 4 categories', ja: '2 4項目を採点' }),
-            t({ th: `3 ส่งรับ +100 ${POINT_UNIT}`, en: `3 Submit for +100 ${POINT_UNIT}`, ja: `3 送信して +100 ${POINT_UNIT}` }),
+            currentUser
+              ? t({ th: `3 ส่งรับ +100 ${POINT_UNIT}`, en: `3 Submit for +100 ${POINT_UNIT}`, ja: `3 送信して +100 ${POINT_UNIT}` })
+              : t({ th: '3 ส่งแบบประเมิน', en: '3 Submit review', ja: '3 レビュー送信' }),
           ].map((s) => (
             <span
               key={s}
@@ -221,6 +230,24 @@ export function EvalPage() {
             </span>
           ))}
         </div>
+        {!currentUser && (
+          <div className="mt-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+              {t({
+                th: `ผู้เยี่ยมชมสามารถให้คะแนนและส่งข้อเสนอแนะได้ทันทีครับ (หากต้องการรับโบนัส +100 ${POINT_UNIT}/วัน และเหรียญอชีฟเม้น กรุณาเข้าสู่ระบบก่อนส่ง)`,
+                en: `Guests can submit reviews right away. Sign in before submitting to earn the daily +100 ${POINT_UNIT} bonus and achievement badge.`,
+                ja: `ゲストのままレビュー送信が可能です。毎日の +100 ${POINT_UNIT} ボーナスと実績を受け取るにはログインしてください。`,
+              })}
+            </p>
+            <button
+              type="button"
+              onClick={openLoginGate}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shrink-0 self-start sm:self-auto cursor-pointer"
+            >
+              {t({ th: 'เข้าสู่ระบบ', en: 'Sign In', ja: 'ログイン' })}
+            </button>
+          </div>
+        )}
       </section>
 
       <form
@@ -399,10 +426,21 @@ export function EvalPage() {
             </label>
           </div>
           <div className="flex items-center justify-between flex-wrap gap-3 pt-2">
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              {t({ th: 'เกมที่เลือก:', en: 'Selected game:', ja: '選択中のゲーム:' })}{' '}
-              <strong className="text-slate-900 dark:text-white">{selectedGame}</strong>
-            </span>
+            <div className="text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
+              <div>
+                {t({ th: 'เกมที่เลือก:', en: 'Selected game:', ja: '選択中のゲーム:' })}{' '}
+                <strong className="text-slate-900 dark:text-white">{selectedGame}</strong>
+              </div>
+              {!currentUser && (
+                <div className="text-[11px] text-amber-600 dark:text-amber-400">
+                  {t({
+                    th: `ส่งแบบผู้เยี่ยมชม: ไม่ได้รับโบนัส +100 ${POINT_UNIT} และอชีฟเม้น`,
+                    en: `Submitting as guest: +100 ${POINT_UNIT} bonus and badge require sign-in`,
+                    ja: `ゲスト送信: +100 ${POINT_UNIT} ボーナスと実績は対象外`,
+                  })}
+                </div>
+              )}
+            </div>
             <button
               type="submit"
               disabled={submitting}

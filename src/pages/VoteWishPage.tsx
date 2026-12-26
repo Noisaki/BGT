@@ -7,10 +7,24 @@ import { formatNum, getNextVoteCost, sanitizeSafeHref } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
 export function VoteWishPage() {
-  const { siteLang, wishes, myEco, voteWish, setWishModalOpen } = useApp();
+  const { siteLang, currentUser, wishes, myEco, voteWish, setWishModalOpen, openLoginInfo } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [search, setSearch] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
+
+  const handleOpenWishModal = () => {
+    if (!currentUser) {
+      openLoginInfo(
+        t({
+          th: '🔐 กรุณาเข้าสู่ระบบก่อนเสนอชื่อเกมขึ้น Wish Board ครับ',
+          en: '🔐 Please sign in before submitting a game request to the Wish Board.',
+          ja: '🔐 リクエストを投稿するには先にログインしてください。',
+        })
+      );
+      return;
+    }
+    setWishModalOpen(true);
+  };
 
   const nextVote = getNextVoteCost(myEco.votesToday);
   const tierLabel = getVoteTierLocalized(myEco.votesToday, nextVote.tierLabel, siteLang);
@@ -60,7 +74,7 @@ export function VoteWishPage() {
           </div>
           <button
             type="button"
-            onClick={() => setWishModalOpen(true)}
+            onClick={handleOpenWishModal}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -150,7 +164,7 @@ export function VoteWishPage() {
             </p>
             <button
               type="button"
-              onClick={() => setWishModalOpen(true)}
+              onClick={handleOpenWishModal}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
             >
               {t({ th: '+ ขอเกมแรก', en: '+ Request First Game', ja: '+ 最初の作品を投稿' })}
