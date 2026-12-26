@@ -1304,10 +1304,19 @@ export function QuizPage() {
   const [lastDroppedPowerUps, setLastDroppedPowerUps] = useState<QuizPowerUpType[]>([]);
   const [powerUpPopup, setPowerUpPopup] = useState<QuizPowerUpType[]>([]);
   const [powerUpFeedback, setPowerUpFeedback] = useState('');
-  const [guestName, setGuestName] = useState('');
-  const [scoreSaved, setScoreSaved] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<
+    | { kind: 'idle' }
+    | { kind: 'saved_new_best'; prevBest: number; score: number }
+    | { kind: 'saved_first'; score: number }
+    | { kind: 'not_best'; best: number; score: number }
+    | { kind: 'no_correct' }
+    | { kind: 'guest_prompt'; score: number }
+    | { kind: 'practice_mode' }
+  >({ kind: 'idle' });
   const [roundCrystalReward, setRoundCrystalReward] = useState<QuizCrystalRewardResult | null>(null);
   const crystalClaimedForRoundRef = useRef(false);
+  const autoSavedForRoundRef = useRef(false);
+  const roundStartEndlessBestRef = useRef(0);
   const dailyWasFirstClearRef = useRef(false);
   const roundFinishedNaturallyRef = useRef(false);
 
@@ -1532,9 +1541,11 @@ export function QuizPage() {
     setSelectedChoice(null);
     setLastScoreInfo(null);
     setRecords([]);
-    setScoreSaved(false);
+    setAutoSaveStatus({ kind: 'idle' });
     setRoundCrystalReward(null);
     crystalClaimedForRoundRef.current = false;
+    autoSavedForRoundRef.current = false;
+    roundStartEndlessBestRef.current = myEndlessBest?.bestScore ?? 0;
     dailyWasFirstClearRef.current = modeToRun === 'daily' && !isDailyDoneToday;
     roundFinishedNaturallyRef.current = false;
     setReportOpen(false);
@@ -2083,7 +2094,7 @@ export function QuizPage() {
   });
   const totalScore = baseTotalScore + roundScoreBonus.totalBonus;
   const activePlayerName =
-    myUserRecord.customName || currentUser?.name || guestName.trim() || t('ผู้เล่น BGT', 'BGT Player', 'BGTプレイヤー');
+    myUserRecord.customName || currentUser?.name || t('ผู้เล่น BGT', 'BGT Player', 'BGTプレイヤー');
 
   // Auto-calculate & award BGT Crystals once when entering Summary
   useEffect(() => {
@@ -2130,23 +2141,65 @@ export function QuizPage() {
     totalScore,
   ]);
 
-  const handleSaveScore = async () => {
-    if (scoreSaved || isTestActive) return;
-    const playerAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
-    await submitQuizScore({
-      uid: currentUser?.id || 'guest',
-      name: activePlayerName,
-      avatar: playerAvatar,
-      difficulty: selectedDiff,
-      challengeMode: activeChallengeMode,
-      totalScore,
-      totalTimeSec,
-      correctCount,
-      totalQuestions: activeChallengeMode === 'all_mix' ? Math.max(1, records.length) : deck.length || 1,
-      maxStreak,
-    });
-    setScoreSaved(true);
-  };
+  // Auto-Save to Leaderboard ONLY when finishing an All-Mix Endless round with a new personal best
+  useEffect(() => {
+    if (view !== 'summary' || records.length === 0 || autoSavedForRoundRef.current) return;
+    autoSavedForRoundRef.current = true;
+    if (isTestActive) return;
+
+    if (activeChallengeMode !== 'all_mix') {
+      setAutoSaveStatus({ kind: 'practice_mode' });
+      return;
+    }
+
+    if (correctCount <= 0 || totalScore <= 0) {
+      setAutoSaveStatus({ kind: 'no_correct' });
+      return;
+    }
+
+    if (!currentUser) {
+      setAutoSaveStatus({ kind: 'guest_prompt', score: totalScore });
+      return;
+    }
+
+    const prevBest = roundStartEndlessBestRef.current;
+    if (totalScore > prevBest) {
+      const playerAvatar = myUserRecord.customAvatar || currentUser.avatar || '';
+      void submitQuizScore({
+        uid: currentUser.id,
+        name: activePlayerName,
+        avatar: playerAvatar,
+        difficulty: selectedDiff,
+        challengeMode: 'all_mix',
+        totalScore,
+        totalTimeSec,
+        correctCount,
+        totalQuestions: Math.max(1, records.length),
+        maxStreak,
+      });
+      setAutoSaveStatus(
+        prevBest > 0
+          ? { kind: 'saved_new_best', prevBest, score: totalScore }
+          : { kind: 'saved_first', score: totalScore }
+      );
+    } else {
+      setAutoSaveStatus({ kind: 'not_best', best: prevBest, score: totalScore });
+    }
+  }, [
+    view,
+    records.length,
+    isTestActive,
+    activeChallengeMode,
+    correctCount,
+    totalScore,
+    currentUser,
+    myUserRecord.customAvatar,
+    activePlayerName,
+    selectedDiff,
+    totalTimeSec,
+    maxStreak,
+    submitQuizScore,
+  ]);
 
   // Single unified Hall of Fame (deduplicated best run per unique player!)
   const dedupedBoard = useMemo(
@@ -3753,7 +3806,7 @@ export function QuizPage() {
             onNotify={showToast}
           />
 
-          {/* Save to Leaderboard (disabled during Admin Test Mode) */}
+          {/* Auto-Save Status Card (no manual Save Score button needed) */}
           {isTestActive ? (
             <div className="max-w-md mx-auto rounded-2xl border border-sky-500/40 bg-sky-500/10 p-4 text-center space-y-3">
               <div className="flex items-center justify-center gap-2 text-sky-700 dark:text-sky-200 text-xs font-bold">
@@ -3781,63 +3834,100 @@ export function QuizPage() {
               </div>
             </div>
           ) : (
-            <div className="max-w-md mx-auto rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
-              {!currentUser && !scoreSaved && (
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    {t('ชื่อที่แสดง (บันทึกเฉพาะในเครื่องนี้)', 'Display Name (Saved on this device only)', '表示名（この端末のみ保存）')}
-                  </label>
-                  <input
-                    value={guestName}
-                    onChange={(e) => setGuestName(e.target.value)}
-                    placeholder={t('กรอกชื่อเล่นของคุณ...', 'Enter your nickname...', 'ニックネームを入力...')}
-                    maxLength={40}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                  />
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
-                    <span>
-                      {t(
-                        'โหมดผู้เยี่ยมชมจะบันทึกคะแนนไว้ในเครื่องนี้เท่านั้น เข้าสู่ระบบเพื่อส่งคะแนนขึ้นตารางอันดับออนไลน์',
-                        'Guest scores save locally only. Sign in to submit to the online leaderboard.',
-                        'ゲストの記録はこの端末のみ保存されます。オンラインランキング登録はログインが必要です。'
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={openLoginGate}
-                      className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold shrink-0 cursor-pointer"
-                    >
-                      {t('เข้าสู่ระบบ', 'Sign In', 'ログイン')}
-                    </button>
-                  </div>
+            <div className="max-w-md mx-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 p-4 space-y-3 text-center">
+              {(autoSaveStatus.kind === 'saved_new_best' || autoSaveStatus.kind === 'saved_first') && (
+                <div className="rounded-xl border border-amber-400/60 bg-amber-500/15 px-3.5 py-2.5 text-xs font-bold text-amber-800 dark:text-amber-200 flex items-center justify-center gap-2">
+                  <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span>
+                    {autoSaveStatus.kind === 'saved_new_best'
+                      ? t(
+                          `สถิติใหม่! บันทึกอัตโนมัติแล้ว (+${(autoSaveStatus.score - autoSaveStatus.prevBest).toLocaleString()} แต้มจากสถิติเดิม)`,
+                          `New Personal Best! Auto-saved (+${(autoSaveStatus.score - autoSaveStatus.prevBest).toLocaleString()} pts)`,
+                          `自己ベスト更新！自動保存しました（+${(autoSaveStatus.score - autoSaveStatus.prevBest).toLocaleString()} 点）`
+                        )
+                      : t(
+                          `บันทึกสถิติแรกของคุณ ${autoSaveStatus.score.toLocaleString()} แต้มลงตารางอันดับอัตโนมัติแล้ว!`,
+                          `First Endless score (${autoSaveStatus.score.toLocaleString()} pts) auto-saved to the leaderboard!`,
+                          `初記録（${autoSaveStatus.score.toLocaleString()} 点）をランキングに自動保存しました！`
+                        )}
+                  </span>
                 </div>
               )}
+
+              {autoSaveStatus.kind === 'not_best' && (
+                <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {t(
+                    `สถิติสูงสุดของคุณยังอยู่ที่ ${autoSaveStatus.best.toLocaleString()} แต้ม (ระบบบันทึกอัตโนมัติเฉพาะตอนทำลายสถิติใหม่)`,
+                    `Your best Endless score stays at ${autoSaveStatus.best.toLocaleString()} pts (auto-saves only on a new personal best).`,
+                    `自己ベストは ${autoSaveStatus.best.toLocaleString()} 点のままです（記録更新時のみ自動保存されます）。`
+                  )}
+                </div>
+              )}
+
+              {autoSaveStatus.kind === 'no_correct' && (
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {t(
+                    'ต้องตอบถูกอย่างน้อย 1 ข้อเพื่อบันทึกสถิติลงตารางอันดับ',
+                    'Answer at least 1 question correctly to record a leaderboard score.',
+                    'ランキング記録には1問以上の正解が必要です。'
+                  )}
+                </div>
+              )}
+
+              {autoSaveStatus.kind === 'practice_mode' && (
+                <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {t(
+                    'โหมดฝึกมือ / สะสมผลึก BGT — อันดับ Top 3 แฟนตัวยงแข่งกันที่โหมด All-Mix Endless (บันทึกอัตโนมัติเมื่อทำสถิติใหม่)',
+                    'Practice & Crystal mode — Top 3 leaderboard ranks are competed in All-Mix Endless (auto-saved on new best).',
+                    '練習＆クリスタル獲得モード — Top3ランキングはオールミックス・エンドレスで競います（記録更新時に自動保存）。'
+                  )}
+                </div>
+              )}
+
+              {autoSaveStatus.kind === 'guest_prompt' && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 text-left">
+                  <span>
+                    {t(
+                      `ทำได้ ${autoSaveStatus.score.toLocaleString()} แต้ม! เข้าสู่ระบบเพื่อให้ระบบบันทึกสถิติอัตโนมัติขึ้นตารางอันดับออนไลน์`,
+                      `You scored ${autoSaveStatus.score.toLocaleString()} pts! Sign in to auto-save scores to the online leaderboard.`,
+                      `${autoSaveStatus.score.toLocaleString()} 点獲得！ログインするとランキングに自動保存されます。`
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openLoginGate}
+                    className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold shrink-0 cursor-pointer"
+                  >
+                    {t('เข้าสู่ระบบ', 'Sign In', 'ログイン')}
+                  </button>
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-2 justify-center">
-                <button
-                  type="button"
-                  disabled={scoreSaved}
-                  onClick={handleSaveScore}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs cursor-pointer"
-                >
-                  {scoreSaved
-                    ? currentUser
-                      ? t('บันทึกอันดับเรียบร้อยแล้ว ✓', 'Score Saved ✓', 'ランキングに保存済 ✓')
-                      : t('บันทึกในเครื่องแล้ว ✓', 'Saved Locally ✓', '端末に保存済 ✓')
-                    : currentUser
-                      ? t('บันทึกคะแนนลงตารางอันดับ', 'Save Score to Leaderboard', 'ランキングに保存')
-                      : t('บันทึกคะแนนในเครื่องนี้', 'Save Score Locally', 'この端末に保存')}
-                </button>
+                {autoSaveStatus.kind === 'practice_mode' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMode('all');
+                      setView('lobby');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-emerald-600 hover:opacity-95 text-white font-bold text-xs cursor-pointer"
+                  >
+                    <Flame className="w-3.5 h-3.5" />
+                    <span>{t('ลองโหมด Endless ชิงอันดับ', 'Play Endless Ranked', 'エンドレスに挑戦')}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setView('leaderboard')}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-emerald-500/50 text-xs font-semibold cursor-pointer"
                 >
                   {t('ดูตารางคะแนน', 'View Leaderboard', 'ランキングを見る')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setView('lobby')}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
                 >
                   {t('เล่นอีกครั้ง', 'Play Again', 'もう一度遊ぶ')}
                 </button>
@@ -3896,15 +3986,15 @@ export function QuizPage() {
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                 {t(
-                  'แท่นคะแนนรวมแท่นเดียว (สถิติสูงสุดคนละ 1 อันดับ) • โหมดจำกัดข้อได้โบนัสจบครบ/เพอร์เฟกต์สู้กับ Endless ได้ • Top 3 รับกรอบและฉายาพิเศษ (โดนแซงคืนอัตโนมัติ)',
-                  'One unified leaderboard (best run per player) • Finite modes earn Clear/Perfect bonuses to rival Endless • Top 3 earn exclusive frames & titles (auto-revoked if overtaken)',
-                  '統合ランキング（1人1記録）• 通常モードは完走＆全問正解ボーナス付き • Top3に専用フレーム＆称号（抜かれると自動回収）'
+                  'เก็บสถิติสูงสุดรอบเดียวต่อคน (Best Run) • ระบบบันทึกอัตโนมัติเมื่อทำลายสถิติในโหมด All-Mix Endless • Top 3 รับกรอบและฉายาพิเศษ (โดนแซงคืนอัตโนมัติ)',
+                  'Best single run per player • Auto-saved when you set a new personal best in All-Mix Endless • Top 3 earn exclusive frames & titles (auto-revoked if overtaken)',
+                  '1人1記録（自己ベスト）• オールミックス・エンドレスの記録更新時に自動保存 • Top3に専用フレーム＆称号（抜かれると自動回収）'
                 )}
               </p>
             </div>
             <span className="inline-flex items-center self-start sm:self-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-500/35 text-amber-700 dark:text-amber-300 text-xs font-bold shrink-0">
               <Trophy className="w-3.5 h-3.5" />
-              <span>{t('คะแนนรวมสูงสุด', 'Overall High Score', '総合ハイスコア')}</span>
+              <span>{t('สถิติสูงสุด (Auto-Save)', 'Best Run (Auto-Save)', '自己ベスト（自動保存）')}</span>
             </span>
           </div>
 
