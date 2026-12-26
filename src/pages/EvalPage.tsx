@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { Check, Link2, Search, Send, Star } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Link2, Plus, Search, Send, Star } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
   GAMES_LIST,
@@ -11,6 +11,7 @@ import { getEvalTierLocalized, pickLang, type SiteLang } from '../lib/i18n';
 import {
   getBangkokDateStr,
   getEvalScoreTier,
+  isVerifiedVoteAdmin,
 } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
@@ -63,6 +64,8 @@ export function EvalPage() {
     currentUser,
     myEco,
     itchStats,
+    evalGames,
+    openAdminEditor,
     addPoints,
     unlockAchievement,
     setThankYouModal,
@@ -71,10 +74,11 @@ export function EvalPage() {
     showToast,
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
 
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState<'all' | 'VN' | 'RPG'>('all');
-  const [selectedGame, setSelectedGame] = useState(GAMES_LIST[0].name);
+  const [selectedGame, setSelectedGame] = useState(evalGames[0]?.name || GAMES_LIST[0].name);
   const [ratings, setRatings] = useState<{ q1: number; q2: number; q3: number; q4: number }>({
     q1: 5,
     q2: 5,
@@ -87,19 +91,25 @@ export function EvalPage() {
 
   const formRef = useRef<HTMLFormElement>(null);
 
+  useEffect(() => {
+    if (evalGames.length > 0 && !evalGames.some((g) => g.name === selectedGame)) {
+      setSelectedGame(evalGames[0].name);
+    }
+  }, [evalGames, selectedGame]);
+
   const filteredGames = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return GAMES_LIST.map((g) => {
+    return evalGames.map((g) => {
       const clean = g.name.replace(/^\[.*?\]\s*/, '').toLowerCase();
       const matched = itchStats?.games?.find((ig) => {
         const title = (ig.title || '').toLowerCase().replace(/-/g, ' ');
         return title.includes(clean.slice(0, 8)) || clean.includes(title.slice(0, 8));
       });
-      return { ...g, img: matched?.cover || g.img };
+      return { ...g, img: g.isCustom && g.img ? g.img : matched?.cover || g.img };
     })
       .filter((g) => (genre === 'all' ? true : g.tag === genre))
       .filter((g) => (!q ? true : g.name.toLowerCase().includes(q)));
-  }, [genre, itchStats?.games, search]);
+  }, [evalGames, genre, itchStats?.games, search]);
 
   const totalScore = ratings.q1 + ratings.q2 + ratings.q3 + ratings.q4;
   const tier = getEvalScoreTier(totalScore);
@@ -275,6 +285,16 @@ export function EvalPage() {
                   {g === 'all' ? t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' }) : g}
                 </button>
               ))}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => openAdminEditor('eval')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{t({ th: 'เพิ่ม/จัดการเกม', en: 'Manage Games', ja: 'ゲーム管理' })}</span>
+                </button>
+              )}
             </div>
           </div>
 

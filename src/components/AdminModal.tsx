@@ -26,6 +26,7 @@ import {
   Settings2,
   ShieldCheck,
   Skull,
+  Star,
   Trash2,
   Unlock,
   Upload,
@@ -36,7 +37,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { PROJECT_STATUS_META } from '../lib/constants';
+import { GAMES_LIST, PROJECT_STATUS_META } from '../lib/constants';
 import {
   ACTIVE_QUIZ_MODES,
   DEFAULT_CHARACTER_POOL,
@@ -796,6 +797,7 @@ const TABS = [
   { id: 'posts', label: 'โพสต์ข่าวสาร', icon: Megaphone },
   { id: 'projects', label: 'โปรเจกต์', icon: BookOpen },
   { id: 'devs', label: 'ผู้พัฒนา', icon: Users },
+  { id: 'eval', label: 'เกมประเมิน', icon: Star },
   { id: 'quiz', label: 'มินิเกม', icon: Gamepad2 },
   { id: 'slips', label: 'สลิป & ยศ', icon: ShieldCheck },
   { id: 'system', label: 'ทดสอบระบบ', icon: Wrench },
@@ -818,6 +820,9 @@ export function AdminModal() {
     setAdminEditQuizId,
     thaiModHub,
     adminSaveThaiModHub,
+    customEvalGames,
+    adminSaveEvalGame,
+    adminDeleteEvalGame,
     posts,
     adminSavePost,
     adminDeletePost,
@@ -884,6 +889,13 @@ export function AdminModal() {
   const [devBanner, setDevBanner] = useState('');
   const [devUrl, setDevUrl] = useState('');
   const [devXUrl, setDevXUrl] = useState('');
+
+  // Eval game form
+  const [evalEditId, setEvalEditId] = useState<string | null>(null);
+  const [evalGameName, setEvalGameName] = useState('');
+  const [evalGameTag, setEvalGameTag] = useState<'VN' | 'RPG'>('VN');
+  const [evalGameImg, setEvalGameImg] = useState('');
+  const [evalSaving, setEvalSaving] = useState(false);
 
   // Quiz form
   const [quizMode, setQuizMode] = useState<QuizMode>('character');
@@ -3435,6 +3447,216 @@ export function AdminModal() {
               </div>
             );
           })()}
+
+          {/* TAB: Eval Games Manager */}
+          {adminModalTab === 'eval' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/5 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <Star className="w-4 h-4 text-emerald-500" />
+                      <span>{evalEditId ? 'แก้ไขเกมประเมิน' : 'เพิ่มเกมใหม่เข้าหน้าประเมินคุณภาพงานแปลไทย'}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      บันทึกขึ้นฐานข้อมูล Firebase อัตโนมัติ แสดงให้ผู้ใช้เห็นทันทีทั้งคอมและมือถือ
+                    </p>
+                  </div>
+                  {evalEditId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEvalEditId(null);
+                        setEvalGameName('');
+                        setEvalGameTag('VN');
+                        setEvalGameImg('');
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+                    >
+                      ยกเลิกแก้ไข
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div className="sm:col-span-3 space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      ชื่อเกม (ไม่ต้องพิมพ์ [VN] / [RPG] เดี๋ยวระบบเติมให้เอง)
+                    </label>
+                    <input
+                      value={evalGameName}
+                      onChange={(e) => setEvalGameName(e.target.value)}
+                      placeholder="เช่น My Visual Novel"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">ประเภท</label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(['VN', 'RPG'] as const).map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setEvalGameTag(tag)}
+                          className={`py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                            evalGameTag === tag
+                              ? 'bg-emerald-600 border-emerald-500 text-white'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {evalGameName.trim() && (
+                  <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                    ชื่อที่จะส่งเข้าแบบประเมิน: <strong>[{evalGameTag}] {evalGameName.trim().replace(/^\[(VN|RPG)\]\s*/i, '')}</strong>
+                  </div>
+                )}
+
+                <ImageField
+                  label="ภาพปกเกม (วางลิงก์ / images/... หรืออัปโหลดไฟล์)"
+                  value={evalGameImg}
+                  onChange={setEvalGameImg}
+                  showToast={showToast}
+                />
+
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+                  หมายเหตุ: ถ้าช่องชื่อเกมใน Google Form เป็นแบบตัวเลือก (Dropdown/Multiple Choice) อย่าลืมเพิ่มชื่อ{' '}
+                  <strong>[{evalGameTag}] {evalGameName.trim().replace(/^\[(VN|RPG)\]\s*/i, '') || 'ชื่อเกม'}</strong>{' '}
+                  ลงใน Google Form ด้วยเพื่อให้บันทึกผลตรงกัน
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={evalSaving || !evalGameName.trim()}
+                    onClick={async () => {
+                      setEvalSaving(true);
+                      const ok = await adminSaveEvalGame({
+                        id: evalEditId || undefined,
+                        name: evalGameName,
+                        tag: evalGameTag,
+                        img: evalGameImg,
+                      });
+                      setEvalSaving(false);
+                      if (ok) {
+                        setEvalEditId(null);
+                        setEvalGameName('');
+                        setEvalGameTag('VN');
+                        setEvalGameImg('');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {evalEditId ? <Save className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                    <span>{evalSaving ? 'กำลังบันทึก...' : evalEditId ? 'บันทึกการแก้ไข' : 'เพิ่มเกมประเมิน'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminModalOpen(false);
+                      setPage('eval');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+                  >
+                    <span>เปิดดูหน้าประเมิน</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  เกมที่แอดมินเพิ่มเอง ({customEvalGames.length})
+                </div>
+                {customEvalGames.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-xs text-slate-500">
+                    ยังไม่มีเกมที่เพิ่มเพิ่มเติม — เพิ่มเกมใหม่จากฟอร์มด้านบนได้เลย
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {customEvalGames.map((g) => (
+                      <div
+                        key={g.id || g.name}
+                        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-2.5 flex items-center gap-3"
+                      >
+                        <div className="w-16 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800">
+                          {sanitizeSafeImageSrc(g.img) ? (
+                            <SmartImage src={g.img} alt={g.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-slate-400">
+                              <ImageIcon className="w-4 h-4" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                              {g.tag}
+                            </span>
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                              {g.name.replace(/^\[(VN|RPG)\]\s*/i, '')}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate mt-0.5">{g.name}</div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEvalEditId(g.id || null);
+                              setEvalGameName(g.name.replace(/^\[(VN|RPG)\]\s*/i, ''));
+                              setEvalGameTag(g.tag);
+                              setEvalGameImg(g.img || '');
+                            }}
+                            aria-label="แก้ไขเกม"
+                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-amber-600 cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (g.id) void adminDeleteEvalGame(g.id);
+                              if (evalEditId === g.id) {
+                                setEvalEditId(null);
+                                setEvalGameName('');
+                                setEvalGameImg('');
+                              }
+                            }}
+                            aria-label="ลบเกม"
+                            className="p-1.5 rounded-lg hover:bg-rose-500/10 text-slate-500 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <details className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3">
+                <summary className="text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                  ดูรายชื่อเกมมาตรฐานที่มีอยู่แล้ว ({GAMES_LIST.length} เกม)
+                </summary>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2.5">
+                  {GAMES_LIST.map((g) => (
+                    <div
+                      key={g.name}
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 truncate"
+                    >
+                      {g.name}
+                    </div>
+                  ))}
+                </div>
+              </details>
+            </div>
+          )}
 
           {/* TAB 6: Slips & Ranks Quick Jump */}
           {adminModalTab === 'slips' && (

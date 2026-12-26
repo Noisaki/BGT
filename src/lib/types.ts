@@ -106,9 +106,12 @@ export interface RoleTier {
 }
 
 export interface EvalGame {
+  id?: string;
   name: string;
   tag: 'VN' | 'RPG';
   img: string;
+  isCustom?: boolean;
+  createdAt?: number;
 }
 
 export interface ItchGame {

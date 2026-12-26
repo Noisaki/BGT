@@ -5,6 +5,7 @@ import {
   BGT_ACHIEVEMENTS,
   DAILY_FARM_CAP,
   DEFAULT_THAI_MOD_HUB,
+  GAMES_LIST,
   POINT_NAME,
   POINT_UNIT,
   ROLE_TIERS,
@@ -79,6 +80,7 @@ import type {
   CurrentUser,
   DeveloperItem,
   DonateSlip,
+  EvalGame,
   GameWishItem,
   ItchStats,
   PageId,
@@ -251,6 +253,8 @@ interface AppContextValue {
   developers: DeveloperItem[];
   donateSlips: DonateSlip[];
   thaiModHub: ThaiModHubConfig;
+  evalGames: EvalGame[];
+  customEvalGames: EvalGame[];
   posts: CommunityPost[];
   quizQuestions: QuizQuestion[];
   quizLoadDiagnostics: QuizLoadDiagnostics;
@@ -344,8 +348,8 @@ interface AppContextValue {
   setWishModalOpen: (v: boolean) => void;
   adminModalOpen: boolean;
   setAdminModalOpen: (v: boolean) => void;
-  adminModalTab: 'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system';
-  setAdminModalTab: (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system') => void;
+  adminModalTab: 'hub' | 'posts' | 'projects' | 'devs' | 'eval' | 'quiz' | 'slips' | 'system';
+  setAdminModalTab: (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'eval' | 'quiz' | 'slips' | 'system') => void;
   adminEditProjectId: string | null;
   setAdminEditProjectId: (id: string | null) => void;
   adminEditDevId: string | null;
@@ -355,7 +359,7 @@ interface AppContextValue {
   adminEditQuizId: string | null;
   setAdminEditQuizId: (id: string | null) => void;
   openAdminEditor: (
-    tab: 'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system',
+    tab: 'hub' | 'posts' | 'projects' | 'devs' | 'eval' | 'quiz' | 'slips' | 'system',
     editId?: string | null
   ) => void;
   hoverUser: { uid: string; anchorRect?: DOMRect | null } | null;
@@ -411,6 +415,8 @@ interface AppContextValue {
   adminDeleteSlip: (slip: DonateSlip) => Promise<void>;
   adminUpdateDonate: (uid: string, amount: number, mode: 'add' | 'set') => Promise<void>;
   adminSaveThaiModHub: (cfg: Partial<ThaiModHubConfig>) => Promise<boolean>;
+  adminSaveEvalGame: (game: { id?: string; name: string; tag: 'VN' | 'RPG'; img: string }) => Promise<boolean>;
+  adminDeleteEvalGame: (id: string) => Promise<boolean>;
   adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<boolean>;
   adminDeletePost: (id: string) => Promise<void>;
   adminSaveQuizQuestion: (q: Partial<QuizQuestion> & { id?: string }) => Promise<boolean>;
@@ -562,6 +568,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [developers, setDevelopers] = useState<DeveloperItem[]>([]);
   const [donateSlips, setDonateSlips] = useState<DonateSlip[]>([]);
   const [thaiModHub, setThaiModHub] = useState<ThaiModHubConfig>({ ...DEFAULT_THAI_MOD_HUB });
+  const [customEvalGames, setCustomEvalGames] = useState<EvalGame[]>([]);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>(() => {
     try {
@@ -693,7 +700,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [slipModalOpen, setSlipModalOpen] = useState(false);
   const [wishModalOpen, setWishModalOpen] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
-  const [adminModalTab, setAdminModalTab] = useState<'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system'>('hub');
+  const [adminModalTab, setAdminModalTab] = useState<'hub' | 'posts' | 'projects' | 'devs' | 'eval' | 'quiz' | 'slips' | 'system'>('hub');
   const [adminEditProjectId, setAdminEditProjectId] = useState<string | null>(null);
   const [adminEditDevId, setAdminEditDevId] = useState<string | null>(null);
   const [adminEditPostId, setAdminEditPostId] = useState<string | null>(null);
@@ -788,7 +795,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [setProtoCorrupted, showToast]);
 
   const openAdminEditor = useCallback(
-    (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'quiz' | 'slips' | 'system', editId: string | null = null) => {
+    (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'eval' | 'quiz' | 'slips' | 'system', editId: string | null = null) => {
       if (!isVerifiedVoteAdmin(currentUser)) return;
       setAdminModalTab(tab);
       setAdminEditProjectId(tab === 'projects' ? editId : null);
@@ -1158,6 +1165,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               updatedAt: Number(val.updatedAt) || 0,
             });
           }
+        },
+        () => {}
+      )
+    );
+
+    unsubs.push(
+      onValue(
+        ref(db, 'siteConfig/evalGames'),
+        (snap) => {
+          const raw = (snap.val() as Record<string, Partial<EvalGame>>) || {};
+          const list: EvalGame[] = Object.entries(raw)
+            .filter(([id, v]) => isSafeDbKey(id) && v && String(v.name || '').trim().length > 0)
+            .map(([id, v]) => ({
+              id,
+              name: String(v.name || '').trim().slice(0, 100),
+              tag: v.tag === 'RPG' ? 'RPG' : 'VN',
+              img: sanitizeSafeImageSrc(v.img, 350_000),
+              isCustom: true,
+              createdAt: Number(v.createdAt) || 0,
+            }));
+          list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          setCustomEvalGames(list);
         },
         () => {}
       )
@@ -2819,6 +2848,69 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, showToast, thaiModHub]
   );
 
+  const evalGames = useMemo<EvalGame[]>(() => {
+    const seen = new Set<string>();
+    const merged: EvalGame[] = [];
+    // Show custom admin-added games alongside built-in GAMES_LIST, deduplicated by name
+    for (const g of [...GAMES_LIST, ...customEvalGames]) {
+      const key = g.name.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(g);
+    }
+    return merged;
+  }, [customEvalGames]);
+
+  const adminSaveEvalGame = useCallback(
+    async (game: { id?: string; name: string; tag: 'VN' | 'RPG'; img: string }): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser)) return false;
+      if (!db) {
+        showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
+        return false;
+      }
+      const rawName = String(game.name || '').trim().replace(/^\[(VN|RPG)\]\s*/i, '').slice(0, 90);
+      if (!rawName) {
+        showToast('⚠️ กรุณากรอกชื่อเกม');
+        return false;
+      }
+      const tag: 'VN' | 'RPG' = game.tag === 'RPG' ? 'RPG' : 'VN';
+      const formattedName = `[${tag}] ${rawName}`;
+      const targetId = game.id && isSafeDbKey(game.id) ? game.id : `eval_${Date.now()}`;
+      const cleanImg = sanitizeSafeImageSrc(game.img, 350_000);
+      const existing = customEvalGames.find((g) => g.id === targetId);
+      const payload = stripUndefinedDeep({
+        name: formattedName,
+        tag,
+        img: cleanImg,
+        createdAt: existing?.createdAt || Date.now(),
+      });
+      try {
+        await set(ref(db, `siteConfig/evalGames/${targetId}`), payload);
+        showToast(existing ? '✅ แก้ไขเกมประเมินเรียบร้อยแล้ว' : `✅ เพิ่ม "${formattedName}" ในหน้าประเมินแล้ว`);
+        return true;
+      } catch (err) {
+        showToast(`⚠️ บันทึกเกมประเมินไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
+    },
+    [currentUser, customEvalGames, showToast]
+  );
+
+  const adminDeleteEvalGame = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return false;
+      try {
+        await remove(ref(db, `siteConfig/evalGames/${id}`));
+        showToast('🗑️ ลบเกมออกจากหน้าประเมินแล้ว');
+        return true;
+      } catch (err) {
+        showToast(`⚠️ ลบเกมไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
+    },
+    [currentUser, showToast]
+  );
+
   const adminSavePost = useCallback(
     async (post: Partial<CommunityPost> & { id?: string }): Promise<boolean> => {
       if (!isVerifiedVoteAdmin(currentUser)) return false;
@@ -3788,6 +3880,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     developers,
     donateSlips,
     thaiModHub,
+    evalGames,
+    customEvalGames,
     posts,
     quizQuestions,
     quizLoadDiagnostics,
@@ -3906,6 +4000,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminDeleteSlip,
     adminUpdateDonate,
     adminSaveThaiModHub,
+    adminSaveEvalGame,
+    adminDeleteEvalGame,
     adminSavePost,
     adminDeletePost,
     adminSaveQuizQuestion,
