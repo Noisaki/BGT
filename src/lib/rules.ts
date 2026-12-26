@@ -262,7 +262,8 @@ export function getWorkshopRankMeta(exp: number) {
 }
 
 export const XMAS_EVENT_CONFIG = {
-  DAILY_SEND_CAP: 3,
+  DAILY_SEND_CAP: 20,
+  DAILY_FULL_REWARD_CAP: 20,
   COMMUNITY_GOAL_STARS: 500,
   MAX_WISH_LEN: 80,
 } as const;

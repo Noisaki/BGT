@@ -829,7 +829,7 @@ export function HomePage() {
               {t({ th: 'ยังไม่มีข้อมูลอันดับในหมวดนี้', en: 'No rankings in this category yet', ja: 'このカテゴリの記録はまだありません' })}
             </div>
           ) : activePodium ? (
-            <div className="grid grid-cols-3 gap-2 sm:gap-4 items-end pt-4 sm:pt-6">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-4 items-end pt-6 sm:pt-8">
               {([1, 0, 2] as const).map((slotIdx) => {
                 const r = activePodium.rows[slotIdx];
                 const rank = slotIdx + 1;
@@ -837,11 +837,11 @@ export function HomePage() {
                   return (
                     <div
                       key={`empty_${slotIdx}`}
-                      className={`rounded-2xl border border-dashed border-slate-300/70 dark:border-slate-700/80 bg-slate-100/40 dark:bg-slate-900/35 flex flex-col items-center justify-center text-slate-400 text-[11px] ${
-                        rank === 1 ? 'min-h-[210px] sm:min-h-[245px]' : 'min-h-[168px] sm:min-h-[200px]'
+                      className={`min-w-0 w-full rounded-2xl border border-dashed border-slate-300/70 dark:border-slate-700/80 bg-slate-100/40 dark:bg-slate-900/35 flex flex-col items-center justify-center text-slate-400 text-[11px] ${
+                        rank === 1 ? 'min-h-[168px] sm:min-h-[245px]' : 'min-h-[144px] sm:min-h-[200px]'
                       }`}
                     >
-                      <span className="font-num font-black text-base opacity-50">#{rank}</span>
+                      <span className="font-num font-black text-sm sm:text-base opacity-50">#{rank}</span>
                       <span>{t({ th: 'ว่าง', en: 'Open', ja: '空席' })}</span>
                     </div>
                   );
@@ -849,10 +849,10 @@ export function HomePage() {
                 const isGold = rank === 1;
                 const isSilver = rank === 2;
                 const cardCls = isGold
-                  ? 'min-h-[224px] sm:min-h-[260px] border-amber-400/75 bg-gradient-to-b from-amber-500/22 via-amber-500/10 to-slate-950/60 fan-card-glow-1'
+                  ? 'min-h-[186px] sm:min-h-[260px] border-amber-400/75 bg-gradient-to-b from-amber-500/22 via-amber-500/10 to-slate-950/60 fan-card-glow-1'
                   : isSilver
-                    ? 'min-h-[186px] sm:min-h-[216px] border-sky-300/65 bg-gradient-to-b from-sky-400/18 via-slate-400/10 to-slate-950/50 fan-card-glow-2'
-                    : 'min-h-[176px] sm:min-h-[204px] border-orange-400/60 bg-gradient-to-b from-orange-500/18 via-amber-800/10 to-slate-950/50 fan-card-glow-3';
+                    ? 'min-h-[156px] sm:min-h-[216px] border-sky-300/65 bg-gradient-to-b from-sky-400/18 via-slate-400/10 to-slate-950/50 fan-card-glow-2'
+                    : 'min-h-[148px] sm:min-h-[204px] border-orange-400/60 bg-gradient-to-b from-orange-500/18 via-amber-800/10 to-slate-950/50 fan-card-glow-3';
                 const badgeCls = isGold
                   ? 'bg-amber-400 text-amber-950 shadow-sm shadow-amber-400/40'
                   : isSilver
@@ -872,26 +872,27 @@ export function HomePage() {
                     key={r.uid}
                     type="button"
                     onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
-                    className={`relative rounded-2xl border p-2.5 sm:p-4 flex flex-col items-center justify-end text-center gap-1.5 sm:gap-2 cursor-pointer transition-transform hover:-translate-y-1 ${cardCls}`}
+                    className={`relative min-w-0 w-full rounded-xl sm:rounded-2xl border px-1.5 py-2.5 sm:p-4 flex flex-col items-center justify-end text-center gap-1 sm:gap-2 cursor-pointer transition-transform hover:-translate-y-1 ${cardCls}`}
                   >
                     {isGold && (
-                      <Crown className="w-6 h-6 sm:w-7 sm:h-7 text-amber-300 absolute -top-3.5 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                      <Crown className="w-5 h-5 sm:w-7 sm:h-7 text-amber-300 absolute -top-3 sm:-top-3.5 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
                     )}
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-num font-black ${badgeCls}`}>
+                    <span className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-num font-black ${badgeCls}`}>
                       #{rank}
                     </span>
-                    <div className="my-0.5">
+                    <div className="my-0.5 sm:my-1 flex items-center justify-center scale-[0.78] sm:scale-100 origin-center -my-1.5 sm:my-0.5">
                       <AvatarFrame
                         src={r.avatar}
                         name={r.name}
                         decorationId={decoToShow}
-                        size={isGold ? 'lg' : 'md'}
+                        size={isGold ? 'md' : 'sm'}
+                        className={isGold ? 'sm:w-16 sm:h-16' : 'sm:w-12 sm:h-12'}
                       />
                     </div>
-                    <div className="font-display font-bold text-xs sm:text-sm text-slate-900 dark:text-white w-full truncate">
+                    <div className="font-display font-bold text-[11px] sm:text-sm text-slate-900 dark:text-white w-full min-w-0 truncate px-0.5">
                       {r.name}
                     </div>
-                    <div className="max-w-full hidden sm:flex justify-center">
+                    <div className="max-w-full w-full hidden sm:flex justify-center overflow-hidden">
                       <TitleBadge
                         rawTitle={r.equippedTitle}
                         level={r.level}
@@ -902,7 +903,7 @@ export function HomePage() {
                       />
                     </div>
                     <div
-                      className={`font-num font-black text-xs sm:text-lg ${
+                      className={`font-num font-black text-[11px] sm:text-lg leading-tight w-full truncate ${
                         isGold
                           ? 'text-amber-500 dark:text-amber-300'
                           : isSilver
@@ -911,7 +912,7 @@ export function HomePage() {
                       }`}
                     >
                       {formatCompactLang(r.val, siteLang)}{' '}
-                      <span className="text-[10px] sm:text-xs font-semibold opacity-85">{activePodium.unit}</span>
+                      <span className="text-[9px] sm:text-xs font-semibold opacity-85">{activePodium.unit}</span>
                     </div>
                   </button>
                 );

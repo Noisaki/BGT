@@ -1212,6 +1212,13 @@ export function QuizPage() {
   }, [currentUser?.id, quizLeaderboard]);
 
   const [view, setView] = useState<ViewMode>('lobby');
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [view]);
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
   const [selectedMode, setSelectedMode] = useState<'all' | ActiveQuizMode>('all');
   const [selectedDiff, setSelectedDiff] = useState<QuizDifficulty>('medium');

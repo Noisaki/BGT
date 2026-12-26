@@ -296,6 +296,7 @@ interface AppContextValue {
   isXmasActive: boolean;
   xmasBagCount: number;
   xmasCraftEndAt: number;
+  xmasElfNextAt: number;
   xmasStats: ReturnType<typeof getWorkshopStats>;
   xmasLegacyPerk: ReturnType<typeof getXmasLegacyPerk>;
   xmasBusy: boolean;
@@ -656,6 +657,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   });
   const [xmasBusy, setXmasBusy] = useState(false);
+  const [xmasElfNextAt, setXmasElfNextAt] = useState<number>(() => {
+    try {
+      const saved = parseInt(localStorage.getItem(`${STORAGE_KEYS.xmasElfTsPrefix}next`) || '0', 10) || 0;
+      return saved > 0 ? saved : Date.now() + 120_000;
+    } catch {
+      return Date.now() + 120_000;
+    }
+  });
   const [xmasLastReveal, setXmasLastReveal] = useState<{
     tier: 'common' | 'rare' | 'epic' | 'legend' | 'mythic';
     label: string;
@@ -1467,6 +1476,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [xmasCraftEndAt]);
 
+  // Real working Elf auto-craft engine (with offline catch-up capped at maxBag)
+  useEffect(() => {
+    if (!currentUser || !isXmasActive || xmasStats.elfBatch <= 0) return;
+    const intervalMs = Math.max(15_000, xmasStats.elfIntervalSec * 1000);
+    const key = `${STORAGE_KEYS.xmasElfTsPrefix}${currentUser.id}`;
+
+    const runElfTick = () => {
+      const now = Date.now();
+      let lastTs = 0;
+      try {
+        lastTs = parseInt(localStorage.getItem(key) || '0', 10) || 0;
+      } catch {
+        lastTs = 0;
+      }
+      if (!lastTs || lastTs > now) {
+        lastTs = now;
+        try {
+          localStorage.setItem(key, String(now));
+        } catch {
+          // ignore
+        }
+      }
+      const elapsed = now - lastTs;
+      if (elapsed >= intervalMs) {
+        const cycles = Math.floor(elapsed / intervalMs);
+        const produced = cycles * xmasStats.elfBatch;
+        const nextBase = lastTs + cycles * intervalMs;
+        try {
+          localStorage.setItem(key, String(nextBase));
+        } catch {
+          // ignore
+        }
+        setXmasElfNextAt(nextBase + intervalMs);
+        setXmasBagCount((prev) => {
+          if (prev >= xmasStats.maxBag) return prev;
+          const next = Math.min(xmasStats.maxBag, prev + produced);
+          return next;
+        });
+      } else {
+        setXmasElfNextAt(lastTs + intervalMs);
+      }
+    };
+
+    runElfTick();
+    const id = window.setInterval(runElfTick, 1000);
+    return () => window.clearInterval(id);
+  }, [currentUser, isXmasActive, xmasStats.elfBatch, xmasStats.elfIntervalSec, xmasStats.maxBag]);
+
   const setPage = useCallback((p: PageId) => {
     audioEngine.playClick();
     setPageState(p);
@@ -1872,16 +1929,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (xmasBagCount >= xmasStats.maxBag) {
-      showToast('กระเป๋าเต็มแล้ว! กดแจกของขวัญให้เพื่อนก่อนนะครับ 🎁');
+      showToast(
+        lt(
+          'กระเป๋าเต็มแล้ว! กดแจกของขวัญให้เพื่อนก่อนนะครับ 🎁',
+          'Your bag is full! Send gifts to friends first. 🎁',
+          'バッグが満杯です！先にギフトを贈りましょう。🎁'
+        )
+      );
       return;
     }
     if (Date.now() < xmasCraftEndAt) {
       return;
     }
     audioEngine.playCoin();
-    setXmasBagCount((prev) => Math.min(xmasStats.maxBag, prev + 1));
+    const nextBag = Math.min(xmasStats.maxBag, xmasBagCount + 1);
+    setXmasBagCount(nextBag);
     setXmasCraftEndAt(Date.now() + xmasStats.craftMs);
-    showToast(`🎁 ผลิตของขวัญสำเร็จ! (${xmasBagCount + 1}/${xmasStats.maxBag})`);
+    showToast(
+      lt(
+        `🎁 ผลิตของขวัญสำเร็จ! (${nextBag}/${xmasStats.maxBag})`,
+        `🎁 Crafted a gift box! (${nextBag}/${xmasStats.maxBag})`,
+        `🎁 ギフトを作成しました！(${nextBag}/${xmasStats.maxBag})`
+      )
+    );
   }, [currentUser, lt, showToast, xmasBagCount, xmasCraftEndAt, xmasStats.craftMs, xmasStats.maxBag]);
 
   const buyXmasUpgrade = useCallback(
@@ -1901,7 +1971,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let updates: Record<string, unknown> = {};
       if (type === 'exp') {
         if (xmasStats.exp >= 500) {
-          showToast('⚡ ความเร็วผลิตถึงระดับสูงสุด (3.0 วินาที) แล้วครับ!');
+          showToast(
+            lt(
+              '⚡ ความเร็วผลิตถึงระดับสูงสุด (3.0 วิ) แล้ว!',
+              '⚡ Craft speed is already MAX (3.0s)!',
+              '⚡ 作成速度はMAX (3.0秒) です！'
+            )
+          );
           return;
         }
         cost = 400;
@@ -1930,7 +2006,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const ok = await spendPoints(cost, updates);
       if (ok) {
         audioEngine.playCoin();
-        showToast('🏭 อัปเกรดโรงงานสำเร็จแล้ว!');
+        showToast(
+          lt(
+            '🏭 อัปเกรดโรงงานสำเร็จแล้ว!',
+            '🏭 Workshop upgraded successfully!',
+            '🏭 工房をアップグレードしました！'
+          )
+        );
       }
     },
     [currentUser, lt, showToast, spendPoints, xmasStats]
@@ -2015,7 +2097,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [currentUser, lt, myUserRecord.xmasAdventLastDate, showToast, unlockAchievement, xmasLegacyPerk.bonusLuckPct, xmasLegacyPerk.bonusStars, xmasStats]);
 
   const sendXmasGift = useCallback(
-    async (targetUid: string | null, _qty = 1, rawWishMsg?: string) => {
+    async (targetUid: string | null, qty = 1, rawWishMsg?: string) => {
       if (!currentUser) {
         setLoginInfoMsg(
           lt(
@@ -2028,17 +2110,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (!db || xmasBusyRef.current) return null;
 
-      const today = getBangkokDateStr(0);
-      const sentToday =
-        myUserRecord.xmasSendDate === today
-          ? Math.max(0, Math.floor(Number(myUserRecord.xmasSendCountToday) || 0))
-          : 0;
-      if (sentToday >= XMAS_EVENT_CONFIG.DAILY_SEND_CAP) {
+      const sendQty = Math.min(Math.max(0, xmasBagCount), Math.max(1, Math.floor(qty)));
+      if (sendQty <= 0) {
         showToast(
           lt(
-            `🎅 วันนี้ส่งครบ ${XMAS_EVENT_CONFIG.DAILY_SEND_CAP} กล่องแล้ว กลับมาส่งใหม่พรุ่งนี้นะครับ!`,
-            `🎅 Daily limit reached (${XMAS_EVENT_CONFIG.DAILY_SEND_CAP}/${XMAS_EVENT_CONFIG.DAILY_SEND_CAP}). Come back tomorrow!`,
-            `🎅 本日の送信上限 (${XMAS_EVENT_CONFIG.DAILY_SEND_CAP}回) に達しました。また明日！`
+            'ยังไม่มีกล่องในกระเป๋า กดเก็บกล่องหรือรอเอลฟ์ผลิตก่อนนะครับ 🎁',
+            'Your bag is empty! Collect a gift or wait for your elves. 🎁',
+            'バッグが空です！ギフトを回収するかエルフを待ちましょう。🎁'
           )
         );
         return null;
@@ -2056,16 +2134,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
 
+      const today = getBangkokDateStr(0);
+      const sentToday =
+        myUserRecord.xmasSendDate === today
+          ? Math.max(0, Math.floor(Number(myUserRecord.xmasSendCountToday) || 0))
+          : 0;
       const userIds = Object.keys(usersCache).filter((id) => id !== currentUser.id);
-      const pickedUid =
-        targetUid && targetUid !== currentUser.id
-          ? targetUid
-          : userIds.length > 0
-            ? userIds[Math.floor(Math.random() * userIds.length)]
-            : null;
-      const pickedName = pickedUid
-        ? usersCache[pickedUid]?.customName || usersCache[pickedUid]?.name || lt('สมาชิก BGT', 'BGT Member', 'BGTメンバー')
-        : lt('ชุมชน BGT', 'BGT Community', 'BGTコミュニティ');
+      const fromName = myUserRecord.customName || currentUser.name;
 
       xmasBusyRef.current = true;
       setXmasBusy(true);
@@ -2075,58 +2150,95 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           rareChance: Math.min(60, xmasStats.rareChance + xmasLegacyPerk.bonusLuckPct),
           epicChance: Math.min(20, +(xmasStats.epicChance + xmasLegacyPerk.bonusLuckPct * 0.25).toFixed(1)),
         };
-        const roll = rollGiftQuality(boostedStats);
-        const senderPts = Math.min(180, Math.max(30, Math.round(roll.pts * 0.65)));
-        const receiverPts = Math.min(200, Math.max(35, Math.round(roll.pts * 0.7)));
-        const stars = (roll.tier === 'mythic' ? 30 : roll.tier === 'legend' ? 20 : roll.tier === 'epic' ? 14 : roll.tier === 'rare' ? 10 : 6) + Math.min(6, Math.floor(xmasLegacyPerk.bonusStars / 2));
-        const fromName = myUserRecord.customName || currentUser.name;
-        const updates: Record<string, unknown> = {
-          [`users/${currentUser.id}/xmasSendDate`]: today,
-          [`users/${currentUser.id}/xmasSendCountToday`]: sentToday + 1,
-          [`users/${currentUser.id}/xmasGiftCountV2`]: increment(1),
-          [`users/${currentUser.id}/xmasStars`]: increment(stars),
-          [`users/${currentUser.id}/pawPoints`]: increment(senderPts),
-        };
-        if (pickedUid && pickedUid !== currentUser.id) {
-          const giftId = `santa_${Date.now()}_${Math.floor(Math.random() * 999)}`;
-          updates[`users/${pickedUid}/xmasInbox/${giftId}`] = {
-            fromUid: currentUser.id,
-            fromName,
-            tier: roll.tier,
-            label: roll.label,
-            pts: receiverPts,
-            ...(cleanWish ? { wishMsg: cleanWish } : {}),
-            ts: Date.now(),
-            opened: false,
-          };
-        }
-        await update(ref(db), updates);
+        let totalSenderPts = 0;
+        let totalStars = 0;
+        let bestTier: 'common' | 'rare' | 'epic' | 'legend' | 'mythic' = 'common';
+        const tierRank = { common: 1, rare: 2, epic: 3, legend: 4, mythic: 5 };
+        let bestLabel = '';
+        let lastToName = lt('ชุมชน BGT', 'BGT Community', 'BGTコミュニティ');
+        const results: { toName: string; tier: string; label: string; pts: number }[] = [];
+        const inboxUpdates: Record<string, unknown> = {};
 
+        for (let i = 0; i < sendQty; i++) {
+          const roll = rollGiftQuality(boostedStats);
+          const nthToday = sentToday + i + 1;
+          const isFullRate = nthToday <= XMAS_EVENT_CONFIG.DAILY_FULL_REWARD_CAP;
+          const senderPts = isFullRate
+            ? Math.min(180, Math.max(25, Math.round(roll.pts * 0.6)))
+            : Math.max(10, Math.round(roll.pts * 0.2));
+          const receiverPts = Math.min(200, Math.max(30, Math.round(roll.pts * 0.65)));
+          const stars = roll.tier === 'mythic' ? 20 : roll.tier === 'legend' ? 14 : roll.tier === 'epic' ? 9 : roll.tier === 'rare' ? 6 : 3;
+          totalSenderPts += senderPts;
+          totalStars += stars;
+          if (tierRank[roll.tier] >= tierRank[bestTier]) {
+            bestTier = roll.tier;
+            bestLabel = roll.label;
+          }
+          const pickedUid =
+            targetUid && targetUid !== currentUser.id
+              ? targetUid
+              : userIds.length > 0
+                ? userIds[Math.floor(Math.random() * userIds.length)]
+                : null;
+          const pickedName = pickedUid
+            ? usersCache[pickedUid]?.customName || usersCache[pickedUid]?.name || lt('สมาชิก BGT', 'BGT Member', 'BGTメンバー')
+            : lt('ชุมชน BGT', 'BGT Community', 'BGTコミュニティ');
+          lastToName = pickedName;
+          results.push({ toName: pickedName, tier: roll.tier, label: roll.label, pts: senderPts });
+          if (roll.ach) unlockAchievement(roll.ach);
+          if (pickedUid && pickedUid !== currentUser.id && isSafeDbKey(pickedUid)) {
+            const giftId = `santa_${Date.now()}_${i}_${Math.floor(Math.random() * 999)}`;
+            inboxUpdates[`users/${pickedUid}/xmasInbox/${giftId}`] = {
+              fromUid: currentUser.id,
+              fromName,
+              tier: roll.tier,
+              label: roll.label,
+              pts: receiverPts,
+              ...(cleanWish ? { wishMsg: cleanWish } : {}),
+              ts: Date.now(),
+              opened: false,
+            };
+          }
+        }
+
+        const selfUpdates: Record<string, unknown> = {
+          [`users/${currentUser.id}/xmasSendDate`]: today,
+          [`users/${currentUser.id}/xmasSendCountToday`]: sentToday + sendQty,
+          [`users/${currentUser.id}/xmasGiftCountV2`]: increment(sendQty),
+          [`users/${currentUser.id}/xmasStars`]: increment(totalStars),
+          [`users/${currentUser.id}/pawPoints`]: increment(totalSenderPts),
+        };
+
+        // Write sender + friend inboxes together; if friend inbox write is rejected by rules, fallback to selfUpdates so sending never breaks!
+        try {
+          await update(ref(db), { ...selfUpdates, ...inboxUpdates });
+        } catch {
+          await update(ref(db), selfUpdates);
+        }
+
+        setXmasBagCount((prev) => Math.max(0, prev - sendQty));
         unlockAchievement('event_xmas');
-        if (roll.ach) unlockAchievement(roll.ach);
-        if (xmasStats.realGifts + 1 >= 10) unlockAchievement('ws_craft_10');
-        if (xmasStats.realGifts + 1 >= 100) unlockAchievement('ws_craft_100');
+        if (xmasStats.realGifts + sendQty >= 10) unlockAchievement('ws_craft_10');
+        if (xmasStats.realGifts + sendQty >= 100) unlockAchievement('ws_craft_100');
+        if (xmasStats.lv >= 25) unlockAchievement('ws_max_speed');
         audioEngine.playCoin();
         setXmasLastReveal({
-          tier: roll.tier,
-          label: roll.label,
-          pts: senderPts,
-          stars,
+          tier: bestTier,
+          label: sendQty > 1 ? lt(`แจกรวม ${sendQty} กล่อง (${bestLabel})`, `Sent ${sendQty} boxes (${bestLabel})`, `${sendQty}箱配布 (${bestLabel})`) : bestLabel,
+          pts: totalSenderPts,
+          stars: totalStars,
           source: 'send',
-          toName: pickedName,
+          toName: sendQty > 1 && !targetUid ? lt(`เพื่อน ${sendQty} คน`, `${sendQty} friends`, `フレンド${sendQty}人`) : lastToName,
           wishMsg: cleanWish || undefined,
         });
         showToast(
           lt(
-            `🎅 ส่งของขวัญให้ ${pickedName} แล้ว! (+${senderPts} ${POINT_UNIT}, +${stars} ⭐)`,
-            `🎅 Sent a gift to ${pickedName}! (+${senderPts} ${POINT_UNIT}, +${stars} ⭐)`,
-            `🎅 ${pickedName}さんにギフトを贈りました！(+${senderPts} ${POINT_UNIT}, +${stars} ⭐)`
+            `🎅 แจก ${sendQty} กล่องสำเร็จ! (+${totalSenderPts.toLocaleString()} ${POINT_UNIT}, +${totalStars} ⭐)`,
+            `🎅 Sent ${sendQty} gift(s)! (+${totalSenderPts.toLocaleString()} ${POINT_UNIT}, +${totalStars} ⭐)`,
+            `🎅 ${sendQty}箱贈りました！(+${totalSenderPts.toLocaleString()} ${POINT_UNIT}, +${totalStars} ⭐)`
           )
         );
-        return {
-          sentCount: 1,
-          results: [{ toName: pickedName, tier: roll.tier, label: roll.label, pts: senderPts }],
-        };
+        return { sentCount: sendQty, results };
       } catch {
         showToast(
           lt(
@@ -2150,8 +2262,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast,
       unlockAchievement,
       usersCache,
+      xmasBagCount,
       xmasLegacyPerk.bonusLuckPct,
-      xmasLegacyPerk.bonusStars,
       xmasStats,
     ]
   );
@@ -3595,6 +3707,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     isXmasActive,
     xmasBagCount,
     xmasCraftEndAt,
+    xmasElfNextAt,
     xmasStats,
     xmasLegacyPerk,
     xmasBusy,
