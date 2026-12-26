@@ -17,6 +17,8 @@ import {
   getRarityByLevel,
   getTopApologyRequirement,
   getWorkshopStats,
+  getXmasCommunityMilestone,
+  getXmasLegacyPerk,
   hasBannedText,
   isDecemberChristmasWindow,
   isDecorationUnlocked,
@@ -299,5 +301,30 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
       resolveEffectiveQuizCosmetics('fox_ears', '🌱 ลูกจิ้งจอกฝึกหัด', null),
       { decoration: 'fox_ears', equippedTitle: '🌱 ลูกจิ้งจอกฝึกหัด', revoked: false }
     );
+  });
+
+  it('preserves legacy workshop investments as luck/star perks and computes tree milestones', () => {
+    const empty = getXmasLegacyPerk({});
+    assert.equal(empty.hasLegacyPerk, false);
+    assert.equal(empty.bonusLuckPct, 0);
+    assert.equal(empty.bonusStars, 0);
+
+    const invested = getXmasLegacyPerk({
+      xmasBagLv: 5,
+      xmasLuckLv: 5,
+      xmasElfSpeedLv: 2,
+      xmasElfCountLv: 2,
+      xmasWorkshopBonusExp: 50,
+    });
+    assert.equal(invested.hasLegacyPerk, true);
+    assert.equal(invested.bonusLuckPct, 14);
+    assert.ok(invested.bonusStars > 0);
+
+    assert.equal(getXmasCommunityMilestone(0).tier, 0);
+    assert.equal(getXmasCommunityMilestone(125).tier, 1);
+    assert.equal(getXmasCommunityMilestone(250).tier, 2);
+    assert.equal(getXmasCommunityMilestone(375).tier, 3);
+    assert.equal(getXmasCommunityMilestone(600).tier, 4);
+    assert.equal(getXmasCommunityMilestone(600).pct, 100);
   });
 });

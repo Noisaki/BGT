@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Award,
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
+  Crown,
   Download,
   ExternalLink,
   Eye,
   Gamepad2,
-  Gift,
   Heart,
   Megaphone,
   Monitor,
@@ -22,7 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { BGT_ACHIEVEMENTS, OFFICIAL_LINKS, POINT_UNIT, PROFILE_BG_PRESETS, WORKSHOP_CONSTANTS } from '../lib/constants';
+import { BGT_ACHIEVEMENTS, OFFICIAL_LINKS, POINT_UNIT, PROFILE_BG_PRESETS } from '../lib/constants';
 import {
   formatCompactLang,
   getAchievementText,
@@ -30,15 +30,14 @@ import {
   getLocalizedTitleByThai,
   getRoleTierLabel,
   getThaiModHubText,
-  getWorkshopRankLocalized,
   pickLang,
 } from '../lib/i18n';
 import {
   formatNum,
   getBangkokDateStr,
+  getEffectiveRoleTier,
   getLevelData,
   getRoleTierMeta,
-  getWorkshopRankMeta,
   isVerifiedVoteAdmin,
   resolveEffectiveQuizCosmetics,
   sanitizeSafeHref,
@@ -47,6 +46,7 @@ import {
 import { AvatarFrame } from '../components/AvatarFrame';
 import { SmartImage } from '../components/SmartImage';
 import { TitleBadge } from '../components/TitleBadge';
+import { XmasStarTreeEvent } from '../components/XmasStarTreeEvent';
 
 export function HomePage() {
   const {
@@ -73,14 +73,6 @@ export function HomePage() {
     setPage,
     setHoverUser,
     isXmasActive,
-    xmasBagCount,
-    xmasCraftEndAt,
-    xmasStats,
-    claimCraftedGift,
-    buyXmasUpgrade,
-    sendXmasGift,
-    openInboxGift,
-    openConfirm,
     lkArchive,
   } = useApp();
 
@@ -89,19 +81,6 @@ export function HomePage() {
   const [podiumPage, setPodiumPage] = useState(0);
   const [heartPulse, setHeartPulse] = useState(false);
   const [floaters, setFloaters] = useState<{ id: number; text: string; x: number }[]>([]);
-  const [craftRemainSec, setCraftRemainSec] = useState(0);
-  const [giftPickerOpen, setGiftPickerOpen] = useState(false);
-  const [giftSearch, setGiftSearch] = useState('');
-
-  useEffect(() => {
-    const tick = () => {
-      const diff = Math.max(0, xmasCraftEndAt - Date.now());
-      setCraftRemainSec(Math.ceil(diff / 1000));
-    };
-    tick();
-    const id = setInterval(tick, 400);
-    return () => clearInterval(id);
-  }, [xmasCraftEndAt]);
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
 
@@ -142,9 +121,22 @@ export function HomePage() {
       vote: Number(u.votePoints) || 0,
       devHearts: Number(u.devHeartsGiven) || 0,
       xmasGifts: Number(u.xmasGiftCountV2) || 0,
+      xmasStars: Number(u.xmasStars) || 0,
+      equippedTitle: resolveEffectiveQuizCosmetics(u.decoration, u.equippedTitle, quizTop3Map[uid] ?? null).equippedTitle || '',
+      roleTier: getEffectiveRoleTier(u.roleTier, Number(u.donateAmount) || 0),
+      level: getLevelData(Number(u.heartsClicked) || 0).level,
     }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usersCache, quizTop3Map, siteLang]);
+
+  const totalCommunityStars = useMemo(
+    () =>
+      userEntries.reduce(
+        (sum, u) => sum + u.xmasStars + Math.min(25, Math.floor(u.xmasGifts / 5)),
+        0
+      ),
+    [userEntries]
+  );
 
   const podiums = useMemo(() => {
     const list = [
@@ -222,14 +214,18 @@ export function HomePage() {
           vote: 0,
           devHearts: 0,
           xmasGifts: 0,
+          xmasStars: 0,
+          equippedTitle: '',
+          roleTier: 0,
+          level: 1,
         })),
       });
     }
     return list;
   }, [isXmasActive, lkArchive, siteLang, userEntries]);
 
-  const totalPodiumPages = Math.max(1, Math.ceil(podiums.length / 4));
-  const visiblePodiums = podiums.slice(podiumPage * 4, podiumPage * 4 + 4);
+  const activePodiumIdx = podiums.length > 0 ? podiumPage % podiums.length : 0;
+  const activePodium = podiums[activePodiumIdx] || podiums[0];
 
   const handleHeartPress = () => {
     clickCheerHeart();
@@ -242,25 +238,6 @@ export function HomePage() {
     setTimeout(() => setFloaters((prev) => prev.filter((f) => f.id !== id)), 900);
   };
 
-  const wsRank = getWorkshopRankMeta(xmasStats.exp);
-  const wsRankText = wsRank
-    ? getWorkshopRankLocalized(xmasStats.exp, wsRank.name, siteLang)
-    : t({
-        th: 'ผลิตและแจกของขวัญให้เพื่อนๆ เพื่อรับผลึก BGT & ยศพิเศษ',
-        en: 'Craft and share gifts with friends to earn BGT Crystals & special ranks',
-        ja: 'ギフトを作ってフレンドに贈り、BGTクリスタルと特別ランクを獲得しよう',
-      });
-
-  const inboxList = Object.entries(myUserRecord.xmasInbox || {})
-    .map(([id, g]) => ({ ...g, id }))
-    .filter((g) => !g.opened)
-    .slice(0, 6);
-
-  const filteredGiftTargets = userEntries
-    .filter((u) => u.uid !== currentUser?.id)
-    .filter((u) => u.name.toLowerCase().includes(giftSearch.trim().toLowerCase()))
-    .slice(0, 24);
-
   const memberCount = itchStats?.memberCount || Object.keys(usersCache).length;
   const totalGames = itchStats?.totalGames || 0;
 
@@ -269,8 +246,6 @@ export function HomePage() {
     PROFILE_BG_PRESETS[0];
   const safeCardBg = sanitizeSafeImageSrc(myUserRecord.cardBg);
   const hasDarkCardBg = Boolean(safeCardBg || (activeBgPreset.id !== 'none' && activeBgPreset.className));
-
-  const secUnit = t({ th: 'วิ', en: 's', ja: '秒' });
 
   return (
     <div className="space-y-8">
@@ -458,6 +433,7 @@ export function HomePage() {
                       <TitleBadge
                         rawTitle={myCosmetics.equippedTitle}
                         level={lvData.level}
+                        roleTier={effectiveTier}
                         lang={siteLang}
                         size="xs"
                         fallback={localizedEquippedTitle}
@@ -633,173 +609,12 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 3. Christmas 2026 Gift Workshop V3.1 (Seasonal) */}
+      {/* 3. Christmas 2026: Community Star Tree, Daily Advent & Secret Santa */}
       {isXmasActive && (
-        <section className="rounded-3xl border border-emerald-500/25 bg-white dark:bg-[#111A2E] p-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">
-                <Gift className="w-4 h-4" />
-                <span>SEASONAL EVENT • CHRISTMAS 2026 WORKSHOP</span>
-              </div>
-              <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
-                {t({
-                  th: `โรงงานผลิตของขวัญซานต้า (Lv.${xmasStats.lv})`,
-                  en: `Santa's Gift Workshop (Lv.${xmasStats.lv})`,
-                  ja: `サンタのギフト工房 (Lv.${xmasStats.lv})`,
-                })}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {wsRankText} • {t({ th: 'เวลาผลิต', en: 'Craft Time', ja: '作成時間' })} {xmasStats.craftSec} {secUnit} • {t({ th: 'โอกาส Rare', en: 'Rare Rate', ja: 'レア率' })} {xmasStats.rareChance}%
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={claimCraftedGift}
-                disabled={craftRemainSec > 0 || xmasBagCount >= xmasStats.maxBag}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-              >
-                {xmasBagCount >= xmasStats.maxBag
-                  ? t({
-                      th: `กระเป๋าเต็ม (${xmasBagCount}/${xmasStats.maxBag})`,
-                      en: `Bag Full (${xmasBagCount}/${xmasStats.maxBag})`,
-                      ja: `バッグ満杯 (${xmasBagCount}/${xmasStats.maxBag})`,
-                    })
-                  : craftRemainSec > 0
-                    ? t({
-                        th: `กำลังห่อกล่อง... ${craftRemainSec}วิ`,
-                        en: `Wrapping... ${craftRemainSec}s`,
-                        ja: `作成中... ${craftRemainSec}秒`,
-                      })
-                    : t({
-                        th: '🎁 เก็บกล่อง (+1)',
-                        en: '🎁 Collect Gift (+1)',
-                        ja: '🎁 ギフト回収 (+1)',
-                      })}
-              </button>
-              <button
-                type="button"
-                onClick={() => sendXmasGift(null, 1)}
-                disabled={xmasBagCount <= 0}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-              >
-                {t({
-                  th: `สุ่มแจก 1 กล่อง (${xmasBagCount}/${xmasStats.maxBag})`,
-                  en: `Random Gift (${xmasBagCount}/${xmasStats.maxBag})`,
-                  ja: `ランダム配布 (${xmasBagCount}/${xmasStats.maxBag})`,
-                })}
-              </button>
-              <button
-                type="button"
-                onClick={() => setGiftPickerOpen(true)}
-                disabled={xmasBagCount <= 0}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer"
-              >
-                {t({ th: 'เลือกผู้รับ', en: 'Pick Recipient', ja: '送り先を選ぶ' })}
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-            <button
-              type="button"
-              onClick={() => buyXmasUpgrade('exp')}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
-            >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {t({ th: 'เร่งความเร็ว', en: 'Craft Speed', ja: '作成速度' })}
-              </div>
-              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.craftSec} {secUnit}</div>
-              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
-                {xmasStats.exp >= 500 ? 'MAX' : `+20 EXP (${WORKSHOP_CONSTANTS.EXP_BUY_COST} 💠)`}
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => buyXmasUpgrade('bag')}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
-            >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {t({ th: 'ขยายกระเป๋า', en: 'Bag Capacity', ja: 'バッグ容量' })}
-              </div>
-              <div className="font-num font-bold text-sm mt-0.5">
-                {t({ th: `จุ ${xmasStats.maxBag} กล่อง`, en: `${xmasStats.maxBag} slots`, ja: `最大 ${xmasStats.maxBag} 箱` })}
-              </div>
-              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
-                {xmasStats.bagLv >= 5 ? 'MAX' : `Lv.${xmasStats.bagLv + 1} (${WORKSHOP_CONSTANTS.BAG_COSTS[xmasStats.bagLv]} 💠)`}
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => buyXmasUpgrade('luck')}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
-            >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {t({ th: 'เครื่องรางดวง', en: 'Luck Charm', ja: '幸運のお守り' })}
-              </div>
-              <div className="font-num font-bold text-sm mt-0.5">Epic {xmasStats.epicChance}%</div>
-              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
-                {xmasStats.luckLv >= 5 ? 'MAX' : `Lv.${xmasStats.luckLv + 1} (${WORKSHOP_CONSTANTS.LUCK_COSTS[xmasStats.luckLv]} 💠)`}
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => buyXmasUpgrade('elfSpeed')}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
-            >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {t({ th: 'ความเร็วเอลฟ์', en: 'Elf Speed', ja: 'エルフ速度' })}
-              </div>
-              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.elfIntervalSec} {secUnit}</div>
-              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
-                {xmasStats.elfSpeedLv >= 5 ? 'MAX' : `Lv.${xmasStats.elfSpeedLv + 1} (${WORKSHOP_CONSTANTS.ELF_SPEED_COSTS[xmasStats.elfSpeedLv]} 💠)`}
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => buyXmasUpgrade('elfCount')}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
-            >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {t({ th: 'จำนวนเอลฟ์', en: 'Elf Crew', ja: 'エルフ人数' })}
-              </div>
-              <div className="font-num font-bold text-sm mt-0.5">
-                {t({ th: `${xmasStats.elfBatch} ตัว`, en: `${xmasStats.elfBatch} elves`, ja: `${xmasStats.elfBatch} 人` })}
-              </div>
-              <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
-                {xmasStats.elfCountLv >= 5 ? 'MAX' : `Lv.${xmasStats.elfCountLv + 1} (${WORKSHOP_CONSTANTS.ELF_COUNT_COSTS[xmasStats.elfCountLv]} 💠)`}
-              </div>
-            </button>
-          </div>
-
-          {inboxList.length > 0 && (
-            <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-slate-800">
-              <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
-                {t({
-                  th: `📬 กล่องของขวัญจากเพื่อนรอเปิด (${inboxList.length})`,
-                  en: `📬 Unopened Gifts from Friends (${inboxList.length})`,
-                  ja: `📬 フレンドからの未開封ギフト (${inboxList.length})`,
-                })}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {inboxList.map((g) => (
-                  <button
-                    key={g.id}
-                    type="button"
-                    onClick={() => g.id && openInboxGift(g.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-800 dark:text-amber-300 cursor-pointer"
-                  >
-                    <Gift className="w-3.5 h-3.5" />
-                    <span>
-                      {t({ th: 'จาก', en: 'From', ja: '差出人:' })} {g.fromName} (+{g.pts} 💠)
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
+        <XmasStarTreeEvent
+          userEntries={userEntries}
+          totalCommunityStars={totalCommunityStars}
+        />
       )}
 
       {/* 4. Thai Mod Hub Spotlight */}
@@ -951,148 +766,160 @@ export function HomePage() {
         </section>
       )}
 
-      {/* 5. Top 3 Podiums Carousel */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-amber-500" />
-              <span>{t({ th: 'แท่นเกียรติยศ Top 3 ประจำเว็บ', en: 'Community Top 3 Podium', ja: 'コミュニティ Top 3 表彰台' })}</span>
-            </h2>
-          </div>
-          {totalPodiumPages > 1 && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setPodiumPage((p) => (p - 1 + totalPodiumPages) % totalPodiumPages)}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="Previous podium page"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="font-num text-xs text-slate-500 px-1">
-                {podiumPage + 1}/{totalPodiumPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPodiumPage((p) => (p + 1) % totalPodiumPages)}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="Next podium page"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+      {/* 5. Luxury Top 3 Hall of Fame Spotlight Podium */}
+      <section className="rounded-3xl border border-amber-500/25 bg-white dark:bg-[#0F172A] overflow-hidden shadow-lg shadow-slate-950/10">
+        <div className="podium-stage-bg p-4 sm:p-6 space-y-5">
+          {/* Header + Clean Prev/Next controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
+                <Trophy className="w-6 h-6 text-amber-400 drop-shadow" />
+                <span>{t({ th: 'แท่นเกียรติยศ Top 3 ประจำเว็บ', en: 'Hall of Fame Top 3 Stage', ja: '殿堂入り Top 3 ステージ' })}</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {t({ th: 'เลือกหมวดหมู่เพื่อชม 3 อันดับสูงสุดของชุมชน BGT', en: 'Switch categories to spotlight our top 3 community legends', ja: 'カテゴリを切り替えてトップ3をチェック！' })}
+              </p>
             </div>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {visiblePodiums.map((pod) => (
-            <div
-              key={pod.key}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-4"
-            >
-              <div className="font-display font-bold text-sm text-slate-900 dark:text-white mb-3">
-                {pod.title}
+            {podiums.length > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPodiumPage((p) => (p - 1 + podiums.length) % podiums.length)}
+                  className="min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 hover:border-amber-400/60 cursor-pointer"
+                  aria-label="Previous category"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPodiumPage((p) => (p + 1) % podiums.length)}
+                  className="min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 hover:border-amber-400/60 cursor-pointer"
+                  aria-label="Next category"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
               </div>
-              {pod.rows.length === 0 ? (
-                <div className="text-xs text-slate-400 py-4 text-center">
-                  {t({ th: 'ยังไม่มีข้อมูลอันดับ', en: 'No rankings yet', ja: 'ランキングデータがありません' })}
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {pod.rows.map((r, i) => {
-                    const frameMeta = PROFILE_BG_PRESETS.find((p) => p.id === r.cardFrameStyle && p.id !== 'none');
-                    return (
-                      <button
-                        key={r.uid}
-                        type="button"
-                        onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
-                        className={`w-full flex items-center gap-2.5 p-2 rounded-xl border transition-colors text-left cursor-pointer ${
-                          frameMeta
-                            ? `${frameMeta.className} hover:opacity-95`
-                            : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                        }`}
-                      >
-                        <span className={`font-num font-bold text-xs w-5 text-center ${i === 0 ? 'text-amber-400' : i === 1 ? 'text-slate-400' : 'text-orange-500'}`}>
-                          #{i + 1}
-                        </span>
-                        <AvatarFrame src={r.avatar} name={r.name} decorationId={r.decoration} size="xs" />
-                        <div className="flex-1 min-w-0">
-                          <div className={`text-xs font-semibold truncate ${frameMeta ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
-                            {r.name}
-                          </div>
-                          <div className={`font-num text-[11px] ${frameMeta ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
-                            {formatCompactLang(r.val, siteLang)} {pod.unit}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+            )}
+          </div>
+
+          {/* Clean Scrollable Category Switcher */}
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 bgt-scroll">
+            {podiums.map((pod, idx) => {
+              const active = idx === activePodiumIdx;
+              return (
+                <button
+                  key={pod.key}
+                  type="button"
+                  onClick={() => setPodiumPage(idx)}
+                  className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-amber-300 text-amber-950 shadow-md shadow-amber-500/20'
+                      : 'bg-white/70 dark:bg-slate-900/65 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-amber-400/45'
+                  }`}
+                >
+                  {pod.title}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Grand Center-#1 Spotlight Podium Stage */}
+          {activePodium && activePodium.rows.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 py-10 text-center text-xs text-slate-400">
+              {t({ th: 'ยังไม่มีข้อมูลอันดับในหมวดนี้', en: 'No rankings in this category yet', ja: 'このカテゴリの記録はまだありません' })}
             </div>
-          ))}
+          ) : activePodium ? (
+            <div className="grid grid-cols-3 gap-2 sm:gap-4 items-end pt-4 sm:pt-6">
+              {([1, 0, 2] as const).map((slotIdx) => {
+                const r = activePodium.rows[slotIdx];
+                const rank = slotIdx + 1;
+                if (!r) {
+                  return (
+                    <div
+                      key={`empty_${slotIdx}`}
+                      className={`rounded-2xl border border-dashed border-slate-300/70 dark:border-slate-700/80 bg-slate-100/40 dark:bg-slate-900/35 flex flex-col items-center justify-center text-slate-400 text-[11px] ${
+                        rank === 1 ? 'min-h-[210px] sm:min-h-[245px]' : 'min-h-[168px] sm:min-h-[200px]'
+                      }`}
+                    >
+                      <span className="font-num font-black text-base opacity-50">#{rank}</span>
+                      <span>{t({ th: 'ว่าง', en: 'Open', ja: '空席' })}</span>
+                    </div>
+                  );
+                }
+                const isGold = rank === 1;
+                const isSilver = rank === 2;
+                const cardCls = isGold
+                  ? 'min-h-[224px] sm:min-h-[260px] border-amber-400/75 bg-gradient-to-b from-amber-500/22 via-amber-500/10 to-slate-950/60 fan-card-glow-1'
+                  : isSilver
+                    ? 'min-h-[186px] sm:min-h-[216px] border-sky-300/65 bg-gradient-to-b from-sky-400/18 via-slate-400/10 to-slate-950/50 fan-card-glow-2'
+                    : 'min-h-[176px] sm:min-h-[204px] border-orange-400/60 bg-gradient-to-b from-orange-500/18 via-amber-800/10 to-slate-950/50 fan-card-glow-3';
+                const badgeCls = isGold
+                  ? 'bg-amber-400 text-amber-950 shadow-sm shadow-amber-400/40'
+                  : isSilver
+                    ? 'bg-slate-200 text-slate-900'
+                    : 'bg-orange-400 text-orange-950';
+                const decoToShow =
+                  isGold && (!r.decoration || r.decoration === 'none')
+                    ? 'quiz_fan_1'
+                    : isSilver && (!r.decoration || r.decoration === 'none')
+                      ? 'quiz_fan_2'
+                      : rank === 3 && (!r.decoration || r.decoration === 'none')
+                        ? 'quiz_fan_3'
+                        : r.decoration;
+
+                return (
+                  <button
+                    key={r.uid}
+                    type="button"
+                    onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
+                    className={`relative rounded-2xl border p-2.5 sm:p-4 flex flex-col items-center justify-end text-center gap-1.5 sm:gap-2 cursor-pointer transition-transform hover:-translate-y-1 ${cardCls}`}
+                  >
+                    {isGold && (
+                      <Crown className="w-6 h-6 sm:w-7 sm:h-7 text-amber-300 absolute -top-3.5 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                    )}
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-num font-black ${badgeCls}`}>
+                      #{rank}
+                    </span>
+                    <div className="my-0.5">
+                      <AvatarFrame
+                        src={r.avatar}
+                        name={r.name}
+                        decorationId={decoToShow}
+                        size={isGold ? 'lg' : 'md'}
+                      />
+                    </div>
+                    <div className="font-display font-bold text-xs sm:text-sm text-slate-900 dark:text-white w-full truncate">
+                      {r.name}
+                    </div>
+                    <div className="max-w-full hidden sm:flex justify-center">
+                      <TitleBadge
+                        rawTitle={r.equippedTitle}
+                        level={r.level}
+                        roleTier={r.roleTier}
+                        lang={siteLang}
+                        size="xs"
+                        fallback={getLocalizedLevelTitle(r.level, getLevelData(r.hearts).title, siteLang)}
+                      />
+                    </div>
+                    <div
+                      className={`font-num font-black text-xs sm:text-lg ${
+                        isGold
+                          ? 'text-amber-500 dark:text-amber-300'
+                          : isSilver
+                            ? 'text-sky-600 dark:text-sky-300'
+                            : 'text-orange-600 dark:text-orange-300'
+                      }`}
+                    >
+                      {formatCompactLang(r.val, siteLang)}{' '}
+                      <span className="text-[10px] sm:text-xs font-semibold opacity-85">{activePodium.unit}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       </section>
-
-      {/* Xmas Gift Target Picker Modal */}
-      {giftPickerOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-5 shadow-2xl">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-display font-bold text-lg">
-                {t({ th: 'เลือกผู้รับของขวัญ', en: 'Choose Gift Recipient', ja: 'ギフトの送り先を選択' })}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setGiftPickerOpen(false)}
-                className="text-xs font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-              >
-                {t({ th: 'ปิด', en: 'Close', ja: '閉じる' })}
-              </button>
-            </div>
-            <input
-              type="text"
-              value={giftSearch}
-              onChange={(e) => setGiftSearch(e.target.value)}
-              placeholder={t({ th: 'ค้นหาชื่อเพื่อน...', en: 'Search member name...', ja: 'メンバー名を検索...' })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs mb-3"
-            />
-            <div className="max-h-64 overflow-y-auto space-y-1.5 bgt-scroll">
-              {filteredGiftTargets.map((u) => (
-                <button
-                  key={u.uid}
-                  type="button"
-                  onClick={() => {
-                    setGiftPickerOpen(false);
-                    openConfirm({
-                      title: t({ th: 'ส่งของขวัญคริสต์มาส', en: 'Send Christmas Gift', ja: 'クリスマスギフト送信' }),
-                      message: t({
-                        th: `ยืนยันส่งของขวัญ 1 กล่องให้ "${u.name}" ใช่ไหมครับ?`,
-                        en: `Send 1 gift box to "${u.name}"?`,
-                        ja: `「${u.name}」さんにギフトを1箱贈りますか？`,
-                      }),
-                      confirmText: t({ th: 'ส่งของขวัญ', en: 'Send Gift', ja: '贈る' }),
-                      onConfirm: () => {
-                        sendXmasGift(u.uid, 1);
-                      },
-                    });
-                  }}
-                  className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-emerald-500/10 text-left cursor-pointer"
-                >
-                  <AvatarFrame src={u.avatar} name={u.name} decorationId={u.decoration} size="xs" />
-                  <span className="text-xs font-semibold truncate">{u.name}</span>
-                </button>
-              ))}
-              {filteredGiftTargets.length === 0 && (
-                <div className="text-center text-xs text-slate-400 py-6">
-                  {t({ th: 'ไม่พบรายชื่อสมาชิก', en: 'No members found', ja: 'メンバーが見つかりません' })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

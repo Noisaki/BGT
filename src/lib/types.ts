@@ -74,6 +74,10 @@ export interface UserRecord {
   xmasLuckLv?: number;
   xmasElfSpeedLv?: number;
   xmasElfCountLv?: number;
+  xmasAdventLastDate?: string;
+  xmasSendDate?: string;
+  xmasSendCountToday?: number;
+  xmasStars?: number;
   xmasInbox?: Record<string, XmasInboxGift>;
   xmasInboxDate?: string;
   xmasInboxCount?: number;
@@ -88,6 +92,7 @@ export interface XmasInboxGift {
   tier: 'common' | 'rare' | 'epic' | 'legend' | 'mythic';
   label: string;
   pts: number;
+  wishMsg?: string;
   ts: number;
   opened?: boolean;
 }

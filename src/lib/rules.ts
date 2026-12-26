@@ -261,6 +261,48 @@ export function getWorkshopRankMeta(exp: number) {
   return null;
 }
 
+export const XMAS_EVENT_CONFIG = {
+  DAILY_SEND_CAP: 3,
+  COMMUNITY_GOAL_STARS: 500,
+  MAX_WISH_LEN: 80,
+} as const;
+
+export function getXmasLegacyPerk(uData?: UserRecord | null) {
+  const u = uData || {};
+  const investedLv =
+    Math.min(5, Math.max(0, Number(u.xmasBagLv) || 0)) +
+    Math.min(5, Math.max(0, Number(u.xmasLuckLv) || 0)) +
+    Math.min(5, Math.max(0, Number(u.xmasElfSpeedLv) || 0)) +
+    Math.min(5, Math.max(0, Number(u.xmasElfCountLv) || 0));
+  const bonusExp = Math.max(0, Number(u.xmasWorkshopBonusExp) || 0);
+  const legacyGifts = Math.max(0, Number(u.xmasGiftCountV2) || 0);
+  const totalScore = investedLv * 2 + Math.floor(bonusExp / 25);
+  return {
+    hasLegacyPerk: investedLv > 0 || bonusExp > 0,
+    investedLv,
+    legacyGifts,
+    bonusLuckPct: Math.min(18, investedLv),
+    bonusStars: Math.min(15, Math.floor(totalScore / 3)),
+  };
+}
+
+export function getXmasCommunityMilestone(totalStars: number) {
+  const safeStars = Math.max(0, Math.floor(Number(totalStars) || 0));
+  const goal = XMAS_EVENT_CONFIG.COMMUNITY_GOAL_STARS;
+  const pct = Math.min(100, Math.round((safeStars / goal) * 100));
+  const tier = pct >= 100 ? 4 : pct >= 75 ? 3 : pct >= 50 ? 2 : pct >= 25 ? 1 : 0;
+  return {
+    totalStars: safeStars,
+    goal,
+    pct,
+    tier,
+    milestones: [25, 50, 75, 100].map((target) => ({
+      target,
+      reached: pct >= target,
+    })),
+  };
+}
+
 export function rollGiftQuality(st: WorkshopStats, rng = Math.random()) {
   const r = rng * 100;
   const cMythic = 0.01;

@@ -551,6 +551,88 @@ body.xmas-mode main > div > section:first-of-type::before {
 .fan-card-glow-3 {
   box-shadow: 0 0 18px -5px rgba(249, 115, 22, 0.32), inset 0 1px 0 rgba(255, 237, 213, 0.24);
 }
+
+/* Universal Rarity-Tiered Title Badges */
+@keyframes mythicFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes treeStarPulse {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 6px rgba(253, 224, 71, 0.8)); }
+  50% { transform: scale(1.12); filter: drop-shadow(0 0 14px rgba(254, 240, 138, 1)); }
+}
+@keyframes ornamentTwinkle {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+.title-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.title-tier-common {
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.32);
+}
+html:not(.dark) .title-tier-common {
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.38);
+}
+.title-tier-rare {
+  background: linear-gradient(120deg, rgba(14, 116, 144, 0.32), rgba(56, 189, 248, 0.24), rgba(30, 64, 175, 0.28));
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.22);
+}
+html:not(.dark) .title-tier-rare {
+  background: linear-gradient(120deg, rgba(186, 230, 253, 0.72), rgba(125, 211, 252, 0.55));
+  color: #0c4a6e;
+}
+.title-tier-epic {
+  background: linear-gradient(120deg, #4c1d95 0%, #7e22ce 45%, #c026d3 100%);
+  color: #faf5ff;
+  border: 1px solid rgba(216, 180, 254, 0.72);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.title-tier-legendary {
+  background: linear-gradient(120deg, #78350f 0%, #d97706 32%, #fde047 60%, #b45309 100%);
+  color: #451a03;
+  border: 1px solid rgba(254, 240, 138, 0.85);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.title-tier-mythic {
+  background: linear-gradient(120deg, #0ea5e9, #8b5cf6, #ec4899, #f59e0b, #0ea5e9);
+  background-size: 280% 280%;
+  animation: mythicFlow 5s ease infinite;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.48), 0 0 8px rgba(56, 189, 248, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.title-tier-cursed {
+  background: linear-gradient(120deg, #18181b 0%, #7f1d1d 55%, #09090b 100%);
+  color: #fecdd3;
+  border: 1px solid rgba(244, 63, 94, 0.75);
+  box-shadow: 0 0 12px rgba(225, 29, 72, 0.48), inset 0 0 6px rgba(225, 29, 72, 0.35);
+}
+.xmas-tree-star {
+  transform-origin: center;
+  animation: treeStarPulse 2.4s ease-in-out infinite;
+}
+.xmas-ornament {
+  animation: ornamentTwinkle 1.8s ease-in-out infinite;
+}
+.podium-stage-bg {
+  background:
+    radial-gradient(ellipse 65% 48% at 50% 8%, rgba(251, 191, 36, 0.2), transparent 72%),
+    radial-gradient(ellipse 40% 45% at 18% 55%, rgba(56, 189, 248, 0.12), transparent 72%),
+    radial-gradient(ellipse 40% 45% at 82% 55%, rgba(249, 115, 22, 0.12), transparent 72%);
+}
 /* Mobile/Lite battery-safe fallback */
 .quiz-perf-lite .fan-rays-1,
 .quiz-perf-lite .fan-sparkle,
@@ -560,7 +642,10 @@ body.xmas-mode main > div > section:first-of-type::before {
 .quiz-perf-lite .fan-aura-1,
 .quiz-perf-lite .fan-aura-2,
 .quiz-perf-lite .fan-aura-3,
-.quiz-perf-lite .fan-title-badge::after {
+.quiz-perf-lite .fan-title-badge::after,
+.quiz-perf-lite .title-tier-mythic,
+.quiz-perf-lite .xmas-tree-star,
+.quiz-perf-lite .xmas-ornament {
   animation: none !important;
 }
 
@@ -607,7 +692,10 @@ body.xmas-mode main > div > section:first-of-type::before {
   .fan-rays-1,
   .fan-sparkle,
   .fan-ember,
-  .fan-title-badge::after {
+  .fan-title-badge::after,
+  .title-tier-mythic,
+  .xmas-tree-star,
+  .xmas-ornament {
     animation: none !important;
   }
 }

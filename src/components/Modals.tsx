@@ -797,6 +797,7 @@ export function Modals() {
                       <TitleBadge
                         rawTitle={effTitle}
                         level={lv.level}
+                        roleTier={effTier}
                         lang={siteLang}
                         size="xs"
                         fallback={getLocalizedTitleByThai(effTitle, lv.level, siteLang)}

@@ -29,6 +29,7 @@ export function RankPage() {
         cardFrameStyle: 'none',
         equippedTitle: '',
         rawEquippedTitle: '',
+        roleTier: 0,
         score: e.score,
         unit: pickLang(siteLang, { th: 'คะแนน', en: 'pts', ja: 'pt' }),
         roleShort: pickLang(siteLang, { th: 'ผู้ร่วมลอยกระทง 2026', en: 'Loy Krathong 2026', ja: 'ロイクラトン2026' }),
@@ -78,6 +79,7 @@ export function RankPage() {
         cardFrameStyle: u.cardFrameStyle || 'none',
         equippedTitle: resolvedCos.equippedTitle ? getLocalizedTitleByThai(resolvedCos.equippedTitle, lv, siteLang) : '',
         rawEquippedTitle: resolvedCos.equippedTitle || '',
+        roleTier: effTier,
         score,
         unit,
         roleShort: getRoleShortLabel(effTier, roleMeta?.short || 'สมาชิก', siteLang),
@@ -236,6 +238,7 @@ export function RankPage() {
                         <TitleBadge
                           rawTitle={r.rawEquippedTitle}
                           level={r.lv}
+                          roleTier={r.roleTier}
                           lang={siteLang}
                           size="xs"
                           fallback={r.equippedTitle || r.roleShort}
