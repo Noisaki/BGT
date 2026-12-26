@@ -2729,7 +2729,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (entry: Omit<QuizLeaderboardEntry, 'id' | 'ts'>) => {
       const safeQuestions = Math.max(1, Math.min(200, Math.floor(Number(entry.totalQuestions) || 1)));
       const safeCorrect = Math.max(0, Math.min(safeQuestions, Math.floor(Number(entry.correctCount) || 0)));
-      const maxPlausibleScore = Math.min(500000, safeQuestions * 450);
+      const maxPlausibleScore = Math.min(500000, safeQuestions * 450 + 800);
       const safeScore = Math.max(0, Math.min(maxPlausibleScore, Math.round(Number(entry.totalScore) || 0)));
       if (safeScore <= 0 || safeCorrect <= 0) {
         showToast(

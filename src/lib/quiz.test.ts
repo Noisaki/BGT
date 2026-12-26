@@ -25,6 +25,7 @@ import {
   buildRoundQuizDeck,
   calculateQuizCrystalReward,
   calculateQuizScore,
+  calculateRoundBonusScore,
   cloneQuizQuestion,
   dedupeQuizLeaderboardBestPerUser,
   detectOpaqueGridCells,
@@ -1123,5 +1124,89 @@ describe('v5 Top 3 Superfan deduplication, reveal-all penalty, & BGT crystal rew
     });
     assert.equal(capped.cappedOut, true);
     assert.equal(capped.finalEarned, 0);
+  });
+
+  it('awards fair completion and perfect bonuses only to finite modes', () => {
+    // Endless mode (all_mix) never receives finite completion/perfect bonus
+    assert.deepEqual(
+      calculateRoundBonusScore({
+        challengeMode: 'all_mix',
+        difficulty: 'hard',
+        correctCount: 10,
+        totalQuestions: 10,
+        finishedAllQuestions: true,
+      }),
+      { completionBonus: 0, perfectBonus: 0, totalBonus: 0 }
+    );
+
+    // Did not finish all questions -> 0 bonus
+    assert.deepEqual(
+      calculateRoundBonusScore({
+        challengeMode: 'selected_games',
+        difficulty: 'medium',
+        correctCount: 5,
+        totalQuestions: 8,
+        finishedAllQuestions: false,
+      }),
+      { completionBonus: 0, perfectBonus: 0, totalBonus: 0 }
+    );
+
+    // Zero correct -> 0 bonus
+    assert.deepEqual(
+      calculateRoundBonusScore({
+        challengeMode: 'selected_games',
+        difficulty: 'easy',
+        correctCount: 0,
+        totalQuestions: 5,
+        finishedAllQuestions: true,
+      }),
+      { completionBonus: 0, perfectBonus: 0, totalBonus: 0 }
+    );
+
+    // Easy 5/5 perfect -> 50 + 100 = 150
+    assert.deepEqual(
+      calculateRoundBonusScore({
+        challengeMode: 'selected_games',
+        difficulty: 'easy',
+        correctCount: 5,
+        totalQuestions: 5,
+        finishedAllQuestions: true,
+      }),
+      { completionBonus: 50, perfectBonus: 100, totalBonus: 150 }
+    );
+
+    // Medium 7/8 finished -> 150 + 0 = 150; 8/8 perfect -> 150 + 250 = 400
+    assert.deepEqual(
+      calculateRoundBonusScore({
+        challengeMode: 'selected_games',
+        difficulty: 'medium',
+        correctCount: 7,
+        totalQuestions: 8,
+        finishedAllQuestions: true,
+      }),
+      { completionBonus: 150, perfectBonus: 0, totalBonus: 150 }
+    );
+    assert.deepEqual(
+      calculateRoundBonusScore({
+        challengeMode: 'selected_games',
+        difficulty: 'medium',
+        correctCount: 8,
+        totalQuestions: 8,
+        finishedAllQuestions: true,
+      }),
+      { completionBonus: 150, perfectBonus: 250, totalBonus: 400 }
+    );
+
+    // Hard 10/10 perfect -> 300 + 500 = 800
+    assert.deepEqual(
+      calculateRoundBonusScore({
+        challengeMode: 'daily',
+        difficulty: 'hard',
+        correctCount: 10,
+        totalQuestions: 10,
+        finishedAllQuestions: true,
+      }),
+      { completionBonus: 300, perfectBonus: 500, totalBonus: 800 }
+    );
   });
 });

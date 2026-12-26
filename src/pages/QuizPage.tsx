@@ -73,6 +73,7 @@ import {
   buildRoundQuizDeck,
   calculateQuizCrystalReward,
   calculateQuizScore,
+  calculateRoundBonusScore,
   dedupeQuizLeaderboardBestPerUser,
   formatGameLabel,
   getBangkokDateKey,
@@ -99,7 +100,6 @@ import {
   type QuizChallengeMode,
   type QuizCrystalRewardResult,
   type QuizDifficulty,
-  type QuizLeaderboardFilter,
   type QuizMode,
   type QuizPowerUpInventory,
   type QuizPowerUpType,
@@ -1205,7 +1205,6 @@ export function QuizPage() {
   const [roundCount, setRoundCount] = useState<QuizRoundCountOption>(
     QUIZ_DIFFICULTY_META.medium.recommendedQuestions as QuizRoundCountOption
   );
-  const [lbFilter, setLbFilter] = useState<QuizLeaderboardFilter>('all');
   const [lbSearch, setLbSearch] = useState('');
   const [tickSfxEnabled, setTickSfxEnabled] = useState(true);
   const [minigameBgmEnabled, setMinigameBgmEnabled] = useState(true);
@@ -2042,11 +2041,21 @@ export function QuizPage() {
     }
   };
 
-  const totalScore = records.reduce((s, r) => s + r.scoreEarned, 0);
+  const baseTotalScore = records.reduce((s, r) => s + r.scoreEarned, 0);
   const totalTimeSec = +records.reduce((s, r) => s + r.timeUsedSec, 0).toFixed(1);
   const correctCount = records.filter((r) => r.isCorrect).length;
   const skippedCount = records.filter((r) => r.skipped).length;
   const mistakesCount = records.filter((r) => !r.isCorrect).length;
+  const finishedAllFinite =
+    activeChallengeMode !== 'all_mix' && deck.length > 0 && records.length >= deck.length;
+  const roundScoreBonus = calculateRoundBonusScore({
+    difficulty: selectedDiff,
+    challengeMode: activeChallengeMode,
+    correctCount,
+    totalQuestions: deck.length,
+    finishedAllQuestions: finishedAllFinite,
+  });
+  const totalScore = baseTotalScore + roundScoreBonus.totalBonus;
   const activePlayerName =
     myUserRecord.customName || currentUser?.name || guestName.trim() || t('ผู้เล่น BGT', 'BGT Player', 'BGTプレイヤー');
 
@@ -2113,10 +2122,10 @@ export function QuizPage() {
     setScoreSaved(true);
   };
 
-  // Deduplicated best-per-player ranking (prevents one player from hogging Top 3!)
+  // Single unified Hall of Fame (deduplicated best run per unique player!)
   const dedupedBoard = useMemo(
-    () => dedupeQuizLeaderboardBestPerUser(quizLeaderboard, lbFilter),
-    [quizLeaderboard, lbFilter]
+    () => dedupeQuizLeaderboardBestPerUser(quizLeaderboard, 'all'),
+    [quizLeaderboard]
   );
 
   const normalizedLbSearch = lbSearch.trim().toLowerCase();
@@ -3447,6 +3456,18 @@ export function QuizPage() {
                 ? t(` • 🔥 Streak สูงสุด ${maxStreak}`, ` • 🔥 Best Streak ${maxStreak}`, ` • 🔥 最高連続 ${maxStreak}`)
                 : ''}
             </p>
+            {roundScoreBonus.totalBonus > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 text-[11px] font-bold">
+                <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 font-num">
+                  {t(`โบนัสจบครบ +${roundScoreBonus.completionBonus}`, `Clear Bonus +${roundScoreBonus.completionBonus}`, `完走ボーナス +${roundScoreBonus.completionBonus}`)}
+                </span>
+                {roundScoreBonus.perfectBonus > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-num">
+                    {t(`โบนัสเพอร์เฟกต์ +${roundScoreBonus.perfectBonus}`, `Perfect Bonus +${roundScoreBonus.perfectBonus}`, `全問正解ボーナス +${roundScoreBonus.perfectBonus}`)}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* BGT Crystal Reward Card (Anti-Farm Daily Cap) */}
@@ -3687,8 +3708,8 @@ export function QuizPage() {
       {/* LEADERBOARD VIEW */}
       {view === 'leaderboard' && (
         <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-6 space-y-5">
-          {/* Header + Filters */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Header (Single Unified Hall of Fame) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="space-y-0.5">
               <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
                 <Crown className="w-6 h-6 text-amber-400" />
@@ -3696,32 +3717,16 @@ export function QuizPage() {
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
                 {t(
-                  'แสดงสถิติที่ดีที่สุดคนละ 1 อันดับ • ผู้ครอง Top 3 รับกรอบรูปและฉายาแฟนตัวยงพิเศษ (โดนแซงคืนอัตโนมัติ)',
-                  'Best score per unique player • Top 3 earn exclusive Superfan frames & titles (auto-revoked if overtaken)',
-                  '1人1記録のベスト表示 • Top3に専用フレーム＆称号を授与（抜かれると自動回収）'
+                  'แท่นคะแนนรวมแท่นเดียว (สถิติสูงสุดคนละ 1 อันดับ) • โหมดจำกัดข้อได้โบนัสจบครบ/เพอร์เฟกต์สู้กับ Endless ได้ • Top 3 รับกรอบและฉายาพิเศษ (โดนแซงคืนอัตโนมัติ)',
+                  'One unified leaderboard (best run per player) • Finite modes earn Clear/Perfect bonuses to rival Endless • Top 3 earn exclusive frames & titles (auto-revoked if overtaken)',
+                  '統合ランキング（1人1記録）• 通常モードは完走＆全問正解ボーナス付き • Top3に専用フレーム＆称号（抜かれると自動回収）'
                 )}
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(['all', 'endless', 'easy', 'medium', 'hard'] as QuizLeaderboardFilter[]).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setLbFilter(f)}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                    lbFilter === f
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {f === 'all'
-                    ? t('ทั้งหมด', 'All', 'すべて')
-                    : f === 'endless'
-                      ? 'Endless'
-                      : getQuizDifficultyLabel(f, siteLang)}
-                </button>
-              ))}
-            </div>
+            <span className="inline-flex items-center self-start sm:self-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-500/35 text-amber-700 dark:text-amber-300 text-xs font-bold shrink-0">
+              <Trophy className="w-3.5 h-3.5" />
+              <span>{t('คะแนนรวมสูงสุด', 'Overall High Score', '総合ハイスコア')}</span>
+            </span>
           </div>
 
           {/* Superfan Top 3 Rewards Showcase */}
@@ -3743,7 +3748,7 @@ export function QuizPage() {
                   key={rank}
                   className={`rounded-2xl border p-2.5 flex items-center gap-2.5 ${styleCls} ${isMine ? 'ring-2 ring-emerald-500/50' : ''}`}
                 >
-                  <AvatarFrame src={holder?.avatar} name={holder?.name || `#${rank}`} decorationId={decoId} size="xs" />
+                  <AvatarFrame src={holder?.avatar} name={holder?.name || String(rank)} decorationId={decoId} size="xs" />
                   <div className="min-w-0 flex-1">
                     <div className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
                       {localizedTitle}
@@ -3832,9 +3837,9 @@ export function QuizPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2 w-full text-xs">
                   <span className="text-emerald-900 dark:text-emerald-100 font-medium">
                     {t(
-                      'คุณยังไม่มีสถิติในหมวดนี้ — เริ่มเล่นเพื่อขึ้นทำเนียบและลุ้นกรอบแฟนตัวยง Top 3!',
-                      'No record in this filter yet — play now to claim a Top 3 Superfan frame!',
-                      'このカテゴリの記録はまだありません。プレイしてTop3を目指そう！'
+                      'คุณยังไม่มีสถิติบนทำเนียบ — เริ่มเล่นเพื่อขึ้นแท่นและลุ้นกรอบแฟนตัวยง Top 3!',
+                      'No record on the leaderboard yet — play now to claim a Top 3 Superfan frame!',
+                      'まだ記録がありません。プレイしてTop3フレームを目指そう！'
                     )}
                   </span>
                   <button
@@ -3871,9 +3876,9 @@ export function QuizPage() {
               <Trophy className="w-10 h-10 text-amber-400/70 mx-auto" />
               <div className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                 {t(
-                  'ยังไม่มีสถิติในหมวดนี้ มาเป็นคนแรกที่ขึ้นแท่นอันดับ 1 กันเลย!',
-                  'No records for this category yet. Be the first on the podium!',
-                  'このカテゴリの記録はまだありません。最初の1位を目指そう！'
+                  'ยังไม่มีสถิติในทำเนียบ มาเป็นคนแรกที่ขึ้นแท่นอันดับ 1 กันเลย!',
+                  'No records yet. Be the first to take #1 on the podium!',
+                  'まだ記録がありません。最初の1位を目指そう！'
                 )}
               </div>
             </div>
@@ -3934,6 +3939,15 @@ export function QuizPage() {
                         <div className={`font-num font-extrabold text-xs sm:text-base ${isGold ? 'text-amber-500 dark:text-amber-300' : isSilver ? 'text-sky-600 dark:text-sky-300' : 'text-orange-600 dark:text-orange-300'}`}>
                           {entry.totalScore.toLocaleString()}
                         </div>
+                        <span className="px-1.5 py-0.5 rounded-md bg-slate-900/60 border border-white/10 text-[9px] font-semibold text-slate-200">
+                          {entry.challengeMode === 'all_mix'
+                            ? 'Endless'
+                            : entry.challengeMode === 'daily'
+                              ? 'Daily'
+                              : entry.difficulty === 'mixed'
+                                ? t('รวม', 'Mixed', '混合')
+                                : getQuizDifficultyLabel(entry.difficulty, siteLang)}
+                        </span>
                         <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-slate-400 font-num leading-tight">
                           {entry.totalTimeSec.toFixed(1)}s • {entry.correctCount}/{entry.totalQuestions}
                         </div>
@@ -3973,12 +3987,14 @@ export function QuizPage() {
                               )}
                             </div>
                             <div className="text-[10px] sm:text-[11px] text-slate-500 flex flex-wrap items-center gap-x-1.5">
-                              <span>
+                              <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[9px] sm:text-[10px] font-semibold text-slate-700 dark:text-slate-200">
                                 {entry.challengeMode === 'all_mix'
                                   ? 'Endless'
-                                  : entry.difficulty === 'mixed'
-                                    ? t('รวม', 'Mixed', '混合')
-                                    : getQuizDifficultyLabel(entry.difficulty, siteLang)}
+                                  : entry.challengeMode === 'daily'
+                                    ? 'Daily'
+                                    : entry.difficulty === 'mixed'
+                                      ? t('รวม', 'Mixed', '混合')
+                                      : getQuizDifficultyLabel(entry.difficulty, siteLang)}
                               </span>
                               <span>•</span>
                               <span>{t(`ถูก ${entry.correctCount}/${entry.totalQuestions}`, `${entry.correctCount}/${entry.totalQuestions}`, `${entry.correctCount}/${entry.totalQuestions}`)}</span>

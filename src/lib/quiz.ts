@@ -672,6 +672,49 @@ export function calculateQuizScore(params: {
   };
 }
 
+export interface QuizRoundBonusResult {
+  completionBonus: number;
+  perfectBonus: number;
+  totalBonus: number;
+}
+
+/**
+ * โบนัสคะแนนจบรอบและเพอร์เฟกต์สำหรับโหมดจำกัดข้อ (ง่าย/กลาง/ยาก/Daily):
+ * - ช่วยให้สายแม่นยำในโหมดยากแข่งขันกับสาย Endless บนแท่นคะแนนรวมแท่นเดียวได้ยุติธรรม
+ * - โหมด Endless (all_mix) ได้ตัวคูณ ×1.3 และ Streak สูงสุด ×1.5 อยู่แล้วจึงไม่รับโบนัสนี้
+ */
+export function calculateRoundBonusScore(params: {
+  difficulty: QuizDifficulty;
+  challengeMode?: QuizChallengeMode;
+  correctCount: number;
+  totalQuestions: number;
+  finishedAllQuestions: boolean;
+}): QuizRoundBonusResult {
+  const mode = params.challengeMode || 'selected_games';
+  const safeCorrect = Math.max(0, Math.floor(Number(params.correctCount) || 0));
+  const safeTotal = Math.max(0, Math.floor(Number(params.totalQuestions) || 0));
+  if (mode === 'all_mix' || !params.finishedAllQuestions || safeTotal <= 0 || safeCorrect <= 0) {
+    return { completionBonus: 0, perfectBonus: 0, totalBonus: 0 };
+  }
+  const completionMap: Record<QuizDifficulty, number> = {
+    easy: 50,
+    medium: 150,
+    hard: 300,
+  };
+  const perfectMap: Record<QuizDifficulty, number> = {
+    easy: 100,
+    medium: 250,
+    hard: 500,
+  };
+  const completionBonus = completionMap[params.difficulty];
+  const perfectBonus = safeCorrect === safeTotal ? perfectMap[params.difficulty] : 0;
+  return {
+    completionBonus,
+    perfectBonus,
+    totalBonus: completionBonus + perfectBonus,
+  };
+}
+
 /**
  * คำนวณวินาทีเริ่มต้นตัดเล่นเสียงเพลง/SFX:
  * - Easy: เริ่มต้นที่ 0 วิ หรือตามที่แอดมินกำหนด (audioStartSec)
