@@ -26,10 +26,12 @@ import {
   getRoleTierMeta,
   isDecorationUnlocked,
   isVerifiedVoteAdmin,
+  resolveEffectiveQuizCosmetics,
   sanitizeSafeImageSrc,
   sanitizeTrustedGameUrl,
   validateImageUploadFile,
 } from '../lib/rules';
+import { getQuizFanTitle } from '../lib/quiz';
 import { AvatarFrame } from './AvatarFrame';
 import { SmartImage } from './SmartImage';
 
@@ -66,6 +68,8 @@ export function Modals() {
     openLoginGate,
     currentUser,
     myUserRecord,
+    myQuizRank,
+    quizTop3Map,
     myEco,
     usersCache,
     editProfileOpen,
@@ -115,11 +119,16 @@ export function Modals() {
       setEpBanner(myUserRecord.banner || '');
       setEpCardBg(myUserRecord.cardBg || '');
       setEpFrameStyle(myUserRecord.cardFrameStyle || 'none');
-      setEpDeco(myUserRecord.decoration || 'none');
-      setEpTitle(myUserRecord.equippedTitle || '');
+      const resolvedInit = resolveEffectiveQuizCosmetics(
+        myUserRecord.decoration,
+        myUserRecord.equippedTitle,
+        myQuizRank
+      );
+      setEpDeco(resolvedInit.decoration);
+      setEpTitle(resolvedInit.equippedTitle);
       setEpZoom(myUserRecord.bannerZoom || 1);
     }
-  }, [currentUser, editProfileOpen, myUserRecord]);
+  }, [currentUser, editProfileOpen, myQuizRank, myUserRecord]);
 
   // Slip Upload State
   const [slipAmt, setSlipAmt] = useState(100);
@@ -145,6 +154,7 @@ export function Modals() {
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const localOpts = {
     isVoteAdmin: isAdmin,
+    quizTopRank: myQuizRank,
     localHorrorUnlocked: (() => {
       try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; }
     })(),
@@ -160,6 +170,7 @@ export function Modals() {
   const unlockedTitles = LEVEL_TITLES.filter((t) => myLv >= t.minLv);
   const hasHorrorTitle = Boolean(myUserRecord.unlockedHorrorRole || localOpts.localHorrorUnlocked);
   const hasCurseKingTitle = Boolean(myUserRecord.unlockedCurseKing || localOpts.localCurseKingUnlocked);
+  const activeFanTitle = getQuizFanTitle(myQuizRank);
   const activePreset = PROFILE_BG_PRESETS.find((p) => p.id === epFrameStyle) || PROFILE_BG_PRESETS[0];
 
   const handleSecureImageUpload = async (
@@ -276,6 +287,11 @@ export function Modals() {
                       {getLocalizedLevelTitle(ti.minLv, ti.title, siteLang)}
                     </option>
                   ))}
+                  {activeFanTitle && (
+                    <option value={activeFanTitle}>
+                      {getLocalizedTitleByThai(activeFanTitle, myLv, siteLang)}
+                    </option>
+                  )}
                   {hasHorrorTitle && (
                     <option value={CURSED_TITLES[0]}>
                       {getLocalizedTitleByThai(CURSED_TITLES[0], myLv, siteLang)}
@@ -387,7 +403,16 @@ export function Modals() {
 
             {/* Avatar Decorations Picker */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold">{t('เลือกกรอบรูปโปรไฟล์', 'Choose Avatar Frame', 'アバターフレーム選択')}</div>
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <div className="text-xs font-semibold">{t('เลือกกรอบรูปโปรไฟล์', 'Choose Avatar Frame', 'アバターフレーム選択')}</div>
+                <div className="text-[10px] text-amber-600 dark:text-amber-300">
+                  {t(
+                    'กรอบแฟนตัวยง Top 3 Quiz จะถูกริบคืนอัตโนมัติหากโดนแซง',
+                    'Top 3 Quiz Superfan frames auto-revoke if overtaken',
+                    'クイズTop3ガチ勢フレームは抜かれると自動回収されます'
+                  )}
+                </div>
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto bgt-scroll pr-1">
                 {AVATAR_DECORATIONS.map((d) => {
                   const unlocked = isDecorationUnlocked(d.id, myUserRecord, localOpts);
@@ -750,7 +775,12 @@ export function Modals() {
               </div>
               <div className="px-5 pb-5 relative z-10">
                 <div className="-mt-9 mb-2 flex items-end justify-between relative z-10">
-                  <AvatarFrame src={avatar} name={name} decorationId={u?.decoration} size="lg" />
+                  <AvatarFrame
+                    src={avatar}
+                    name={name}
+                    decorationId={resolveEffectiveQuizCosmetics(u?.decoration, u?.equippedTitle, quizTop3Map[hoverUser.uid] ?? null).decoration}
+                    size="lg"
+                  />
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${lv.rarity.cls}`}>
                     Lv.{lv.level}
                   </span>
@@ -758,11 +788,14 @@ export function Modals() {
                 <div className={`font-display font-bold text-lg ${hasDarkCard ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
                   {name}
                 </div>
-                {u?.equippedTitle && (
-                  <div className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-300">
-                    {getLocalizedTitleByThai(u.equippedTitle, lv.level, siteLang)}
-                  </div>
-                )}
+                {(() => {
+                  const effTitle = resolveEffectiveQuizCosmetics(u?.decoration, u?.equippedTitle, quizTop3Map[hoverUser.uid] ?? null).equippedTitle;
+                  return effTitle ? (
+                    <div className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-300">
+                      {getLocalizedTitleByThai(effTitle, lv.level, siteLang)}
+                    </div>
+                  ) : null;
+                })()}
                 <div className={`text-xs mt-0.5 ${hasDarkCard ? 'text-slate-200/85' : 'text-slate-500'}`}>
                   {getRoleTierLabel(effTier, roleMeta?.name || 'สมาชิกชุมชน BGT', siteLang)}
                 </div>

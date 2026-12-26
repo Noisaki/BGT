@@ -3,13 +3,13 @@ import { Award, Shield, Trophy } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { BGT_ACHIEVEMENTS, POINT_UNIT, PROFILE_BG_PRESETS } from '../lib/constants';
 import { getLocalizedTitleByThai, getRoleShortLabel, pickLang } from '../lib/i18n';
-import { formatNum, getEffectiveRoleTier, getLevelData, getRoleTierMeta, isVerifiedVoteAdmin } from '../lib/rules';
+import { formatNum, getEffectiveRoleTier, getLevelData, getRoleTierMeta, isVerifiedVoteAdmin, resolveEffectiveQuizCosmetics } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
 
 type RankTab = 'all' | 'donate' | 'hearts' | 'vote' | 'devHearts' | 'lkArchive';
 
 export function RankPage() {
-  const { siteLang, usersCache, lkArchive, setHoverUser, currentUser, adminUpdateDonate } = useApp();
+  const { siteLang, usersCache, quizTop3Map, lkArchive, setHoverUser, currentUser, adminUpdateDonate } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
 
   const [tab, setTab] = useState<RankTab>('donate');
@@ -63,13 +63,18 @@ export function RankPage() {
               : tab === 'devHearts'
                 ? pickLang(siteLang, { th: 'ครั้ง', en: 'times', ja: '回' })
                 : 'pts';
+      const resolvedCos = resolveEffectiveQuizCosmetics(
+        u.decoration,
+        u.equippedTitle,
+        quizTop3Map[uid] ?? null
+      );
       return {
         uid,
         name: u.customName || u.name || pickLang(siteLang, { th: 'สมาชิก BGT', en: 'BGT Member', ja: 'BGTメンバー' }),
         avatar: u.customAvatar || u.avatar || '',
-        decoration: u.decoration || 'none',
+        decoration: resolvedCos.decoration,
         cardFrameStyle: u.cardFrameStyle || 'none',
-        equippedTitle: u.equippedTitle ? getLocalizedTitleByThai(u.equippedTitle, lv, siteLang) : '',
+        equippedTitle: resolvedCos.equippedTitle ? getLocalizedTitleByThai(resolvedCos.equippedTitle, lv, siteLang) : '',
         score,
         unit,
         roleShort: getRoleShortLabel(effTier, roleMeta?.short || 'สมาชิก', siteLang),
@@ -79,7 +84,7 @@ export function RankPage() {
     });
 
     return mapped.filter((r) => r.score > 0).sort((a, b) => b.score - a.score);
-  }, [lkArchive, siteLang, tab, usersCache]);
+  }, [lkArchive, quizTop3Map, siteLang, tab, usersCache]);
 
   const PER_PAGE = 15;
   const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));

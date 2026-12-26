@@ -92,6 +92,12 @@ export const CURSED_TITLES = [
   '👑👁️ ราชาคำสาป (TRUE CURSE)',
 ] as const;
 
+export const QUIZ_FAN_TITLES = {
+  1: '🏆 แฟนตัวยงอันดับ 1 BGT',
+  2: '🥈 แฟนตัวยงอันดับ 2 BGT',
+  3: '🥉 แฟนตัวยงอันดับ 3 BGT',
+} as const;
+
 export const PROFILE_BG_PRESETS: {
   id: string;
   label: string;
@@ -297,6 +303,30 @@ export const AVATAR_DECORATIONS: AvatarDecoration[] = [
     rarityLabel: 'ADMIN ONLY',
     reqText: 'เฉพาะแอดมินผู้ดูแลสูงสุด',
     svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="admGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="33%" stop-color="#a855f7"/><stop offset="66%" stop-color="#ec4899"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs><g class="deco-cosmic"><circle cx="50" cy="50" r="42" fill="none" stroke="url(#admGrad)" stroke-width="4.5"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="16 8 4 8"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="38" fill="none" stroke="#f472b6" stroke-width="1.6" stroke-dasharray="6 10"/></g><g class="deco-float"><polygon points="29,16 36,2 44,11 50,0 56,11 64,2 71,16" fill="url(#admGrad)" stroke="#fef08a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="50" cy="10" r="3" fill="#ffffff" stroke="#38bdf8" stroke-width="1"/></g></g></svg>`,
+  },
+  {
+    id: 'quiz_fan_1',
+    name: '🏆 จักรพรรดิแฟนตัวยง #1',
+    rarity: 'mythic',
+    rarityLabel: 'TOP #1 FAN',
+    reqText: 'ครองอันดับ 1 ตารางคะแนน Quiz (โดนแซงคืนกรอบอัตโนมัติ)',
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="qf1Gold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffbeb"/><stop offset="30%" stop-color="#fde047"/><stop offset="65%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><g class="deco-divine"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#qf1Gold)" stroke-width="4.8"/><g class="deco-spin"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-dasharray="8 6 2 6"/><polygon points="50,0 53,6 50,10 47,6" fill="#fffbeb"/><polygon points="50,90 53,94 50,100 47,94" fill="#fde047"/><polygon points="0,50 6,47 10,50 6,53" fill="#fde047"/><polygon points="90,50 94,47 100,50 94,53" fill="#fffbeb"/></g><path d="M11,64 Q4,50 10,34 Q14,43 18,46 Q10,55 15,67" fill="url(#qf1Gold)" stroke="#92400e" stroke-width="1.1"/><path d="M89,64 Q96,50 90,34 Q86,43 82,46 Q90,55 85,67" fill="url(#qf1Gold)" stroke="#92400e" stroke-width="1.1"/><g class="deco-float"><polygon points="28,17 34,4 43,12 50,0 57,12 66,4 72,17" fill="url(#qf1Gold)" stroke="#92400e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="50" cy="11" r="3" fill="#ef4444" stroke="#fef08a" stroke-width="1"/><circle cx="38" cy="13" r="2" fill="#38bdf8" stroke="#fff" stroke-width="0.6"/><circle cx="62" cy="13" r="2" fill="#38bdf8" stroke="#fff" stroke-width="0.6"/></g><circle cx="50" cy="91.5" r="7" fill="#b45309" stroke="#fef08a" stroke-width="1.4"/><text x="50" y="94.5" text-anchor="middle" fill="#fffbeb" font-size="8.5" font-weight="900" font-family="sans-serif">1</text></g></svg>`,
+  },
+  {
+    id: 'quiz_fan_2',
+    name: '🥈 ปีกเงินแฟนตัวยง #2',
+    rarity: 'legendary',
+    rarityLabel: 'TOP #2 FAN',
+    reqText: 'ครองอันดับ 2 ตารางคะแนน Quiz (โดนแซงคืนกรอบอัตโนมัติ)',
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="qf2Silver" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f8fafc"/><stop offset="35%" stop-color="#cbd5e1"/><stop offset="70%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><g class="deco-cosmic"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#qf2Silver)" stroke-width="4.2"/><g class="deco-spin-rev"><circle cx="50" cy="50" r="46" fill="none" stroke="#bae6fd" stroke-width="1.8" stroke-dasharray="12 6 3 6"/></g><path d="M12,56 Q0,44 9,26 Q14,38 20,42 Q12,32 18,22 Q19,35 24,39" fill="url(#qf2Silver)" stroke="#334155" stroke-width="1"/><path d="M88,56 Q100,44 91,26 Q86,38 80,42 Q88,32 82,22 Q81,35 76,39" fill="url(#qf2Silver)" stroke="#334155" stroke-width="1"/><g class="deco-float"><polygon points="50,1 57,10 50,17 43,10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.4"/><polygon points="35,14 40,7 45,14" fill="#cbd5e1" stroke="#475569" stroke-width="0.9"/><polygon points="65,14 60,7 55,14" fill="#cbd5e1" stroke="#475569" stroke-width="0.9"/></g><circle cx="50" cy="91.5" r="6.8" fill="#334155" stroke="#bae6fd" stroke-width="1.4"/><text x="50" y="94.5" text-anchor="middle" fill="#f8fafc" font-size="8.2" font-weight="900" font-family="sans-serif">2</text></g></svg>`,
+  },
+  {
+    id: 'quiz_fan_3',
+    name: '🥉 เพลิงสำริดแฟนตัวยง #3',
+    rarity: 'epic',
+    rarityLabel: 'TOP #3 FAN',
+    reqText: 'ครองอันดับ 3 ตารางคะแนน Quiz (โดนแซงคืนกรอบอัตโนมัติ)',
+    svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="qf3Bronze" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffedd5"/><stop offset="35%" stop-color="#fb923c"/><stop offset="70%" stop-color="#c2410c"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><g class="deco-fire"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#qf3Bronze)" stroke-width="4"/><g class="deco-spin"><circle cx="50" cy="50" r="45.8" fill="none" stroke="#fdba74" stroke-width="1.6" stroke-dasharray="10 8"/></g><path d="M13,62 Q4,48 15,34 Q14,47 22,52 Z" fill="url(#qf3Bronze)" stroke="#7c2d12" stroke-width="0.9"/><path d="M87,62 Q96,48 85,34 Q86,47 78,52 Z" fill="url(#qf3Bronze)" stroke="#7c2d12" stroke-width="0.9"/><g class="deco-float"><polygon points="39,14 45,5 50,11 55,5 61,14" fill="url(#qf3Bronze)" stroke="#ffedd5" stroke-width="1.2" stroke-linejoin="round"/></g><circle cx="50" cy="91.5" r="6.8" fill="#7c2d12" stroke="#fdba74" stroke-width="1.4"/><text x="50" y="94.5" text-anchor="middle" fill="#ffedd5" font-size="8.2" font-weight="900" font-family="sans-serif">3</text></g></svg>`,
   },
   {
     id: 'ac_frame_1',

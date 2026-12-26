@@ -157,6 +157,9 @@ export function getLocalizedTitleByThai(thTitle: string, minLv: number, lang: Si
   if (!thTitle) return getLocalizedLevelTitle(minLv, thTitle, lang);
   if (thTitle.includes('ผู้ต้องคำสาป')) return pickLang(lang, { th: thTitle, en: '🩸 The Cursed One (.EXE)', ja: '🩸 呪われし者 (.EXE)' });
   if (thTitle.includes('ราชาคำสาป')) return pickLang(lang, { th: thTitle, en: '👑👁️ Curse King (TRUE CURSE)', ja: '👑👁️ 呪いの王 (TRUE CURSE)' });
+  if (thTitle.includes('แฟนตัวยงอันดับ 1')) return pickLang(lang, { th: thTitle, en: '🏆 #1 BGT Superfan', ja: '🏆 BGTガチ勢 #1' });
+  if (thTitle.includes('แฟนตัวยงอันดับ 2')) return pickLang(lang, { th: thTitle, en: '🥈 #2 BGT Superfan', ja: '🥈 BGTガチ勢 #2' });
+  if (thTitle.includes('แฟนตัวยงอันดับ 3')) return pickLang(lang, { th: thTitle, en: '🥉 #3 BGT Superfan', ja: '🥉 BGTガチ勢 #3' });
   return LEVEL_TITLE_MAP[minLv]?.[lang] ?? thTitle;
 }
 
@@ -216,6 +219,9 @@ const DECO_MAP: Record<string, { nameEn: string; reqEn: string; nameJa: string; 
   celestial: { nameEn: '👑 VIP Guardian Crown', reqEn: 'Supporter / VIP', nameJa: '👑 VIP守護の王冠', reqJa: 'サポーター / VIP限定' },
   krathong_supreme: { nameEn: '🪷✨ Golden Lotus 2026', reqEn: 'Top 3 Loy Krathong 2026', nameJa: '🪷✨ 黄金の蓮2026', reqJa: 'ロイクラトン2026 Top3' },
   admin_cosmic: { nameEn: '🌌👑 Cosmic Emperor BGT', reqEn: 'Admin exclusive', nameJa: '🌌👑 BGT宇宙皇帝', reqJa: '管理者専用' },
+  quiz_fan_1: { nameEn: '🏆 #1 Superfan Crown', reqEn: 'Hold #1 on Quiz Leaderboard (auto-revoked if overtaken)', nameJa: '🏆 ガチ勢王冠 #1', reqJa: 'クイズ1位限定（抜かれると自動回収）' },
+  quiz_fan_2: { nameEn: '🥈 #2 Superfan Wings', reqEn: 'Hold #2 on Quiz Leaderboard (auto-revoked if overtaken)', nameJa: '🥈 ガチ勢の銀翼 #2', reqJa: 'クイズ2位限定（抜かれると自動回収）' },
+  quiz_fan_3: { nameEn: '🥉 #3 Superfan Crest', reqEn: 'Hold #3 on Quiz Leaderboard (auto-revoked if overtaken)', nameJa: '🥉 ガチ勢の銅炎 #3', reqJa: 'クイズ3位限定（抜かれると自動回収）' },
   ac_frame_1: { nameEn: '🖱️ Neon Clicker', reqEn: '???', nameJa: '🖱️ ネオンクリッカー', reqJa: '???' },
   ac_frame_2: { nameEn: '🦾 Holo Plasma', reqEn: '???', nameJa: '🦾 ホロプラズマ', reqJa: '???' },
   ac_frame_3: { nameEn: '💸 Obsidian Gold Ring', reqEn: '???', nameJa: '💸 黒曜金リング', reqJa: '???' },

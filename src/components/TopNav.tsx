@@ -29,7 +29,7 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { POINT_UNIT } from '../lib/constants';
 import { getNavLabel, getRoleShortLabel, pickLang } from '../lib/i18n';
-import { formatNum, getBangkokDateStr, isVerifiedVoteAdmin } from '../lib/rules';
+import { formatNum, getBangkokDateStr, isVerifiedVoteAdmin, resolveEffectiveQuizCosmetics } from '../lib/rules';
 import type { PageId } from '../lib/types';
 import { AvatarFrame } from './AvatarFrame';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -62,6 +62,7 @@ export function TopNav() {
     toggleBgm,
     currentUser,
     myUserRecord,
+    myQuizRank,
     myEco,
     effectiveTier,
     openLoginGate,
@@ -218,7 +219,7 @@ export function TopNav() {
                 <AvatarFrame
                   src={displayAvatar}
                   name={displayName}
-                  decorationId={myUserRecord.decoration}
+                  decorationId={resolveEffectiveQuizCosmetics(myUserRecord.decoration, myUserRecord.equippedTitle, myQuizRank).decoration}
                   size="xs"
                 />
                 <span className="font-num text-xs font-bold text-sky-600 dark:text-sky-400 hidden sm:inline">

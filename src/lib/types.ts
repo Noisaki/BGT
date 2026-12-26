@@ -59,6 +59,9 @@ export interface UserRecord {
   horrorTier?: number;
   unlockedCurseKing?: boolean;
   autoClickTier?: number;
+  quizCrystalDate?: string;
+  quizCrystalToday?: number;
+  quizBestScore?: number;
   profileBanned?: boolean;
   achievements?: {
     unlocked?: Record<string, boolean | number>;

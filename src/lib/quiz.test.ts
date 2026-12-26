@@ -12,7 +12,9 @@ import {
   ENDLESS_FLOOR_TIME_SEC,
   POWERUP_MAX_STOCK,
   QUIZ_BASE_SCORE,
+  QUIZ_DAILY_CRYSTAL_CAP,
   QUIZ_DIFFICULTY_META,
+  QUIZ_MAX_LIVES,
   QUIZ_MIN_SCORE,
   QUIZ_PROMPT_PRESETS,
   analyzeOpaqueGridCells,
@@ -21,8 +23,10 @@ import {
   buildQuizShareText,
   buildRandomizedQuizDeck,
   buildRoundQuizDeck,
+  calculateQuizCrystalReward,
   calculateQuizScore,
   cloneQuizQuestion,
+  dedupeQuizLeaderboardBestPerUser,
   detectOpaqueGridCells,
   diagnoseQuizQuestion,
   formatCharLabel,
@@ -37,7 +41,11 @@ import {
   getEscalatedTimeLimitSec,
   getProgressiveRevealedTileCount,
   getQuestionHintsList,
+  getQuizFanDecorationId,
+  getQuizFanTitle,
+  getQuizTop3RankMap,
   getRandomAudioStartSec,
+  getRevealAllPenaltyPoints,
   getRevealedTileIndices,
   getStreakMultiplier,
   getTickIntervalMs,
@@ -66,30 +74,33 @@ describe('v4 difficulty config & unified pool rules', () => {
     assert.equal(QUIZ_DIFFICULTY_META.easy.multiplier, 1.0);
     assert.equal(QUIZ_DIFFICULTY_META.easy.choiceCount, 3);
     assert.equal(QUIZ_DIFFICULTY_META.easy.choiceRangeLabel, 'A–C');
-    assert.equal(QUIZ_DIFFICULTY_META.easy.defaultTimeSec, 20);
+    assert.equal(QUIZ_DIFFICULTY_META.easy.defaultTimeSec, 18);
     assert.equal(QUIZ_DIFFICULTY_META.easy.gridSize, 2);
     assert.equal(QUIZ_DIFFICULTY_META.easy.tileCount, 4);
-    assert.equal(QUIZ_DIFFICULTY_META.easy.audioSnippetSec, 5.0);
-    assert.equal(QUIZ_DIFFICULTY_META.easy.maxHints, 3);
+    assert.equal(QUIZ_DIFFICULTY_META.easy.audioSnippetSec, 4.5);
+    assert.equal(QUIZ_DIFFICULTY_META.easy.recommendedQuestions, 5);
+    assert.equal(QUIZ_DIFFICULTY_META.easy.maxHints, 2);
     assert.equal(QUIZ_DIFFICULTY_META.easy.charSilhouetteMode, 'silhouette_full');
 
     assert.equal(QUIZ_DIFFICULTY_META.medium.multiplier, 1.5);
     assert.equal(QUIZ_DIFFICULTY_META.medium.choiceCount, 4);
     assert.equal(QUIZ_DIFFICULTY_META.medium.choiceRangeLabel, 'A–D');
-    assert.equal(QUIZ_DIFFICULTY_META.medium.defaultTimeSec, 15);
+    assert.equal(QUIZ_DIFFICULTY_META.medium.defaultTimeSec, 14);
     assert.equal(QUIZ_DIFFICULTY_META.medium.gridSize, 4);
     assert.equal(QUIZ_DIFFICULTY_META.medium.tileCount, 16);
     assert.equal(QUIZ_DIFFICULTY_META.medium.audioSnippetSec, 3.0);
+    assert.equal(QUIZ_DIFFICULTY_META.medium.recommendedQuestions, 8);
     assert.equal(QUIZ_DIFFICULTY_META.medium.maxHints, 2);
     assert.equal(QUIZ_DIFFICULTY_META.medium.charSilhouetteMode, 'silhouette_partial');
 
     assert.equal(QUIZ_DIFFICULTY_META.hard.multiplier, 2.0);
     assert.equal(QUIZ_DIFFICULTY_META.hard.choiceCount, 5);
     assert.equal(QUIZ_DIFFICULTY_META.hard.choiceRangeLabel, 'A–E');
-    assert.equal(QUIZ_DIFFICULTY_META.hard.defaultTimeSec, 10);
+    assert.equal(QUIZ_DIFFICULTY_META.hard.defaultTimeSec, 12);
     assert.equal(QUIZ_DIFFICULTY_META.hard.gridSize, 6);
     assert.equal(QUIZ_DIFFICULTY_META.hard.tileCount, 36);
-    assert.equal(QUIZ_DIFFICULTY_META.hard.audioSnippetSec, 1.8);
+    assert.equal(QUIZ_DIFFICULTY_META.hard.audioSnippetSec, 2.0);
+    assert.equal(QUIZ_DIFFICULTY_META.hard.recommendedQuestions, 10);
     assert.equal(QUIZ_DIFFICULTY_META.hard.maxHints, 1);
     assert.equal(QUIZ_DIFFICULTY_META.hard.charSilhouetteMode, 'hidden_box');
   });
@@ -124,9 +135,10 @@ describe('v4 dynamic real-time score formula (rawScore floor, All-Mix ×1.3, Str
     assert.equal(res.total, 0);
   });
 
-  it('computes floor(20) on rawScore BEFORE applying diff × challenge × streak multipliers', () => {
+  it('computes floor(10) on rawScore BEFORE applying diff × challenge × streak multipliers', () => {
     assert.equal(QUIZ_BASE_SCORE, 100);
-    assert.equal(QUIZ_MIN_SCORE, 20);
+    assert.equal(QUIZ_MIN_SCORE, 10);
+    assert.equal(QUIZ_MAX_LIVES, 3);
     assert.equal(DEFAULT_HINT_PENALTY, 15);
     assert.equal(CHALLENGE_MULTIPLIER_ALL_MIX, 1.3);
 
@@ -139,38 +151,38 @@ describe('v4 dynamic real-time score formula (rawScore floor, All-Mix ×1.3, Str
       hintPenaltyPoints: 15,
       challengeMode: 'selected_games',
     });
-    // raw = Math.max(20, 50 - 15) = 35 -> 35 * 1.5 = 52.5 -> 53
+    // raw = Math.max(10, 50 - 15) = 35 -> 35 * 1.5 = 52.5 -> 53
     assert.equal(medHalfTimeOneHint.rawScore, 35);
     assert.equal(medHalfTimeOneHint.total, 53);
 
-    // Floor at 20 happens BEFORE multipliers (hard ×2.0, all_mix ×1.3, streak 4 ×1.2)
+    // Floor at 10 happens BEFORE multipliers (hard ×2.0, all_mix ×1.3, streak 4 ×1.2)
     const flooredBeforeMult = calculateQuizScore({
       isCorrect: true,
       difficulty: 'hard',
       timeLeftSec: 0.2,
-      timeLimitSec: 10,
+      timeLimitSec: 12,
       hintsUsed: 2,
       hintPenaltyPoints: 15,
       challengeMode: 'all_mix',
       streakCount: 4,
     });
-    assert.equal(flooredBeforeMult.rawScore, 20);
+    assert.equal(flooredBeforeMult.rawScore, 10);
     assert.equal(flooredBeforeMult.challengeMultiplier, 1.3);
     assert.equal(flooredBeforeMult.streakMultiplier, 1.2);
-    // 20 * 2.0 * 1.3 * 1.2 = 62.4 -> 62
-    assert.equal(flooredBeforeMult.total, Math.round(20 * 2.0 * 1.3 * 1.2));
+    // 10 * 2.0 * 1.3 * 1.2 = 31.2 -> 31
+    assert.equal(flooredBeforeMult.total, Math.round(10 * 2.0 * 1.3 * 1.2));
 
-    // Easy floor with selected_games stays at 20
+    // Easy floor with selected_games stays at 10
     const lastSecondEasy = calculateQuizScore({
       isCorrect: true,
       difficulty: 'easy',
       timeLeftSec: 0.1,
-      timeLimitSec: 20,
+      timeLimitSec: 18,
       hintsUsed: 2,
       hintPenaltyPoints: 15,
       challengeMode: 'selected_games',
     });
-    assert.equal(lastSecondEasy.total, 20);
+    assert.equal(lastSecondEasy.total, 10);
   });
 
   it('applies exact streak curve only in all_mix mode and supports custom baseScore', () => {
@@ -1005,5 +1017,111 @@ describe('Endless Challenge speed escalation & Power-ups', () => {
       nested: { keep: 'ok', drop: undefined },
     });
     assert.deepEqual(stripped, { a: 0, b: false, c: '', nested: { keep: 'ok' } });
+  });
+});
+
+describe('v5 Top 3 Superfan deduplication, reveal-all penalty, & BGT crystal rewards', () => {
+  it('deduplicates leaderboard entries per player UID so one account cannot hog Top 3', () => {
+    const entries = [
+      { id: '1', uid: 'alice', name: 'Alice', difficulty: 'hard' as const, challengeMode: 'all_mix' as const, totalScore: 1000, totalTimeSec: 10, correctCount: 5, totalQuestions: 5, ts: 1 },
+      { id: '2', uid: 'alice', name: 'Alice', difficulty: 'hard' as const, challengeMode: 'all_mix' as const, totalScore: 950, totalTimeSec: 11, correctCount: 5, totalQuestions: 5, ts: 2 },
+      { id: '3', uid: 'guest', name: 'Guest', difficulty: 'easy' as const, totalScore: 9999, totalTimeSec: 1, correctCount: 5, totalQuestions: 5, ts: 3 },
+      { id: '4', uid: 'bob', name: 'Bob', difficulty: 'medium' as const, totalScore: 800, totalTimeSec: 12, correctCount: 5, totalQuestions: 5, ts: 4 },
+      { id: '5', uid: 'carol', name: 'Carol', difficulty: 'easy' as const, totalScore: 600, totalTimeSec: 15, correctCount: 5, totalQuestions: 5, ts: 5 },
+      { id: '6', uid: 'dave', name: 'Dave', difficulty: 'easy' as const, totalScore: 0, totalTimeSec: 5, correctCount: 0, totalQuestions: 5, ts: 6 },
+    ];
+
+    const deduped = dedupeQuizLeaderboardBestPerUser(entries, 'all');
+    assert.equal(deduped.some((e) => e.totalScore === 0), false);
+    assert.equal(deduped.filter((e) => e.uid === 'alice').length, 1);
+
+    const endlessOnly = dedupeQuizLeaderboardBestPerUser(entries, 'endless');
+    assert.equal(endlessOnly.length, 1);
+    assert.equal(endlessOnly[0].uid, 'alice');
+
+    const top3Map = getQuizTop3RankMap(entries);
+    assert.deepEqual(top3Map, { alice: 1, bob: 2, carol: 3 });
+    assert.equal(getQuizFanDecorationId(1), 'quiz_fan_1');
+    assert.equal(getQuizFanDecorationId(2), 'quiz_fan_2');
+    assert.equal(getQuizFanDecorationId(3), 'quiz_fan_3');
+    assert.equal(getQuizFanDecorationId(null), null);
+    assert.ok(getQuizFanTitle(1)?.includes('1'));
+  });
+
+  it('penalizes reveal-all fairly relative to baseScore and hint penalty', () => {
+    assert.equal(getRevealAllPenaltyPoints(100, 15), 55);
+    assert.equal(getRevealAllPenaltyPoints(100, 30), 60);
+    assert.equal(getRevealAllPenaltyPoints(100, 80), 75);
+  });
+
+  it('calculates anti-farm BGT crystal rewards with daily diminishing returns and caps', () => {
+    // Guest gets 0 actual but valid preview
+    const guestRes = calculateQuizCrystalReward({
+      difficulty: 'medium',
+      challengeMode: 'selected_games',
+      correctCount: 5,
+      totalQuestions: 8,
+      finishedAllOrOutOfLives: true,
+      farmedToday: 0,
+      isGuest: true,
+    });
+    assert.equal(guestRes.finalEarned, 0);
+    assert.ok(guestRes.previewEarned > 0);
+
+    // Test mode or 0 correct gives 0
+    const zeroRes = calculateQuizCrystalReward({
+      difficulty: 'hard',
+      correctCount: 0,
+      totalQuestions: 10,
+      finishedAllOrOutOfLives: true,
+      farmedToday: 0,
+    });
+    assert.equal(zeroRes.finalEarned, 0);
+    assert.equal(zeroRes.previewEarned, 0);
+
+    // Daily Quiz first clear includes +50 bonus, capped at round cap 150
+    const dailyRes = calculateQuizCrystalReward({
+      difficulty: 'medium',
+      challengeMode: 'daily',
+      correctCount: 5,
+      totalQuestions: 5,
+      finishedAllOrOutOfLives: true,
+      farmedToday: 0,
+      isDailyFirstClear: true,
+    });
+    assert.equal(dailyRes.dailyBonus, 50);
+    assert.equal(dailyRes.perfectBonus, 25);
+    assert.equal(dailyRes.finalEarned, 145); // 50 + 20 + 25 + 50
+
+    // Diminishing returns at 150 (50%) and 250 (25%), capped at 300 (0%)
+    const halfRate = calculateQuizCrystalReward({
+      difficulty: 'medium',
+      correctCount: 5,
+      totalQuestions: 8,
+      finishedAllOrOutOfLives: true,
+      farmedToday: 160,
+    });
+    assert.equal(halfRate.rate, 0.5);
+    assert.equal(halfRate.finalEarned, 35); // (50+20) * 0.5 = 35
+
+    const quarterRate = calculateQuizCrystalReward({
+      difficulty: 'hard',
+      correctCount: 6,
+      totalQuestions: 10,
+      finishedAllOrOutOfLives: true,
+      farmedToday: 260,
+    });
+    assert.equal(quarterRate.rate, 0.25);
+    assert.ok(quarterRate.dailyAfter <= QUIZ_DAILY_CRYSTAL_CAP);
+
+    const capped = calculateQuizCrystalReward({
+      difficulty: 'hard',
+      correctCount: 10,
+      totalQuestions: 10,
+      finishedAllOrOutOfLives: true,
+      farmedToday: QUIZ_DAILY_CRYSTAL_CAP,
+    });
+    assert.equal(capped.cappedOut, true);
+    assert.equal(capped.finalEarned, 0);
   });
 });

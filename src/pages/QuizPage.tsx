@@ -4,22 +4,25 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Crown,
   Eye,
   Filter,
   Flag,
   Flame,
   FlaskConical,
+  Gem,
   Grid,
+  Heart,
   HelpCircle,
   Image as ImageIcon,
   Layers,
   Lightbulb,
   Lock,
-  Medal,
   Music,
   Play,
   RotateCcw,
   Scissors,
+  Search,
   ShieldCheck,
   SkipForward,
   Snowflake,
@@ -35,7 +38,9 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { audioEngine } from '../lib/audio';
+import { POINT_UNIT } from '../lib/constants';
 import {
+  getLocalizedTitleByThai,
   getQuizDifficultyLabel,
   getQuizPowerUpText,
   pickLang,
@@ -48,7 +53,6 @@ import {
   CHAR_ALPHA_MIN_RATIO,
   CHAR_MEDIUM_ZOOM_SCALE,
   DAILY_QUIZ_COUNT,
-  DEFAULT_QUIZ_ROUND_COUNT,
   EMPTY_POWERUP_INVENTORY,
   ENDLESS_ESCALATION_EVERY_CORRECT,
   ENDLESS_FLOOR_TIME_SEC,
@@ -56,7 +60,9 @@ import {
   POWERUP_MAX_STOCK,
   POWERUP_REVEAL_AUDIO_SEC,
   POWERUP_REVEAL_TILES,
+  QUIZ_DAILY_CRYSTAL_CAP,
   QUIZ_DIFFICULTY_META,
+  QUIZ_MAX_LIVES,
   QUIZ_MIN_SCORE,
   QUIZ_MODE_META,
   QUIZ_POWERUP_META,
@@ -65,7 +71,9 @@ import {
   analyzeOpaqueGridCells,
   buildDailyQuizDeck,
   buildRoundQuizDeck,
+  calculateQuizCrystalReward,
   calculateQuizScore,
+  dedupeQuizLeaderboardBestPerUser,
   formatGameLabel,
   getBangkokDateKey,
   getCentralBaseScoreForMode,
@@ -73,6 +81,8 @@ import {
   getCutEliminationCount,
   getEscalatedTimeLimitSec,
   getProgressiveRevealedTileCount,
+  getQuizFanDecorationId,
+  getQuizFanTitle,
   getRandomAudioStartSec,
   getRevealAllPenaltyPoints,
   getRevealedTileIndices,
@@ -84,18 +94,23 @@ import {
   sanitizeSafeAudioSrc,
   shouldEnforceGameCooldown,
   shuffleArray,
-  sortQuizLeaderboard,
   type ActiveQuizMode,
   type OpaqueCellInfo,
   type QuizChallengeMode,
+  type QuizCrystalRewardResult,
   type QuizDifficulty,
+  type QuizLeaderboardFilter,
   type QuizMode,
   type QuizPowerUpInventory,
   type QuizPowerUpType,
   type QuizRoundCountOption,
   type QuizQuestion,
 } from '../lib/quiz';
-import { isVerifiedVoteAdmin, sanitizeSafeImageSrc } from '../lib/rules';
+import {
+  isVerifiedVoteAdmin,
+  resolveEffectiveQuizCosmetics,
+  sanitizeSafeImageSrc,
+} from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
 import { QuizConfettiCanvas } from '../components/QuizConfettiCanvas';
 import { QuizReportModal } from '../components/QuizReportModal';
@@ -164,9 +179,9 @@ function getDiffRangeText(diff: QuizDifficulty, lang: SiteLang): { choiceRange: 
   const base = QUIZ_DIFFICULTY_META[diff];
   if (lang === 'th') return { choiceRange: base.choiceRangeLabel, hintLevel: base.hintLevelLabel };
   const map: Record<QuizDifficulty, { rangeEn: string; hintEn: string; rangeJa: string; hintJa: string }> = {
-    easy: { rangeEn: '3–4', hintEn: 'High', rangeJa: '3〜4択', hintJa: '多め' },
-    medium: { rangeEn: '4', hintEn: 'Balanced', rangeJa: '4択', hintJa: '標準' },
-    hard: { rangeEn: '4–5', hintEn: 'Strict', rangeJa: '4〜5択', hintJa: '少なめ' },
+    easy: { rangeEn: 'A–C', hintEn: 'High (2×)', rangeJa: 'A〜C (3択)', hintJa: '多め (2回)' },
+    medium: { rangeEn: 'A–D', hintEn: 'Balanced (2×)', rangeJa: 'A〜D (4択)', hintJa: '標準 (2回)' },
+    hard: { rangeEn: 'A–E', hintEn: 'Strict (1×)', rangeJa: 'A〜E (5択)', hintJa: '少なめ (1回)' },
   };
   const m = map[diff];
   return lang === 'en'
@@ -1153,12 +1168,16 @@ export function QuizPage() {
     myUserRecord,
     quizQuestions,
     quizLeaderboard,
+    quizTop3Map,
+    myQuizRank,
+    quizCrystalToday,
     quizSettings,
     dailyQuizDoneDate,
     markDailyQuizCompleted,
     quizTestMode,
     setQuizTestMode,
     submitQuizScore,
+    claimQuizCrystalReward,
     submitQuizReport,
     adminSaveQuizSettings,
     openAdminEditor,
@@ -1183,8 +1202,11 @@ export function QuizPage() {
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
   const [selectedMode, setSelectedMode] = useState<'all' | ActiveQuizMode>('all');
   const [selectedDiff, setSelectedDiff] = useState<QuizDifficulty>('medium');
-  const [roundCount, setRoundCount] = useState<QuizRoundCountOption>(DEFAULT_QUIZ_ROUND_COUNT);
-  const [lbFilter, setLbFilter] = useState<'all' | QuizDifficulty>('all');
+  const [roundCount, setRoundCount] = useState<QuizRoundCountOption>(
+    QUIZ_DIFFICULTY_META.medium.recommendedQuestions as QuizRoundCountOption
+  );
+  const [lbFilter, setLbFilter] = useState<QuizLeaderboardFilter>('all');
+  const [lbSearch, setLbSearch] = useState('');
   const [tickSfxEnabled, setTickSfxEnabled] = useState(true);
   const [minigameBgmEnabled, setMinigameBgmEnabled] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
@@ -1245,6 +1267,7 @@ export function QuizPage() {
   });
   const [streakCount, setStreakCount] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
+  const [livesRemaining, setLivesRemaining] = useState(QUIZ_MAX_LIVES);
   const [answered, setAnswered] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [lastSkipped, setLastSkipped] = useState(false);
@@ -1258,6 +1281,10 @@ export function QuizPage() {
   const [powerUpFeedback, setPowerUpFeedback] = useState('');
   const [guestName, setGuestName] = useState('');
   const [scoreSaved, setScoreSaved] = useState(false);
+  const [roundCrystalReward, setRoundCrystalReward] = useState<QuizCrystalRewardResult | null>(null);
+  const crystalClaimedForRoundRef = useRef(false);
+  const dailyWasFirstClearRef = useRef(false);
+  const roundFinishedNaturallyRef = useRef(false);
 
   const timeLeftRef = useRef(timeLeft);
   const freezeLeftRef = useRef(0);
@@ -1475,11 +1502,16 @@ export function QuizPage() {
     resetPerQuestionHelpers();
     setStreakCount(0);
     setMaxStreak(0);
+    setLivesRemaining(QUIZ_MAX_LIVES);
     setAnswered(false);
     setSelectedChoice(null);
     setLastScoreInfo(null);
     setRecords([]);
     setScoreSaved(false);
+    setRoundCrystalReward(null);
+    crystalClaimedForRoundRef.current = false;
+    dailyWasFirstClearRef.current = modeToRun === 'daily' && !isDailyDoneToday;
+    roundFinishedNaturallyRef.current = false;
     setReportOpen(false);
     setRoundTimeLimit(limitSec);
     setTimeLeft(limitSec);
@@ -1692,6 +1724,9 @@ export function QuizPage() {
     setFreezeLeftSec(0);
     setStreakCount(nextStreak);
     if (nextStreak > maxStreak) setMaxStreak(nextStreak);
+    if (!isCorrect) {
+      setLivesRemaining((prev) => Math.max(0, prev - 1));
+    }
     setLastSkipped(skipped);
     setAnswered(true);
     setSelectedChoice(skipped ? null : choiceIdx);
@@ -1940,15 +1975,19 @@ export function QuizPage() {
   const handleNext = () => {
     audioEngine.unlock();
     audioEngine.playClick();
-    const lastRecord = records[records.length - 1];
-    const lastWasCorrect = lastRecord ? lastRecord.isCorrect : false;
+    const outOfLives = livesRemaining <= 0;
+
+    if (outOfLives) {
+      setPowerUpPopup([]);
+      roundFinishedNaturallyRef.current = true;
+      if (activeChallengeMode === 'daily' && !isTestActive) {
+        markDailyQuizCompleted(todayKey);
+      }
+      setView('summary');
+      return;
+    }
 
     if (activeChallengeMode === 'all_mix') {
-      if (!lastWasCorrect) {
-        setPowerUpPopup([]);
-        setView('summary');
-        return;
-      }
       const nextTimeLimit = getEscalatedTimeLimitSec(diffMeta.defaultTimeSec, correctCount);
       const nextIdx = qIdx + 1;
 
@@ -1995,6 +2034,7 @@ export function QuizPage() {
       setTimeLeft(limitSec);
       tickBeatRef.current = true;
     } else {
+      roundFinishedNaturallyRef.current = true;
       if (activeChallengeMode === 'daily' && !isTestActive) {
         markDailyQuizCompleted(todayKey);
       }
@@ -2006,8 +2046,54 @@ export function QuizPage() {
   const totalTimeSec = +records.reduce((s, r) => s + r.timeUsedSec, 0).toFixed(1);
   const correctCount = records.filter((r) => r.isCorrect).length;
   const skippedCount = records.filter((r) => r.skipped).length;
+  const mistakesCount = records.filter((r) => !r.isCorrect).length;
   const activePlayerName =
     myUserRecord.customName || currentUser?.name || guestName.trim() || t('ผู้เล่น BGT', 'BGT Player', 'BGTプレイヤー');
+
+  // Auto-calculate & award BGT Crystals once when entering Summary
+  useEffect(() => {
+    if (view !== 'summary' || records.length === 0 || crystalClaimedForRoundRef.current) return;
+    crystalClaimedForRoundRef.current = true;
+    const totalQs = activeChallengeMode === 'all_mix' ? Math.max(1, records.length) : deck.length || 1;
+    const preview = calculateQuizCrystalReward({
+      difficulty: selectedDiff,
+      challengeMode: activeChallengeMode,
+      correctCount,
+      totalQuestions: totalQs,
+      finishedAllOrOutOfLives: roundFinishedNaturallyRef.current,
+      farmedToday: quizCrystalToday,
+      isDailyFirstClear: dailyWasFirstClearRef.current,
+      isGuest: !currentUser,
+      isTestMode: isTestActive,
+    });
+    setRoundCrystalReward(preview);
+    if (currentUser && !isTestActive) {
+      claimQuizCrystalReward({
+        difficulty: selectedDiff,
+        challengeMode: activeChallengeMode,
+        correctCount,
+        totalQuestions: totalQs,
+        finishedAllOrOutOfLives: roundFinishedNaturallyRef.current,
+        totalScore,
+        isDailyFirstClear: dailyWasFirstClearRef.current,
+        isTestMode: isTestActive,
+      }).then((res) => {
+        setRoundCrystalReward(res);
+      });
+    }
+  }, [
+    view,
+    records.length,
+    activeChallengeMode,
+    deck.length,
+    selectedDiff,
+    correctCount,
+    quizCrystalToday,
+    currentUser,
+    isTestActive,
+    claimQuizCrystalReward,
+    totalScore,
+  ]);
 
   const handleSaveScore = async () => {
     if (scoreSaved || isTestActive) return;
@@ -2027,9 +2113,36 @@ export function QuizPage() {
     setScoreSaved(true);
   };
 
-  const filteredBoard = useMemo(
-    () => sortQuizLeaderboard(quizLeaderboard, lbFilter),
+  // Deduplicated best-per-player ranking (prevents one player from hogging Top 3!)
+  const dedupedBoard = useMemo(
+    () => dedupeQuizLeaderboardBestPerUser(quizLeaderboard, lbFilter),
     [quizLeaderboard, lbFilter]
+  );
+
+  const normalizedLbSearch = lbSearch.trim().toLowerCase();
+  const indexedBoard = useMemo(
+    () => dedupedBoard.map((entry, idx) => ({ entry, rank: idx + 1 })),
+    [dedupedBoard]
+  );
+  const podiumTop3 = indexedBoard.slice(0, 3);
+  const searchMatchedRows = useMemo(() => {
+    if (!normalizedLbSearch) return indexedBoard.slice(3);
+    return indexedBoard.filter(({ entry }) =>
+      entry.name.toLowerCase().includes(normalizedLbSearch)
+    );
+  }, [indexedBoard, normalizedLbSearch]);
+
+  const myBoardStanding = useMemo(() => {
+    if (!currentUser) return null;
+    const idx = dedupedBoard.findIndex((e) => e.uid === currentUser.id);
+    if (idx < 0) return null;
+    return { entry: dedupedBoard[idx], rank: idx + 1 };
+  }, [currentUser, dedupedBoard]);
+
+  const thirdPlaceScore = dedupedBoard[2]?.totalScore ?? 0;
+  const globalBestBoard = useMemo(
+    () => dedupeQuizLeaderboardBestPerUser(quizLeaderboard, 'all'),
+    [quizLeaderboard]
   );
 
   // Live preview of what score the player gets if they answer RIGHT NOW (reflecting All-Mix & next streak)
@@ -2504,9 +2617,9 @@ export function QuizPage() {
               </h2>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 {t(
-                  `ฐานกลาง 100 แต้ม • ขั้นต่ำ ${QUIZ_MIN_SCORE} แต้ม • หักคำใบ้ -${quizSettings.hintPenaltyPoints}/ครั้ง`,
-                  `Base 100 pts • Min ${QUIZ_MIN_SCORE} pts • Hint -${quizSettings.hintPenaltyPoints}/use`,
-                  `基準 100点 • 最低 ${QUIZ_MIN_SCORE}点 • ヒント -${quizSettings.hintPenaltyPoints}/回`
+                  `ฐาน 100 แต้ม • ขั้นต่ำ ${QUIZ_MIN_SCORE} • ผิดได้ ${QUIZ_MAX_LIVES} ครั้ง • รับสูงสุด ${QUIZ_DAILY_CRYSTAL_CAP} ${POINT_UNIT}/วัน`,
+                  `Base 100 • Min ${QUIZ_MIN_SCORE} • ${QUIZ_MAX_LIVES} Lives • Up to ${QUIZ_DAILY_CRYSTAL_CAP} ${POINT_UNIT}/day`,
+                  `基準 100 • 最低 ${QUIZ_MIN_SCORE} • ライフ ${QUIZ_MAX_LIVES} • 最大 ${QUIZ_DAILY_CRYSTAL_CAP} ${POINT_UNIT}/日`
                 )}
               </span>
             </div>
@@ -2522,8 +2635,9 @@ export function QuizPage() {
                     onClick={() => {
                       audioEngine.playClick();
                       setSelectedDiff(diffId);
+                      setRoundCount(d.recommendedQuestions as QuizRoundCountOption);
                     }}
-                    className={`text-left p-4 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
+                    className={`text-left p-4 min-h-[44px] rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
                       active
                         ? 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20'
                         : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
@@ -2542,9 +2656,9 @@ export function QuizPage() {
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       {t(
-                        `เวลา ${d.defaultTimeSec} วิ • ตาราง ${d.gridSize}×${d.gridSize} • เสียง ${d.audioSnippetSec} วิ • เจอตัวละครครบทุกตัว`,
-                        `Time ${d.defaultTimeSec}s • Grid ${d.gridSize}×${d.gridSize} • Audio ${d.audioSnippetSec}s`,
-                        `制限時間 ${d.defaultTimeSec}秒 • グリッド ${d.gridSize}×${d.gridSize} • 音声 ${d.audioSnippetSec}秒`
+                        `แนะนำ ${d.recommendedQuestions} ข้อ • เวลา ${d.defaultTimeSec} วิ • ตาราง ${d.gridSize}×${d.gridSize} • เสียง ${d.audioSnippetSec} วิ`,
+                        `Rec. ${d.recommendedQuestions} Qs • ${d.defaultTimeSec}s • Grid ${d.gridSize}×${d.gridSize} • Audio ${d.audioSnippetSec}s`,
+                        `推奨 ${d.recommendedQuestions}問 • ${d.defaultTimeSec}秒 • グリッド ${d.gridSize}×${d.gridSize} • 音声 ${d.audioSnippetSec}秒`
                       )}
                     </div>
                   </button>
@@ -2707,6 +2821,27 @@ export function QuizPage() {
                 {activeChallengeMode === 'all_mix'
                   ? t(`ข้อที่ ${qIdx + 1} (Endless)`, `Q ${qIdx + 1} (Endless)`, `第${qIdx + 1}問 (エンドレス)`)
                   : t(`ข้อ ${qIdx + 1} / ${deck.length}`, `Q ${qIdx + 1} / ${deck.length}`, `${qIdx + 1} / ${deck.length}問`)}
+              </span>
+              <span
+                id="quizLivesIndicator"
+                aria-label={t(`ชีวิตคงเหลือ ${livesRemaining} จาก ${QUIZ_MAX_LIVES}`, `${livesRemaining} of ${QUIZ_MAX_LIVES} lives left`, `残りライフ ${livesRemaining}/${QUIZ_MAX_LIVES}`)}
+                className={`inline-flex items-center gap-0.5 px-2.5 py-1 rounded-xl border text-xs font-bold transition-colors ${
+                  livesRemaining <= 1
+                    ? 'border-rose-500/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 animate-pulse'
+                    : 'border-rose-500/30 bg-rose-500/10 text-rose-500 dark:text-rose-300'
+                }`}
+              >
+                {Array.from({ length: QUIZ_MAX_LIVES }).map((_, i) => (
+                  <Heart
+                    key={i}
+                    className={`w-3.5 h-3.5 transition-all ${
+                      i < livesRemaining
+                        ? 'fill-rose-500 text-rose-500 scale-100'
+                        : 'text-slate-300 dark:text-slate-600 scale-90 opacity-60'
+                    }`}
+                  />
+                ))}
+                <span className="font-num ml-1 text-[11px]">{livesRemaining}/{QUIZ_MAX_LIVES}</span>
               </span>
               <span className={`px-2.5 py-1 rounded-xl border text-xs font-bold ${diffMeta.badgeCls}`}>
                 {getQuizDifficultyLabel(selectedDiff, siteLang)}
@@ -3246,8 +3381,20 @@ export function QuizPage() {
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
                   <button
                     type="button"
-                    onClick={() => setReportOpen(true)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-rose-500/35 text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 text-[11px] font-semibold cursor-pointer"
+                    onClick={() => {
+                      if (!currentUser) {
+                        openLoginInfo(
+                          t(
+                            '🔐 กรุณาเข้าสู่ระบบก่อนส่งรายงานปัญหาโจทย์ให้แอดมินครับ',
+                            '🔐 Please sign in before reporting a question issue to admins.',
+                            '🔐 問題の報告を送信するには先にログインしてください。'
+                          )
+                        );
+                        return;
+                      }
+                      setReportOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-xl border border-rose-500/35 text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 text-[11px] font-semibold cursor-pointer"
                   >
                     <Flag className="w-3 h-3" />
                     <span>{t('แจ้งปัญหาข้อนี้', 'Report Question', 'この問題を報告')}</span>
@@ -3257,15 +3404,15 @@ export function QuizPage() {
               <button
                 type="button"
                 onClick={handleNext}
-                className="shrink-0 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer"
+                className="shrink-0 min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer"
               >
-                {activeChallengeMode === 'all_mix'
-                  ? selectedChoice === currentQuestion.correctIndex
+                {livesRemaining <= 0
+                  ? t('หมดโอกาส — ดูสรุปคะแนน', 'Out of Lives — Results', 'ライフ切れ・結果へ')
+                  : activeChallengeMode === 'all_mix'
                     ? t('ข้อถัดไป →', 'Next →', '次の問題 →')
-                    : t('ดูสรุปคะแนน', 'View Results', '結果を見る')
-                  : qIdx + 1 < deck.length
-                    ? t('ข้อถัดไป →', 'Next →', '次の問題 →')
-                    : t('ดูสรุปคะแนน', 'View Results', '結果を見る')}
+                    : qIdx + 1 < deck.length
+                      ? t('ข้อถัดไป →', 'Next →', '次の問題 →')
+                      : t('ดูสรุปคะแนน', 'View Results', '結果を見る')}
               </button>
             </div>
           )}
@@ -3294,13 +3441,105 @@ export function QuizPage() {
               {activeChallengeMode === 'all_mix'
                 ? t(`ตอบถูก ${correctCount} ข้อ • ผ่านไป ${records.length} ข้อ`, `${correctCount} correct • ${records.length} played`, `正解 ${correctCount}問 • 挑戦 ${records.length}問`)
                 : t(`ตอบถูก ${correctCount}/${deck.length} ข้อ`, `${correctCount}/${deck.length} correct`, `正解 ${correctCount}/${deck.length}問`)}
-              {skippedCount > 0 ? t(` • ข้าม ${skippedCount}`, ` • ${skippedCount} skipped`, ` • スキップ ${skippedCount}`) : ''} • {t(`ใช้เวลารวม ${totalTimeSec.toFixed(1)} วินาที`, `Total time ${totalTimeSec.toFixed(1)}s`, `合計時間 ${totalTimeSec.toFixed(1)}秒`)} • {t('ระดับ', 'Difficulty', '難易度')}{' '}
+              {skippedCount > 0 ? t(` • ข้าม ${skippedCount}`, ` • ${skippedCount} skipped`, ` • スキップ ${skippedCount}`) : ''} • {t(`ผิด ${mistakesCount}/${QUIZ_MAX_LIVES}`, `Mistakes ${mistakesCount}/${QUIZ_MAX_LIVES}`, `ミス ${mistakesCount}/${QUIZ_MAX_LIVES}`)} • {t(`ใช้เวลารวม ${totalTimeSec.toFixed(1)} วินาที`, `Total time ${totalTimeSec.toFixed(1)}s`, `合計時間 ${totalTimeSec.toFixed(1)}秒`)} • {t('ระดับ', 'Difficulty', '難易度')}{' '}
               {getQuizDifficultyLabel(selectedDiff, siteLang)}
               {activeChallengeMode === 'all_mix' && maxStreak >= STREAK_START_COUNT
                 ? t(` • 🔥 Streak สูงสุด ${maxStreak}`, ` • 🔥 Best Streak ${maxStreak}`, ` • 🔥 最高連続 ${maxStreak}`)
                 : ''}
             </p>
           </div>
+
+          {/* BGT Crystal Reward Card (Anti-Farm Daily Cap) */}
+          {roundCrystalReward && !isTestActive && (
+            <div className="max-w-lg mx-auto rounded-2xl border border-sky-500/35 bg-gradient-to-br from-sky-500/10 via-indigo-500/10 to-emerald-500/10 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-display font-bold text-sm text-sky-700 dark:text-sky-200">
+                  <Gem className="w-4 h-4 text-sky-500 shrink-0" />
+                  <span>{t('รางวัลผลึก BGT จากรอบนี้', 'BGT Crystal Reward', 'BGTクリスタル報酬')}</span>
+                </div>
+                {currentUser ? (
+                  <span className="px-3 py-1 rounded-xl bg-sky-600 text-white font-num font-extrabold text-sm shadow-sm">
+                    {roundCrystalReward.finalEarned > 0
+                      ? `+${roundCrystalReward.finalEarned.toLocaleString()} ${POINT_UNIT}`
+                      : roundCrystalReward.cappedOut
+                        ? t('ครบโควต้าวันนี้แล้ว', 'Daily Cap Hit', '本日の上限到達')
+                        : `0 ${POINT_UNIT}`}
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-700 dark:text-amber-200 font-num font-bold text-xs">
+                    {t(
+                      `ล็อกอินเพื่อรับ +${roundCrystalReward.previewEarned} ${POINT_UNIT}`,
+                      `Sign in for +${roundCrystalReward.previewEarned} ${POINT_UNIT}`,
+                      `ログインで+${roundCrystalReward.previewEarned} ${POINT_UNIT}`
+                    )}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
+                {roundCrystalReward.correctBonus > 0 && (
+                  <span className="px-2 py-0.5 rounded-lg bg-white/70 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-num">
+                    {t(`ตอบถูก +${roundCrystalReward.correctBonus}`, `Correct +${roundCrystalReward.correctBonus}`, `正解 +${roundCrystalReward.correctBonus}`)}
+                  </span>
+                )}
+                {roundCrystalReward.endlessBonus > 0 && (
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 font-num">
+                    {t(`Endless +${roundCrystalReward.endlessBonus}`, `Endless +${roundCrystalReward.endlessBonus}`, `エンドレス +${roundCrystalReward.endlessBonus}`)}
+                  </span>
+                )}
+                {roundCrystalReward.completionBonus > 0 && (
+                  <span className="px-2 py-0.5 rounded-lg bg-white/70 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-num">
+                    {t(`จบเกม +${roundCrystalReward.completionBonus}`, `Clear +${roundCrystalReward.completionBonus}`, `クリア +${roundCrystalReward.completionBonus}`)}
+                  </span>
+                )}
+                {roundCrystalReward.perfectBonus > 0 && (
+                  <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-num">
+                    {t(`เพอร์เฟกต์ +${roundCrystalReward.perfectBonus}`, `Perfect +${roundCrystalReward.perfectBonus}`, `全問正解 +${roundCrystalReward.perfectBonus}`)}
+                  </span>
+                )}
+                {roundCrystalReward.dailyBonus > 0 && (
+                  <span className="px-2 py-0.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-500/40 text-fuchsia-700 dark:text-fuchsia-300 font-num">
+                    {t(`Daily +${roundCrystalReward.dailyBonus}`, `Daily +${roundCrystalReward.dailyBonus}`, `デイリー +${roundCrystalReward.dailyBonus}`)}
+                  </span>
+                )}
+                {currentUser && (
+                  <span className="px-2 py-0.5 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-700 dark:text-sky-300 font-num">
+                    {t(`เรตวันนี้ ${roundCrystalReward.rateLabel}`, `Daily rate ${roundCrystalReward.rateLabel}`, `本日レート ${roundCrystalReward.rateLabel}`)}
+                  </span>
+                )}
+              </div>
+
+              {currentUser ? (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-num">
+                    <span>{t('โควต้าผลึก Quiz วันนี้ (รีเซ็ต 00:00 น. เวลาไทย)', 'Daily Quiz Crystal Cap (resets midnight BKK)', '本日のクイズクリスタル上限')}</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-200">
+                      {roundCrystalReward.dailyAfter}/{QUIZ_DAILY_CRYSTAL_CAP} {POINT_UNIT}
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-emerald-500 transition-all duration-500"
+                      style={{
+                        width: `${Math.min(100, Math.round((roundCrystalReward.dailyAfter / QUIZ_DAILY_CRYSTAL_CAP) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : roundCrystalReward.previewEarned > 0 ? (
+                <div className="flex items-center justify-between gap-2 text-[11px] text-amber-800 dark:text-amber-200">
+                  <span>{t('สมัครหรือเข้าสู่ระบบฟรีเพื่อเก็บผลึก BGT และสะสมกรอบแฟนตัวยง Top 3!', 'Sign in free to collect BGT Crystals and compete for Top 3 frames!', '無料ログインでBGTクリスタルとTop3フレームを獲得しよう！')}</span>
+                  <button
+                    type="button"
+                    onClick={openLoginGate}
+                    className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold shrink-0 cursor-pointer"
+                  >
+                    {t('เข้าสู่ระบบ', 'Sign In', 'ログイン')}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          )}
 
           {/* Share Result Card (Copy Emoji Summary + Download Canvas PNG) */}
           <QuizShareCard
@@ -3447,79 +3686,322 @@ export function QuizPage() {
 
       {/* LEADERBOARD VIEW */}
       {view === 'leaderboard' && (
-        <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white flex items-center gap-2">
-              <Medal className="w-5 h-5 text-amber-500" />
-              <span>{t('ตารางคะแนน (Leaderboard)', 'Quiz Leaderboard', 'クイズランキング')}</span>
-            </h2>
+        <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-6 space-y-5">
+          {/* Header + Filters */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
+                <Crown className="w-6 h-6 text-amber-400" />
+                <span>{t('ทำเนียบแฟนตัวยง Quiz', 'Quiz Hall of Fame', 'クイズ殿堂ランキング')}</span>
+              </h2>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                {t(
+                  'แสดงสถิติที่ดีที่สุดคนละ 1 อันดับ • ผู้ครอง Top 3 รับกรอบรูปและฉายาแฟนตัวยงพิเศษ (โดนแซงคืนอัตโนมัติ)',
+                  'Best score per unique player • Top 3 earn exclusive Superfan frames & titles (auto-revoked if overtaken)',
+                  '1人1記録のベスト表示 • Top3に専用フレーム＆称号を授与（抜かれると自動回収）'
+                )}
+              </p>
+            </div>
             <div className="flex flex-wrap gap-1.5">
-              {(['all', 'easy', 'medium', 'hard'] as const).map((f) => (
+              {(['all', 'endless', 'easy', 'medium', 'hard'] as QuizLeaderboardFilter[]).map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => setLbFilter(f)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
                     lbFilter === f
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-emerald-600 text-white shadow-sm'
                       : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
-                  {f === 'all' ? t('คะแนนรวมทั้งหมด', 'All Difficulties', 'すべて') : getQuizDifficultyLabel(f, siteLang)}
+                  {f === 'all'
+                    ? t('ทั้งหมด', 'All', 'すべて')
+                    : f === 'endless'
+                      ? 'Endless'
+                      : getQuizDifficultyLabel(f, siteLang)}
                 </button>
               ))}
             </div>
           </div>
 
-          {filteredBoard.length === 0 ? (
-            <div className="text-center py-12 text-sm text-slate-400">
-              {t('ยังไม่มีสถิติในระดับนี้ มาเป็นคนแรกที่ขึ้นอันดับ 1 กันเลย!', 'No records for this difficulty yet. Be the first to take #1!', 'この難易度の記録はまだありません。最初の1位を目指そう！')}
+          {/* Superfan Top 3 Rewards Showcase */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {([1, 2, 3] as const).map((rank) => {
+              const decoId = getQuizFanDecorationId(rank) || 'none';
+              const rawTitle = getQuizFanTitle(rank) || '';
+              const localizedTitle = getLocalizedTitleByThai(rawTitle, 1, siteLang);
+              const holder = globalBestBoard[rank - 1];
+              const isMine = myQuizRank === rank;
+              const styleCls =
+                rank === 1
+                  ? 'border-amber-400/55 bg-gradient-to-br from-amber-500/15 via-yellow-500/5 to-transparent'
+                  : rank === 2
+                    ? 'border-sky-300/50 bg-gradient-to-br from-sky-400/12 via-slate-400/5 to-transparent'
+                    : 'border-orange-400/45 bg-gradient-to-br from-orange-500/12 via-amber-800/5 to-transparent';
+              return (
+                <div
+                  key={rank}
+                  className={`rounded-2xl border p-2.5 flex items-center gap-2.5 ${styleCls} ${isMine ? 'ring-2 ring-emerald-500/50' : ''}`}
+                >
+                  <AvatarFrame src={holder?.avatar} name={holder?.name || `#${rank}`} decorationId={decoId} size="xs" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+                      {localizedTitle}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                      {holder
+                        ? t(`ผู้ครองปัจจุบัน: ${holder.name}`, `Holder: ${holder.name}`, `保持者: ${holder.name}`)
+                        : t('ตำแหน่งว่าง — รอคุณมาครอง!', 'Open slot — claim it!', '空席 — 挑戦しよう！')}
+                    </div>
+                  </div>
+                  {isMine && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[9px] font-bold shrink-0">
+                      {t('ของคุณ', 'You', 'あなた')}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Search Bar + Total Players Count */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={lbSearch}
+                onChange={(e) => setLbSearch(e.target.value)}
+                placeholder={t('ค้นหาชื่อผู้เล่น...', 'Search player name...', 'プレイヤー名で検索...')}
+                className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/80 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
+              />
+            </div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 font-num shrink-0 px-1">
+              {t(`ผู้เล่นทั้งหมด ${dedupedBoard.length} คน`, `${dedupedBoard.length} unique players`, `参加者 ${dedupedBoard.length}人`)}
+            </div>
+          </div>
+
+          {/* Pinned "Your Rank" Bar */}
+          <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 flex flex-wrap items-center justify-between gap-3">
+            {currentUser ? (
+              myBoardStanding ? (
+                <>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="px-2.5 py-1 rounded-xl bg-emerald-600 text-white font-num font-extrabold text-xs shrink-0">
+                      #{myBoardStanding.rank}
+                    </span>
+                    <AvatarFrame
+                      src={myUserRecord.customAvatar || currentUser.avatar}
+                      name={activePlayerName}
+                      decorationId={
+                        resolveEffectiveQuizCosmetics(
+                          myUserRecord.decoration,
+                          myUserRecord.equippedTitle,
+                          myQuizRank
+                        ).decoration
+                      }
+                      size="xs"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {t('อันดับของคุณ:', 'Your Rank:', 'あなたの順位：')} {activePlayerName}
+                      </div>
+                      <div className="text-[11px] text-emerald-800 dark:text-emerald-200 font-num">
+                        {myBoardStanding.rank <= 3
+                          ? t('🎉 คุณกำลังครองยศแฟนตัวยง Top 3!', '🎉 You hold a Top 3 Superfan rank!', '🎉 Top3ガチ勢ランク保持中！')
+                          : thirdPlaceScore > myBoardStanding.entry.totalScore
+                            ? t(
+                                `อีก ${(thirdPlaceScore - myBoardStanding.entry.totalScore + 1).toLocaleString()} แต้มจะติด Top 3!`,
+                                `${(thirdPlaceScore - myBoardStanding.entry.totalScore + 1).toLocaleString()} pts away from Top 3!`,
+                                `Top3まであと ${(thirdPlaceScore - myBoardStanding.entry.totalScore + 1).toLocaleString()} 点！`
+                              )
+                            : t('เล่นเพิ่มเพื่อทำลายสถิติของคุณ!', 'Play again to beat your personal best!', '自己ベスト更新を目指そう！')}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right font-num shrink-0">
+                    <div className="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
+                      {myBoardStanding.entry.totalScore.toLocaleString()} {t('แต้ม', 'pts', '点')}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                      {myBoardStanding.entry.totalTimeSec.toFixed(1)}s • {myBoardStanding.entry.correctCount}/{myBoardStanding.entry.totalQuestions}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 w-full text-xs">
+                  <span className="text-emerald-900 dark:text-emerald-100 font-medium">
+                    {t(
+                      'คุณยังไม่มีสถิติในหมวดนี้ — เริ่มเล่นเพื่อขึ้นทำเนียบและลุ้นกรอบแฟนตัวยง Top 3!',
+                      'No record in this filter yet — play now to claim a Top 3 Superfan frame!',
+                      'このカテゴリの記録はまだありません。プレイしてTop3を目指そう！'
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setView('lobby')}
+                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shrink-0"
+                  >
+                    {t('ไปเล่นเลย', 'Play Now', 'プレイする')}
+                  </button>
+                </div>
+              )
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 w-full text-xs">
+                <span className="text-slate-700 dark:text-slate-200 font-medium">
+                  {t(
+                    'เข้าสู่ระบบเพื่อบันทึกอันดับออนไลน์ สะสมผลึก BGT และชิงกรอบแฟนตัวยง Top 3!',
+                    'Sign in to save your online rank, earn BGT Crystals, and claim Top 3 frames!',
+                    'ログインしてランキング登録・クリスタル獲得・Top3フレームに挑戦しよう！'
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={openLoginGate}
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shrink-0"
+                >
+                  {t('เข้าสู่ระบบ', 'Sign In', 'ログイン')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {dedupedBoard.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 py-12 px-4 text-center space-y-2">
+              <Trophy className="w-10 h-10 text-amber-400/70 mx-auto" />
+              <div className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                {t(
+                  'ยังไม่มีสถิติในหมวดนี้ มาเป็นคนแรกที่ขึ้นแท่นอันดับ 1 กันเลย!',
+                  'No records for this category yet. Be the first on the podium!',
+                  'このカテゴリの記録はまだありません。最初の1位を目指そう！'
+                )}
+              </div>
             </div>
           ) : (
-            <div className="space-y-2">
-              {filteredBoard.map((entry, idx) => (
-                <div
-                  key={entry.id}
-                  className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 ${
-                    idx === 0
-                      ? 'border-amber-500/50 bg-amber-500/10'
-                      : idx === 1
-                        ? 'border-slate-400/50 bg-slate-500/5'
-                        : idx === 2
-                          ? 'border-orange-500/40 bg-orange-500/5'
-                          : 'border-slate-200 dark:border-slate-800'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-7 text-center font-num font-bold text-sm text-slate-700 dark:text-slate-200 shrink-0">
-                      #{idx + 1}
-                    </span>
-                    <AvatarFrame src={entry.avatar} name={entry.name} size="sm" />
-                    <div className="min-w-0">
-                      <div className="font-semibold text-sm truncate text-slate-900 dark:text-white">
-                        {entry.name}
-                      </div>
-                      <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
-                        <span>
-                          {entry.difficulty === 'mixed'
-                            ? t('รวม', 'Mixed', '混合')
-                            : getQuizDifficultyLabel(entry.difficulty, siteLang)}
+            <div className="space-y-4">
+              {/* Elevated Top 3 Podium (visible even on 360px mobile) */}
+              {!normalizedLbSearch && podiumTop3.length > 0 && (
+                <div className="grid grid-cols-3 gap-2 sm:gap-3 items-end pt-3">
+                  {([1, 0, 2] as const).map((slotIdx) => {
+                    const item = podiumTop3[slotIdx];
+                    if (!item) {
+                      return (
+                        <div
+                          key={`empty_${slotIdx}`}
+                          className={`rounded-2xl border border-dashed border-slate-300/70 dark:border-slate-700/80 bg-slate-50/40 dark:bg-slate-900/30 p-3 flex flex-col items-center justify-center text-center text-[10px] text-slate-400 ${
+                            slotIdx === 0 ? 'min-h-[168px]' : 'min-h-[138px]'
+                          }`}
+                        >
+                          <span className="font-num font-bold text-xs opacity-60">#{slotIdx + 1}</span>
+                          <span>{t('ว่าง', 'Open', '空席')}</span>
+                        </div>
+                      );
+                    }
+                    const { entry, rank } = item;
+                    const decoId = getQuizFanDecorationId(rank as 1 | 2 | 3) || 'none';
+                    const isGold = rank === 1;
+                    const isSilver = rank === 2;
+                    const cardCls = isGold
+                      ? 'min-h-[184px] sm:min-h-[200px] border-amber-400/70 bg-gradient-to-b from-amber-500/20 via-amber-500/10 to-slate-900/40 shadow-lg shadow-amber-500/15'
+                      : isSilver
+                        ? 'min-h-[154px] sm:min-h-[170px] border-sky-300/60 bg-gradient-to-b from-sky-400/18 via-slate-400/10 to-slate-900/35'
+                        : 'min-h-[146px] sm:min-h-[162px] border-orange-400/55 bg-gradient-to-b from-orange-500/18 via-amber-800/10 to-slate-900/35';
+                    const badgeCls = isGold
+                      ? 'bg-amber-400 text-amber-950'
+                      : isSilver
+                        ? 'bg-slate-200 text-slate-900'
+                        : 'bg-orange-400 text-orange-950';
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`rounded-2xl border p-2 sm:p-3 flex flex-col items-center justify-end text-center gap-1.5 relative transition-transform hover:-translate-y-0.5 ${cardCls}`}
+                      >
+                        {isGold && (
+                          <Crown className="w-5 h-5 text-amber-400 absolute -top-3 drop-shadow" />
+                        )}
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-num font-black ${badgeCls}`}>
+                          #{rank}
                         </span>
-                        <span>•</span>
-                        <span>{t(`ถูก ${entry.correctCount}/${entry.totalQuestions} ข้อ`, `${entry.correctCount}/${entry.totalQuestions} correct`, `正解 ${entry.correctCount}/${entry.totalQuestions}`)}</span>
+                        <AvatarFrame
+                          src={entry.avatar}
+                          name={entry.name}
+                          decorationId={decoId}
+                          size={isGold ? 'md' : 'sm'}
+                        />
+                        <div className="font-display font-bold text-[11px] sm:text-sm text-slate-900 dark:text-white w-full truncate">
+                          {entry.name}
+                        </div>
+                        <div className={`font-num font-extrabold text-xs sm:text-base ${isGold ? 'text-amber-500 dark:text-amber-300' : isSilver ? 'text-sky-600 dark:text-sky-300' : 'text-orange-600 dark:text-orange-300'}`}>
+                          {entry.totalScore.toLocaleString()}
+                        </div>
+                        <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-slate-400 font-num leading-tight">
+                          {entry.totalTimeSec.toFixed(1)}s • {entry.correctCount}/{entry.totalQuestions}
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-num font-bold text-sm text-emerald-600 dark:text-emerald-400">
-                      {t(`${entry.totalScore.toLocaleString()} แต้ม`, `${entry.totalScore.toLocaleString()} pts`, `${entry.totalScore.toLocaleString()} 点`)}
-                    </div>
-                    <div className="font-num text-[11px] text-slate-500">
-                      {t(`${entry.totalTimeSec.toFixed(1)} วิ`, `${entry.totalTimeSec.toFixed(1)}s`, `${entry.totalTimeSec.toFixed(1)}秒`)}
-                    </div>
-                  </div>
+                    );
+                  })}
                 </div>
-              ))}
+              )}
+
+              {/* Capped Scrollable List for Ranks #4+ (or search results) */}
+              {searchMatchedRows.length > 0 ? (
+                <div className="space-y-2 max-h-[420px] overflow-y-auto bgt-scroll pr-1">
+                  {searchMatchedRows.map(({ entry, rank }) => {
+                    const isMe = Boolean(currentUser && entry.uid === currentUser.id);
+                    const decoId = rank <= 3 ? getQuizFanDecorationId(rank as 1 | 2 | 3) || 'none' : 'none';
+                    return (
+                      <div
+                        key={entry.id}
+                        className={`rounded-2xl border p-3 flex items-center justify-between gap-3 ${
+                          isMe
+                            ? 'border-emerald-500/60 bg-emerald-500/10'
+                            : 'border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                          <span className="w-8 text-center font-num font-bold text-xs sm:text-sm text-slate-600 dark:text-slate-300 shrink-0">
+                            #{rank}
+                          </span>
+                          <AvatarFrame src={entry.avatar} name={entry.name} decorationId={decoId} size="xs" />
+                          <div className="min-w-0">
+                            <div className="font-semibold text-xs sm:text-sm truncate text-slate-900 dark:text-white flex items-center gap-1.5">
+                              <span className="truncate">{entry.name}</span>
+                              {isMe && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-bold shrink-0">
+                                  {t('คุณ', 'You', 'あなた')}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] sm:text-[11px] text-slate-500 flex flex-wrap items-center gap-x-1.5">
+                              <span>
+                                {entry.challengeMode === 'all_mix'
+                                  ? 'Endless'
+                                  : entry.difficulty === 'mixed'
+                                    ? t('รวม', 'Mixed', '混合')
+                                    : getQuizDifficultyLabel(entry.difficulty, siteLang)}
+                              </span>
+                              <span>•</span>
+                              <span>{t(`ถูก ${entry.correctCount}/${entry.totalQuestions}`, `${entry.correctCount}/${entry.totalQuestions}`, `${entry.correctCount}/${entry.totalQuestions}`)}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-num font-bold text-xs sm:text-sm text-emerald-600 dark:text-emerald-400">
+                            {entry.totalScore.toLocaleString()} {t('แต้ม', 'pts', '点')}
+                          </div>
+                          <div className="font-num text-[10px] sm:text-[11px] text-slate-500">
+                            {entry.totalTimeSec.toFixed(1)}s
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : normalizedLbSearch ? (
+                <div className="text-center py-8 text-xs text-slate-400">
+                  {t(`ไม่พบผู้เล่นชื่อ "${lbSearch}"`, `No players matching "${lbSearch}"`, `「${lbSearch}」に一致するプレイヤーが見つかりません`)}
+                </div>
+              ) : null}
             </div>
           )}
         </section>

@@ -81,7 +81,13 @@ export const QUIZ_PROMPT_PRESETS: Record<ActiveQuizMode, readonly string[]> = {
   ],
 };
 
-export const QUIZ_MIN_SCORE = 20;
+export const QUIZ_MIN_SCORE = 10;
+export const QUIZ_MAX_LIVES = 3;
+export const QUIZ_DAILY_CRYSTAL_CAP = 300;
+export const QUIZ_ROUND_CRYSTAL_CAP = 150;
+export const QUIZ_ENDLESS_CRYSTAL_CAP = 200;
+export const QUIZ_DAILY_BONUS_CRYSTALS = 50;
+export const QUIZ_PERFECT_ROUND_BONUS_CRYSTALS = 25;
 export const DEFAULT_HINT_PENALTY = 15;
 export const CHAR_ALPHA_MIN_RATIO = 0.05;
 export const CHAR_INITIAL_DENSE_RATIO = 0.4;
@@ -93,7 +99,7 @@ export const STREAK_START_COUNT = 3;
 export const STREAK_BONUS_PER_LEVEL = 0.1;
 export const STREAK_MAX_BONUS = 0.5;
 export const DAILY_QUIZ_COUNT = 5;
-export const QUIZ_ROUND_COUNT_OPTIONS = [5, 10] as const;
+export const QUIZ_ROUND_COUNT_OPTIONS = [5, 8, 10] as const;
 export type QuizRoundCountOption = (typeof QUIZ_ROUND_COUNT_OPTIONS)[number];
 export const DEFAULT_QUIZ_ROUND_COUNT: QuizRoundCountOption = 5;
 
@@ -379,6 +385,7 @@ export interface QuizDifficultyMeta {
   audioSnippetSec: number;
   maxRevealFraction: number;
   defaultBaseScore: number;
+  recommendedQuestions: number;
   maxHints: number;
   hintLevelLabel: string;
   charSilhouetteMode: CharacterSilhouetteMode;
@@ -426,12 +433,13 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     gridSize: 2,
     tileCount: 4,
     multiplier: 1.0,
-    defaultTimeSec: 20,
-    audioSnippetSec: 5.0,
+    defaultTimeSec: 18,
+    audioSnippetSec: 4.5,
     maxRevealFraction: 1.0,
     defaultBaseScore: QUIZ_BASE_SCORE,
-    maxHints: 3,
-    hintLevelLabel: 'เยอะ (3 ครั้ง)',
+    recommendedQuestions: 5,
+    maxHints: 2,
+    hintLevelLabel: 'เยอะ (2 ครั้ง)',
     charSilhouetteMode: 'silhouette_full',
     charBehaviorLabel: 'เงาดำเต็มตัว เปิดช่องสี 2×2',
     badgeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
@@ -444,10 +452,11 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     gridSize: 4,
     tileCount: 16,
     multiplier: 1.5,
-    defaultTimeSec: 15,
+    defaultTimeSec: 14,
     audioSnippetSec: 3.0,
     maxRevealFraction: 0.75,
     defaultBaseScore: QUIZ_BASE_SCORE,
+    recommendedQuestions: 8,
     maxHints: 2,
     hintLevelLabel: 'ปานกลาง (2 ครั้ง)',
     charSilhouetteMode: 'silhouette_partial',
@@ -462,10 +471,11 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     gridSize: 6,
     tileCount: 36,
     multiplier: 2.0,
-    defaultTimeSec: 10,
-    audioSnippetSec: 1.8,
+    defaultTimeSec: 12,
+    audioSnippetSec: 2.0,
     maxRevealFraction: 0.5,
     defaultBaseScore: QUIZ_BASE_SCORE,
+    recommendedQuestions: 10,
     maxHints: 1,
     hintLevelLabel: 'น้อย (1 ครั้ง)',
     charSilhouetteMode: 'hidden_box',
@@ -572,14 +582,14 @@ export function getRevealAllPenaltyPoints(baseScore?: number, hintPenaltyPoints?
       ? Math.max(0, Math.round(Number(hintPenaltyPoints)))
       : DEFAULT_HINT_PENALTY;
   return Math.min(
-    Math.round(safeBase * 0.7),
-    Math.max(Math.round(safeBase * 0.5), safeHint * 2, 30)
+    Math.round(safeBase * 0.75),
+    Math.max(Math.round(safeBase * 0.55), safeHint * 2, 35)
   );
 }
 
 /**
- * สูตรคำนวณคะแนนสุทธิ v4 แบบเรียลไทม์ (Dynamic Score + Challenge Bonus + Streak Bonus):
- * rawScore = Math.max(20, (baseScore * (timeLeft / maxTime)) - (hintsUsed * hintPenalty) - extraPenaltyPoints)
+ * สูตรคำนวณคะแนนสุทธิ v5 แบบเรียลไทม์ (Dynamic Score + Challenge Bonus + Streak Bonus):
+ * rawScore = Math.max(10, (baseScore * (timeLeft / maxTime)) - (hintsUsed * hintPenalty) - extraPenaltyPoints)
  * finalScore = Math.round(rawScore * difficultyMultiplier * challengeModeMultiplier * streakMultiplier)
  */
 export function calculateQuizScore(params: {
@@ -1700,17 +1710,225 @@ export function parseQuizBackupJson(rawText: string): {
   return { valid, skippedCount };
 }
 
+export type QuizLeaderboardFilter = 'all' | 'endless' | QuizDifficulty;
+
+export function getQuizFanDecorationId(rank: 1 | 2 | 3 | null | undefined): string | null {
+  if (rank === 1) return 'quiz_fan_1';
+  if (rank === 2) return 'quiz_fan_2';
+  if (rank === 3) return 'quiz_fan_3';
+  return null;
+}
+
+export function getQuizFanTitle(rank: 1 | 2 | 3 | null | undefined): string | null {
+  if (rank === 1) return '🏆 แฟนตัวยงอันดับ 1 BGT';
+  if (rank === 2) return '🥈 แฟนตัวยงอันดับ 2 BGT';
+  if (rank === 3) return '🥉 แฟนตัวยงอันดับ 3 BGT';
+  return null;
+}
+
 export function sortQuizLeaderboard(
-  entries: QuizLeaderboardEntry[],
-  filter: 'all' | QuizDifficulty = 'all'
+  entries: readonly QuizLeaderboardEntry[],
+  filter: QuizLeaderboardFilter = 'all'
 ): QuizLeaderboardEntry[] {
-  const filtered =
-    filter === 'all' ? entries : entries.filter((e) => e.difficulty === filter);
+  const filtered = entries.filter((e) => {
+    if (!e || (Number(e.totalScore) || 0) <= 0) return false;
+    if (filter === 'all') return true;
+    if (filter === 'endless') return e.challengeMode === 'all_mix';
+    return e.difficulty === filter;
+  });
   return [...filtered].sort((a, b) => {
     if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
     if (a.totalTimeSec !== b.totalTimeSec) return a.totalTimeSec - b.totalTimeSec;
     return (a.ts || 0) - (b.ts || 0);
   });
+}
+
+/** คัดเหลือสถิติที่ดีที่สุด 1 รายการต่อ 1 ผู้เล่น (uid) ป้องกันการปั้มยึด Top 3 คนเดียว */
+export function dedupeQuizLeaderboardBestPerUser(
+  entries: readonly QuizLeaderboardEntry[],
+  filter: QuizLeaderboardFilter = 'all'
+): QuizLeaderboardEntry[] {
+  const sorted = sortQuizLeaderboard(entries, filter);
+  const seen = new Set<string>();
+  const out: QuizLeaderboardEntry[] = [];
+  for (const entry of sorted) {
+    const uid = String(entry.uid || '').trim();
+    const key =
+      uid && uid !== 'guest' && uid !== 'anonymous'
+        ? `uid:${uid}`
+        : `entry:${entry.id || `${entry.name}_${entry.ts}`}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(entry);
+  }
+  return out;
+}
+
+/** คืนแผนที่ Top 3 แฟนตัวยงจากคะแนนสูงสุดรวม (เฉพาะสมาชิกที่มี uid จริงและคะแนน > 0) */
+export function getQuizTop3RankMap(
+  entries: readonly QuizLeaderboardEntry[]
+): Record<string, 1 | 2 | 3> {
+  const bestUnique = dedupeQuizLeaderboardBestPerUser(entries, 'all').filter((e) => {
+    const uid = String(e.uid || '').trim();
+    return Boolean(uid && uid !== 'guest' && uid !== 'anonymous' && e.totalScore > 0);
+  });
+  const map: Record<string, 1 | 2 | 3> = {};
+  bestUnique.slice(0, 3).forEach((entry, idx) => {
+    map[entry.uid] = (idx + 1) as 1 | 2 | 3;
+  });
+  return map;
+}
+
+export interface QuizCrystalRewardResult {
+  rawEarned: number;
+  previewEarned: number;
+  finalEarned: number;
+  correctBonus: number;
+  completionBonus: number;
+  perfectBonus: number;
+  dailyBonus: number;
+  endlessBonus: number;
+  roundCap: number;
+  dailyCap: number;
+  rate: number;
+  rateLabel: string;
+  cappedOut: boolean;
+  dailyBefore: number;
+  dailyAfter: number;
+  remainingToday: number;
+}
+
+/**
+ * คำนวณรางวัลผลึก BGT จากการเล่น Quiz แบบป้องกันการปั้ม:
+ * - ต้องตอบถูกอย่างน้อย 1 ข้อ และไม่ใช่โหมดทดสอบแอดมิน
+ * - อัตราลดหลั่นรายวัน (เวลาไทย): <150 = 100%, 150-249 = 50%, 250-299 = 25%, >=300 = 0%
+ * - จำกัดต่อรอบ: ปกติ/Daily 150 💠, Endless 200 💠 | จำกัดต่อวัน: 300 💠
+ */
+export function calculateQuizCrystalReward(params: {
+  difficulty: QuizDifficulty;
+  challengeMode?: QuizChallengeMode;
+  correctCount: number;
+  totalQuestions: number;
+  finishedAllOrOutOfLives: boolean;
+  farmedToday: number;
+  isDailyFirstClear?: boolean;
+  isGuest?: boolean;
+  isTestMode?: boolean;
+}): QuizCrystalRewardResult {
+  const safeCorrect = Math.max(0, Math.floor(Number(params.correctCount) || 0));
+  const safeTotal = Math.max(safeCorrect, Math.floor(Number(params.totalQuestions) || 0));
+  const dailyBefore = Math.max(0, Math.floor(Number(params.farmedToday) || 0));
+  const challengeMode = params.challengeMode || 'selected_games';
+  const roundCap =
+    challengeMode === 'all_mix' ? QUIZ_ENDLESS_CRYSTAL_CAP : QUIZ_ROUND_CRYSTAL_CAP;
+
+  let rate = 1;
+  let rateLabel = '100%';
+  if (dailyBefore >= QUIZ_DAILY_CRYSTAL_CAP) {
+    rate = 0;
+    rateLabel = '0%';
+  } else if (dailyBefore >= 250) {
+    rate = 0.25;
+    rateLabel = '25%';
+  } else if (dailyBefore >= 150) {
+    rate = 0.5;
+    rateLabel = '50%';
+  }
+
+  const remainingToday = Math.max(0, QUIZ_DAILY_CRYSTAL_CAP - dailyBefore);
+  if (params.isTestMode || safeCorrect < 1) {
+    return {
+      rawEarned: 0,
+      previewEarned: 0,
+      finalEarned: 0,
+      correctBonus: 0,
+      completionBonus: 0,
+      perfectBonus: 0,
+      dailyBonus: 0,
+      endlessBonus: 0,
+      roundCap,
+      dailyCap: QUIZ_DAILY_CRYSTAL_CAP,
+      rate,
+      rateLabel,
+      cappedOut: dailyBefore >= QUIZ_DAILY_CRYSTAL_CAP,
+      dailyBefore,
+      dailyAfter: dailyBefore,
+      remainingToday,
+    };
+  }
+
+  const perCorrect =
+    params.difficulty === 'hard' ? 15 : params.difficulty === 'medium' ? 10 : 6;
+  const correctBonus = safeCorrect * perCorrect;
+  const endlessBonus =
+    challengeMode === 'all_mix' && safeCorrect > 5 ? (safeCorrect - 5) * 2 : 0;
+
+  const accuracy = safeTotal > 0 ? safeCorrect / safeTotal : 0;
+  const completionBase =
+    params.difficulty === 'hard' ? 35 : params.difficulty === 'medium' ? 20 : 10;
+  const completionBonus =
+    params.finishedAllOrOutOfLives && (safeCorrect >= 3 || accuracy >= 0.5)
+      ? completionBase
+      : 0;
+
+  const perfectBonus =
+    params.finishedAllOrOutOfLives && safeTotal >= 5 && safeCorrect === safeTotal
+      ? QUIZ_PERFECT_ROUND_BONUS_CRYSTALS
+      : 0;
+
+  const dailyBonus =
+    challengeMode === 'daily' && params.isDailyFirstClear && safeCorrect >= 1
+      ? QUIZ_DAILY_BONUS_CRYSTALS
+      : 0;
+
+  const rawEarned = Math.min(
+    roundCap,
+    correctBonus + endlessBonus + completionBonus + perfectBonus + dailyBonus
+  );
+  const previewEarned = Math.min(roundCap, rawEarned);
+
+  if (params.isGuest || rate === 0 || remainingToday <= 0) {
+    return {
+      rawEarned,
+      previewEarned,
+      finalEarned: 0,
+      correctBonus,
+      completionBonus,
+      perfectBonus,
+      dailyBonus,
+      endlessBonus,
+      roundCap,
+      dailyCap: QUIZ_DAILY_CRYSTAL_CAP,
+      rate,
+      rateLabel,
+      cappedOut: !params.isGuest && remainingToday <= 0,
+      dailyBefore,
+      dailyAfter: dailyBefore,
+      remainingToday,
+    };
+  }
+
+  const scaled = Math.max(1, Math.round(rawEarned * rate));
+  const finalEarned = Math.min(remainingToday, scaled);
+  const dailyAfter = Math.min(QUIZ_DAILY_CRYSTAL_CAP, dailyBefore + finalEarned);
+  return {
+    rawEarned,
+    previewEarned,
+    finalEarned,
+    correctBonus,
+    completionBonus,
+    perfectBonus,
+    dailyBonus,
+    endlessBonus,
+    roundCap,
+    dailyCap: QUIZ_DAILY_CRYSTAL_CAP,
+    rate,
+    rateLabel,
+    cappedOut: false,
+    dailyBefore,
+    dailyAfter,
+    remainingToday: Math.max(0, QUIZ_DAILY_CRYSTAL_CAP - dailyAfter),
+  };
 }
 
 /** ชุดโจทย์เริ่มต้นจากไฟล์จริงที่อยู่ในโฟลเดอร์ images/ ของโปรเจกต์ (แอดมินเพิ่ม/แก้ไข/ลบเองได้ทั้งหมด) */

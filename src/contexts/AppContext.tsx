@@ -53,12 +53,13 @@ import {
   isSafeDbKey,
   isVerifiedVoteAdmin,
   parsePageFromHash,
+  resolveEffectiveQuizCosmetics,
   rollGiftQuality,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
   sanitizeThaiModHubConfig,
 } from '../lib/rules';
-import { CURSED_TITLES, LEVEL_TITLES } from '../lib/constants';
+import { CURSED_TITLES, LEVEL_TITLES, QUIZ_FAN_TITLES } from '../lib/constants';
 import type {
   CommunityPost,
   ConfirmDialogState,
@@ -74,14 +75,20 @@ import type {
 } from '../lib/types';
 import {
   DEFAULT_QUIZ_SETTINGS,
+  calculateQuizCrystalReward,
   cloneQuizQuestion,
   diagnoseQuizQuestion,
   getBangkokDateKey,
+  getQuizFanTitle,
+  getQuizTop3RankMap,
   sanitizeQuizQuestion,
   sanitizeQuizReport,
   sanitizeQuizSettings,
   sortQuizLeaderboard,
   stripUndefinedDeep,
+  type QuizChallengeMode,
+  type QuizCrystalRewardResult,
+  type QuizDifficulty,
   type QuizLeaderboardEntry,
   type QuizQuestion,
   type QuizReportItem,
@@ -235,6 +242,9 @@ interface AppContextValue {
   quizQuestions: QuizQuestion[];
   quizLoadDiagnostics: QuizLoadDiagnostics;
   quizLeaderboard: QuizLeaderboardEntry[];
+  quizTop3Map: Record<string, 1 | 2 | 3>;
+  myQuizRank: 1 | 2 | 3 | null;
+  quizCrystalToday: number;
   quizSettings: QuizSettings;
   quizReports: QuizReportItem[];
   dailyQuizDoneDate: string;
@@ -380,6 +390,16 @@ interface AppContextValue {
   adminSaveQuizSettings: (patch: Partial<QuizSettings>) => Promise<void>;
   adminDeleteQuizQuestion: (id: string) => Promise<void>;
   submitQuizScore: (entry: Omit<QuizLeaderboardEntry, 'id' | 'ts'>) => Promise<void>;
+  claimQuizCrystalReward: (params: {
+    difficulty: QuizDifficulty;
+    challengeMode?: QuizChallengeMode;
+    correctCount: number;
+    totalQuestions: number;
+    finishedAllOrOutOfLives: boolean;
+    totalScore: number;
+    isDailyFirstClear?: boolean;
+    isTestMode?: boolean;
+  }) => Promise<QuizCrystalRewardResult>;
   submitQuizReport: (report: Omit<QuizReportItem, 'id' | 'ts'>) => Promise<boolean>;
   adminDismissQuizReport: (id: string) => Promise<void>;
   adminClearQuizReports: () => Promise<void>;
@@ -1358,6 +1378,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return getEffectiveRoleTier(currentUser.roleTier, myUserRecord.donateAmount);
   }, [currentUser, myUserRecord.donateAmount]);
 
+  const quizTop3Map = useMemo(
+    () => getQuizTop3RankMap(quizLeaderboard),
+    [quizLeaderboard]
+  );
+
+  const myQuizRank: 1 | 2 | 3 | null = useMemo(() => {
+    if (!currentUser) return null;
+    return quizTop3Map[currentUser.id] ?? null;
+  }, [currentUser, quizTop3Map]);
+
+  const quizCrystalToday = useMemo(() => {
+    const today = getBangkokDateStr(0);
+    return myUserRecord.quizCrystalDate === today
+      ? Math.max(0, Number(myUserRecord.quizCrystalToday) || 0)
+      : 0;
+  }, [myUserRecord.quizCrystalDate, myUserRecord.quizCrystalToday]);
+
   const myEco = useMemo(() => {
     const today = getBangkokDateStr(0);
     const sameDay = myUserRecord.ecoDate === today;
@@ -1706,10 +1743,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      // Security: verify entitlement before equipping frame decoration (blocks DevTools spoofing!)
+      // Security: verify entitlement before equipping frame decoration (blocks DevTools spoofing & auto-revokes overtaken Top 3!)
       const adminVerified = isVerifiedVoteAdmin(currentUser);
       const canEquip = isDecorationUnlocked(payload.decoration, myUserRecord, {
         isVoteAdmin: adminVerified,
+        quizTopRank: myQuizRank,
         localHorrorUnlocked: (() => {
           try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; }
         })(),
@@ -1720,9 +1758,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           try { return localStorage.getItem(STORAGE_KEYS.curseKingUnlocked) === '1'; } catch { return false; }
         })(),
       });
-      const safeDeco = canEquip ? payload.decoration : 'none';
+      let safeDeco = canEquip ? payload.decoration : 'none';
 
-      // Security: verify equipped title is unlocked (level title or earned cursed cosmetic title)
+      // Security: verify equipped title is unlocked (level title, cursed title, or active Top 3 Superfan title)
       const myLv = getLevelFromHearts(Number(myUserRecord.heartsClicked) || 0);
       const allowedTitles = new Set<string>(['']);
       LEVEL_TITLES.forEach((t) => {
@@ -1734,7 +1772,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (myUserRecord.unlockedCurseKing || (() => { try { return localStorage.getItem(STORAGE_KEYS.curseKingUnlocked) === '1'; } catch { return false; } })()) {
         allowedTitles.add(CURSED_TITLES[1]);
       }
-      const safeTitle = allowedTitles.has(payload.equippedTitle) ? payload.equippedTitle : '';
+      const activeFanTitle = getQuizFanTitle(myQuizRank);
+      if (activeFanTitle) {
+        allowedTitles.add(activeFanTitle);
+      }
+      let safeTitle = allowedTitles.has(payload.equippedTitle) ? payload.equippedTitle : '';
+      const resolved = resolveEffectiveQuizCosmetics(safeDeco, safeTitle, myQuizRank);
+      safeDeco = resolved.decoration;
+      safeTitle = resolved.equippedTitle;
+      const attemptedFanTitle = Object.values(QUIZ_FAN_TITLES).includes(payload.equippedTitle as (typeof QUIZ_FAN_TITLES)[1 | 2 | 3]);
+      if (attemptedFanTitle && safeTitle !== payload.equippedTitle) {
+        showToast(
+          lt(
+            '⚠️ ฉายาแฟนตัวยงสงวนไว้เฉพาะอันดับที่กำลังครองอยู่เท่านั้น (หากโดนแซงระบบจะริบคืนอัตโนมัติ)',
+            '⚠️ Superfan titles are locked to the current holder of that exact Top 3 rank.',
+            '⚠️ ガチ勢称号は現在の該当Top3順位保持者のみ使用できます。'
+          )
+        );
+      }
 
       if (!db) return false;
       await update(ref(db), {
@@ -1754,7 +1809,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       showToast('✨ บันทึกโปรไฟล์และกรอบพื้นหลังเรียบร้อยแล้ว!');
       return true;
     },
-    [currentUser, myUserRecord, showToast]
+    [currentUser, lt, myQuizRank, myUserRecord, showToast]
   );
 
   const hypeProject = useCallback(
@@ -2615,19 +2670,89 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, showToast]
   );
 
+  const claimQuizCrystalReward = useCallback(
+    async (params: {
+      difficulty: QuizDifficulty;
+      challengeMode?: QuizChallengeMode;
+      correctCount: number;
+      totalQuestions: number;
+      finishedAllOrOutOfLives: boolean;
+      totalScore: number;
+      isDailyFirstClear?: boolean;
+      isTestMode?: boolean;
+    }): Promise<QuizCrystalRewardResult> => {
+      const today = getBangkokDateStr(0);
+      const isNewDay = myUserRecord.quizCrystalDate !== today;
+      const farmedBefore = isNewDay ? 0 : Math.max(0, Number(myUserRecord.quizCrystalToday) || 0);
+      const reward = calculateQuizCrystalReward({
+        difficulty: params.difficulty,
+        challengeMode: params.challengeMode,
+        correctCount: params.correctCount,
+        totalQuestions: params.totalQuestions,
+        finishedAllOrOutOfLives: params.finishedAllOrOutOfLives,
+        farmedToday: farmedBefore,
+        isDailyFirstClear: params.isDailyFirstClear,
+        isGuest: !currentUser,
+        isTestMode: params.isTestMode,
+      });
+      if (!currentUser || !db || params.isTestMode) {
+        return reward;
+      }
+      const updates: Record<string, unknown> = {};
+      if (reward.finalEarned > 0) {
+        updates[`users/${currentUser.id}/pawPoints`] = increment(reward.finalEarned);
+        updates[`users/${currentUser.id}/quizCrystalDate`] = today;
+        updates[`users/${currentUser.id}/quizCrystalToday`] = isNewDay
+          ? reward.finalEarned
+          : increment(reward.finalEarned);
+      }
+      const clampedScore = Math.max(
+        0,
+        Math.min(500000, Math.round(Number(params.totalScore) || 0))
+      );
+      if (clampedScore > (Number(myUserRecord.quizBestScore) || 0)) {
+        updates[`users/${currentUser.id}/quizBestScore`] = clampedScore;
+      }
+      if (Object.keys(updates).length > 0) {
+        try {
+          await update(ref(db), updates);
+        } catch {
+          // Non-fatal fallback; summary still displays computed reward
+        }
+      }
+      return reward;
+    },
+    [currentUser, myUserRecord.quizBestScore, myUserRecord.quizCrystalDate, myUserRecord.quizCrystalToday]
+  );
+
   const submitQuizScore = useCallback(
     async (entry: Omit<QuizLeaderboardEntry, 'id' | 'ts'>) => {
+      const safeQuestions = Math.max(1, Math.min(200, Math.floor(Number(entry.totalQuestions) || 1)));
+      const safeCorrect = Math.max(0, Math.min(safeQuestions, Math.floor(Number(entry.correctCount) || 0)));
+      const maxPlausibleScore = Math.min(500000, safeQuestions * 450);
+      const safeScore = Math.max(0, Math.min(maxPlausibleScore, Math.round(Number(entry.totalScore) || 0)));
+      if (safeScore <= 0 || safeCorrect <= 0) {
+        showToast(
+          lt(
+            'ต้องตอบถูกอย่างน้อย 1 ข้อเพื่อบันทึกสถิติลงตารางคะแนนครับ',
+            'Answer at least 1 question correctly to post to the leaderboard.',
+            'ランキング登録には1問以上の正解が必要です。'
+          )
+        );
+        return;
+      }
+      const safeUid = currentUser ? currentUser.id : 'guest';
       const safeEntry: QuizLeaderboardEntry = {
         id: `qlb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        uid: String(entry.uid || 'guest'),
-        name: String(entry.name || 'ผู้เล่น BGT').trim().slice(0, 60) || 'ผู้เล่น BGT',
+        uid: safeUid,
+        name: String(entry.name || currentUser?.name || 'ผู้เล่น BGT').trim().slice(0, 60) || 'ผู้เล่น BGT',
         avatar: sanitizeSafeImageSrc(entry.avatar),
         difficulty: entry.difficulty,
         ...(entry.challengeMode ? { challengeMode: entry.challengeMode } : {}),
-        totalScore: Math.max(0, Math.min(500000, Math.round(Number(entry.totalScore) || 0))),
+        totalScore: safeScore,
         totalTimeSec: Math.max(0, Number(Number(entry.totalTimeSec || 0).toFixed(1))),
-        correctCount: Math.max(0, Math.floor(Number(entry.correctCount) || 0)),
-        totalQuestions: Math.max(1, Math.floor(Number(entry.totalQuestions) || 1)),
+        correctCount: safeCorrect,
+        totalQuestions: safeQuestions,
         ...(entry.maxStreak ? { maxStreak: Math.max(0, Math.floor(Number(entry.maxStreak) || 0)) } : {}),
         ts: Date.now(),
       };
@@ -3187,6 +3312,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     quizQuestions,
     quizLoadDiagnostics,
     quizLeaderboard,
+    quizTop3Map,
+    myQuizRank,
+    quizCrystalToday,
     quizSettings,
     quizReports,
     dailyQuizDoneDate,
@@ -3298,6 +3426,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminSaveQuizSettings,
     adminDeleteQuizQuestion,
     submitQuizScore,
+    claimQuizCrystalReward,
     submitQuizReport,
     adminDismissQuizReport,
     adminClearQuizReports,

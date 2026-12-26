@@ -360,6 +360,7 @@ export function isDecorationUnlocked(
     localCurseKingUnlocked?: boolean;
     localAcTier?: number;
     hasLkFrame?: boolean;
+    quizTopRank?: 1 | 2 | 3 | null;
   }
 ): boolean {
   if (!decoId || decoId === 'none') return true;
@@ -389,6 +390,9 @@ export function isDecorationUnlocked(
     case 'celestial': return isVip || !!opts?.isVoteAdmin;
     case 'admin_cosmic': return Boolean(opts?.isVoteAdmin || Number(u.roleTier) === 99);
     case 'krathong_supreme': return !!opts?.hasLkFrame;
+    case 'quiz_fan_1': return opts?.quizTopRank === 1;
+    case 'quiz_fan_2': return opts?.quizTopRank === 2;
+    case 'quiz_fan_3': return opts?.quizTopRank === 3;
     default:
       if (decoId.startsWith('ac_frame_')) {
         const needTier = Number(decoId.replace('ac_frame_', '')) || 1;
@@ -397,6 +401,45 @@ export function isDecorationUnlocked(
       }
       return false;
   }
+}
+
+const QUIZ_FAN_DECO_TO_RANK: Record<string, 1 | 2 | 3> = {
+  quiz_fan_1: 1,
+  quiz_fan_2: 2,
+  quiz_fan_3: 3,
+};
+
+const QUIZ_FAN_TITLE_TO_RANK: Record<string, 1 | 2 | 3> = {
+  '🏆 แฟนตัวยงอันดับ 1 BGT': 1,
+  '🥈 แฟนตัวยงอันดับ 2 BGT': 2,
+  '🥉 แฟนตัวยงอันดับ 3 BGT': 3,
+};
+
+/** ริบกรอบ/ฉายาแฟนตัวยง Top 3 อัตโนมัติทันทีหากอันดับของผู้เล่นเปลี่ยนหรือโดนแซง */
+export function resolveEffectiveQuizCosmetics(
+  decorationId: string | undefined | null,
+  equippedTitle: string | undefined | null,
+  quizTopRank: 1 | 2 | 3 | null | undefined
+): { decoration: string; equippedTitle: string; revoked: boolean } {
+  const safeDeco = String(decorationId || 'none');
+  const safeTitle = String(equippedTitle || '');
+  let revoked = false;
+  let finalDeco = safeDeco;
+  let finalTitle = safeTitle;
+
+  const neededDecoRank = QUIZ_FAN_DECO_TO_RANK[safeDeco];
+  if (neededDecoRank && neededDecoRank !== quizTopRank) {
+    finalDeco = 'none';
+    revoked = true;
+  }
+
+  const neededTitleRank = QUIZ_FAN_TITLE_TO_RANK[safeTitle];
+  if (neededTitleRank && neededTitleRank !== quizTopRank) {
+    finalTitle = '';
+    revoked = true;
+  }
+
+  return { decoration: finalDeco, equippedTitle: finalTitle, revoked };
 }
 
 export const VALID_PAGE_IDS = [

@@ -40,6 +40,7 @@ import {
   getRoleTierMeta,
   getWorkshopRankMeta,
   isVerifiedVoteAdmin,
+  resolveEffectiveQuizCosmetics,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
 } from '../lib/rules';
@@ -51,6 +52,8 @@ export function HomePage() {
     siteLang,
     currentUser,
     myUserRecord,
+    myQuizRank,
+    quizTop3Map,
     myEco,
     effectiveTier,
     globalHearts,
@@ -114,9 +117,14 @@ export function HomePage() {
     .map((id) => BGT_ACHIEVEMENTS.find((a) => a.id === id))
     .filter(Boolean);
 
+  const myCosmetics = resolveEffectiveQuizCosmetics(
+    myUserRecord.decoration,
+    myUserRecord.equippedTitle,
+    myQuizRank
+  );
   const localizedLevelTitle = getLocalizedLevelTitle(lvData.level, lvData.title, siteLang);
-  const localizedEquippedTitle = myUserRecord.equippedTitle
-    ? getLocalizedTitleByThai(myUserRecord.equippedTitle, lvData.level, siteLang)
+  const localizedEquippedTitle = myCosmetics.equippedTitle
+    ? getLocalizedTitleByThai(myCosmetics.equippedTitle, lvData.level, siteLang)
     : localizedLevelTitle;
   const localizedBadge = myUserRecord.bio || `Lv.${lvData.level} ${localizedLevelTitle}`;
   const localizedHub = getThaiModHubText(thaiModHub, siteLang);
@@ -126,7 +134,7 @@ export function HomePage() {
       uid,
       name: u.customName || u.name || t({ th: 'สมาชิก BGT', en: 'BGT Member', ja: 'BGTメンバー' }),
       avatar: u.customAvatar || u.avatar || '',
-      decoration: u.decoration || 'none',
+      decoration: resolveEffectiveQuizCosmetics(u.decoration, u.equippedTitle, quizTop3Map[uid] ?? null).decoration,
       cardFrameStyle: u.cardFrameStyle || 'none',
       donate: Number(u.donateAmount) || 0,
       hearts: Number(u.heartsClicked) || 0,
@@ -135,7 +143,7 @@ export function HomePage() {
       xmasGifts: Number(u.xmasGiftCountV2) || 0,
     }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usersCache, siteLang]);
+  }, [usersCache, quizTop3Map, siteLang]);
 
   const podiums = useMemo(() => {
     const list = [
@@ -404,7 +412,7 @@ export function HomePage() {
                   <AvatarFrame
                     src={displayAvatar}
                     name={displayName}
-                    decorationId={myUserRecord.decoration}
+                    decorationId={myCosmetics.decoration}
                     size="lg"
                   />
                 </div>

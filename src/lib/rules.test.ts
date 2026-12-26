@@ -24,6 +24,7 @@ import {
   isSafeDbKey,
   isVerifiedVoteAdmin,
   parsePageFromHash,
+  resolveEffectiveQuizCosmetics,
   rollGiftQuality,
   rollOneCapsule,
   sanitizeSafeHref,
@@ -269,5 +270,34 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.equal(isSafeDbKey('__proto__'), false);
     assert.equal(isSafeDbKey(''), false);
     assert.equal(isSafeDbKey('a'.repeat(129)), false);
+  });
+
+  it('unlocks Top 3 Superfan frames strictly by exact rank and auto-revokes when overtaken', () => {
+    assert.equal(isDecorationUnlocked('quiz_fan_1', {}, { quizTopRank: 1 }), true);
+    assert.equal(isDecorationUnlocked('quiz_fan_1', {}, { quizTopRank: 2 }), false);
+    assert.equal(isDecorationUnlocked('quiz_fan_2', {}, { quizTopRank: 2 }), true);
+    assert.equal(isDecorationUnlocked('quiz_fan_3', {}, { quizTopRank: 3 }), true);
+    assert.equal(isDecorationUnlocked('quiz_fan_3', {}, { quizTopRank: null }), false);
+
+    // Still #1 -> kept
+    assert.deepEqual(
+      resolveEffectiveQuizCosmetics('quiz_fan_1', '🏆 แฟนตัวยงอันดับ 1 BGT', 1),
+      { decoration: 'quiz_fan_1', equippedTitle: '🏆 แฟนตัวยงอันดับ 1 BGT', revoked: false }
+    );
+    // Overtaken from #1 -> #2 -> #1 frame & title immediately revoked
+    assert.deepEqual(
+      resolveEffectiveQuizCosmetics('quiz_fan_1', '🏆 แฟนตัวยงอันดับ 1 BGT', 2),
+      { decoration: 'none', equippedTitle: '', revoked: true }
+    );
+    // Dropped out of Top 3 -> revoked
+    assert.deepEqual(
+      resolveEffectiveQuizCosmetics('quiz_fan_3', '🥉 แฟนตัวยงอันดับ 3 BGT', null),
+      { decoration: 'none', equippedTitle: '', revoked: true }
+    );
+    // Normal frames untouched
+    assert.deepEqual(
+      resolveEffectiveQuizCosmetics('fox_ears', '🌱 ลูกจิ้งจอกฝึกหัด', null),
+      { decoration: 'fox_ears', equippedTitle: '🌱 ลูกจิ้งจอกฝึกหัด', revoked: false }
+    );
   });
 });
