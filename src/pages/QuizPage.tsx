@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Calendar,
   Check,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Crown,
   Eye,
@@ -386,7 +388,7 @@ function AudioQuizPlayer({
   };
 
   return (
-    <div className="w-full h-[240px] sm:h-[272px] flex flex-col items-center justify-center p-5 bg-gradient-to-br from-slate-900 via-sky-950/80 to-indigo-950 text-white rounded-2xl border border-sky-500/30 relative overflow-hidden">
+    <div className="w-full h-[176px] sm:h-[268px] flex flex-col items-center justify-center p-3 sm:p-5 bg-gradient-to-br from-slate-900 via-sky-950/80 to-indigo-950 text-white rounded-2xl border border-sky-500/30 relative overflow-hidden">
       <audio
         ref={audioRef}
         src={src}
@@ -438,31 +440,31 @@ function AudioQuizPlayer({
       </div>
 
       {/* Equalizer visual */}
-      <div className="flex items-end gap-1.5 h-14 mb-4" aria-hidden="true">
-        {[24, 48, 32, 54, 40, 52, 26, 44, 22].map((h, idx) => (
+      <div className="flex items-end gap-1 sm:gap-1.5 h-9 sm:h-14 mb-2 sm:mb-4" aria-hidden="true">
+        {[20, 36, 24, 42, 30, 38, 20, 34, 18].map((h, idx) => (
           <span
             key={idx}
-            className={`w-2.5 rounded-full transition-all duration-300 ${
+            className={`w-2 sm:w-2.5 rounded-full transition-all duration-300 ${
               playing ? 'bg-sky-400 animate-pulse' : 'bg-sky-500/35'
             }`}
             style={{
-              height: playing ? `${h}px` : '12px',
+              height: playing ? `${h}px` : '10px',
               animationDelay: `${idx * 90}ms`,
             }}
           />
         ))}
       </div>
 
-      <div className="text-sm font-semibold mb-1 text-center">
+      <div className="text-xs sm:text-sm font-semibold mb-1 text-center line-clamp-1">
         {!src
           ? t('ข้อนี้ยังไม่ได้ใส่ไฟล์เสียง', 'No audio file attached to this question', 'この問題には音声ファイルがありません')
           : playing
-            ? t('กำลังเล่นเสียงโจทย์อัตโนมัติ... ฟังแล้วทายเลย!', 'Playing clip automatically... listen and guess!', '自動再生中…聴いて当てよう！')
+            ? t('กำลังเล่นเสียงโจทย์... ฟังแล้วทายเลย!', 'Playing clip... listen and guess!', '再生中…聴いて当てよう！')
             : autoplayBlocked
-              ? t('แตะปุ่ม "ฟังซ้ำ" เพื่อเริ่มเล่นเสียงโจทย์', 'Tap "Replay" to start the audio clip', '「もう一度聴く」を押して再生してください')
-              : t('ฟังท่อนสั้นๆ ของเพลง / ซาวด์เอฟเฟกต์แล้วทายเลย!', 'Listen to the short BGM/SFX clip and guess!', '短いBGM / 効果音を聴いて当てよう！')}
+              ? t('แตะ "ฟังซ้ำ" เพื่อเริ่มเสียง', 'Tap "Replay" to play audio', '「もう一度聴く」を押して再生')
+              : t('ฟังเสียงแล้วทายได้เลย!', 'Listen and guess!', '聴いて当てよう！')}
       </div>
-      <div className="text-[11px] text-sky-200/75 mb-3 text-center">
+      <div className="hidden sm:block text-[11px] text-sky-200/75 mb-3 text-center">
         {t(
           'ระบบเล่นเสียงให้อัตโนมัติทันทีที่เริ่มข้อ (หยุดเพลงพื้นหลังชั่วคราว)',
           'Audio plays automatically at the start of each question (background music paused)',
@@ -759,7 +761,7 @@ function QuizVisualStage({
 
   return (
     <div
-      className={`relative w-full h-[240px] sm:h-[272px] rounded-2xl overflow-hidden border flex items-center justify-center ${
+      className={`relative w-full h-[176px] sm:h-[268px] rounded-2xl overflow-hidden border flex items-center justify-center ${
         perfProfile.enableGlow ? 'quiz-stage-glow-high border-emerald-400/35' : 'quiz-stage-lite border-slate-200 dark:border-slate-700'
       } ${
         isCharMode && !effectiveRevealed
@@ -807,7 +809,7 @@ function QuizVisualStage({
             key={question.id}
             viewBox="0 0 100 100"
             preserveAspectRatio="xMidYMid meet"
-            className="w-full h-full p-4 select-none overflow-hidden"
+            className="w-full h-full p-2 sm:p-4 select-none overflow-hidden"
             role="img"
             aria-label="Quiz character challenge"
           >
@@ -1013,7 +1015,7 @@ function QuizVisualStage({
           {!perfProfile.reducedMotion && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 p-4 grid"
+              className="pointer-events-none absolute inset-0 p-2 sm:p-4 grid"
               style={{
                 gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
                 gridTemplateRows: `repeat(${gridSize}, minmax(0, 1fr))`,
@@ -2199,7 +2201,7 @@ export function QuizPage() {
 
   return (
     <div
-      className={`space-y-4 pb-20 sm:pb-10 ${perfProfile.isLite ? 'quiz-lite' : ''} ${pageHidden ? 'quiz-paused' : ''}`}
+      className={`space-y-3 sm:space-y-4 ${view === 'lobby' ? 'pb-28 sm:pb-10' : view === 'playing' ? 'pb-16 sm:pb-10' : 'pb-14 sm:pb-10'} ${perfProfile.isLite ? 'quiz-lite' : ''} ${pageHidden ? 'quiz-paused' : ''}`}
     >
       {/* Sticky Admin Test Mode Banner */}
       {isTestActive && (
@@ -2228,8 +2230,8 @@ export function QuizPage() {
         </div>
       )}
 
-      {/* Header Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 xmas-snow-cap">
+      {/* Header Banner (hidden on mobile during active gameplay so image + answers fit on 1 screen) */}
+      <section className={`relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 xmas-snow-cap ${view === 'playing' ? 'hidden sm:block' : ''}`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold tracking-wide mb-1.5">
@@ -2408,32 +2410,55 @@ export function QuizPage() {
             </section>
           )}
 
-          {/* STEP 1: Select Play Mode (3 core modes + All-Mix Endless) + Daily Quiz */}
-          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-4 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                <Layers className="w-5 h-5 text-emerald-500" />
-                <span>{t('ขั้นที่ 1 — เลือกโหมดการเล่น (3 ประเภท + All-Mix Endless)', 'Step 1 — Choose Play Mode (3 Categories + All-Mix Endless)', 'ステップ1 — モードを選択（3種類 + オールミックス）')}</span>
-              </h2>
+          {/* Simple 3-Step Flow Strip so mobile users always know what to tap next */}
+          <div className="flex items-center justify-between gap-1 px-3 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-[#0F172A]/90 text-[11px] sm:text-xs font-bold">
+            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 min-w-0 truncate">
+              <span className="w-4.5 h-4.5 rounded-full bg-emerald-600 text-white inline-flex items-center justify-center text-[10px] shrink-0">1</span>
+              <span className="truncate">{t('เลือกโหมด', 'Mode', 'モード')}</span>
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 min-w-0 truncate">
+              <span className="w-4.5 h-4.5 rounded-full bg-sky-600 text-white inline-flex items-center justify-center text-[10px] shrink-0">2</span>
+              <span className="truncate">{t('ความยาก', 'Difficulty', '難易度')}</span>
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 min-w-0 truncate">
+              <span className="w-4.5 h-4.5 rounded-full bg-amber-500 text-slate-950 inline-flex items-center justify-center text-[10px] shrink-0">3</span>
+              <span className="truncate">{t('กดเริ่ม!', 'Start!', '開始！')}</span>
+            </span>
+          </div>
+
+          {/* STEP 1: Select Play Mode (3 core modes + All-Mix Endless) + One-Tap Daily Quiz */}
+          <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-3.5 sm:p-5 space-y-3.5 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                  <Layers className="w-4.5 h-4.5 text-emerald-500 shrink-0" />
+                  <span>{t('ขั้นที่ 1 — แตะเลือกโหมดที่อยากเล่น', 'Step 1 — Tap a Mode to Play', 'ステップ1 — 遊びたいモードを選択')}</span>
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 sm:hidden">
+                  {t('เลือกการ์ดด้านล่าง 1 แบบ แล้วกดปุ่มสีเขียว “เริ่มเล่นเลย” ด้านล่างสุด', 'Pick 1 card below, then tap the green “Start” bar at the bottom.', '下のカードを1つ選び、画面下の緑ボタンを押して開始！')}
+                </p>
+              </div>
               <button
                 type="button"
                 id="btnStartDailyQuiz"
                 disabled={(!quizOpen && !isTestActive) || isDailyDoneToday || quizQuestions.length === 0}
                 onClick={startDailyQuiz}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors disabled:opacity-55 disabled:cursor-not-allowed ${
+                className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors disabled:opacity-55 disabled:cursor-not-allowed shrink-0 ${
                   isDailyDoneToday
                     ? 'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-500'
-                    : 'border-amber-500/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                    : 'border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 shadow-sm'
                 }`}
               >
                 <Calendar className="w-4 h-4 shrink-0" />
                 <span>
                   {isDailyDoneToday
-                    ? t(`Daily Quiz วันนี้เล่นแล้ว (${todayKey})`, `Daily Quiz Completed (${todayKey})`, `本日のデイリー完了 (${todayKey})`)
+                    ? t(`Daily วันนี้เล่นแล้ว`, `Daily Done (${todayKey})`, `本日完了`)
                     : t(
-                        `Daily Quiz ประจำวัน (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} ข้อ · ปานกลาง)`,
-                        `Daily Quiz (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} Qs · Medium)`,
-                        `デイリークイズ (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))}問 · 標準)`
+                        `Daily รายวัน (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} ข้อ) · เล่นทันที!`,
+                        `Daily Quiz (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} Qs) · Play Now!`,
+                        `デイリー (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))}問) · 即プレイ！`
                       )}
                 </span>
               </button>
@@ -2448,53 +2473,53 @@ export function QuizPage() {
                   audioEngine.playClick();
                   setSelectedMode('all');
                 }}
-                className={`w-full text-left p-4 sm:p-5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                className={`w-full text-left p-3.5 sm:p-5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                   selectedMode === 'all'
-                    ? 'border-orange-500 bg-gradient-to-r from-orange-500/15 via-amber-500/10 to-emerald-500/15 ring-2 ring-orange-500/25 shadow-lg shadow-orange-500/10'
-                    : 'border-orange-500/45 bg-gradient-to-r from-orange-500/8 via-amber-500/5 to-emerald-500/8 hover:border-orange-500/80'
+                    ? 'border-orange-500 bg-gradient-to-r from-orange-500/15 via-amber-500/10 to-emerald-500/15 ring-2 ring-orange-500/25 shadow-md shadow-orange-500/10'
+                    : 'border-orange-500/40 bg-gradient-to-r from-orange-500/8 via-amber-500/5 to-emerald-500/8 hover:border-orange-500/80'
                 }`}
               >
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-emerald-600 text-white font-num text-[11px] font-bold shrink-0 shadow-sm">
-                      <Flame className="w-3.5 h-3.5" />
-                      <span>×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} • Endless</span>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-r from-orange-500 to-emerald-600 text-white font-num text-[10.5px] font-bold shrink-0">
+                      <Flame className="w-3 h-3" />
+                      <span>×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} · Endless</span>
                     </span>
                     <span className="font-num text-[11px] font-bold text-orange-600 dark:text-orange-400">
-                      {t(`${quizQuestions.length} ข้อรวมทุกโหมด`, `${quizQuestions.length} total questions`, `全モード合計 ${quizQuestions.length}問`)}
+                      {t(`${quizQuestions.length} ข้อรวม`, `${quizQuestions.length} Qs`, `${quizQuestions.length}問`)}
                     </span>
                     {myEndlessBest && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-num text-[10.5px] font-bold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-num text-[10px] font-bold">
                         <Trophy className="w-3 h-3" />
-                        <span>
-                          {t(
-                            `สถิติสูงสุด ${myEndlessBest.bestScore.toLocaleString()} (${myEndlessBest.bestCorrect} ข้อ)`,
-                            `PB ${myEndlessBest.bestScore.toLocaleString()} (${myEndlessBest.bestCorrect} Qs)`,
-                            `自己ベスト ${myEndlessBest.bestScore.toLocaleString()} (${myEndlessBest.bestCorrect}問)`
-                          )}
-                        </span>
+                        <span>{myEndlessBest.bestScore.toLocaleString()}</span>
+                      </span>
+                    )}
+                    {selectedMode === 'all' && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-bold sm:hidden">
+                        <Check className="w-3 h-3" />
+                        {t('เลือกอยู่', 'Active', '選択中')}
                       </span>
                     )}
                   </div>
-                  <div className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
+                  <div className="font-display font-bold text-sm sm:text-lg text-slate-900 dark:text-white">
                     {t('🔥 โหมดท้าทายมัดรวม (All-Mix Endless)', '🔥 All-Mix Endless Challenge', '🔥 オールミックス・エンドレス')}
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-snug">
                     {t(
-                      `สุ่มไม่จำกัดข้อจากทุกเกมและทุกโหมด (พลาดได้ ${QUIZ_MAX_LIVES} ครั้งต่อรอบ) ทุก ${ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูกเวลาลดลง 1 วิ (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วิ) ไต่ระดับ WARMUP → HEAT → BLAZE → INFERNO!`,
-                      `Endless random mix across all games & modes (${QUIZ_MAX_LIVES} lives per run). Timer drops 1s every ${ENDLESS_ESCALATION_EVERY_CORRECT} right answers (min ${ENDLESS_FLOOR_TIME_SEC}s). Climb WARMUP → HEAT → BLAZE → INFERNO!`,
-                      `全ゲーム・全モードから無限出題（ライフ${QUIZ_MAX_LIVES}つ）。${ENDLESS_ESCALATION_EVERY_CORRECT}問正解ごとに制限時間が1秒短縮（最短${ENDLESS_FLOOR_TIME_SEC}秒）。WARMUP → HEAT → BLAZE → INFERNO に昇格！`
+                      `สุ่มทุกโหมดเล่นยาวไม่จำกัดข้อ พลาดได้ ${QUIZ_MAX_LIVES} ครั้ง · ยิ่งถูกต่อเนื่องยิ่งได้ไอเทมและตัวคูณ!`,
+                      `Endless mix across all modes (${QUIZ_MAX_LIVES} lives). Build streaks for power-ups & multipliers!`,
+                      `全モードから無限出題（ライフ${QUIZ_MAX_LIVES}つ）。連続正解でアイテムと倍率アップ！`
                     )}
                   </p>
-                  <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  <div className="hidden sm:block text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                     {t(
-                      `🟢 เปิดภาพ • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา ${POWERUP_FREEZE_SEC} วิ • ไม่สุ่มเกม/ข้อเดิมซ้ำติดกัน`,
-                      `🟢 Extra Reveal • 🟡 Cut Choice • 🟣 Freeze ${POWERUP_FREEZE_SEC}s • No back-to-back repeats`,
-                      `🟢 追加オープン • 🟡 不正解カット • 🟣 時間停止 ${POWERUP_FREEZE_SEC}秒 • 連続重複なし`
+                      `🟢 เปิดภาพ • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา ${POWERUP_FREEZE_SEC} วิ • ทุก ${ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูกเวลาลด 1 วิ (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วิ)`,
+                      `🟢 Extra Reveal • 🟡 Cut Choice • 🟣 Freeze ${POWERUP_FREEZE_SEC}s • Timer drops 1s every ${ENDLESS_ESCALATION_EVERY_CORRECT} right (min ${ENDLESS_FLOOR_TIME_SEC}s)`,
+                      `🟢 追加オープン • 🟡 不正解カット • 🟣 時間停止 ${POWERUP_FREEZE_SEC}秒 • ${ENDLESS_ESCALATION_EVERY_CORRECT}問ごとに1秒短縮`
                     )}
                   </div>
                 </div>
-                <div className="shrink-0 sm:text-right">
+                <div className="hidden sm:block shrink-0 sm:text-right">
                   <span
                     className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border ${
                       selectedMode === 'all'
@@ -2502,17 +2527,17 @@ export function QuizPage() {
                         : 'bg-white/80 dark:bg-slate-900/70 border-orange-500/40 text-orange-600 dark:text-orange-300'
                     }`}
                   >
-                    <Flame className="w-3.5 h-3.5" />
-                    <span>{selectedMode === 'all' ? t('เลือกโหมดนี้อยู่', 'Selected', '選択中') : t('เลือกเล่นโหมดท้าทาย', 'Choose Endless', 'このモードを選ぶ')}</span>
+                    {selectedMode === 'all' ? <Check className="w-3.5 h-3.5" /> : <Flame className="w-3.5 h-3.5" />}
+                    <span>{selectedMode === 'all' ? t('เลือกโหมดนี้อยู่', 'Selected', '選択中') : t('เลือกโหมดท้าทาย', 'Choose Endless', 'このモードを選ぶ')}</span>
                   </span>
                 </div>
               </button>
 
               {selectedMode === 'all' && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border border-orange-500/30 bg-orange-500/8">
-                  <span className="text-[11.5px] font-bold text-orange-700 dark:text-orange-300 flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border border-orange-500/30 bg-orange-500/8">
+                  <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300 flex items-center gap-1.5">
                     <Zap className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t('ระดับความยากเริ่มต้นของ Endless:', 'Endless starting difficulty:', 'エンドレス開始難易度：')}</span>
+                    <span>{t('ความยากเริ่มต้น:', 'Starting difficulty:', '開始難易度：')}</span>
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {DIFF_ORDER.map((diffId) => {
@@ -2527,7 +2552,7 @@ export function QuizPage() {
                             setSelectedDiff(diffId);
                             setRoundCount(d.recommendedQuestions as QuizRoundCountOption);
                           }}
-                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold font-num border cursor-pointer transition-all ${
+                          className={`min-h-[36px] px-3 py-1 rounded-xl text-[11px] font-bold font-num border cursor-pointer transition-all ${
                             active
                               ? 'bg-orange-500 border-orange-400 text-white shadow-sm'
                               : 'bg-white/75 dark:bg-slate-900/70 border-orange-500/30 text-slate-700 dark:text-slate-200 hover:border-orange-500/60'
@@ -2542,7 +2567,7 @@ export function QuizPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
               {ACTIVE_QUIZ_MODES.map((modeId) => {
                 const meta = QUIZ_MODE_META[modeId];
                 const modeTxt = getModeText(modeId, siteLang);
@@ -2557,28 +2582,35 @@ export function QuizPage() {
                       audioEngine.playClick();
                       setSelectedMode(modeId);
                     }}
-                    className={`text-left p-4 rounded-2xl border transition-all cursor-pointer space-y-2 ${
+                    className={`text-left p-3 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer space-y-1.5 ${
                       active
-                        ? 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20'
+                        ? 'border-emerald-500 bg-emerald-500/12 ring-2 ring-emerald-500/20'
                         : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${meta.badgeCls}`}>
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-xs font-bold ${meta.badgeCls}`}>
                         <ModeIcon mode={modeId} className="w-3.5 h-3.5" />
                         <span>{modeTxt.shortLabel}</span>
                       </span>
-                      <span className="font-num text-[11px] font-semibold text-slate-500 shrink-0">
-                        {t(`${count} ข้อ`, `${count} Qs`, `${count}問`)}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-num text-[11px] font-semibold text-slate-500">
+                          {t(`${count} ข้อ`, `${count} Qs`, `${count}問`)}
+                        </span>
+                        {active && (
+                          <span className="w-5 h-5 rounded-full bg-emerald-600 text-white inline-flex items-center justify-center">
+                            <Check className="w-3 h-3" />
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="font-display font-bold text-sm text-slate-900 dark:text-white">
                       {modeTxt.label}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                       {modeTxt.desc}
                     </p>
-                    <div className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 pt-0.5">
+                    <div className="hidden sm:block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 pt-0.5">
                       {modeId === 'character'
                         ? t('✓ เลือกกรองเฉพาะเกมได้ในขั้นถัดไป', '✓ Filter by specific games in next step', '✓ 次のステップで作品絞り込み可能')
                         : t('🎲 สุ่มจากทุกเกม (เลี่ยงเกมซ้ำติดกัน)', '🎲 Random across all games', '🎲 全作品からランダム出題')}
@@ -2879,13 +2911,35 @@ export function QuizPage() {
               </div>
             </div>
           </section>
+
+          {/* Sticky Mobile Lobby Start Bar — always visible by thumb on phones */}
+          <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md px-3.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2.5 shadow-[0_-6px_24px_rgba(0,0,0,0.18)]">
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                {t('พร้อมเล่นแล้ว:', 'Ready to play:', '選択中:')}
+              </div>
+              <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                {selectedMode === 'all' ? t('Endless มัดรวม', 'All-Mix Endless', 'エンドレス') : getModeText(selectedMode, siteLang).shortLabel} · {getQuizDifficultyLabel(selectedDiff, siteLang)}
+                {selectedMode !== 'all' ? ` (${roundCount})` : ''}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={startGame}
+              disabled={!canStart}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-400 dark:disabled:bg-slate-700 text-white font-display font-bold text-sm shadow-lg shadow-emerald-600/25 cursor-pointer shrink-0 active:scale-95 transition-transform"
+            >
+              {canStart ? <Play className="w-4 h-4 fill-current" /> : <Lock className="w-4 h-4" />}
+              <span>{canStart ? t('เริ่มเล่นเลย!', 'Start!', '開始！') : t('ยังไม่เปิด', 'Locked', '準備中')}</span>
+            </button>
+          </div>
         </div>
       )}
 
       {/* ACTIVE GAMEPLAY VIEW */}
       {view === 'playing' && currentQuestion && (
         <section
-          className={`relative overflow-hidden rounded-3xl border bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3.5 transition-colors ${
+          className={`relative overflow-hidden rounded-2xl sm:rounded-3xl border bg-white dark:bg-[#0F172A] p-3 sm:p-5 space-y-2 sm:space-y-3.5 transition-colors ${
             impactEffect === 'wrong'
               ? 'border-rose-500 quiz-wrong-shake shadow-lg shadow-rose-500/20'
               : impactEffect === 'timeout'
@@ -2912,187 +2966,219 @@ export function QuizPage() {
               {floatingScore.text}
             </div>
           )}
-          {/* HUD Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-num font-bold text-xs">
-                {activeChallengeMode === 'all_mix'
-                  ? t(`ข้อที่ ${qIdx + 1} (Endless)`, `Q ${qIdx + 1} (Endless)`, `第${qIdx + 1}問 (エンドレス)`)
-                  : t(`ข้อ ${qIdx + 1} / ${deck.length}`, `Q ${qIdx + 1} / ${deck.length}`, `${qIdx + 1} / ${deck.length}問`)}
-              </span>
-              <span
-                id="quizLivesIndicator"
-                aria-label={t(`ชีวิตคงเหลือ ${livesRemaining} จาก ${QUIZ_MAX_LIVES}`, `${livesRemaining} of ${QUIZ_MAX_LIVES} lives left`, `残りライフ ${livesRemaining}/${QUIZ_MAX_LIVES}`)}
-                className={`inline-flex items-center gap-0.5 px-2.5 py-1 rounded-xl border text-xs font-bold transition-colors ${
-                  livesRemaining <= 1
-                    ? 'border-rose-500/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 animate-pulse'
-                    : 'border-rose-500/30 bg-rose-500/10 text-rose-500 dark:text-rose-300'
-                }`}
-              >
-                {Array.from({ length: QUIZ_MAX_LIVES }).map((_, i) => (
-                  <Heart
-                    key={i}
-                    className={`w-3.5 h-3.5 transition-all ${
-                      i < livesRemaining
-                        ? 'fill-rose-500 text-rose-500 scale-100'
-                        : 'text-slate-300 dark:text-slate-600 scale-90 opacity-60'
-                    }`}
-                  />
-                ))}
-                <span className="font-num ml-1 text-[11px]">{livesRemaining}/{QUIZ_MAX_LIVES}</span>
-              </span>
-              <span className={`px-2.5 py-1 rounded-xl border text-xs font-bold ${diffMeta.badgeCls}`}>
-                {getQuizDifficultyLabel(selectedDiff, siteLang)}
-              </span>
-              {activeChallengeMode === 'all_mix' && (
-                <span className="px-2.5 py-1 rounded-xl border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-num text-xs font-bold">
-                  Endless ×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)}
-                </span>
-              )}
-              {activeChallengeMode === 'all_mix' && roundTimeLimit < diffMeta.defaultTimeSec && (
-                <span
-                  className="px-2.5 py-1 rounded-xl border border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300 font-num text-xs font-bold"
-                  title={t(`เวลาเต็มลดลงตามจำนวนข้อที่ตอบถูก (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วินาที)`, `Timer decreases as you progress (min ${ENDLESS_FLOOR_TIME_SEC}s)`, `正解数に応じて制限時間が短縮されます（最短${ENDLESS_FLOOR_TIME_SEC}秒）`)}
-                >
-                  {t(`⚡ เวลาเต็ม ${roundTimeLimit} วิ`, `⚡ Max ${roundTimeLimit}s`, `⚡ 制限 ${roundTimeLimit}秒`)}
-                  {roundTimeLimit <= ENDLESS_FLOOR_TIME_SEC ? t(' (ต่ำสุด)', ' (min)', ' (最短)') : ''}
-                </span>
-              )}
-              {activeChallengeMode === 'daily' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300 text-xs font-bold">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>Daily Quiz</span>
-                </span>
-              )}
-              {activeChallengeMode === 'all_mix' && (() => {
-                const pTier = getEndlessPressureTier(streakCount);
-                return (
-                  <span
-                    id="activeEndlessTierBadge"
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-black font-num tracking-wide ${pTier.badgeCls}`}
-                  >
-                    <Zap className="w-3 h-3" />
-                    <span>
-                      {t(pTier.labelTh, pTier.labelEn, pTier.labelJa)}
-                    </span>
-                  </span>
-                );
-              })()}
-              {activeChallengeMode === 'all_mix' && streakCount > 0 && (
-                <span
-                  id="activeStreakBadge"
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-bold font-num ${
-                    streakCount >= STREAK_START_COUNT
-                      ? 'border-orange-500/50 bg-orange-500/15 text-orange-600 dark:text-orange-300'
-                      : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  <Flame className="w-3.5 h-3.5" />
-                  <span>
-                    Streak {streakCount}
-                    {activeStreakMult > 1 ? ` (+${Math.round((activeStreakMult - 1) * 100)}%)` : ''}
-                  </span>
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <button
-                type="button"
-                onClick={cyclePerfPref}
-                aria-label={t('สลับโหมดประสิทธิภาพเอฟเฟกต์', 'Toggle effects performance mode', '演出モードを切替')}
-                title={t(`โหมดเอฟเฟกต์: ${perfProfile.label} (แตะเพื่อสลับ)`, `FX mode: ${perfProfile.label} (tap to cycle)`, `演出モード: ${perfProfile.label}`)}
-                className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2.5 rounded-xl border cursor-pointer active:scale-95 transition-transform ${
-                  perfProfile.isLite
-                    ? 'border-sky-500/40 bg-sky-500/12 text-sky-600 dark:text-sky-300'
-                    : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
-                }`}
-              >
-                <Zap className="w-4 h-4" />
-              </button>
-              {currentQuestion.mode !== 'audio' && (
+          {/* Compact Single-Row Mobile HUD Bar + Rich Desktop HUD */}
+          <div className="space-y-1.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+            <div className="flex items-center justify-between gap-1.5 sm:justify-start sm:flex-wrap sm:gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
-                  id="btnToggleMinigameBgm"
-                  onClick={() => setMinigameBgmEnabled((v) => !v)}
-                  aria-label={minigameBgmEnabled ? t('ปิดเพลงมินิเกม', 'Mute quiz BGM', 'クイズBGMオフ') : t('เปิดเพลงมินิเกม', 'Enable quiz BGM', 'クイズBGMオン')}
-                  title={minigameBgmEnabled ? t('ปิดเพลงมินิเกม (images/minigame_bgm.mp3)', 'Mute quiz BGM', 'クイズBGMをオフ') : t('เปิดเพลงมินิเกม (images/minigame_bgm.mp3)', 'Play quiz BGM', 'クイズBGMをオン')}
-                  className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border cursor-pointer active:scale-95 transition-transform ${
-                    minigameBgmEnabled && soundOn
-                      ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+                  onClick={() => setView('lobby')}
+                  aria-label={t('กลับหน้าเลือกโหมด', 'Back to Lobby', 'ロビーへ戻る')}
+                  className="sm:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-200 cursor-pointer shrink-0 active:scale-95"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <span className="px-2 sm:px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-num font-bold text-[11px] sm:text-xs whitespace-nowrap">
+                  {activeChallengeMode === 'all_mix'
+                    ? t(`#${qIdx + 1}`, `#${qIdx + 1}`, `#${qIdx + 1}`)
+                    : `${qIdx + 1}/${deck.length}`}
+                </span>
+                <span
+                  id="quizLivesIndicator"
+                  aria-label={t(`ชีวิตคงเหลือ ${livesRemaining} จาก ${QUIZ_MAX_LIVES}`, `${livesRemaining} of ${QUIZ_MAX_LIVES} lives left`, `残りライフ ${livesRemaining}/${QUIZ_MAX_LIVES}`)}
+                  className={`inline-flex items-center gap-0.5 px-2 sm:px-2.5 py-1 rounded-xl border text-xs font-bold transition-colors shrink-0 ${
+                    livesRemaining <= 1
+                      ? 'border-rose-500/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 animate-pulse'
+                      : 'border-rose-500/30 bg-rose-500/10 text-rose-500 dark:text-rose-300'
+                  }`}
+                >
+                  {Array.from({ length: QUIZ_MAX_LIVES }).map((_, i) => (
+                    <Heart
+                      key={i}
+                      className={`w-3 h-3 sm:w-3.5 sm:h-3.5 transition-all ${
+                        i < livesRemaining
+                          ? 'fill-rose-500 text-rose-500 scale-100'
+                          : 'text-slate-300 dark:text-slate-600 scale-90 opacity-60'
+                      }`}
+                    />
+                  ))}
+                  <span className="hidden sm:inline font-num ml-1 text-[11px]">{livesRemaining}/{QUIZ_MAX_LIVES}</span>
+                </span>
+                <span className={`hidden sm:inline-flex px-2.5 py-1 rounded-xl border text-xs font-bold ${diffMeta.badgeCls}`}>
+                  {getQuizDifficultyLabel(selectedDiff, siteLang)}
+                </span>
+                {activeChallengeMode === 'all_mix' && (
+                  <span className="hidden sm:inline-flex px-2.5 py-1 rounded-xl border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-num text-xs font-bold">
+                    Endless ×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)}
+                  </span>
+                )}
+                {activeChallengeMode === 'daily' && (
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300 text-xs font-bold">
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>Daily Quiz</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Mobile-only right side of Row 1: Score + Timer */}
+              <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+                <div className="inline-flex items-center gap-1 font-num font-bold text-xs text-slate-700 dark:text-slate-200 px-1">
+                  <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                  <span>{totalScore.toLocaleString()}</span>
+                </div>
+                <div
+                  className={`inline-flex items-center gap-1 h-9 px-2.5 rounded-xl font-num font-bold text-xs border transition-colors ${
+                    timerZone === 'frozen'
+                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-700 dark:text-cyan-100'
+                      : timerZone === 'danger'
+                        ? 'border-rose-500/60 bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                        : timerZone === 'warn'
+                          ? 'border-amber-500/55 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
+                  {freezeLeftSec > 0 ? <Snowflake className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                  <span>{timeLeft.toFixed(1)}s</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop badges & Audio/FX controls */}
+            <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 text-xs">
+              <div className="flex items-center gap-1 flex-wrap">
+                {activeChallengeMode === 'all_mix' && roundTimeLimit < diffMeta.defaultTimeSec && (
+                  <span
+                    className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl border border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300 font-num text-[10px] sm:text-xs font-bold"
+                  >
+                    ⚡ {roundTimeLimit}s
+                  </span>
+                )}
+                {activeChallengeMode === 'all_mix' && (() => {
+                  const pTier = getEndlessPressureTier(streakCount);
+                  return (
+                    <span
+                      id="activeEndlessTierBadge"
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl border text-[10px] sm:text-[11px] font-black font-num tracking-wide ${pTier.badgeCls}`}
+                    >
+                      <Zap className="w-3 h-3" />
+                      <span>{t(pTier.labelTh, pTier.labelEn, pTier.labelJa)}</span>
+                    </span>
+                  );
+                })()}
+                {activeChallengeMode === 'all_mix' && streakCount > 0 && (
+                  <span
+                    id="activeStreakBadge"
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl border text-[10px] sm:text-xs font-bold font-num ${
+                      streakCount >= STREAK_START_COUNT
+                        ? 'border-orange-500/50 bg-orange-500/15 text-orange-600 dark:text-orange-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                    <span>
+                      {streakCount}
+                      {activeStreakMult > 1 ? ` (+${Math.round((activeStreakMult - 1) * 100)}%)` : ''}
+                    </span>
+                  </span>
+                )}
+                {!answered && potentialScore && (
+                  <span className="sm:hidden font-num font-bold text-[10.5px] text-emerald-600 dark:text-emerald-400">
+                    +{potentialScore.total}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={cyclePerfPref}
+                  aria-label={t('สลับโหมดประสิทธิภาพเอฟเฟกต์', 'Toggle effects performance mode', '演出モードを切替')}
+                  className={`inline-flex items-center justify-center w-8 h-8 sm:min-w-[44px] sm:min-h-[44px] rounded-xl border cursor-pointer active:scale-95 transition-transform ${
+                    perfProfile.isLite
+                      ? 'border-sky-500/40 bg-sky-500/12 text-sky-600 dark:text-sky-300'
+                      : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+                  }`}
+                >
+                  <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+                {currentQuestion.mode !== 'audio' && (
+                  <button
+                    type="button"
+                    id="btnToggleMinigameBgm"
+                    onClick={() => setMinigameBgmEnabled((v) => !v)}
+                    aria-label={minigameBgmEnabled ? t('ปิดเพลงมินิเกม', 'Mute quiz BGM', 'クイズBGMオフ') : t('เปิดเพลงมินิเกม', 'Enable quiz BGM', 'クイズBGMオン')}
+                    className={`inline-flex items-center justify-center w-8 h-8 sm:min-w-[44px] sm:min-h-[44px] rounded-xl border cursor-pointer active:scale-95 transition-transform ${
+                      minigameBgmEnabled && soundOn
+                        ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    <Music className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setTickSfxEnabled((v) => !v)}
+                  aria-label={tickSfxEnabled ? t('ปิดเสียงเอฟเฟกต์นับเวลา', 'Mute countdown ticks', 'カウント音をオフ') : t('เปิดเสียงเอฟเฟกต์นับเวลา', 'Enable countdown ticks', 'カウント音をオン')}
+                  className={`inline-flex items-center justify-center w-8 h-8 sm:min-w-[44px] sm:min-h-[44px] rounded-xl border cursor-pointer active:scale-95 transition-transform ${
+                    tickSfxEnabled
+                      ? 'border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-300'
                       : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400'
                   }`}
                 >
-                  <Music className="w-4 h-4" />
+                  {tickSfxEnabled ? <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setTickSfxEnabled((v) => !v)}
-                aria-label={tickSfxEnabled ? t('ปิดเสียงเอฟเฟกต์นับเวลา', 'Mute countdown ticks', 'カウント音をオフ') : t('เปิดเสียงเอฟเฟกต์นับเวลา', 'Enable countdown ticks', 'カウント音をオン')}
-                title={tickSfxEnabled ? t('ปิดเสียงนาฬิกานับถอยหลัง', 'Mute countdown ticks', 'カウント音をオフ') : t('เปิดเสียงนาฬิกานับถอยหลัง', 'Play countdown ticks', 'カウント音をオン')}
-                className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border cursor-pointer active:scale-95 transition-transform ${
-                  tickSfxEnabled
-                    ? 'border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-300'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400'
-                }`}
-              >
-                {tickSfxEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              </button>
-              {!answered && potentialScore && (
+                {!answered && potentialScore && (
+                  <div
+                    id="livePotentialScore"
+                    className={`hidden sm:inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-xl border font-num font-bold transition-colors ${
+                      freezeLeftSec > 0
+                        ? 'border-cyan-400/70 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200'
+                        : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                    }`}
+                    title={t('คะแนนสุทธิที่จะได้รับหากตอบถูกตอนนี้ (ลดลงตามเวลาและคำใบ้)', 'Points earned if answered correctly right now', '今正解した場合の獲得スコア')}
+                  >
+                    {freezeLeftSec > 0 ? <Snowflake className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    <span>{t(`+${potentialScore.total} แต้ม`, `+${potentialScore.total} pts`, `+${potentialScore.total} 点`)}</span>
+                  </div>
+                )}
+                <div className="hidden sm:inline-flex items-center gap-1.5 font-num font-bold text-slate-700 dark:text-slate-200 px-1">
+                  <Trophy className="w-4 h-4 text-amber-500" />
+                  <span>{totalScore.toLocaleString()}</span>
+                </div>
                 <div
-                  id="livePotentialScore"
-                  className={`inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-xl border font-num font-bold transition-colors ${
-                    freezeLeftSec > 0
-                      ? 'border-cyan-400/70 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200'
-                      : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                  id="quizTimerBadge"
+                  className={`hidden sm:inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl font-num font-bold border transition-colors ${
+                    timerZone === 'frozen'
+                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-700 dark:text-cyan-100 ring-2 ring-cyan-400/40'
+                      : timerZone === 'danger'
+                        ? `border-rose-500/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 ${!answered && timeLeft < 5 && !perfProfile.reducedMotion ? 'quiz-timer-bounce' : ''}`
+                        : timerZone === 'warn'
+                          ? `border-amber-500/55 bg-amber-500/15 text-amber-700 dark:text-amber-300 ${!answered && timeLeft < 5 && !perfProfile.reducedMotion ? 'quiz-timer-bounce' : ''}`
+                          : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                   }`}
-                  title={t('คะแนนสุทธิที่จะได้รับหากตอบถูกตอนนี้ (ลดลงตามเวลาและคำใบ้)', 'Points earned if answered correctly right now', '今正解した場合の獲得スコア')}
                 >
                   {freezeLeftSec > 0 ? (
-                    <Snowflake className="w-3.5 h-3.5" />
+                    <>
+                      <Snowflake className="w-3.5 h-3.5" />
+                      <span>
+                        {t(`แช่เวลา ${freezeLeftSec.toFixed(1)}วิ • ${timeLeft.toFixed(1)}`, `Frozen ${freezeLeftSec.toFixed(1)}s • ${timeLeft.toFixed(1)}`, `停止 ${freezeLeftSec.toFixed(1)}秒 • ${timeLeft.toFixed(1)}`)}
+                      </span>
+                    </>
                   ) : (
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <>
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{t(`${timeLeft.toFixed(1)} วิ`, `${timeLeft.toFixed(1)}s`, `${timeLeft.toFixed(1)}秒`)}</span>
+                    </>
                   )}
-                  <span>{t(`+${potentialScore.total} แต้ม`, `+${potentialScore.total} pts`, `+${potentialScore.total} 点`)}</span>
                 </div>
-              )}
-              <div className="inline-flex items-center gap-1.5 font-num font-bold text-slate-700 dark:text-slate-200 px-1">
-                <Trophy className="w-4 h-4 text-amber-500" />
-                <span>{totalScore.toLocaleString()}</span>
-              </div>
-              <div
-                id="quizTimerBadge"
-                className={`inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl font-num font-bold border transition-colors ${
-                  timerZone === 'frozen'
-                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-700 dark:text-cyan-100 ring-2 ring-cyan-400/40'
-                    : timerZone === 'danger'
-                      ? `border-rose-500/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 ${!answered && timeLeft < 5 && !perfProfile.reducedMotion ? 'quiz-timer-bounce' : ''}`
-                      : timerZone === 'warn'
-                        ? `border-amber-500/55 bg-amber-500/15 text-amber-700 dark:text-amber-300 ${!answered && timeLeft < 5 && !perfProfile.reducedMotion ? 'quiz-timer-bounce' : ''}`
-                        : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                }`}
-              >
-                {freezeLeftSec > 0 ? (
-                  <>
-                    <Snowflake className="w-3.5 h-3.5" />
-                    <span>
-                      {t(`แช่เวลา ${freezeLeftSec.toFixed(1)}วิ • ${timeLeft.toFixed(1)}`, `Frozen ${freezeLeftSec.toFixed(1)}s • ${timeLeft.toFixed(1)}`, `停止 ${freezeLeftSec.toFixed(1)}秒 • ${timeLeft.toFixed(1)}`)}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>{t(`${timeLeft.toFixed(1)} วิ`, `${timeLeft.toFixed(1)}s`, `${timeLeft.toFixed(1)}秒`)}</span>
-                  </>
-                )}
               </div>
             </div>
           </div>
 
-          {/* Dynamic GPU-accelerated Timer Bar (Green -> Amber < 50% -> Pulsing Rose < 25%) */}
+          {/* Dynamic GPU-accelerated Timer Bar */}
           <div
-            className={`h-3 w-full rounded-full overflow-hidden transition-colors ${
+            className={`h-2 sm:h-3 w-full rounded-full overflow-hidden transition-colors ${
               timerZone === 'frozen'
                 ? 'bg-cyan-950/30 dark:bg-cyan-950/80 ring-1 ring-cyan-400/70'
                 : 'bg-slate-200 dark:bg-slate-800'
@@ -3153,197 +3239,36 @@ export function QuizPage() {
             paused={pageHidden}
           />
 
-          {/* Prompt + Hint Controls */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <h2 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white">
-                {currentQuestion.prompt}
-              </h2>
-              {hintMessages.length > 0 && (
-                <div className="flex flex-col gap-0.5">
-                  {hintMessages.map((msg, i) => (
-                    <div
-                      key={i}
-                      className="inline-flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-300 font-medium"
-                    >
-                      <Lightbulb className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        {t(`คำใบ้ #${i + 1}:`, `Hint #${i + 1}:`, `ヒント #${i + 1}:`)} {msg}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {powerUpFeedback && !answered && (
-                <div className="inline-flex items-center gap-1.5 text-xs text-cyan-700 dark:text-cyan-300 font-semibold">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>{powerUpFeedback}</span>
-                </div>
-              )}
-            </div>
-
-            {!answered && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <span className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 font-num">
-                  <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                  <span>{t(`ตัวช่วยเหลือ ${hintsRemaining}/${diffMeta.maxHints}`, `Hints ${hintsRemaining}/${diffMeta.maxHints}`, `ヒント ${hintsRemaining}/${diffMeta.maxHints}`)}</span>
-                </span>
-                <button
-                  type="button"
-                  id="btnHintLockWrong"
-                  onClick={handleLockWrongChoice}
-                  disabled={!canLockWrongChoice}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 dark:text-rose-300 text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
-                  title={t('สุ่มล็อคและตัดตัวเลือกที่ผิดออก 1 ข้อ', 'Randomly lock out 1 wrong choice', '不正解の選択肢をランダムで1つ除外')}
-                >
-                  <Scissors className="w-3.5 h-3.5" />
-                  <span>
-                    {t(`ล็อคตัวเลือกผิด (${remainingLockHints} ครั้ง)`, `Cut Wrong (${remainingLockHints})`, `不正解除外 (${remainingLockHints}回)`)}
-                    {quizSettings.hintPenaltyPoints > 0
-                      ? ` • -${quizSettings.hintPenaltyPoints}`
-                      : ''}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  id="btnHintRevealAll"
-                  onClick={handleRevealAllHint}
-                  disabled={!canRevealAllHint}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-amber-500/50 bg-amber-500/12 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
-                  title={
-                    currentQuestion.mode === 'audio'
-                      ? t('เปิดฟังเสียงยาวเต็มท่อน (ตัดคะแนนตามความเหมาะสม)', 'Unlock full audio clip (point penalty)', 'フル音声再生を解放（減点あり）')
-                      : t('เปิดทุกช่องให้ดูทั้งภาพทันที (ตัดคะแนนตามความเหมาะสม)', 'Reveal all tiles immediately (point penalty)', '全パネルを即時公開（減点あり）')
-                  }
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>
-                    {revealAllUsed
-                      ? t('เปิดทุกช่องแล้ว', 'All Revealed', '全公開済み')
-                      : hintsRemaining <= 0
-                        ? t('ตัวช่วยหมดแล้ว', 'No Hints Left', 'ヒント切れ')
-                        : currentQuestion.mode === 'audio'
-                          ? t(`เปิดฟังยาว • -${revealAllPenaltyPoints}`, `Full Audio • -${revealAllPenaltyPoints}`, `フル再生 • -${revealAllPenaltyPoints}`)
-                          : t(`เปิดทุกช่อง • -${revealAllPenaltyPoints}`, `Reveal All • -${revealAllPenaltyPoints}`, `全公開 • -${revealAllPenaltyPoints}`)}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  id="btnSkipQuestion"
-                  onClick={handleSkipQuestion}
-                  className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
-                  title={
-                    activeChallengeMode === 'all_mix'
-                      ? t('ข้ามข้อนี้ (จบโหมด Endless ทันที)', 'Skip question (ends Endless immediately)', 'スキップ（エンドレス即終了）')
-                      : t('ข้ามข้อนี้ (ได้ 0 แต้ม และรีเซ็ต Streak)', 'Skip question (0 pts & resets streak)', 'スキップ（0点・連続リセット）')
-                  }
-                >
-                  <SkipForward className="w-3.5 h-3.5" />
-                  <span>{t('ข้ามข้อ', 'Skip', 'スキップ')}</span>
-                </button>
-                <button
-                  type="button"
-                  id="btnReportQuestion"
-                  onClick={() => {
-                    if (!currentUser) {
-                      openLoginInfo(
-                        t(
-                          '🔐 กรุณาเข้าสู่ระบบก่อนส่งรายงานปัญหาโจทย์ให้แอดมินครับ',
-                          '🔐 Please sign in before reporting a question issue to admins.',
-                          '🔐 問題の報告を送信するには先にログインしてください。'
-                        )
-                      );
-                      return;
-                    }
-                    setReportOpen(true);
-                  }}
-                  aria-label={t('แจ้งปัญหาโจทย์ข้อนี้', 'Report this question', 'この問題を報告')}
-                  title={t('แจ้งปัญหาโจทย์ข้อนี้ (รูปเสีย/เสียงไม่ดัง/เฉลยผิด)', 'Report broken image/audio or wrong answer', '画像/音声不良や誤答を報告')}
-                  className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 py-2 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
-                >
-                  <Flag className="w-3.5 h-3.5" />
-                  <span>{t('แจ้งปัญหา', 'Report', '報告')}</span>
-                </button>
+          {/* Prompt right above Answers on mobile so Image + Question + ALL Choices fit on 1 screen */}
+          <div className="space-y-1">
+            <h2 className="font-display font-bold text-sm sm:text-xl text-slate-900 dark:text-white leading-snug">
+              {currentQuestion.prompt}
+            </h2>
+            {hintMessages.length > 0 && (
+              <div className="flex flex-col gap-0.5">
+                {hintMessages.map((msg, i) => (
+                  <div
+                    key={i}
+                    className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-amber-600 dark:text-amber-300 font-medium"
+                  >
+                    <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {t(`คำใบ้ #${i + 1}:`, `Hint #${i + 1}:`, `ヒント #${i + 1}:`)} {msg}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {powerUpFeedback && !answered && (
+              <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-cyan-700 dark:text-cyan-300 font-semibold">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>{powerUpFeedback}</span>
               </div>
             )}
           </div>
 
-          {/* Endless Power-up Bar (no score penalty!) */}
-          {activeChallengeMode === 'all_mix' && !answered && (
-            <div
-              id="quizPowerUpBar"
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
-            >
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                {t(`ไอเทมตัวช่วย (ไม่หักแต้ม • เก็บได้สูงสุด ${POWERUP_MAX_STOCK}/ชิ้น)`, `Power-ups (No Penalty • Max ${POWERUP_MAX_STOCK} each)`, `アイテム（減点なし • 最大${POWERUP_MAX_STOCK}個所持）`)}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  id="btnPowerUpReveal"
-                  disabled={!canUseRevealPowerUp}
-                  onClick={handleUseRevealPowerUp}
-                  title={getQuizPowerUpText('reveal', QUIZ_POWERUP_META.reveal.label, QUIZ_POWERUP_META.reveal.desc, siteLang).desc}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.reveal.btnCls}`}
-                >
-                  <span>{QUIZ_POWERUP_META.reveal.emoji}</span>
-                  <span>
-                    {currentQuestion.mode === 'audio'
-                      ? t(`เสียง +${POWERUP_REVEAL_AUDIO_SEC}วิ`, `Audio +${POWERUP_REVEAL_AUDIO_SEC}s`, `音声 +${POWERUP_REVEAL_AUDIO_SEC}秒`)
-                      : t(`เปิดภาพ +${POWERUP_REVEAL_TILES}`, `Reveal +${POWERUP_REVEAL_TILES}`, `パネル +${POWERUP_REVEAL_TILES}`)}
-                  </span>
-                  <span className={`px-1.5 py-0.5 rounded-md font-num text-[10px] ${QUIZ_POWERUP_META.reveal.badgeCls}`}>
-                    x{powerUps.reveal}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  id="btnPowerUpCut"
-                  disabled={!canUseCutPowerUp}
-                  onClick={handleUseCutPowerUp}
-                  title={getQuizPowerUpText('cut', QUIZ_POWERUP_META.cut.label, QUIZ_POWERUP_META.cut.desc, siteLang).desc}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.cut.btnCls}`}
-                >
-                  <span>{QUIZ_POWERUP_META.cut.emoji}</span>
-                  <span>
-                    {t('ตัดช้อยส์', 'Cut', '除外')}{cutCountAvailable > 0 ? ` -${cutCountAvailable}` : ''}
-                  </span>
-                  <span className={`px-1.5 py-0.5 rounded-md font-num text-[10px] ${QUIZ_POWERUP_META.cut.badgeCls}`}>
-                    x{powerUps.cut}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  id="btnPowerUpFreeze"
-                  disabled={!canUseFreezePowerUp}
-                  onClick={handleUseFreezePowerUp}
-                  title={
-                    freezeUsedThisQuestion
-                      ? t('ใช้แช่เวลาไปแล้วในข้อนี้ (สูงสุด 1 ครั้ง/ข้อ)', 'Freeze already used on this question (max 1/Q)', 'この問題では既に使用済みです（1問1回まで）')
-                      : getQuizPowerUpText('freeze', QUIZ_POWERUP_META.freeze.label, QUIZ_POWERUP_META.freeze.desc, siteLang).desc
-                  }
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.freeze.btnCls}`}
-                >
-                  <span>{QUIZ_POWERUP_META.freeze.emoji}</span>
-                  <span>
-                    {freezeLeftSec > 0
-                      ? t(`กำลังแช่ ${freezeLeftSec.toFixed(1)}วิ`, `Frozen ${freezeLeftSec.toFixed(1)}s`, `停止中 ${freezeLeftSec.toFixed(1)}秒`)
-                      : freezeUsedThisQuestion
-                        ? t('ใช้แล้วในข้อนี้', 'Used', '使用済み')
-                        : t(`แช่เวลา ${POWERUP_FREEZE_SEC}วิ`, `Freeze ${POWERUP_FREEZE_SEC}s`, `時間停止 ${POWERUP_FREEZE_SEC}秒`)}
-                  </span>
-                  <span className={`px-1.5 py-0.5 rounded-md font-num text-[10px] ${QUIZ_POWERUP_META.freeze.badgeCls}`}>
-                    x{powerUps.freeze}
-                  </span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Multiple Choice Options */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Multiple Choice Options — 2-column compact grid on mobile so ALL choices stay visible with the image */}
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
             {currentQuestion.choices.map((choice, idx) => {
               const isCorrectChoice = idx === currentQuestion.correctIndex;
               const isPicked = idx === selectedChoice;
@@ -3370,7 +3295,9 @@ export function QuizPage() {
                 }`;
               }
 
-              const isSpanFull = currentQuestion.choices.length === 5 && idx === 4;
+              const isSpanFull =
+                (currentQuestion.choices.length === 5 && idx === 4) ||
+                (currentQuestion.choices.length === 3 && idx === 2);
               return (
                 <button
                   key={idx}
@@ -3382,7 +3309,7 @@ export function QuizPage() {
                     }
                   }}
                   onClick={() => handleAnswer(idx)}
-                  className={`relative overflow-hidden w-full min-h-[52px] text-left px-4 py-3.5 rounded-2xl border font-semibold text-sm flex items-center gap-3 active:scale-[0.97] transition-[transform,opacity,background-color,border-color] duration-150 cursor-pointer disabled:cursor-default disabled:active:scale-100 ${isSpanFull ? 'sm:col-span-2' : ''} ${btnCls}`}
+                  className={`relative overflow-hidden w-full min-h-[48px] sm:min-h-[54px] text-left px-2.5 sm:px-4 py-2 sm:py-3.5 rounded-xl sm:rounded-2xl border font-semibold text-xs sm:text-sm flex items-center gap-2 sm:gap-3 active:scale-[0.97] transition-[transform,opacity,background-color,border-color] duration-150 cursor-pointer disabled:cursor-default disabled:active:scale-100 ${isSpanFull ? 'col-span-2' : ''} ${btnCls}`}
                 >
                   {isJustEliminated && (
                     <span
@@ -3391,31 +3318,160 @@ export function QuizPage() {
                     />
                   )}
                   <span
-                    className={`w-7 h-7 rounded-lg border flex items-center justify-center font-num text-xs font-bold shrink-0 ${
+                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg border flex items-center justify-center font-num text-[11px] sm:text-xs font-bold shrink-0 ${
                       isEliminated
                         ? 'bg-rose-500/20 border-rose-500/40 text-rose-500'
                         : 'bg-white/80 dark:bg-slate-950/60 border-current/15'
                     }`}
                   >
-                    {isEliminated ? <Lock className="w-3.5 h-3.5" /> : String.fromCharCode(65 + idx)}
+                    {isEliminated ? <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> : String.fromCharCode(65 + idx)}
                   </span>
-                  <span className="flex-1 break-words">{choice}</span>
+                  <span className="flex-1 min-w-0 leading-tight break-words">{choice}</span>
                   {isEliminated && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-[10px] font-bold text-rose-500 dark:text-rose-300 shrink-0 no-underline">
+                    <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-[10px] font-bold text-rose-500 dark:text-rose-300 shrink-0 no-underline">
                       <Lock className="w-2.5 h-2.5" />
                       <span>{t('ล็อคออก', 'Locked', '除外')}</span>
                     </span>
                   )}
                   {answered && isCorrectChoice && (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-500 shrink-0" />
                   )}
                   {isWrongPicked && (
-                    <XCircle className="w-5 h-5 text-rose-500 shrink-0" />
+                    <XCircle className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 shrink-0" />
                   )}
                 </button>
               );
             })}
           </div>
+
+          {/* Compact Hint & Utility Row (Placed BELOW choices so image & answers stay together in 1 mobile screen) */}
+          {!answered && (
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-0.5">
+              <span className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[42px] px-2 sm:px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-[10.5px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 font-num">
+                <Lightbulb className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500" />
+                <span>{hintsRemaining}/{diffMeta.maxHints}</span>
+              </span>
+              <button
+                type="button"
+                id="btnHintLockWrong"
+                onClick={handleLockWrongChoice}
+                disabled={!canLockWrongChoice}
+                className="inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 dark:text-rose-300 text-[11px] sm:text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
+              >
+                <Scissors className="w-3.5 h-3.5" />
+                <span>
+                  {t(`ตัดผิด (${remainingLockHints})`, `Cut (${remainingLockHints})`, `除外 (${remainingLockHints})`)}
+                  {quizSettings.hintPenaltyPoints > 0 ? ` -${quizSettings.hintPenaltyPoints}` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                id="btnHintRevealAll"
+                onClick={handleRevealAllHint}
+                disabled={!canRevealAllHint}
+                className="inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-xl border border-amber-500/50 bg-amber-500/12 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-amber-700 dark:text-amber-300 text-[11px] sm:text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>
+                  {revealAllUsed
+                    ? t('เปิดแล้ว', 'Opened', '公開済')
+                    : hintsRemaining <= 0
+                      ? t('หมดสิทธิ์', 'No Hints', '終了')
+                      : currentQuestion.mode === 'audio'
+                        ? t(`ฟังยาว -${revealAllPenaltyPoints}`, `Full -${revealAllPenaltyPoints}`, `フル -${revealAllPenaltyPoints}`)
+                        : t(`เปิดหมด -${revealAllPenaltyPoints}`, `All -${revealAllPenaltyPoints}`, `全公開 -${revealAllPenaltyPoints}`)}
+                </span>
+              </button>
+              <button
+                type="button"
+                id="btnSkipQuestion"
+                onClick={handleSkipQuestion}
+                className="inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+                <span>{t('ข้าม', 'Skip', 'スキップ')}</span>
+              </button>
+              <button
+                type="button"
+                id="btnReportQuestion"
+                onClick={() => {
+                  if (!currentUser) {
+                    openLoginInfo(
+                      t(
+                        '🔐 กรุณาเข้าสู่ระบบก่อนส่งรายงานปัญหาโจทย์ให้แอดมินครับ',
+                        '🔐 Please sign in before reporting a question issue to admins.',
+                        '🔐 問題の報告を送信するには先にログインしてください。'
+                      )
+                    );
+                    return;
+                  }
+                  setReportOpen(true);
+                }}
+                aria-label={t('แจ้งปัญหาโจทย์ข้อนี้', 'Report this question', 'この問題を報告')}
+                className="inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-[11px] sm:text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform ml-auto"
+              >
+                <Flag className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{t('แจ้งปัญหา', 'Report', '報告')}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Endless Power-up Bar (compact right below hints on mobile) */}
+          {activeChallengeMode === 'all_mix' && !answered && (
+            <div
+              id="quizPowerUpBar"
+              className="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-2.5 sm:px-3 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2"
+            >
+              <span className="hidden sm:inline text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                {t(`ไอเทมตัวช่วย (ไม่หักแต้ม • สูงสุด ${POWERUP_MAX_STOCK}/ชิ้น)`, `Power-ups (No Penalty • Max ${POWERUP_MAX_STOCK})`, `アイテム（減点なし • 最大${POWERUP_MAX_STOCK}）`)}
+              </span>
+              <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                <button
+                  type="button"
+                  id="btnPowerUpReveal"
+                  disabled={!canUseRevealPowerUp}
+                  onClick={handleUseRevealPowerUp}
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 min-h-[38px] px-2 sm:px-3 rounded-xl border text-[11px] sm:text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.reveal.btnCls}`}
+                >
+                  <span>{QUIZ_POWERUP_META.reveal.emoji}</span>
+                  <span>
+                    {currentQuestion.mode === 'audio' ? `+${POWERUP_REVEAL_AUDIO_SEC}s` : `+${POWERUP_REVEAL_TILES}`}
+                  </span>
+                  <span className={`px-1 py-0.5 rounded font-num text-[10px] ${QUIZ_POWERUP_META.reveal.badgeCls}`}>
+                    x{powerUps.reveal}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  id="btnPowerUpCut"
+                  disabled={!canUseCutPowerUp}
+                  onClick={handleUseCutPowerUp}
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 min-h-[38px] px-2 sm:px-3 rounded-xl border text-[11px] sm:text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.cut.btnCls}`}
+                >
+                  <span>{QUIZ_POWERUP_META.cut.emoji}</span>
+                  <span>{t('ตัด', 'Cut', '除外')}{cutCountAvailable > 0 ? `-${cutCountAvailable}` : ''}</span>
+                  <span className={`px-1 py-0.5 rounded font-num text-[10px] ${QUIZ_POWERUP_META.cut.badgeCls}`}>
+                    x{powerUps.cut}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  id="btnPowerUpFreeze"
+                  disabled={!canUseFreezePowerUp}
+                  onClick={handleUseFreezePowerUp}
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 min-h-[38px] px-2 sm:px-3 rounded-xl border text-[11px] sm:text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.freeze.btnCls}`}
+                >
+                  <span>{QUIZ_POWERUP_META.freeze.emoji}</span>
+                  <span>
+                    {freezeLeftSec > 0 ? `${freezeLeftSec.toFixed(0)}s` : `${POWERUP_FREEZE_SEC}s`}
+                  </span>
+                  <span className={`px-1 py-0.5 rounded font-num text-[10px] ${QUIZ_POWERUP_META.freeze.badgeCls}`}>
+                    x{powerUps.freeze}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Live Potential Dynamic Score / Answer Feedback */}
           {!answered && potentialScore && (
@@ -3441,12 +3497,12 @@ export function QuizPage() {
 
           {answered && lastScoreInfo && (
             <div
-              className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              className={`sticky bottom-2 z-20 sm:static rounded-2xl border p-3 sm:p-4 shadow-lg sm:shadow-none backdrop-blur-md sm:backdrop-blur-none flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
                 selectedChoice === currentQuestion.correctIndex
-                  ? 'border-emerald-500/40 bg-emerald-500/10'
+                  ? 'border-emerald-500/50 bg-emerald-50/95 dark:bg-emerald-950/90 sm:bg-emerald-500/10'
                   : lastSkipped
-                    ? 'border-slate-400/40 bg-slate-500/10'
-                    : 'border-rose-500/40 bg-rose-500/10'
+                    ? 'border-slate-400/50 bg-slate-100/95 dark:bg-slate-900/90 sm:bg-slate-500/10'
+                    : 'border-rose-500/50 bg-rose-50/95 dark:bg-rose-950/90 sm:bg-rose-500/10'
               }`}
             >
               <div className="space-y-1.5 text-xs min-w-0">
