@@ -46,7 +46,11 @@ export function AudioToolbar() {
   const volPct = Math.round(bgmVolume * 100);
 
   return (
-    <div className="fixed bottom-4 left-3 sm:left-5 z-30 flex flex-col items-start gap-2">
+    <div
+      className={`fixed bottom-4 left-3 sm:left-5 z-30 flex-col items-start gap-2 ${
+        page === 'gacha' ? 'hidden sm:flex' : 'flex'
+      }`}
+    >
       {expanded && (
         <div className="w-[290px] max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md shadow-2xl p-3.5 text-xs space-y-3">
           <div className="flex items-center justify-between">

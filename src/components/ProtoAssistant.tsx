@@ -47,6 +47,11 @@ export function ProtoAssistant() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  // Auto-minimize PROTO-AI on Quiz page so it never obscures choices, power-ups, or start bar
+  useEffect(() => {
+    if (page === 'gacha') setMinimized(true);
+  }, [page]);
+
   const typeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cheerEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -226,7 +231,9 @@ export function ProtoAssistant() {
           setMinimized(false);
         }}
         title={t('เปิดผู้ช่วย PROTO-AI', 'Open PROTO-AI assistant', 'PROTO-AIアシスタントを開く')}
-        className={`fixed bottom-4 right-4 z-30 w-16 h-16 rounded-full shadow-xl border-2 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer p-1 ${
+        className={`fixed bottom-4 right-4 z-30 w-16 h-16 rounded-full shadow-xl border-2 items-center justify-center transition-transform hover:scale-105 cursor-pointer p-1 ${
+          page === 'gacha' ? 'hidden sm:flex' : 'flex'
+        } ${
           protoCorrupted
             ? 'bg-[#1a0408] border-rose-500 shadow-rose-900/50 proto-glitch'
             : 'bg-sky-600/95 hover:bg-sky-500 border-white/85 dark:border-sky-300/60 shadow-sky-900/40'
@@ -255,7 +262,9 @@ export function ProtoAssistant() {
     <aside
       id="bgtProtoWidget"
       aria-label="PROTO-AI Assistant"
-      className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-[390px] pointer-events-auto"
+      className={`fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-[390px] pointer-events-auto ${
+        page === 'gacha' ? 'hidden sm:block' : 'block'
+      }`}
     >
       <div
         className={`rounded-3xl border backdrop-blur-md shadow-2xl p-3.5 flex items-end gap-3 transition-colors ${

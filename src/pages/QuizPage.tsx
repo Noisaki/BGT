@@ -755,22 +755,64 @@ function QuizVisualStage({
   const maskId = `quiz_char_mask_${question.id.replace(/[^a-zA-Z0-9_-]/g, '')}_${roundSeed}`;
   const cellSize = 100 / gridSize;
   const maxStaggerMs = 420;
-  const badgeSurfaceCls = perfProfile.enableBackdropBlur
-    ? 'bg-slate-950/80 backdrop-blur-sm border border-white/15'
-    : 'bg-slate-950/92 border border-white/20';
+  const badgeSurfaceCls =
+    'bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80';
 
   return (
-    <div
-      className={`relative w-full h-[176px] sm:h-[268px] rounded-2xl overflow-hidden border flex items-center justify-center ${
-        perfProfile.enableGlow ? 'quiz-stage-glow-high border-emerald-400/35' : 'quiz-stage-lite border-slate-200 dark:border-slate-700'
-      } ${
-        isCharMode && !effectiveRevealed
-          ? isHardCharHidden
-            ? 'bg-slate-950'
-            : 'bg-slate-200'
-          : 'bg-slate-900'
-      }`}
-    >
+    <div className="space-y-2">
+      {/* Compact status strip ABOVE the visual stage so badges never cover the character or tiles */}
+      <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+        <span className={`px-2 py-0.5 rounded-lg ${badgeSurfaceCls} text-slate-700 dark:text-slate-100 text-[10.5px] sm:text-[11px] font-semibold inline-flex items-center gap-1`}>
+          <ModeIcon mode={question.mode} className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+          <span>{getModeText(normalizedMode, siteLang).shortLabel}</span>
+        </span>
+        {revealAllUsed && !revealed && (
+          <span className="px-2 py-0.5 rounded-lg bg-amber-500/90 text-slate-950 text-[10.5px] sm:text-[11px] font-bold inline-flex items-center gap-1">
+            <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            <span>{t('เปิดทุกช่องแล้ว', 'All Tiles Revealed', '全パネル公開済み')}</span>
+          </span>
+        )}
+        {showJigsawCount && !effectiveRevealed && (
+          <span className={`px-2 py-0.5 rounded-lg ${badgeSurfaceCls} text-emerald-700 dark:text-emerald-300 text-[10.5px] sm:text-[11px] font-num font-semibold`}>
+            {gridSize}×{gridSize} • {t('เปิด', 'Open', '公開')} {revealedTileCount}/{revealableCount}
+            {isCharMode && !isHardCharHidden && skippedTransparentCount > 0 ? (
+              <span className="hidden sm:inline">
+                {t(
+                  ` (ข้ามช่องใส ${skippedTransparentCount})`,
+                  ` (skipped ${skippedTransparentCount} blank)`,
+                  ` (透過 ${skippedTransparentCount} 省略)`
+                )}
+              </span>
+            ) : null}
+          </span>
+        )}
+        {isCharMode && !effectiveRevealed && (
+          <span className={`px-2 py-0.5 rounded-lg ${badgeSurfaceCls} text-fuchsia-700 dark:text-fuchsia-300 text-[10.5px] sm:text-[11px] font-semibold`}>
+            {isEasyCharFull
+              ? t('เงาดำเต็มตัว', 'Full Silhouette', 'フルシルエット')
+              : isMediumCharPartial
+                ? t('เงาดำบางส่วน • ซูม', 'Partial • Zoom', '一部影・ズーム')
+                : t('กล่องปริศนา (ซ่อนเงา)', 'Mystery Box', 'ミステリー枠')}
+          </span>
+        )}
+        {isBlurScene && !effectiveRevealed && (
+          <span className={`px-2 py-0.5 rounded-lg ${badgeSurfaceCls} text-amber-700 dark:text-amber-300 text-[10.5px] sm:text-[11px] font-semibold`}>
+            {t(`เบลอ ${blurPx}px`, `Blur ${blurPx}px`, `ぼかし ${blurPx}px`)}
+          </span>
+        )}
+      </div>
+
+      <div
+        className={`relative w-full h-[210px] sm:h-[268px] rounded-2xl overflow-hidden border flex items-center justify-center ${
+          perfProfile.enableGlow ? 'quiz-stage-glow-high border-emerald-400/35' : 'quiz-stage-lite border-slate-200 dark:border-slate-700'
+        } ${
+          isCharMode && !effectiveRevealed
+            ? isHardCharHidden
+              ? 'bg-slate-950'
+              : 'bg-slate-200'
+            : 'bg-slate-900'
+        }`}
+      >
       {perfProfile.enableAmbientMotion && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 quiz-stage-ambient-layer z-0" />
       )}
@@ -1123,44 +1165,6 @@ function QuizVisualStage({
         </div>
       )}
 
-      {/* Corner badge showing active mask / reveal info (no stacked backdrop-blur on Lite mode) */}
-      <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 z-10">
-        <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-white text-[11px] font-semibold inline-flex items-center gap-1`}>
-          <ModeIcon mode={question.mode} className="w-3.5 h-3.5" />
-          <span>{getModeText(normalizedMode, siteLang).shortLabel}</span>
-        </span>
-        {revealAllUsed && !revealed && (
-          <span className="px-2.5 py-1 rounded-lg bg-amber-500/90 text-slate-950 text-[11px] font-bold inline-flex items-center gap-1 shadow">
-            <Eye className="w-3.5 h-3.5" />
-            <span>{t('เปิดทุกช่องแล้ว', 'All Tiles Revealed', '全パネル公開済み')}</span>
-          </span>
-        )}
-        {showJigsawCount && !effectiveRevealed && (
-          <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-emerald-300 text-[11px] font-num font-semibold`}>
-            {gridSize}×{gridSize} • {t('เปิด', 'Open', '公開')} {revealedTileCount}/{revealableCount}
-            {isCharMode && !isHardCharHidden && skippedTransparentCount > 0
-              ? t(
-                  ` (ข้ามช่องใส ${skippedTransparentCount})`,
-                  ` (skipped ${skippedTransparentCount} blank)`,
-                  ` (透過 ${skippedTransparentCount} 省略)`
-                )
-              : ''}
-          </span>
-        )}
-        {isCharMode && !effectiveRevealed && (
-          <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-fuchsia-300 text-[11px] font-semibold`}>
-            {isEasyCharFull
-              ? t('เงาดำเต็มตัว', 'Full Silhouette', 'フルシルエット')
-              : isMediumCharPartial
-                ? t('เงาดำบางส่วน • ซูมภาพ', 'Partial Silhouette • Zoom', '一部シルエット・ズーム')
-                : t('กล่องปริศนา (ซ่อนเงาดำ)', 'Mystery Box (Hidden)', 'ミステリー枠 (影なし)')}
-          </span>
-        )}
-        {isBlurScene && !effectiveRevealed && (
-          <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-amber-300 text-[11px] font-semibold`}>
-            {t(`เบลอ ${blurPx}px`, `Blur ${blurPx}px`, `ぼかし ${blurPx}px`)}
-          </span>
-        )}
       </div>
     </div>
   );
@@ -2201,7 +2205,7 @@ export function QuizPage() {
 
   return (
     <div
-      className={`space-y-3 sm:space-y-4 ${view === 'lobby' ? 'pb-28 sm:pb-10' : view === 'playing' ? 'pb-16 sm:pb-10' : 'pb-14 sm:pb-10'} ${perfProfile.isLite ? 'quiz-lite' : ''} ${pageHidden ? 'quiz-paused' : ''}`}
+      className={`space-y-3 sm:space-y-4 ${view === 'lobby' ? 'pb-24 sm:pb-10' : 'pb-10'} ${perfProfile.isLite ? 'quiz-lite' : ''} ${pageHidden ? 'quiz-paused' : ''}`}
     >
       {/* Sticky Admin Test Mode Banner */}
       {isTestActive && (
@@ -2713,14 +2717,17 @@ export function QuizPage() {
           {/* DIFFICULTY SECTION (Step 3 when character filter is shown, Step 2 otherwise) */}
           <section className={`rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3 ${!quizOpen && !isTestActive ? 'opacity-70' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                <Grid className="w-5 h-5 text-sky-500" />
+              <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-start gap-2 leading-snug">
+                <Grid className="w-5 h-5 text-sky-500 shrink-0 mt-0.5" />
                 <span>
                   {t(
-                    `ขั้นที่ ${selectedMode === 'character' ? 3 : 2} — เลือกระดับความยาก (สุ่มเจอได้ครบทุกตัวละคร)`,
+                    `ขั้นที่ ${selectedMode === 'character' ? 3 : 2} — เลือกระดับความยาก`,
                     `Step ${selectedMode === 'character' ? 3 : 2} — Select Difficulty`,
                     `ステップ${selectedMode === 'character' ? 3 : 2} — 難易度を選択`
                   )}
+                  <span className="hidden sm:inline">
+                    {t(' (สุ่มเจอได้ครบทุกตัวละคร)', '', '')}
+                  </span>
                 </span>
               </h2>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -3267,8 +3274,8 @@ export function QuizPage() {
             )}
           </div>
 
-          {/* Multiple Choice Options — 2-column compact grid on mobile so ALL choices stay visible with the image */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          {/* Multiple Choice Options — single full-width column on mobile so long names stay readable, 2 columns on tablet/desktop */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
             {currentQuestion.choices.map((choice, idx) => {
               const isCorrectChoice = idx === currentQuestion.correctIndex;
               const isPicked = idx === selectedChoice;
@@ -3309,7 +3316,7 @@ export function QuizPage() {
                     }
                   }}
                   onClick={() => handleAnswer(idx)}
-                  className={`relative overflow-hidden w-full min-h-[48px] sm:min-h-[54px] text-left px-2.5 sm:px-4 py-2 sm:py-3.5 rounded-xl sm:rounded-2xl border font-semibold text-xs sm:text-sm flex items-center gap-2 sm:gap-3 active:scale-[0.97] transition-[transform,opacity,background-color,border-color] duration-150 cursor-pointer disabled:cursor-default disabled:active:scale-100 ${isSpanFull ? 'col-span-2' : ''} ${btnCls}`}
+                  className={`relative overflow-hidden w-full min-h-[46px] sm:min-h-[54px] text-left px-3 sm:px-4 py-2.5 sm:py-3.5 rounded-xl sm:rounded-2xl border font-semibold text-[13px] sm:text-sm flex items-center gap-2.5 sm:gap-3 active:scale-[0.98] transition-[transform,opacity,background-color,border-color] duration-150 cursor-pointer disabled:cursor-default disabled:active:scale-100 ${isSpanFull ? 'sm:col-span-2' : ''} ${btnCls}`}
                 >
                   {isJustEliminated && (
                     <span
@@ -3344,11 +3351,11 @@ export function QuizPage() {
             })}
           </div>
 
-          {/* Compact Hint & Utility Row (Placed BELOW choices so image & answers stay together in 1 mobile screen) */}
+          {/* Compact Hint & Utility Row */}
           {!answered && (
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-0.5">
-              <span className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-[42px] px-2 sm:px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-[10.5px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 font-num">
-                <Lightbulb className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500" />
+              <span className="inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 font-num shrink-0">
+                <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
                 <span>{hintsRemaining}/{diffMeta.maxHints}</span>
               </span>
               <button
@@ -3356,9 +3363,9 @@ export function QuizPage() {
                 id="btnHintLockWrong"
                 onClick={handleLockWrongChoice}
                 disabled={!canLockWrongChoice}
-                className="inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 dark:text-rose-300 text-[11px] sm:text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 dark:text-rose-300 text-[11px] sm:text-xs font-bold whitespace-nowrap cursor-pointer active:scale-[0.97] transition-transform"
               >
-                <Scissors className="w-3.5 h-3.5" />
+                <Scissors className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {t(`ตัดผิด (${remainingLockHints})`, `Cut (${remainingLockHints})`, `除外 (${remainingLockHints})`)}
                   {quizSettings.hintPenaltyPoints > 0 ? ` -${quizSettings.hintPenaltyPoints}` : ''}
@@ -3369,9 +3376,9 @@ export function QuizPage() {
                 id="btnHintRevealAll"
                 onClick={handleRevealAllHint}
                 disabled={!canRevealAllHint}
-                className="inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-xl border border-amber-500/50 bg-amber-500/12 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-amber-700 dark:text-amber-300 text-[11px] sm:text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-xl border border-amber-500/50 bg-amber-500/12 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-amber-700 dark:text-amber-300 text-[11px] sm:text-xs font-bold whitespace-nowrap cursor-pointer active:scale-[0.97] transition-transform"
               >
-                <Eye className="w-3.5 h-3.5" />
+                <Eye className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {revealAllUsed
                     ? t('เปิดแล้ว', 'Opened', '公開済')
@@ -3382,37 +3389,39 @@ export function QuizPage() {
                         : t(`เปิดหมด -${revealAllPenaltyPoints}`, `All -${revealAllPenaltyPoints}`, `全公開 -${revealAllPenaltyPoints}`)}
                 </span>
               </button>
-              <button
-                type="button"
-                id="btnSkipQuestion"
-                onClick={handleSkipQuestion}
-                className="inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
-              >
-                <SkipForward className="w-3.5 h-3.5" />
-                <span>{t('ข้าม', 'Skip', 'スキップ')}</span>
-              </button>
-              <button
-                type="button"
-                id="btnReportQuestion"
-                onClick={() => {
-                  if (!currentUser) {
-                    openLoginInfo(
-                      t(
-                        '🔐 กรุณาเข้าสู่ระบบก่อนส่งรายงานปัญหาโจทย์ให้แอดมินครับ',
-                        '🔐 Please sign in before reporting a question issue to admins.',
-                        '🔐 問題の報告を送信するには先にログインしてください。'
-                      )
-                    );
-                    return;
-                  }
-                  setReportOpen(true);
-                }}
-                aria-label={t('แจ้งปัญหาโจทย์ข้อนี้', 'Report this question', 'この問題を報告')}
-                className="inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-[11px] sm:text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform ml-auto"
-              >
-                <Flag className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t('แจ้งปัญหา', 'Report', '報告')}</span>
-              </button>
+              <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto sm:ml-auto">
+                <button
+                  type="button"
+                  id="btnSkipQuestion"
+                  onClick={handleSkipQuestion}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[42px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] sm:text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
+                >
+                  <SkipForward className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('ข้าม', 'Skip', 'スキップ')}</span>
+                </button>
+                <button
+                  type="button"
+                  id="btnReportQuestion"
+                  onClick={() => {
+                    if (!currentUser) {
+                      openLoginInfo(
+                        t(
+                          '🔐 กรุณาเข้าสู่ระบบก่อนส่งรายงานปัญหาโจทย์ให้แอดมินครับ',
+                          '🔐 Please sign in before reporting a question issue to admins.',
+                          '🔐 問題の報告を送信するには先にログインしてください。'
+                        )
+                      );
+                      return;
+                    }
+                    setReportOpen(true);
+                  }}
+                  aria-label={t('แจ้งปัญหาโจทย์ข้อนี้', 'Report this question', 'この問題を報告')}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[42px] px-3 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-[11px] sm:text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
+                >
+                  <Flag className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('แจ้งปัญหา', 'Report', '報告')}</span>
+                </button>
+              </div>
             </div>
           )}
 
