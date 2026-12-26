@@ -4,9 +4,23 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+function listRootImageFiles(): string[] {
+  try {
+    const dir = path.resolve(__dirname, 'images');
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir).filter((name) => !name.startsWith('.'));
+  } catch {
+    return [];
+  }
+}
+
 export default defineConfig(() => {
+  const availableImages = listRootImageFiles();
   return {
     base: './',
+    define: {
+      __BGT_AVAILABLE_IMAGES__: JSON.stringify(availableImages),
+    },
     plugins: [
       react(),
       tailwindcss(),

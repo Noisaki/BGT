@@ -70,7 +70,9 @@ function AppShell() {
       <AudioToolbar />
       <Modals />
       <AdminModal />
-      <HorrorSystem />
+      <ErrorBoundary>
+        <HorrorSystem />
+      </ErrorBoundary>
       <ToastStack />
     </div>
   );

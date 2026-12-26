@@ -1,4 +1,5 @@
 import { MUSIC_TRACKS, SFX_FILES, getMusicTrackById } from './musicConfig';
+import { getResolvedHorrorAudio } from './horrorMedia';
 
 export type BgmStatus = 'idle' | 'playing' | 'missing' | 'blocked';
 
@@ -13,11 +14,18 @@ class BgtAudioEngine {
   private droneNodes: {
     oscA: OscillatorNode;
     oscB: OscillatorNode;
+    oscRing: OscillatorNode;
+    ringGain: GainNode;
     lfo: OscillatorNode;
     lfoGain: GainNode;
     filter: BiquadFilterNode;
     gain: GainNode;
   } | null = null;
+  private horrorAmbientEl: HTMLAudioElement | null = null;
+  private horrorAmbientSrc = '';
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private heartbeatAudioEl: HTMLAudioElement | null = null;
+  private activeHorrorMode: 'search' | 'reload' = 'search';
   private statusListeners = new Set<(status: BgmStatus) => void>();
   private noiseBuffer: AudioBuffer | null = null;
   private lastTileFlipAt = 0;
@@ -408,63 +416,194 @@ class BgtAudioEngine {
     }
   }
 
-  /** Subtle low analog sub-drone for psychological dread (no loud scare) */
-  public startHorrorDrone(intensity = 1): void {
+  /**
+   * Oppressive dual-path psychological ambient engine (no loud jumpscare):
+   * - 'search': cold hollow surveillance hum + ultra-faint resonant high ring
+   * - 'reload': heavier decaying VHS sub-drone + accelerating low heartbeat (Stage 2–4)
+   * Automatically layers/loads real MP3s from images/ if present (zero 404 errors).
+   */
+  public startHorrorDrone(intensity = 1, mode: 'search' | 'reload' = 'search'): void {
     if (!this.soundEnabled) return;
+    this.activeHorrorMode = mode;
+    const level = Math.min(4, Math.max(1, intensity));
+
+    // Auto-load real ambient MP3 if present in images/ (custom horror_drone_* OR existing curse_bgm*)
+    try {
+      const targetSrc = getResolvedHorrorAudio(mode === 'reload' ? 'droneReload' : 'droneSearch');
+      if (targetSrc && typeof Audio !== 'undefined') {
+        if (!this.horrorAmbientEl) {
+          this.horrorAmbientEl = new Audio();
+          this.horrorAmbientEl.loop = true;
+          this.horrorAmbientEl.preload = 'auto';
+        }
+        if (this.horrorAmbientSrc !== targetSrc) {
+          this.horrorAmbientEl.pause();
+          this.horrorAmbientEl.src = targetSrc;
+          this.horrorAmbientSrc = targetSrc;
+        }
+        this.horrorAmbientEl.volume = Math.min(0.32, 0.08 + level * 0.055);
+        this.horrorAmbientEl.play().catch(() => {});
+      }
+    } catch {
+      // ignore autoplay blocks
+    }
+
+    // Start low heartbeat pulse on Reload path Stage 2+ or Search path Stage 4
+    this.updateHeartbeatLoop(level, mode);
+
     const ctx = this.unlock();
     if (!ctx) return;
-    const level = Math.min(4, Math.max(1, intensity));
-    const targetGain = 0.018 + level * 0.011;
+    const isReload = mode === 'reload';
+    const targetGain = isReload ? 0.026 + level * 0.014 : 0.02 + level * 0.011;
+    const targetFilter = isReload ? 125 + level * 42 : 95 + level * 26;
+    const baseFreq = isReload ? 42 : 52;
+    const detuneFreq = isReload ? 45.2 + level * 1.45 : 53.1 + level * 0.55;
+    const ringVol = isReload ? 0.001 + level * 0.0007 : 0.002 + level * 0.0014;
+
     try {
       if (this.droneNodes) {
         const now = ctx.currentTime;
+        this.droneNodes.oscA.frequency.linearRampToValueAtTime(baseFreq, now + 1.1);
+        this.droneNodes.oscB.frequency.linearRampToValueAtTime(detuneFreq, now + 1.1);
+        this.droneNodes.ringGain.gain.linearRampToValueAtTime(ringVol, now + 1.2);
+        this.droneNodes.filter.frequency.linearRampToValueAtTime(targetFilter, now + 1.2);
         this.droneNodes.gain.gain.cancelScheduledValues(now);
         this.droneNodes.gain.gain.linearRampToValueAtTime(targetGain, now + 1.2);
-        this.droneNodes.filter.frequency.linearRampToValueAtTime(110 + level * 32, now + 1.2);
-        this.droneNodes.oscB.frequency.linearRampToValueAtTime(51.5 + level * 1.1, now + 1.2);
         return;
       }
       const now = ctx.currentTime;
       const oscA = ctx.createOscillator();
       const oscB = ctx.createOscillator();
+      const oscRing = ctx.createOscillator();
+      const ringGain = ctx.createGain();
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
 
       oscA.type = 'sawtooth';
-      oscA.frequency.setValueAtTime(48, now);
-      oscB.type = 'triangle';
-      oscB.frequency.setValueAtTime(51.5 + level * 1.1, now);
+      oscA.frequency.setValueAtTime(baseFreq, now);
+      oscB.type = isReload ? 'sawtooth' : 'triangle';
+      oscB.frequency.setValueAtTime(detuneFreq, now);
+
+      oscRing.type = 'sine';
+      oscRing.frequency.setValueAtTime(isReload ? 1880 : 2460, now);
+      ringGain.gain.setValueAtTime(0.0001, now);
+      ringGain.gain.linearRampToValueAtTime(ringVol, now + 2.2);
 
       lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(0.14, now);
-      lfoGain.gain.setValueAtTime(18, now);
+      lfo.frequency.setValueAtTime(isReload ? 0.24 : 0.11, now);
+      lfoGain.gain.setValueAtTime(isReload ? 28 : 16, now);
 
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(110 + level * 32, now);
-      filter.Q.setValueAtTime(2.2, now);
+      filter.frequency.setValueAtTime(targetFilter, now);
+      filter.Q.setValueAtTime(isReload ? 3.2 : 2.1, now);
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(targetGain, now + 1.8);
+      gain.gain.linearRampToValueAtTime(targetGain, now + 1.5);
 
       lfo.connect(lfoGain);
       lfoGain.connect(filter.frequency);
       oscA.connect(filter);
       oscB.connect(filter);
       filter.connect(gain);
+      oscRing.connect(ringGain);
+      ringGain.connect(ctx.destination);
       gain.connect(ctx.destination);
 
       oscA.start(now);
       oscB.start(now);
+      oscRing.start(now);
       lfo.start(now);
-      this.droneNodes = { oscA, oscB, lfo, lfoGain, filter, gain };
+      this.droneNodes = { oscA, oscB, oscRing, ringGain, lfo, lfoGain, filter, gain };
     } catch {
       // ignore
     }
   }
 
+  private updateHeartbeatLoop(level: number, mode: 'search' | 'reload'): void {
+    const shouldBeat = (mode === 'reload' && level >= 2) || (mode === 'search' && level >= 4);
+    if (!shouldBeat || !this.soundEnabled) {
+      this.stopHeartbeatLoop();
+      return;
+    }
+
+    const customHb = getResolvedHorrorAudio('heartbeat');
+    if (customHb && typeof Audio !== 'undefined') {
+      try {
+        if (!this.heartbeatAudioEl) {
+          this.heartbeatAudioEl = new Audio(customHb);
+          this.heartbeatAudioEl.loop = true;
+        }
+        this.heartbeatAudioEl.volume = Math.min(0.45, 0.16 + level * 0.06);
+        this.heartbeatAudioEl.play().catch(() => {});
+        return;
+      } catch {
+        // fall through to synthesized heartbeat
+      }
+    }
+
+    const bpm = mode === 'reload' ? 50 + level * 7.5 : 54;
+    const intervalMs = Math.round(60000 / bpm);
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    const pulse = () => {
+      if (!this.soundEnabled) return;
+      const ctx = this.ctx;
+      if (!ctx || ctx.state !== 'running') return;
+      try {
+        const now = ctx.currentTime;
+        const amp = Math.min(0.11, 0.032 + level * 0.017);
+        [0, 0.22].forEach((offset, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const start = now + offset;
+          osc.frequency.setValueAtTime(i === 0 ? 72 : 58, start);
+          osc.frequency.exponentialRampToValueAtTime(32, start + 0.14);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(i === 0 ? amp : amp * 0.72, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.19);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          this.autoDisconnect(osc, [gain]);
+          osc.start(start);
+          osc.stop(start + 0.21);
+        });
+      } catch {
+        // ignore
+      }
+    };
+    pulse();
+    this.heartbeatTimer = setInterval(pulse, intervalMs);
+  }
+
+  private stopHeartbeatLoop(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.heartbeatAudioEl) {
+      try {
+        this.heartbeatAudioEl.pause();
+        this.heartbeatAudioEl.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   public stopHorrorDrone(fadeSec = 0.6): void {
+    this.stopHeartbeatLoop();
+    if (this.horrorAmbientEl) {
+      try {
+        this.horrorAmbientEl.pause();
+      } catch {
+        // ignore
+      }
+    }
     const nodes = this.droneNodes;
     const ctx = this.ctx;
     this.droneNodes = null;
@@ -475,15 +614,21 @@ class BgtAudioEngine {
         nodes.gain.gain.cancelScheduledValues(now);
         nodes.gain.gain.setValueAtTime(Math.max(0.0001, nodes.gain.gain.value), now);
         nodes.gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.08, fadeSec));
+        nodes.ringGain.gain.cancelScheduledValues(now);
+        nodes.ringGain.gain.setValueAtTime(Math.max(0.0001, nodes.ringGain.gain.value), now);
+        nodes.ringGain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.08, fadeSec));
       }
       const stopAt = now + Math.max(0.1, fadeSec + 0.05);
       nodes.oscA.stop(stopAt);
       nodes.oscB.stop(stopAt);
+      nodes.oscRing.stop(stopAt);
       nodes.lfo.stop(stopAt);
       setTimeout(() => {
         try {
           nodes.oscA.disconnect();
           nodes.oscB.disconnect();
+          nodes.oscRing.disconnect();
+          nodes.ringGain.disconnect();
           nodes.lfo.disconnect();
           nodes.lfoGain.disconnect();
           nodes.filter.disconnect();
@@ -497,9 +642,20 @@ class BgtAudioEngine {
     }
   }
 
-  /** Soft analog tape static tick — deliberately quiet & unsettling */
+  /** Soft analog tape static tick — auto-uses horror_static.mp3 if present */
   public playHorrorStaticTick(intensity = 1): void {
     if (!this.soundEnabled) return;
+    const custom = getResolvedHorrorAudio('staticTick');
+    if (custom && typeof Audio !== 'undefined') {
+      try {
+        const el = new Audio(custom);
+        el.volume = Math.min(0.32, 0.1 + intensity * 0.045);
+        el.play().catch(() => {});
+        return;
+      } catch {
+        // fallback below
+      }
+    }
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const buffer = this.getNoiseBuffer(ctx);
@@ -510,26 +666,83 @@ class BgtAudioEngine {
       noise.buffer = buffer;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(900 + Math.random() * 1400, now);
-      filter.Q.setValueAtTime(1.4, now);
+      filter.frequency.setValueAtTime(
+        this.activeHorrorMode === 'reload' ? 650 + Math.random() * 1100 : 1200 + Math.random() * 1900,
+        now
+      );
+      filter.Q.setValueAtTime(1.5, now);
       const gain = ctx.createGain();
-      const peak = Math.min(0.045, 0.015 + intensity * 0.006);
+      const peak = Math.min(0.06, 0.018 + intensity * 0.008);
       gain.gain.setValueAtTime(peak, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
       this.autoDisconnect(noise, [filter, gain]);
       noise.start(now);
-      noise.stop(now + 0.085);
+      noise.stop(now + 0.095);
     } catch {
       // ignore
     }
   }
 
-  /** Quiet VHS micro-glitch blip when scripts toggle or stage shifts */
+  /** Quiet eerie whisper accent for bypass detection (auto-uses horror_whisper.mp3 if present) */
+  public playHorrorWhisper(): void {
+    if (!this.soundEnabled) return;
+    const custom = getResolvedHorrorAudio('whisper');
+    if (custom && typeof Audio !== 'undefined') {
+      try {
+        const el = new Audio(custom);
+        el.volume = 0.28;
+        el.play().catch(() => {});
+        return;
+      } catch {
+        // fallback below
+      }
+    }
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const buffer = this.getNoiseBuffer(ctx);
+    if (!buffer) return;
+    try {
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(920, now);
+      filter.frequency.exponentialRampToValueAtTime(420, now + 0.72);
+      filter.Q.setValueAtTime(5.5, now);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.042, now + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      this.autoDisconnect(src, [filter, gain]);
+      src.start(now);
+      src.stop(now + 0.8);
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Quiet VHS micro-glitch blip — auto-uses horror_glitch.mp3 if present */
   public playHorrorGlitch(): void {
     if (!this.soundEnabled) return;
+    const custom = getResolvedHorrorAudio('glitch');
+    if (custom && typeof Audio !== 'undefined') {
+      try {
+        const el = new Audio(custom);
+        el.volume = 0.34;
+        el.play().catch(() => {});
+        return;
+      } catch {
+        // fallback below
+      }
+    }
     const ctx = this.unlock();
     if (!ctx || ctx.state !== 'running') return;
     try {
@@ -537,24 +750,36 @@ class BgtAudioEngine {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(140 + Math.random() * 45, now);
-      osc.frequency.exponentialRampToValueAtTime(64, now + 0.14);
-      gain.gain.setValueAtTime(0.032, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+      const startFreq = this.activeHorrorMode === 'reload' ? 128 : 172;
+      osc.frequency.setValueAtTime(startFreq + Math.random() * 48, now);
+      osc.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+      gain.gain.setValueAtTime(0.038, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
       osc.connect(gain);
       gain.connect(ctx.destination);
       this.autoDisconnect(osc, [gain]);
       osc.start(now);
-      osc.stop(now + 0.16);
+      osc.stop(now + 0.19);
     } catch {
       // ignore
     }
   }
 
-  /** Calm warm harmonic tone when Archive #000 is sealed & restored */
+  /** Calm warm harmonic tone when Archive #000 is sealed — auto-uses horror_recover.mp3 if present */
   public playHorrorRecover(): void {
     this.stopHorrorDrone(0.25);
     if (!this.soundEnabled) return;
+    const custom = getResolvedHorrorAudio('recover');
+    if (custom && typeof Audio !== 'undefined') {
+      try {
+        const el = new Audio(custom);
+        el.volume = 0.38;
+        el.play().catch(() => {});
+        return;
+      } catch {
+        // fallback below
+      }
+    }
     const ctx = this.unlock();
     if (!ctx || ctx.state !== 'running') return;
     try {

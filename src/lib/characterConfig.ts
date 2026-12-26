@@ -8,6 +8,9 @@
 //   4. หากยังไม่ได้อัปโหลดไฟล์ใหม่ ระบบจะใช้ภาพสำรองเดิม หรือภาพเวกเตอร์แทนโดยไม่บัค
 // =============================================================================
 
+import { getResolvedHorrorImage } from './horrorMedia';
+import type { SiteLang } from './i18n';
+
 export interface TalkingSpriteSet {
   /** ภาพตอนนิ่ง (ไม่พูด) */
   idle: string;
@@ -40,6 +43,9 @@ export const CHARACTER_SPRITES: Record<'proto' | 'horror', TalkingSpriteSet> = {
     mouthClosed: 'images/proto_idle.png',
     blush: 'images/proto_blush.png',
     cheer: 'images/proto_cheer.png',
+    corruptedIdle: getResolvedHorrorImage('protoCorruptIdle') || undefined,
+    corruptedOpen: getResolvedHorrorImage('protoCorruptTalk') || undefined,
+    corruptedClosed: getResolvedHorrorImage('protoCorruptIdle') || undefined,
     fallbackIdle: 'images/proto_idle.png',
     fallbackTalk: 'images/proto_talk.png',
   },
@@ -130,9 +136,27 @@ export const HORROR_VN_SCRIPT = {
 };
 
 export const PROTO_CORRUPTED_LINES = [
-  'ส ม ค ว ร แ ล้ ว . . . ล า ก่ อ น น ะ',
-  'ห นี ไ ม่ พ้ น ห ร อ ก . . . ฉั น อ ยู่ ข้ า ง ห ลั ง คุ ณ',
-  'E R R 0 R // P R 0 T 0 - A I _ O V E R R I D E',
-  'ใ ห้ ค ะ แ น น น้ อ ย . . . บ่ อ ย ไ ป แ ล้ ว น ะ',
-  'เ ข า ไ ม่ เ ชื่ อ คุ ณ ห ร อ ก . . . ฉั น ก็ เ ห มื อ น กั น',
+  'คุณเปิดแฟ้ม #000 เองนะ... จะให้ฉันช่วยปิดยังไงล่ะ',
+  'ส ั ญ ญ า ณ ข า ด . . . ∅ [666]',
+  'อย่าโหลดซ้ำเลย ภาพมันไม่เหมือนเดิมแล้วนะ',
+  'ERR // ARCHIVE_000_OVERRIDE // VIEWER: 1',
+  'สลับแท็บไปเมื่อกี้... ฉันยังนับอยู่นะ',
 ];
+
+export const PROTO_CORRUPTED_LINES_BY_LANG: Record<SiteLang, string[]> = {
+  th: PROTO_CORRUPTED_LINES,
+  en: [
+    'you opened archive #000 yourself... how am I supposed to help now',
+    'S I G N A L _ L O S T . . . ∅ [666]',
+    'stop reloading. the frame isn’t coming back the same way.',
+    'ERR // ARCHIVE_000_OVERRIDE // VIEWER: 1',
+    'you switched tabs earlier... I’m still counting.',
+  ],
+  ja: [
+    '自分でアーカイブ #000 を開いたのに…もう戻せないよ',
+    '信 号 喪 失 . . . ∅ [666]',
+    '更新するな。もう同じ画面には戻らない',
+    'ERR // ARCHIVE_000_OVERRIDE // VIEWER: 1',
+    'さっきタブを切り替えたよね…まだ数えてるよ',
+  ],
+};

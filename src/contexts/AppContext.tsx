@@ -67,6 +67,8 @@ import {
   pickSessionArchiveCode,
   readArchiveState,
   recordPageReloadBurst,
+  resolveHorrorPath,
+  sanitizeEchoQuery,
   writeArchiveState,
   type ArchiveStage,
   type ArchiveTriggerSource,
@@ -379,7 +381,7 @@ interface AppContextValue {
   bottomApologyClicks: number;
   curseKingWarningOpen: boolean;
   curseKingStageOpen: boolean;
-  triggerHorrorMode: (forceRound?: number, reason?: 'all_one' | 'low_repeat' | 'admin' | ArchiveTriggerSource) => void;
+  triggerHorrorMode: (forceRound?: number, reason?: 'all_one' | 'low_repeat' | 'admin' | ArchiveTriggerSource, metaQuery?: string) => void;
   recordHorrorEyeClick: () => void;
   recordHorrorConfess: () => void;
   recordTopApology: () => void;
@@ -2387,12 +2389,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Archive #000 / Username 666 psychological horror actions (strictly COSMETIC title/frame — never grants roleTier or admin!)
   const triggerHorrorMode = useCallback(
-    (forceRound?: number, reason: 'all_one' | 'low_repeat' | 'admin' | ArchiveTriggerSource = 'search_666') => {
+    (forceRound?: number, reason: 'all_one' | 'low_repeat' | 'admin' | ArchiveTriggerSource = 'search_666', metaQuery?: string) => {
       const prev = readArchiveState();
       const nextRound = Math.min(4, Math.max(1, forceRound ?? (prev.active ? prev.stage + 1 : 1))) as ArchiveStage;
       const curUid = currentUser?.id ?? 'guest';
       const curName = currentUser?.name ?? null;
       const now = Date.now();
+      const nextPath = reason === 'admin' ? prev.path : resolveHorrorPath(reason);
+      const nextQuery = metaQuery !== undefined ? sanitizeEchoQuery(metaQuery) : prev.lastQuery;
 
       writeArchiveState({
         ...prev,
@@ -2401,11 +2405,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         triggeredBy: (reason === 'search_666' || reason === 'reload_burst' || reason === 'logo_clicks' || reason === 'admin')
           ? reason
           : 'search_666',
+        path: nextPath,
+        lastQuery: nextQuery,
         originUid: prev.active && prev.originUid ? prev.originUid : curUid,
         originName: prev.active && prev.originName ? prev.originName : curName,
         lastSeenTs: now,
         puzzleCode: prev.active && prev.puzzleCode ? prev.puzzleCode : pickSessionArchiveCode(),
-        reloadCount: Math.max(prev.reloadCount, nextRound),
+        reloadCount: reason === 'reload_burst'
+          ? Math.max(6, prev.reloadCount + (forceRound ? 0 : 1))
+          : Math.max(prev.reloadCount, nextRound),
       });
 
       setHorrorReason(reason);
@@ -2475,6 +2483,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         active: true,
         stage: nextStage,
         triggeredBy: 'reload_burst',
+        path: 'reload',
+        lastQuery: 'F5_LOOP',
         originUid: currentUser?.id ?? 'guest',
         originName: currentUser?.name ?? null,
         reloadCount: burst.count,

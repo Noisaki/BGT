@@ -3480,24 +3480,36 @@ export function AdminModal() {
           {adminModalTab === 'system' && (
             <div className="space-y-3">
               <FirebaseAdminLinkCard />
-              <div className="rounded-2xl border border-rose-500/35 bg-rose-500/5 p-4 space-y-2.5">
+              <div className="rounded-2xl border border-rose-500/35 bg-rose-500/5 p-4 space-y-3">
                 <div className="font-semibold text-sm flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
                   <Skull className="w-4 h-4" />
                   <span>ทดสอบโหมดจิตวิทยา ARCHIVE #000 (666)</span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  ไม่มีตัวละครและไม่มีจั้มสแกร์ดัง — ทดสอบบรรยากาศสัญญาณรบกวน 4 ระดับ + ปริศนาปิดผนึกแฟ้ม #000
+                  ไม่มีตัวละครและไม่มีจั้มสแกร์ดัง — เลือกทดสอบแยกทั้ง 2 เส้นทางที่บรรยากาศและเสียงต่างกันชัดเจน
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminModalOpen(false);
-                    triggerHorrorMode(1, 'admin');
-                  }}
-                  className="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer"
-                >
-                  เริ่มทดสอบสัญญาณ #000
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminModalOpen(false);
+                      triggerHorrorMode(1, 'search_666', '666');
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-cyan-900 hover:bg-cyan-800 text-cyan-50 text-xs font-bold cursor-pointer"
+                  >
+                    ทดสอบสายค้นหา 666 (เฝ้าดู)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminModalOpen(false);
+                      triggerHorrorMode(1, 'reload_burst', 'F5_LOOP');
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-rose-800 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    ทดสอบสายรีเฟรช &gt;5 (เทปเน่า)
+                  </button>
+                </div>
               </div>
 
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">

@@ -210,7 +210,7 @@ export function ProjectsPage() {
                   const val = e.target.value;
                   setSearch(val);
                   if (matchesArchive666Query(val)) {
-                    triggerHorrorMode(1, 'search_666');
+                    triggerHorrorMode(1, 'search_666', val);
                   }
                 }}
                 placeholder={t({ th: 'ค้นหาชื่อโปรเจกต์...', en: 'Search projects...', ja: 'プロジェクト検索...' })}

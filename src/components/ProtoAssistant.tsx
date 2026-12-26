@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Minus, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { audioEngine } from '../lib/audio';
-import { PROTO_CORRUPTED_LINES } from '../lib/characterConfig';
+import { PROTO_CORRUPTED_LINES, PROTO_CORRUPTED_LINES_BY_LANG } from '../lib/characterConfig';
 import {
   PROTO_BLUSH_LINES,
   PROTO_CHEER_LINES,
@@ -137,9 +137,10 @@ export function ProtoAssistant() {
   useEffect(() => {
     if (!visible || minimized) return;
     if (protoCorrupted) {
-      speakLine(PROTO_CORRUPTED_LINES[0], 'idle', 2400);
+      const corruptLines = PROTO_CORRUPTED_LINES_BY_LANG[siteLang] || PROTO_CORRUPTED_LINES;
+      speakLine(corruptLines[0], 'idle', 2400);
       const auto = setInterval(() => {
-        const next = PROTO_CORRUPTED_LINES[Math.floor(Math.random() * PROTO_CORRUPTED_LINES.length)];
+        const next = corruptLines[Math.floor(Math.random() * corruptLines.length)];
         speakLine(next, 'idle', 2200);
       }, 9000);
       return () => {
@@ -328,7 +329,7 @@ export function ProtoAssistant() {
             speaking={isSpeaking}
             mood={mood}
             corrupted={protoCorrupted}
-            className="w-24 h-24 sm:w-28 sm:h-28"
+            className={`w-24 h-24 sm:w-28 sm:h-28 ${protoCorrupted ? 'proto-corrupt-filter' : ''}`}
           />
         </button>
 
@@ -375,7 +376,7 @@ export function ProtoAssistant() {
                 : 'text-slate-700 dark:text-slate-200'
             }`}
           >
-            {displayedText || (protoCorrupted ? PROTO_CORRUPTED_LINES[0] : cfg.lines[lineIdx % cfg.lines.length])}
+            {displayedText || (protoCorrupted ? (PROTO_CORRUPTED_LINES_BY_LANG[siteLang]?.[0] || PROTO_CORRUPTED_LINES[0]) : cfg.lines[lineIdx % cfg.lines.length])}
           </p>
 
           {protoCorrupted && (
