@@ -117,7 +117,7 @@ export function HorrorSystem() {
   // Sync persisted Archive #000 state whenever horror opens or trigger path changes
   useEffect(() => {
     if (!isHorrorTriggered) {
-      audioEngine.stopHorrorDrone(0.35);
+      audioEngine.stopAllHorrorAudio();
       setPuzzleOpen(false);
       setPuzzleStep(1);
       setCodeInput('');
@@ -179,17 +179,17 @@ export function HorrorSystem() {
     if (stage > 0 && puzzleStep !== 'sealing') {
       body.classList.add(`archive-stage-${stage}`);
       body.classList.add(activePath === 'reload' ? 'archive-path-reload' : 'archive-path-search');
-      if (!soundMuted) {
+      if (!soundMuted && audioEngine.soundEnabled) {
         audioEngine.startHorrorDrone(stage, activePath);
       } else {
-        audioEngine.stopHorrorDrone(0.35);
+        audioEngine.stopAllHorrorAudio();
       }
       // Subtle ambient corruption activates PROTO-AI glitch state at Stage 3+
       if (stage >= 3) {
         setProtoCorrupted(true);
       }
     } else {
-      audioEngine.stopHorrorDrone(0.25);
+      audioEngine.stopAllHorrorAudio();
     }
 
     return () => {
@@ -262,6 +262,7 @@ export function HorrorSystem() {
     const onVisibilityChange = () => {
       try {
         if (document.hidden) {
+          audioEngine.stopAllHorrorAudio();
           const hiddenPool = ARCHIVE_HIDDEN_TAB_TITLES[siteLang] || ARCHIVE_HIDDEN_TAB_TITLES.th;
           document.title = hiddenPool[Math.floor(Math.random() * hiddenPool.length)];
           persistUpdate((p) => ({
@@ -272,9 +273,14 @@ export function HorrorSystem() {
         } else {
           document.title = titles[0];
           const latest = readArchiveState();
+          if (!soundMuted && audioEngine.soundEnabled && puzzleStep !== 'sealing') {
+            audioEngine.startHorrorDrone(stage, activePath);
+          }
           if (latest.tabSwitches > 0) {
             setWhisperKind('tab');
-            audioEngine.playHorrorWhisper();
+            if (!soundMuted && audioEngine.soundEnabled) {
+              audioEngine.playHorrorWhisper();
+            }
           }
         }
       } catch {
@@ -303,7 +309,7 @@ export function HorrorSystem() {
         // ignore
       }
     };
-  }, [stage, activePath, siteLang]);
+  }, [stage, activePath, siteLang, soundMuted, puzzleStep]);
 
   // Safe emergency exit: press Escape 3 times quickly
   useEffect(() => {
@@ -332,7 +338,7 @@ export function HorrorSystem() {
     return () => {
       if (sealTimerRef.current) clearTimeout(sealTimerRef.current);
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-      audioEngine.stopHorrorDrone(0.2);
+      audioEngine.stopAllHorrorAudio();
     };
   }, []);
 
@@ -350,7 +356,7 @@ export function HorrorSystem() {
 
   const handleSafeExit = () => {
     if (sealTimerRef.current) clearTimeout(sealTimerRef.current);
-    audioEngine.stopHorrorDrone(0.25);
+    audioEngine.stopAllHorrorAudio();
     persistUpdate((p) => ({
       ...p,
       active: false,
@@ -386,8 +392,8 @@ export function HorrorSystem() {
     const nextMuted = !soundMuted;
     setSoundMuted(nextMuted);
     if (nextMuted) {
-      audioEngine.stopHorrorDrone(0.25);
-    } else if (stage > 0 && puzzleStep !== 'sealing') {
+      audioEngine.stopAllHorrorAudio();
+    } else if (stage > 0 && puzzleStep !== 'sealing' && audioEngine.soundEnabled) {
       audioEngine.startHorrorDrone(stage, activePath);
     }
   };
@@ -434,7 +440,7 @@ export function HorrorSystem() {
 
   const handleSealArchive = () => {
     setPuzzleStep('sealing');
-    audioEngine.stopHorrorDrone(0.12);
+    audioEngine.stopAllHorrorAudio();
     if (sealTimerRef.current) clearTimeout(sealTimerRef.current);
     sealTimerRef.current = setTimeout(() => {
       audioEngine.playHorrorRecover();
@@ -517,9 +523,9 @@ export function HorrorSystem() {
     return (
       <div
         id="archiveSealedDone"
-        className="fixed inset-0 z-[110] bg-zinc-950/95 backdrop-blur-sm text-zinc-100 flex items-center justify-center p-4"
+        className="fixed inset-0 z-[110] bg-zinc-950/95 backdrop-blur-sm text-zinc-100 flex items-center justify-center p-3 sm:p-4 pb-[max(12px,env(safe-area-inset-bottom))]"
       >
-        <div className="max-w-md w-full rounded-2xl border border-zinc-700 bg-zinc-900 p-6 space-y-4 shadow-2xl text-center">
+        <div className="max-w-md w-full max-h-[90dvh] overflow-y-auto bgt-scroll rounded-2xl border border-zinc-700 bg-zinc-900 p-5 sm:p-6 space-y-4 shadow-2xl text-center">
           <div className="w-11 h-11 rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center mx-auto">
             <ShieldCheck className="w-5 h-5 text-emerald-400" />
           </div>
@@ -634,14 +640,14 @@ export function HorrorSystem() {
           />
         )}
 
-        {/* Top-left eerie HUD stamp (distinct per path!) */}
-        <div className="absolute top-16 sm:top-20 left-3 sm:left-5 font-mono text-[10px] sm:text-[11px] tracking-[0.18em] flex items-center gap-2 select-none">
+        {/* Top-left eerie HUD stamp (distinct per path, clamped safely for mobile) */}
+        <div className="absolute top-[66px] sm:top-20 left-3 sm:left-5 max-w-[calc(100vw-24px)] px-2.5 py-1 rounded-md bg-black/55 backdrop-blur-xs border border-white/10 font-mono text-[10px] sm:text-[11px] tracking-[0.14em] sm:tracking-[0.18em] flex items-center gap-2 select-none">
           <span
-            className={`inline-block w-2 h-2 rounded-full ${
+            className={`inline-block w-2 h-2 rounded-full shrink-0 ${
               isReloadPath ? 'bg-red-600' : 'bg-cyan-400'
             } ${stage >= 2 ? 'animate-pulse' : ''}`}
           />
-          <span className={isReloadPath ? 'text-red-400/90 archive-rgb-text' : 'text-cyan-200/80'}>
+          <span className={`truncate ${isReloadPath ? 'text-red-400/90 archive-rgb-text' : 'text-cyan-200/80'}`}>
             {isReloadPath
               ? `NO_SIGNAL // RELOAD #${Math.max(6, archiveState.reloadCount || 6)} // ${formatCorruptClock(stage, clockTick)}`
               : `REC // QUERY="${echoQuery}" // ${formatCorruptClock(stage, clockTick)}`}
@@ -685,18 +691,18 @@ export function HorrorSystem() {
         </div>
       )}
 
-      {/* Corner anomaly dock — visually distinct per path */}
+      {/* Corner anomaly dock — visually distinct per path, mobile safe-area friendly */}
       {!puzzleOpen && (
         <div
           id="archiveAnomalyDock"
-          className={`fixed bottom-4 left-4 right-4 sm:left-4 sm:right-auto sm:w-[372px] z-[85] rounded-2xl border backdrop-blur-md overflow-hidden shadow-2xl ${
+          className={`fixed bottom-[max(12px,env(safe-area-inset-bottom))] left-3 right-3 sm:bottom-4 sm:left-4 sm:right-auto sm:w-[372px] max-h-[42dvh] flex flex-col z-[85] rounded-2xl border backdrop-blur-md overflow-hidden shadow-2xl ${
             isReloadPath
               ? 'border-red-800/90 bg-[#0d0204]/95 text-rose-50 shadow-[0_0_48px_rgba(153,27,27,0.55)]'
               : 'border-cyan-900/80 bg-[#05080c]/95 text-slate-100 shadow-[0_0_42px_rgba(8,51,68,0.5)]'
           }`}
         >
           <div
-            className={`flex items-center justify-between gap-2 px-3.5 py-2 border-b ${
+            className={`shrink-0 flex items-center justify-between gap-2 px-3.5 py-1.5 sm:py-2 border-b ${
               isReloadPath ? 'border-red-950 bg-black/75' : 'border-cyan-950 bg-black/75'
             }`}
           >
@@ -723,23 +729,23 @@ export function HorrorSystem() {
                   soundMuted ? 'Unmute ambience' : 'Mute ambience',
                   soundMuted ? '環境音をオン' : '環境音をオフ'
                 )}
-                className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 active:bg-white/15 cursor-pointer"
               >
-                {soundMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                {soundMuted ? <VolumeX className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> : <Volume2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
               </button>
               <button
                 type="button"
                 onClick={handleSafeExit}
                 title={t('ออกฉุกเฉิน (กด Esc 3 ครั้ง)', 'Emergency exit (press Esc 3x)', '緊急脱出 (Escを3回)')}
                 aria-label={t('ออกจากโหมดแฟ้ม #000', 'Exit Archive #000', 'アーカイブ #000 を閉じる')}
-                className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-red-900/40 cursor-pointer"
+                className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-zinc-300 hover:text-white hover:bg-red-900/45 active:bg-red-900/60 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
             </div>
           </div>
 
-          <div className="p-3.5 space-y-2.5">
+          <div className="p-3 sm:p-3.5 space-y-2.5 overflow-y-auto bgt-scroll flex-1 min-h-0">
             <div className="space-y-1">
               <div className="font-mono text-xs font-semibold text-white archive-rgb-text">
                 {meta.label[siteLang]}
@@ -767,13 +773,13 @@ export function HorrorSystem() {
                 <button
                   type="button"
                   onClick={handleDeepenStage}
-                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border font-mono text-[11px] font-semibold cursor-pointer transition-colors ${
+                  className={`flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border font-mono text-[11px] font-semibold cursor-pointer transition-colors ${
                     isReloadPath
                       ? 'border-red-800/80 bg-red-950/60 hover:bg-red-900/70 text-rose-100'
                       : 'border-cyan-800/80 bg-cyan-950/45 hover:bg-cyan-900/55 text-cyan-100'
                   }`}
                 >
-                  <RefreshCw className="w-3 h-3" />
+                  <RefreshCw className="w-3 h-3 shrink-0" />
                   <span>
                     {isReloadPath
                       ? t(`โหลดซ้ำอีก (${stage}/4)`, `Reload deeper (${stage}/4)`, `さらに更新 (${stage}/4)`)
@@ -787,9 +793,9 @@ export function HorrorSystem() {
                     audioEngine.playHorrorGlitch();
                     setPuzzleOpen(true);
                   }}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-rose-500/80 bg-red-900/80 hover:bg-red-800 text-white font-mono text-[11px] font-bold cursor-pointer transition-colors"
+                  className="flex-1 min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-rose-500/80 bg-red-900/80 hover:bg-red-800 text-white font-mono text-[11px] font-bold cursor-pointer transition-colors"
                 >
-                  <Lock className="w-3 h-3" />
+                  <Lock className="w-3 h-3 shrink-0" />
                   <span>
                     {t('เปิดแฟ้ม #000 เพื่อปิดผนึก', 'Open Archive #000 to seal', '#000 を開いて封印する')}
                   </span>
@@ -799,20 +805,25 @@ export function HorrorSystem() {
                 <button
                   type="button"
                   onClick={() => setPuzzleOpen(true)}
-                  className="px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-mono text-[11px] cursor-pointer transition-colors"
+                  className="min-h-[40px] px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-mono text-[11px] cursor-pointer transition-colors"
                 >
                   {t('ดูแฟ้ม #000', 'Open #000', '#000 を見る')}
                 </button>
               )}
             </div>
 
-            <div className="text-[10px] font-mono text-zinc-500 flex items-center justify-between">
-              <span>
-                {escCount > 0
-                  ? t(`กด Esc อีก ${3 - escCount} ครั้งเพื่อออก`, `Press Esc ${3 - escCount} more time(s)`, `あと ${3 - escCount} 回 Esc で終了`)
-                  : t('กด Esc 3 ครั้งเพื่อออกปลอดภัย', 'Press Esc 3x to exit safely', 'Esc 3回で安全に終了')}
+            <div className="text-[10px] font-mono text-zinc-500 flex items-center justify-between gap-2">
+              <span className="truncate">
+                <span className="sm:hidden">
+                  {t('แตะ ✕ ด้านบนเพื่อออก', 'Tap ✕ above to exit', '上の ✕ で終了')}
+                </span>
+                <span className="hidden sm:inline">
+                  {escCount > 0
+                    ? t(`กด Esc อีก ${3 - escCount} ครั้งเพื่อออก`, `Press Esc ${3 - escCount} more time(s)`, `あと ${3 - escCount} 回 Esc で終了`)
+                    : t('กด Esc 3 ครั้งเพื่อออกปลอดภัย', 'Press Esc 3x to exit safely', 'Esc 3回で安全に終了')}
+                </span>
               </span>
-              <span>
+              <span className="shrink-0">
                 {isReloadPath
                   ? `F5: ${Math.max(6, archiveState.reloadCount || 6)}`
                   : `VIEWER: 1`}
@@ -826,23 +837,23 @@ export function HorrorSystem() {
       {puzzleOpen && (
         <div
           id="archivePuzzleModal"
-          className="fixed inset-0 z-[105] bg-black/84 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-[105] bg-black/84 backdrop-blur-xs flex items-end sm:items-center justify-center p-2 sm:p-4 pb-[max(8px,env(safe-area-inset-bottom))] sm:pb-4"
         >
           <div
-            className={`max-w-lg w-full rounded-2xl border text-zinc-100 shadow-2xl overflow-hidden ${
+            className={`max-w-lg w-full max-h-[90dvh] flex flex-col rounded-2xl border text-zinc-100 shadow-2xl overflow-hidden ${
               isReloadPath
                 ? 'border-red-900/90 bg-[#0b0405] shadow-[0_0_64px_rgba(153,27,27,0.55)]'
                 : 'border-cyan-900/80 bg-[#06090d] shadow-[0_0_64px_rgba(8,51,68,0.5)]'
             }`}
           >
-            <div className="px-5 py-3.5 border-b border-zinc-800/80 bg-black/80 flex items-center justify-between gap-2">
+            <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-zinc-800/80 bg-black/80 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <AlertTriangle className={`w-4 h-4 shrink-0 ${isReloadPath ? 'text-red-500' : 'text-cyan-400'}`} />
                 <div className="min-w-0">
-                  <div className="font-mono text-xs font-bold tracking-[0.14em] text-zinc-100 archive-rgb-text">
+                  <div className="font-mono text-xs font-bold tracking-[0.12em] sm:tracking-[0.14em] text-zinc-100 truncate archive-rgb-text">
                     {isReloadPath ? 'TAPE_666 // NO_SIGNAL.LOG' : 'ARCHIVE #000 // DRAFT_666.LOG'}
                   </div>
-                  <div className="font-mono text-[10px] text-zinc-500">
+                  <div className="font-mono text-[10px] text-zinc-500 truncate">
                     {t(
                       `ขั้นตอนที่ ${puzzleStep} / 3 — ร่างแปลเก่าที่ยังไม่ถูกปิดผนึก`,
                       `Step ${puzzleStep} / 3 — Unsealed legacy draft`,
@@ -854,14 +865,14 @@ export function HorrorSystem() {
               <button
                 type="button"
                 onClick={() => setPuzzleOpen(false)}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
                 aria-label={t('ซ่อนหน้าต่าง', 'Minimize', '閉じる')}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto bgt-scroll flex-1 min-h-0">
               <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px]">
                 {[
                   { n: 1, label: t('1. อ่านรหัส', '1. Code', '1. コード') },
@@ -924,11 +935,11 @@ export function HorrorSystem() {
                         if (codeError) setCodeError('');
                       }}
                       placeholder={t('กรอกรหัส 4 หลัก...', '4-digit code...', '4桁のコード...')}
-                      className="flex-1 px-3 py-2.5 rounded-xl border border-zinc-700 bg-zinc-950 font-mono text-sm tracking-[0.28em] text-center text-white focus:outline-none focus:border-red-500"
+                      className="flex-1 min-w-0 min-h-[44px] px-3 py-2.5 rounded-xl border border-zinc-700 bg-zinc-950 font-mono text-base sm:text-sm tracking-[0.28em] text-center text-white focus:outline-none focus:border-red-500"
                     />
                     <button
                       type="submit"
-                      className="px-4 py-2.5 rounded-xl bg-red-900 hover:bg-red-800 text-white font-mono text-xs font-bold cursor-pointer transition-colors"
+                      className="min-h-[44px] px-4 py-2.5 rounded-xl bg-red-900 hover:bg-red-800 text-white font-mono text-xs font-bold cursor-pointer transition-colors shrink-0"
                     >
                       {t('ยืนยันรหัส', 'Verify', '確認')}
                     </button>
@@ -1038,14 +1049,14 @@ export function HorrorSystem() {
                 </div>
               )}
 
-              <div className="pt-2 border-t border-zinc-900 flex items-center justify-between font-mono text-[10px] text-zinc-500">
+              <div className="pt-2 border-t border-zinc-900 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-zinc-500">
                 <span>
                   {t('ไม่มีข้อมูลบัญชีใดถูกแก้ไขหรือลบ', 'No account data is modified or deleted', 'アカウントデータは変更・削除されません')}
                 </span>
                 <button
                   type="button"
                   onClick={handleSafeExit}
-                  className="text-zinc-400 hover:text-white underline underline-offset-2 cursor-pointer"
+                  className="min-h-[32px] inline-flex items-center text-zinc-300 hover:text-white underline underline-offset-2 cursor-pointer"
                 >
                   {t('ออกจากโหมดนี้ทันที', 'Exit now', '今すぐ終了')}
                 </button>

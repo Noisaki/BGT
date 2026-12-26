@@ -23,6 +23,10 @@ class BgtAudioEngine {
   } | null = null;
   private horrorAmbientEl: HTMLAudioElement | null = null;
   private horrorAmbientSrc = '';
+  private horrorSeq = 0;
+  private activeHorrorEls = new Set<HTMLAudioElement>();
+  private activeHorrorTimers = new Set<ReturnType<typeof setTimeout>>();
+  private droneCleanupTimer: ReturnType<typeof setTimeout> | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private heartbeatAudioEl: HTMLAudioElement | null = null;
   private activeHorrorMode: 'search' | 'reload' = 'search';
@@ -405,8 +409,8 @@ class BgtAudioEngine {
       const gain = ctx.createGain();
       osc.type = 'square';
       osc.frequency.setValueAtTime(82 + Math.random() * 24, now);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      gain.gain.setValueAtTime(0.025, now);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.045);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
@@ -416,18 +420,81 @@ class BgtAudioEngine {
     }
   }
 
+  private releaseAudioEl(el: HTMLAudioElement | null): void {
+    if (!el) return;
+    try {
+      el.onended = null;
+      el.onerror = null;
+      el.pause();
+      el.currentTime = 0;
+      el.removeAttribute('src');
+      el.load();
+    } catch {
+      // ignore
+    }
+  }
+
+  private playTrackedHorrorAudio(src: string, volume: number, maxDurationMs = 2400): void {
+    if (!this.soundEnabled || typeof Audio === 'undefined') return;
+    const seq = this.horrorSeq;
+    try {
+      const el = new Audio(src);
+      el.preload = 'auto';
+      el.volume = Math.min(0.12, Math.max(0, volume));
+      this.activeHorrorEls.add(el);
+
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const cleanup = () => {
+        if (timer) {
+          clearTimeout(timer);
+          this.activeHorrorTimers.delete(timer);
+          timer = null;
+        }
+        this.activeHorrorEls.delete(el);
+        this.releaseAudioEl(el);
+      };
+
+      el.onended = cleanup;
+      el.onerror = cleanup;
+      timer = setTimeout(cleanup, Math.max(300, maxDurationMs));
+      this.activeHorrorTimers.add(timer);
+
+      if (seq !== this.horrorSeq || !this.soundEnabled) {
+        cleanup();
+        return;
+      }
+
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (seq !== this.horrorSeq || !this.soundEnabled) {
+            cleanup();
+          }
+        }).catch(() => {
+          cleanup();
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   /**
-   * Oppressive dual-path psychological ambient engine (no loud jumpscare):
-   * - 'search': cold hollow surveillance hum + ultra-faint resonant high ring
-   * - 'reload': heavier decaying VHS sub-drone + accelerating low heartbeat (Stage 2–4)
-   * Automatically layers/loads real MP3s from images/ if present (zero 404 errors).
+   * Subtle, non-startling dual-path psychological ambient engine (no loud jumpscare):
+   * - 'search': quiet cold surveillance hum + barely-there high undertone
+   * - 'reload': quiet decaying VHS sub-drone + gentle low heartbeat (Stage 2–4)
+   * Automatically uses optional horror_*.mp3 files in /images/ if present (zero 404 errors).
    */
   public startHorrorDrone(intensity = 1, mode: 'search' | 'reload' = 'search'): void {
-    if (!this.soundEnabled) return;
+    if (!this.soundEnabled) {
+      this.stopAllHorrorAudio();
+      return;
+    }
     this.activeHorrorMode = mode;
+    const seq = this.horrorSeq;
     const level = Math.min(4, Math.max(1, intensity));
 
-    // Auto-load real ambient MP3 if present in images/ (custom horror_drone_* OR existing curse_bgm*)
+    // Auto-load optional subtle ambient MP3 ONLY if explicitly added (no curse_bgm auto-fallback)
     try {
       const targetSrc = getResolvedHorrorAudio(mode === 'reload' ? 'droneReload' : 'droneSearch');
       if (targetSrc && typeof Audio !== 'undefined') {
@@ -438,37 +505,49 @@ class BgtAudioEngine {
         }
         if (this.horrorAmbientSrc !== targetSrc) {
           this.horrorAmbientEl.pause();
+          this.horrorAmbientEl.currentTime = 0;
           this.horrorAmbientEl.src = targetSrc;
           this.horrorAmbientSrc = targetSrc;
         }
-        this.horrorAmbientEl.volume = Math.min(0.32, 0.08 + level * 0.055);
-        this.horrorAmbientEl.play().catch(() => {});
+        const ambientEl = this.horrorAmbientEl;
+        ambientEl.volume = Math.min(0.09, 0.025 + level * 0.016);
+        const p = ambientEl.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (seq !== this.horrorSeq || !this.soundEnabled) {
+              this.releaseAudioEl(ambientEl);
+            }
+          }).catch(() => {});
+        }
       }
     } catch {
       // ignore autoplay blocks
     }
 
-    // Start low heartbeat pulse on Reload path Stage 2+ or Search path Stage 4
-    this.updateHeartbeatLoop(level, mode);
+    if (seq !== this.horrorSeq || !this.soundEnabled) return;
+
+    // Start soft low heartbeat pulse on Reload path Stage 2+ or Search path Stage 4
+    this.updateHeartbeatLoop(level, mode, seq);
 
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || seq !== this.horrorSeq || !this.soundEnabled) return;
+
     const isReload = mode === 'reload';
-    const targetGain = isReload ? 0.026 + level * 0.014 : 0.02 + level * 0.011;
-    const targetFilter = isReload ? 125 + level * 42 : 95 + level * 26;
+    const targetGain = isReload ? 0.007 + level * 0.0034 : 0.005 + level * 0.0028;
+    const targetFilter = isReload ? 120 + level * 32 : 92 + level * 22;
     const baseFreq = isReload ? 42 : 52;
-    const detuneFreq = isReload ? 45.2 + level * 1.45 : 53.1 + level * 0.55;
-    const ringVol = isReload ? 0.001 + level * 0.0007 : 0.002 + level * 0.0014;
+    const detuneFreq = isReload ? 45.2 + level * 1.2 : 53.1 + level * 0.5;
+    const ringVol = isReload ? 0.0003 + level * 0.0002 : 0.0005 + level * 0.0003;
 
     try {
       if (this.droneNodes) {
         const now = ctx.currentTime;
-        this.droneNodes.oscA.frequency.linearRampToValueAtTime(baseFreq, now + 1.1);
-        this.droneNodes.oscB.frequency.linearRampToValueAtTime(detuneFreq, now + 1.1);
-        this.droneNodes.ringGain.gain.linearRampToValueAtTime(ringVol, now + 1.2);
-        this.droneNodes.filter.frequency.linearRampToValueAtTime(targetFilter, now + 1.2);
+        this.droneNodes.oscA.frequency.linearRampToValueAtTime(baseFreq, now + 0.9);
+        this.droneNodes.oscB.frequency.linearRampToValueAtTime(detuneFreq, now + 0.9);
+        this.droneNodes.ringGain.gain.linearRampToValueAtTime(ringVol, now + 1.0);
+        this.droneNodes.filter.frequency.linearRampToValueAtTime(targetFilter, now + 1.0);
         this.droneNodes.gain.gain.cancelScheduledValues(now);
-        this.droneNodes.gain.gain.linearRampToValueAtTime(targetGain, now + 1.2);
+        this.droneNodes.gain.gain.linearRampToValueAtTime(targetGain, now + 1.0);
         return;
       }
       const now = ctx.currentTime;
@@ -487,20 +566,20 @@ class BgtAudioEngine {
       oscB.frequency.setValueAtTime(detuneFreq, now);
 
       oscRing.type = 'sine';
-      oscRing.frequency.setValueAtTime(isReload ? 1880 : 2460, now);
+      oscRing.frequency.setValueAtTime(isReload ? 1720 : 2120, now);
       ringGain.gain.setValueAtTime(0.0001, now);
-      ringGain.gain.linearRampToValueAtTime(ringVol, now + 2.2);
+      ringGain.gain.linearRampToValueAtTime(ringVol, now + 1.8);
 
       lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(isReload ? 0.24 : 0.11, now);
-      lfoGain.gain.setValueAtTime(isReload ? 28 : 16, now);
+      lfo.frequency.setValueAtTime(isReload ? 0.22 : 0.11, now);
+      lfoGain.gain.setValueAtTime(isReload ? 24 : 14, now);
 
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(targetFilter, now);
-      filter.Q.setValueAtTime(isReload ? 3.2 : 2.1, now);
+      filter.Q.setValueAtTime(isReload ? 2.6 : 1.9, now);
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(targetGain, now + 1.5);
+      gain.gain.linearRampToValueAtTime(targetGain, now + 1.4);
 
       lfo.connect(lfoGain);
       lfoGain.connect(filter.frequency);
@@ -521,9 +600,9 @@ class BgtAudioEngine {
     }
   }
 
-  private updateHeartbeatLoop(level: number, mode: 'search' | 'reload'): void {
+  private updateHeartbeatLoop(level: number, mode: 'search' | 'reload', seq: number): void {
     const shouldBeat = (mode === 'reload' && level >= 2) || (mode === 'search' && level >= 4);
-    if (!shouldBeat || !this.soundEnabled) {
+    if (!shouldBeat || !this.soundEnabled || seq !== this.horrorSeq) {
       this.stopHeartbeatLoop();
       return;
     }
@@ -535,36 +614,47 @@ class BgtAudioEngine {
           this.heartbeatAudioEl = new Audio(customHb);
           this.heartbeatAudioEl.loop = true;
         }
-        this.heartbeatAudioEl.volume = Math.min(0.45, 0.16 + level * 0.06);
-        this.heartbeatAudioEl.play().catch(() => {});
+        const hbEl = this.heartbeatAudioEl;
+        hbEl.volume = Math.min(0.11, 0.04 + level * 0.018);
+        const p = hbEl.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (seq !== this.horrorSeq || !this.soundEnabled) {
+              this.releaseAudioEl(hbEl);
+            }
+          }).catch(() => {});
+        }
         return;
       } catch {
         // fall through to synthesized heartbeat
       }
     }
 
-    const bpm = mode === 'reload' ? 50 + level * 7.5 : 54;
+    const bpm = mode === 'reload' ? 50 + level * 7 : 52;
     const intervalMs = Math.round(60000 / bpm);
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
     }
     const pulse = () => {
-      if (!this.soundEnabled) return;
+      if (!this.soundEnabled || seq !== this.horrorSeq) {
+        this.stopHeartbeatLoop();
+        return;
+      }
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running') return;
       try {
         const now = ctx.currentTime;
-        const amp = Math.min(0.11, 0.032 + level * 0.017);
+        const amp = Math.min(0.032, 0.012 + level * 0.005);
         [0, 0.22].forEach((offset, i) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'sine';
           const start = now + offset;
-          osc.frequency.setValueAtTime(i === 0 ? 72 : 58, start);
+          osc.frequency.setValueAtTime(i === 0 ? 68 : 54, start);
           osc.frequency.exponentialRampToValueAtTime(32, start + 0.14);
           gain.gain.setValueAtTime(0.0001, start);
-          gain.gain.linearRampToValueAtTime(i === 0 ? amp : amp * 0.72, start + 0.02);
+          gain.gain.linearRampToValueAtTime(i === 0 ? amp : amp * 0.7, start + 0.02);
           gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.19);
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -586,59 +676,95 @@ class BgtAudioEngine {
       this.heartbeatTimer = null;
     }
     if (this.heartbeatAudioEl) {
-      try {
-        this.heartbeatAudioEl.pause();
-        this.heartbeatAudioEl.currentTime = 0;
-      } catch {
-        // ignore
-      }
+      this.releaseAudioEl(this.heartbeatAudioEl);
+      this.heartbeatAudioEl = null;
     }
   }
 
-  public stopHorrorDrone(fadeSec = 0.6): void {
+  /** Immediately silences and tears down every horror audio channel, loop, and pending promise. */
+  public stopAllHorrorAudio(): void {
+    this.stopHorrorDrone(0);
+  }
+
+  public stopHorrorDrone(fadeSec = 0.18): void {
+    this.horrorSeq += 1;
     this.stopHeartbeatLoop();
+
     if (this.horrorAmbientEl) {
-      try {
-        this.horrorAmbientEl.pause();
-      } catch {
-        // ignore
-      }
+      this.releaseAudioEl(this.horrorAmbientEl);
+      this.horrorAmbientEl = null;
     }
+    this.horrorAmbientSrc = '';
+
+    this.activeHorrorTimers.forEach((timer) => clearTimeout(timer));
+    this.activeHorrorTimers.clear();
+
+    this.activeHorrorEls.forEach((el) => this.releaseAudioEl(el));
+    this.activeHorrorEls.clear();
+
+    if (this.droneCleanupTimer) {
+      clearTimeout(this.droneCleanupTimer);
+      this.droneCleanupTimer = null;
+    }
+
     const nodes = this.droneNodes;
     const ctx = this.ctx;
     this.droneNodes = null;
     if (!nodes) return;
-    try {
-      const now = ctx ? ctx.currentTime : 0;
-      if (ctx) {
-        nodes.gain.gain.cancelScheduledValues(now);
-        nodes.gain.gain.setValueAtTime(Math.max(0.0001, nodes.gain.gain.value), now);
-        nodes.gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.08, fadeSec));
-        nodes.ringGain.gain.cancelScheduledValues(now);
-        nodes.ringGain.gain.setValueAtTime(Math.max(0.0001, nodes.ringGain.gain.value), now);
-        nodes.ringGain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.08, fadeSec));
+
+    const disconnectAll = () => {
+      try {
+        nodes.oscA.disconnect();
+        nodes.oscB.disconnect();
+        nodes.oscRing.disconnect();
+        nodes.ringGain.disconnect();
+        nodes.lfo.disconnect();
+        nodes.lfoGain.disconnect();
+        nodes.filter.disconnect();
+        nodes.gain.disconnect();
+      } catch {
+        // ignore
       }
-      const stopAt = now + Math.max(0.1, fadeSec + 0.05);
+    };
+
+    try {
+      const clampedFade = fadeSec <= 0 ? 0 : Math.min(0.25, Math.max(0.04, fadeSec));
+      const now = ctx ? ctx.currentTime : 0;
+      if (clampedFade === 0 || !ctx) {
+        try {
+          nodes.gain.gain.cancelScheduledValues(now);
+          nodes.gain.gain.setValueAtTime(0.0001, now);
+          nodes.ringGain.gain.cancelScheduledValues(now);
+          nodes.ringGain.gain.setValueAtTime(0.0001, now);
+          nodes.oscA.stop();
+          nodes.oscB.stop();
+          nodes.oscRing.stop();
+          nodes.lfo.stop();
+        } catch {
+          // ignore
+        }
+        disconnectAll();
+        return;
+      }
+
+      nodes.gain.gain.cancelScheduledValues(now);
+      nodes.gain.gain.setValueAtTime(Math.max(0.0001, nodes.gain.gain.value), now);
+      nodes.gain.gain.exponentialRampToValueAtTime(0.0001, now + clampedFade);
+      nodes.ringGain.gain.cancelScheduledValues(now);
+      nodes.ringGain.gain.setValueAtTime(Math.max(0.0001, nodes.ringGain.gain.value), now);
+      nodes.ringGain.gain.exponentialRampToValueAtTime(0.0001, now + clampedFade);
+
+      const stopAt = now + clampedFade + 0.03;
       nodes.oscA.stop(stopAt);
       nodes.oscB.stop(stopAt);
       nodes.oscRing.stop(stopAt);
       nodes.lfo.stop(stopAt);
-      setTimeout(() => {
-        try {
-          nodes.oscA.disconnect();
-          nodes.oscB.disconnect();
-          nodes.oscRing.disconnect();
-          nodes.ringGain.disconnect();
-          nodes.lfo.disconnect();
-          nodes.lfoGain.disconnect();
-          nodes.filter.disconnect();
-          nodes.gain.disconnect();
-        } catch {
-          // ignore
-        }
-      }, Math.ceil((fadeSec + 0.25) * 1000));
+      this.droneCleanupTimer = setTimeout(() => {
+        this.droneCleanupTimer = null;
+        disconnectAll();
+      }, Math.ceil((clampedFade + 0.1) * 1000));
     } catch {
-      // ignore
+      disconnectAll();
     }
   }
 
@@ -646,15 +772,9 @@ class BgtAudioEngine {
   public playHorrorStaticTick(intensity = 1): void {
     if (!this.soundEnabled) return;
     const custom = getResolvedHorrorAudio('staticTick');
-    if (custom && typeof Audio !== 'undefined') {
-      try {
-        const el = new Audio(custom);
-        el.volume = Math.min(0.32, 0.1 + intensity * 0.045);
-        el.play().catch(() => {});
-        return;
-      } catch {
-        // fallback below
-      }
+    if (custom) {
+      this.playTrackedHorrorAudio(custom, Math.min(0.08, 0.03 + intensity * 0.012), 1800);
+      return;
     }
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
@@ -667,20 +787,20 @@ class BgtAudioEngine {
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
       filter.frequency.setValueAtTime(
-        this.activeHorrorMode === 'reload' ? 650 + Math.random() * 1100 : 1200 + Math.random() * 1900,
+        this.activeHorrorMode === 'reload' ? 620 + Math.random() * 900 : 1050 + Math.random() * 1400,
         now
       );
       filter.Q.setValueAtTime(1.5, now);
       const gain = ctx.createGain();
-      const peak = Math.min(0.06, 0.018 + intensity * 0.008);
+      const peak = Math.min(0.016, 0.006 + intensity * 0.0025);
       gain.gain.setValueAtTime(peak, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
       this.autoDisconnect(noise, [filter, gain]);
       noise.start(now);
-      noise.stop(now + 0.095);
+      noise.stop(now + 0.085);
     } catch {
       // ignore
     }
@@ -690,15 +810,9 @@ class BgtAudioEngine {
   public playHorrorWhisper(): void {
     if (!this.soundEnabled) return;
     const custom = getResolvedHorrorAudio('whisper');
-    if (custom && typeof Audio !== 'undefined') {
-      try {
-        const el = new Audio(custom);
-        el.volume = 0.28;
-        el.play().catch(() => {});
-        return;
-      } catch {
-        // fallback below
-      }
+    if (custom) {
+      this.playTrackedHorrorAudio(custom, 0.08, 2600);
+      return;
     }
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
@@ -711,37 +825,31 @@ class BgtAudioEngine {
       src.loop = true;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(920, now);
-      filter.frequency.exponentialRampToValueAtTime(420, now + 0.72);
-      filter.Q.setValueAtTime(5.5, now);
+      filter.frequency.setValueAtTime(860, now);
+      filter.frequency.exponentialRampToValueAtTime(420, now + 0.65);
+      filter.Q.setValueAtTime(5.0, now);
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.042, now + 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
+      gain.gain.linearRampToValueAtTime(0.013, now + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
       src.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
       this.autoDisconnect(src, [filter, gain]);
       src.start(now);
-      src.stop(now + 0.8);
+      src.stop(now + 0.74);
     } catch {
       // ignore
     }
   }
 
-  /** Quiet VHS micro-glitch blip — auto-uses horror_glitch.mp3 if present */
+  /** Soft VHS micro-glitch blip — auto-uses horror_glitch.mp3 if present */
   public playHorrorGlitch(): void {
     if (!this.soundEnabled) return;
     const custom = getResolvedHorrorAudio('glitch');
-    if (custom && typeof Audio !== 'undefined') {
-      try {
-        const el = new Audio(custom);
-        el.volume = 0.34;
-        el.play().catch(() => {});
-        return;
-      } catch {
-        // fallback below
-      }
+    if (custom) {
+      this.playTrackedHorrorAudio(custom, 0.085, 1800);
+      return;
     }
     const ctx = this.unlock();
     if (!ctx || ctx.state !== 'running') return;
@@ -750,16 +858,16 @@ class BgtAudioEngine {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sawtooth';
-      const startFreq = this.activeHorrorMode === 'reload' ? 128 : 172;
-      osc.frequency.setValueAtTime(startFreq + Math.random() * 48, now);
-      osc.frequency.exponentialRampToValueAtTime(52, now + 0.16);
-      gain.gain.setValueAtTime(0.038, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      const startFreq = this.activeHorrorMode === 'reload' ? 124 : 162;
+      osc.frequency.setValueAtTime(startFreq + Math.random() * 36, now);
+      osc.frequency.exponentialRampToValueAtTime(54, now + 0.14);
+      gain.gain.setValueAtTime(0.012, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
       osc.connect(gain);
       gain.connect(ctx.destination);
       this.autoDisconnect(osc, [gain]);
       osc.start(now);
-      osc.stop(now + 0.19);
+      osc.stop(now + 0.17);
     } catch {
       // ignore
     }
@@ -767,18 +875,12 @@ class BgtAudioEngine {
 
   /** Calm warm harmonic tone when Archive #000 is sealed — auto-uses horror_recover.mp3 if present */
   public playHorrorRecover(): void {
-    this.stopHorrorDrone(0.25);
+    this.stopHorrorDrone(0);
     if (!this.soundEnabled) return;
     const custom = getResolvedHorrorAudio('recover');
-    if (custom && typeof Audio !== 'undefined') {
-      try {
-        const el = new Audio(custom);
-        el.volume = 0.38;
-        el.play().catch(() => {});
-        return;
-      } catch {
-        // fallback below
-      }
+    if (custom) {
+      this.playTrackedHorrorAudio(custom, 0.11, 3200);
+      return;
     }
     const ctx = this.unlock();
     if (!ctx || ctx.state !== 'running') return;
@@ -791,23 +893,23 @@ class BgtAudioEngine {
         const start = now + idx * 0.16;
         osc.frequency.setValueAtTime(freq, start);
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.linearRampToValueAtTime(0.045, start + 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.3);
+        gain.gain.linearRampToValueAtTime(0.018, start + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.25);
         osc.connect(gain);
         gain.connect(ctx.destination);
         this.autoDisconnect(osc, [gain]);
         osc.start(start);
-        osc.stop(start + 1.35);
+        osc.stop(start + 1.3);
       });
     } catch {
       // ignore
     }
   }
 
-  /** Kept for compatibility — now triggers a subtle psychological glitch instead of a loud jumpscare */
+  /** Kept for compatibility — now triggers a gentle psychological glitch instead of a loud jumpscare */
   public playHorrorJumpscare(): void {
     this.playHorrorGlitch();
-    this.playHorrorStaticTick(2);
+    this.playHorrorStaticTick(1);
     void SFX_FILES;
     void this.scareEl;
   }

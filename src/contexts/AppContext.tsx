@@ -867,6 +867,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     audioEngine.soundEnabled = soundOn;
     audioEngine.genkiSfxEnabled = soundOn;
+    if (!soundOn) {
+      audioEngine.stopAllHorrorAudio();
+    }
     try {
       localStorage.setItem(STORAGE_KEYS.genkiSfx, soundOn ? '1' : '0');
     } catch {

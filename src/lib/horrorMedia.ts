@@ -29,10 +29,10 @@ export function resolveAvailableMedia(candidates: readonly string[]): string | n
 }
 
 export const HORROR_AUDIO_SLOTS = {
-  /** Ambient drone loop for the Search 666 / Archive intrusion path */
-  droneSearch: ['images/horror_drone_search.mp3', 'images/horror_drone.mp3', 'images/curse_bgm.mp3'],
-  /** Ambient drone loop for the Reload > 5 / Tape Rot path */
-  droneReload: ['images/horror_drone_reload.mp3', 'images/horror_drone.mp3', 'images/curse_bgm2.mp3'],
+  /** Optional subtle ambient drone loop for the Search 666 / Archive intrusion path */
+  droneSearch: ['images/horror_drone_search.mp3', 'images/horror_drone.mp3'],
+  /** Optional subtle ambient drone loop for the Reload > 5 / Tape Rot path */
+  droneReload: ['images/horror_drone_reload.mp3', 'images/horror_drone.mp3'],
   /** Optional slow heartbeat loop (Stage 3–4, especially Reload path) */
   heartbeat: ['images/horror_heartbeat.mp3'],
   /** Optional short analog static burst */

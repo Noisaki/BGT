@@ -912,4 +912,14 @@ body.archive-path-search.archive-stage-4 header {
   border-color: rgba(34, 211, 238, 0.35) !important;
 }
 
-
+/* Mobile-safe horror layout: prevent viewport tilt jitter and horizontal scrollbars */
+body.archive-path-reload,
+body.archive-path-search {
+  overflow-x: clip;
+}
+@media (max-width: 639px) {
+  body.archive-path-reload.archive-stage-3 main,
+  body.archive-path-reload.archive-stage-4 main {
+    animation: none;
+  }
+}

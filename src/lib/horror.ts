@@ -63,8 +63,6 @@ export const ARCHIVE_OPTIONAL_AUDIO_FILES = {
   glitch: 'images/horror_glitch.mp3',
   whisper: 'images/horror_whisper.mp3',
   recover: 'images/horror_recover.mp3',
-  existingAmbient: 'images/curse_bgm2.mp3',
-  existingDeep: 'images/curse_bgm.mp3',
 } as const;
 
 export function resolveHorrorPath(reason?: string): ArchiveHorrorPath {
