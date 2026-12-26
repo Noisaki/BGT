@@ -30,6 +30,12 @@ import {
 import { audioEngine, type BgmStatus } from '../lib/audio';
 import { auth, db } from '../lib/firebase';
 import {
+  getDocumentTitle,
+  isValidSiteLang,
+  nextSiteLang,
+  type SiteLang,
+} from '../lib/i18n';
+import {
   buildPageHash,
   getBangkokDateStr,
   getDonateDailyPointBonus,
@@ -178,7 +184,8 @@ interface AppContextValue {
   toggleDarkMode: () => void;
   xmasThemeEnabled: boolean;
   toggleXmasTheme: () => void;
-  siteLang: 'th' | 'en';
+  siteLang: SiteLang;
+  setSiteLang: (lang: SiteLang) => void;
   toggleSiteLang: () => void;
   genkiFx: boolean;
   toggleGenkiFx: () => void;
@@ -423,9 +430,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return isDecemberChristmasWindow();
     }
   });
-  const [siteLang, setSiteLang] = useState<'th' | 'en'>(() => {
+  const [siteLang, setSiteLangState] = useState<SiteLang>(() => {
     try {
-      return localStorage.getItem(STORAGE_KEYS.siteLang) === 'en' ? 'en' : 'th';
+      const raw = localStorage.getItem(STORAGE_KEYS.siteLang);
+      return isValidSiteLang(raw) ? raw : 'th';
     } catch {
       return 'th';
     }
@@ -801,6 +809,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.siteLang, siteLang);
+    } catch {
+      // ignore
+    }
+    try {
+      document.documentElement.lang = siteLang;
+      document.title = getDocumentTitle(siteLang);
     } catch {
       // ignore
     }
@@ -2967,7 +2981,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     xmasThemeEnabled,
     toggleXmasTheme: () => setXmasThemeEnabled((v) => !v),
     siteLang,
-    toggleSiteLang: () => setSiteLang((l) => (l === 'th' ? 'en' : 'th')),
+    setSiteLang: (lang) => {
+      if (isValidSiteLang(lang)) setSiteLangState(lang);
+    },
+    toggleSiteLang: () => setSiteLangState((l) => nextSiteLang(l)),
     genkiFx,
     toggleGenkiFx: () => setGenkiFx((v) => !v),
     soundOn,

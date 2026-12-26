@@ -8,6 +8,12 @@ import {
   PROTO_CHEER_LINES,
   PROTO_PAGE_SCRIPTS,
 } from '../lib/constants';
+import {
+  getProtoBlushLines,
+  getProtoCheerLines,
+  getProtoScriptLocalized,
+  pickLang,
+} from '../lib/i18n';
 import { TalkingSprite, type SpriteMood } from './TalkingSprite';
 
 export function ProtoAssistant() {
@@ -20,7 +26,10 @@ export function ProtoAssistant() {
     protoHintMessage,
     protoCorrupted,
     resetProtoCorruption,
+    siteLang,
   } = useApp();
+
+  const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
 
   const [minimized, setMinimized] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
@@ -108,7 +117,7 @@ export function ProtoAssistant() {
 
   const visible = !loginGateOpen && !isHorrorTriggered && !curseKingStageOpen;
 
-  // Speak page guide OR corrupted eerie lines (silent & skipped while minimized)
+  // Speak page guide OR corrupted eerie lines (re-runs immediately on siteLang switch)
   useEffect(() => {
     if (!visible || minimized) return;
     if (protoCorrupted) {
@@ -123,7 +132,8 @@ export function ProtoAssistant() {
       };
     }
 
-    const cfg = PROTO_PAGE_SCRIPTS[page] || PROTO_PAGE_SCRIPTS.home;
+    const baseCfg = PROTO_PAGE_SCRIPTS[page] || PROTO_PAGE_SCRIPTS.home;
+    const cfg = getProtoScriptLocalized(page, baseCfg, siteLang);
     setLineIdx(0);
     speakLine(cfg.lines[0], 'idle', 1800);
     const auto = setInterval(() => {
@@ -137,7 +147,7 @@ export function ProtoAssistant() {
       clearInterval(auto);
       if (typeTimerRef.current) clearInterval(typeTimerRef.current);
     };
-  }, [page, protoCorrupted, speakLine, visible, minimized]);
+  }, [page, protoCorrupted, siteLang, speakLine, visible, minimized]);
 
   // Blinking loop when idle & not speaking
   useEffect(() => {
@@ -168,7 +178,9 @@ export function ProtoAssistant() {
     setIsSpeaking(true);
     if (now - lastCheerLineRef.current > 2200) {
       lastCheerLineRef.current = now;
-      const line = PROTO_CHEER_LINES[Math.floor(Math.random() * PROTO_CHEER_LINES.length)];
+      const localizedCheers = getProtoCheerLines(siteLang);
+      const lines = localizedCheers.length > 0 ? localizedCheers : PROTO_CHEER_LINES;
+      const line = lines[Math.floor(Math.random() * lines.length)];
       setDisplayedText(line);
       if (!minimizedRef.current) audioEngine.playProtoRobotBlip();
     }
@@ -176,13 +188,19 @@ export function ProtoAssistant() {
     cheerEndRef.current = setTimeout(() => {
       setMood('idle');
       setIsSpeaking(false);
-      setDisplayedText('โห สุดยอดไปเลยครับ! พักนิ้วแป๊บนะ~ 💙✨');
+      setDisplayedText(
+        pickLang(siteLang, {
+          th: 'โห สุดยอดไปเลยครับ! พักนิ้วแป๊บนะ~ 💙✨',
+          en: 'Whoa, amazing combo! Rest your fingers for a sec~ 💙✨',
+          ja: 'わあ、すごいコンボだね！少し指を休めてね〜💙✨',
+        })
+      );
     }, 1500);
-  }, [minimized, protoCheerTick, protoCorrupted, visible]);
+  }, [minimized, protoCheerTick, protoCorrupted, siteLang, visible]);
 
   if (!visible) return null;
 
-  const cfg = PROTO_PAGE_SCRIPTS[page] || PROTO_PAGE_SCRIPTS.home;
+  const cfg = getProtoScriptLocalized(page, PROTO_PAGE_SCRIPTS[page] || PROTO_PAGE_SCRIPTS.home, siteLang);
 
   const handlePoke = () => {
     if (protoCorrupted) {
@@ -192,7 +210,9 @@ export function ProtoAssistant() {
       return;
     }
     audioEngine.playClick();
-    const blush = PROTO_BLUSH_LINES[Math.floor(Math.random() * PROTO_BLUSH_LINES.length)];
+    const localizedBlush = getProtoBlushLines(siteLang);
+    const blushLines = localizedBlush.length > 0 ? localizedBlush : PROTO_BLUSH_LINES;
+    const blush = blushLines[Math.floor(Math.random() * blushLines.length)];
     speakLine(blush, 'blush', 2400);
   };
 
@@ -205,7 +225,7 @@ export function ProtoAssistant() {
           audioEngine.playClick();
           setMinimized(false);
         }}
-        title="เปิดผู้ช่วย PROTO-AI"
+        title={t('เปิดผู้ช่วย PROTO-AI', 'Open PROTO-AI assistant', 'PROTO-AIアシスタントを開く')}
         className={`fixed bottom-4 right-4 z-30 w-16 h-16 rounded-full shadow-xl border-2 flex items-center justify-center transition-transform hover:scale-105 cursor-pointer p-1 ${
           protoCorrupted
             ? 'bg-[#1a0408] border-rose-500 shadow-rose-900/50 proto-glitch'
@@ -247,7 +267,11 @@ export function ProtoAssistant() {
         <button
           type="button"
           onClick={handlePoke}
-          title={protoCorrupted ? 'PROTO-AI กำลังถูกรบกวน...' : 'จิ้ม PROTO-AI ดูสิ!'}
+          title={
+            protoCorrupted
+              ? t('PROTO-AI กำลังถูกรบกวน...', 'PROTO-AI is experiencing interference...', 'PROTO-AIが干渉を受けています...')
+              : t('จิ้ม PROTO-AI ดูสิ!', 'Poke PROTO-AI!', 'PROTO-AIをつついてみて！')
+          }
           className={`shrink-0 rounded-2xl p-1.5 transition-transform active:scale-95 cursor-pointer ${
             protoCorrupted
               ? 'bg-rose-950/80 ring-2 ring-rose-500/60'
@@ -296,7 +320,7 @@ export function ProtoAssistant() {
                 audioEngine.playClick();
                 setMinimized(true);
               }}
-              title="ย่อ PROTO-AI"
+              title={t('ย่อ PROTO-AI', 'Minimize PROTO-AI', 'PROTO-AIを最小化')}
               className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               <Minus className="w-3.5 h-3.5" />
@@ -320,7 +344,7 @@ export function ProtoAssistant() {
               className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>ฟื้นฟู PROTO-AI</span>
+              <span>{t('ฟื้นฟู PROTO-AI', 'Restore PROTO-AI', 'PROTO-AIを復元')}</span>
             </button>
           )}
         </div>

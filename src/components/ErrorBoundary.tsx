@@ -1,9 +1,20 @@
 import React from 'react';
 import { AlertTriangle, Home, RefreshCw, RotateCcw } from 'lucide-react';
+import { STORAGE_KEYS } from '../lib/constants';
+import { isValidSiteLang, pickLang, type SiteLang } from '../lib/i18n';
 
 interface ErrorBoundaryState {
   hasError: boolean;
   errorMessage: string;
+}
+
+function getStoredLang(): SiteLang {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.siteLang);
+    return isValidSiteLang(raw) ? raw : 'th';
+  } catch {
+    return 'th';
+  }
 }
 
 /**
@@ -19,9 +30,16 @@ export class ErrorBoundary extends React.Component<
   };
 
   public static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    const lang = getStoredLang();
     return {
       hasError: true,
-      errorMessage: error?.message ? String(error.message).slice(0, 240) : 'เกิดข้อผิดพลาดที่ไม่คาดคิด',
+      errorMessage: error?.message
+        ? String(error.message).slice(0, 240)
+        : pickLang(lang, {
+            th: 'เกิดข้อผิดพลาดที่ไม่คาดคิด',
+            en: 'An unexpected error occurred',
+            ja: '予期しないエラーが発生しました',
+          }),
     };
   }
 
@@ -55,6 +73,9 @@ export class ErrorBoundary extends React.Component<
       return this.props.children;
     }
 
+    const lang = getStoredLang();
+    const t = (th: string, en: string, ja: string) => pickLang(lang, { th, en, ja });
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 px-4 py-10">
         <div className="w-full max-w-md rounded-2xl border border-rose-500/35 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 text-center">
@@ -62,9 +83,19 @@ export class ErrorBoundary extends React.Component<
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-lg font-extrabold">ขออภัย หน้านี้เกิดข้อผิดพลาดชั่วคราว</h1>
+            <h1 className="text-lg font-extrabold">
+              {t(
+                'ขออภัย หน้านี้เกิดข้อผิดพลาดชั่วคราว',
+                'Sorry, this page encountered an error',
+                '申し訳ありません、このページで一時的なエラーが発生しました'
+              )}
+            </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              ระบบหยุดแสดงผลส่วนที่มีปัญหาไว้เพื่อไม่ให้หน้าจอดำ ข้อมูลที่บันทึกไว้ยังคงอยู่ครับ
+              {t(
+                'ระบบหยุดแสดงผลส่วนที่มีปัญหาไว้เพื่อไม่ให้หน้าจอดำ ข้อมูลที่บันทึกไว้ยังคงอยู่ครับ',
+                'Rendering was paused to prevent a blank screen. Your saved data is safe.',
+                '真っ暗な画面を防ぐため表示を一時停止しました。保存済みのデータは安全です。'
+              )}
             </p>
           </div>
           {this.state.errorMessage && (
@@ -79,7 +110,7 @@ export class ErrorBoundary extends React.Component<
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>ลองใหม่อีกครั้ง</span>
+              <span>{t('ลองใหม่อีกครั้ง', 'Try Again', 'もう一度試す')}</span>
             </button>
             <button
               type="button"
@@ -87,7 +118,7 @@ export class ErrorBoundary extends React.Component<
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
             >
               <Home className="w-3.5 h-3.5" />
-              <span>กลับหน้าหลัก</span>
+              <span>{t('กลับหน้าหลัก', 'Go Home', 'ホームへ戻る')}</span>
             </button>
             <button
               type="button"
@@ -95,7 +126,7 @@ export class ErrorBoundary extends React.Component<
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>โหลดหน้าใหม่</span>
+              <span>{t('โหลดหน้าใหม่', 'Reload Page', '再読み込み')}</span>
             </button>
           </div>
         </div>

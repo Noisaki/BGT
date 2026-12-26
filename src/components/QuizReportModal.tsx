@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Flag, X } from 'lucide-react';
+import { useApp } from '../contexts/AppContext';
+import { getQuizReportReasonLabel, pickLang } from '../lib/i18n';
 import { QUIZ_REPORT_REASON_META, type QuizQuestion, type QuizReportReason } from '../lib/quiz';
 
 interface QuizReportModalProps {
@@ -28,9 +30,12 @@ export function QuizReportModal({
   onClose,
   onSubmit,
 }: QuizReportModalProps) {
+  const { siteLang } = useApp();
   const [reason, setReason] = useState<QuizReportReason>('broken_image');
   const [detail, setDetail] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
 
   if (!open || !question) return null;
 
@@ -69,13 +74,13 @@ export function QuizReportModal({
           <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
             <Flag className="w-5 h-5 shrink-0" />
             <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
-              แจ้งปัญหาโจทย์ข้อนี้
+              {t('แจ้งปัญหาโจทย์ข้อนี้', 'Report This Question', 'この問題を報告')}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="ปิดหน้าต่างแจ้งปัญหา"
+            aria-label={t('ปิดหน้าต่างแจ้งปัญหา', 'Close report modal', '報告ウィンドウを閉じる')}
             className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -90,7 +95,7 @@ export function QuizReportModal({
 
         <div className="space-y-2">
           <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            เลือกปัญหาที่พบ
+            {t('เลือกปัญหาที่พบ', 'Select issue type', '問題の種類を選択')}
           </label>
           <div className="grid grid-cols-1 gap-1.5">
             {REASONS.map((r) => (
@@ -104,7 +109,7 @@ export function QuizReportModal({
                     : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
-                {QUIZ_REPORT_REASON_META[r]}
+                {getQuizReportReasonLabel(r, QUIZ_REPORT_REASON_META[r], siteLang)}
               </button>
             ))}
           </div>
@@ -112,14 +117,18 @@ export function QuizReportModal({
 
         <div className="space-y-1">
           <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-            รายละเอียดเพิ่มเติม (ไม่บังคับ)
+            {t('รายละเอียดเพิ่มเติม (ไม่บังคับ)', 'Additional details (optional)', '詳細（任意）')}
           </label>
           <textarea
             rows={2}
             maxLength={300}
             value={detail}
             onChange={(e) => setDetail(e.target.value)}
-            placeholder="เช่น เสียงเบาเกินไป หรือรูปภาพโหลดไม่ขึ้น..."
+            placeholder={t(
+              'เช่น เสียงเบาเกินไป หรือรูปภาพโหลดไม่ขึ้น...',
+              'e.g., Audio is too quiet or image failed to load...',
+              '例：音が小さすぎる、画像が表示されない など...'
+            )}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
           />
         </div>
@@ -130,7 +139,7 @@ export function QuizReportModal({
             onClick={onClose}
             className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
           >
-            ยกเลิก
+            {t('ยกเลิก', 'Cancel', 'キャンセル')}
           </button>
           <button
             type="button"
@@ -139,7 +148,9 @@ export function QuizReportModal({
             onClick={handleSend}
             className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
           >
-            {submitting ? 'กำลังส่ง...' : 'ส่งรายงานปัญหา'}
+            {submitting
+              ? t('กำลังส่ง...', 'Sending...', '送信中...')
+              : t('ส่งรายงานปัญหา', 'Submit Report', '報告を送信')}
           </button>
         </div>
       </div>

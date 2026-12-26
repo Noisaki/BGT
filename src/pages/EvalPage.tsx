@@ -7,6 +7,7 @@ import {
   GOOGLE_FORM_ENTRIES,
   POINT_UNIT,
 } from '../lib/constants';
+import { getEvalTierLocalized, pickLang, type SiteLang } from '../lib/i18n';
 import {
   checkHorrorEasterEggCondition,
   getBangkokDateStr,
@@ -15,15 +16,52 @@ import {
 } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
-const RATING_QUESTIONS = [
-  { key: 'q1' as const, entry: GOOGLE_FORM_ENTRIES.q1, label: '1. ความลื่นไหลและเป็นธรรมชาติของภาษาไทย' },
-  { key: 'q2' as const, entry: GOOGLE_FORM_ENTRIES.q2, label: '2. ความถูกต้องของคำศัพท์ / ชื่อตัวละคร / บริบท' },
-  { key: 'q3' as const, entry: GOOGLE_FORM_ENTRIES.q3, label: '3. การจัดวางฟอนต์ สระลอย และ UI ภายในเกม' },
-  { key: 'q4' as const, entry: GOOGLE_FORM_ENTRIES.q4, label: '4. ความประทับใจโดยรวมต่อคุณภาพงานแปล' },
+const RATING_QUESTIONS: {
+  key: 'q1' | 'q2' | 'q3' | 'q4';
+  entry: string;
+  label: Record<SiteLang, string>;
+}[] = [
+  {
+    key: 'q1',
+    entry: GOOGLE_FORM_ENTRIES.q1,
+    label: {
+      th: '1. ความลื่นไหลและเป็นธรรมชาติของภาษาไทย',
+      en: '1. Fluency & naturalness of the translation',
+      ja: '1. 翻訳の自然さ・読みやすさ',
+    },
+  },
+  {
+    key: 'q2',
+    entry: GOOGLE_FORM_ENTRIES.q2,
+    label: {
+      th: '2. ความถูกต้องของคำศัพท์ / ชื่อตัวละคร / บริบท',
+      en: '2. Accuracy of terms, names & context',
+      ja: '2. 用語・キャラ名・文脈の正確さ',
+    },
+  },
+  {
+    key: 'q3',
+    entry: GOOGLE_FORM_ENTRIES.q3,
+    label: {
+      th: '3. การจัดวางฟอนต์ สระลอย และ UI ภายในเกม',
+      en: '3. Font readability, spacing & in-game UI',
+      ja: '3. フォント表示・レイアウト・UI',
+    },
+  },
+  {
+    key: 'q4',
+    entry: GOOGLE_FORM_ENTRIES.q4,
+    label: {
+      th: '4. ความประทับใจโดยรวมต่อคุณภาพงานแปล',
+      en: '4. Overall satisfaction with the translation',
+      ja: '4. 翻訳品質の総合満足度',
+    },
+  },
 ];
 
 export function EvalPage() {
   const {
+    siteLang,
     currentUser,
     myEco,
     itchStats,
@@ -36,6 +74,7 @@ export function EvalPage() {
     copyCurrentPageLink,
     showToast,
   } = useApp();
+  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
 
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState<'all' | 'VN' | 'RPG'>('all');
@@ -57,8 +96,8 @@ export function EvalPage() {
     return GAMES_LIST.map((g) => {
       const clean = g.name.replace(/^\[.*?\]\s*/, '').toLowerCase();
       const matched = itchStats?.games?.find((ig) => {
-        const t = (ig.title || '').toLowerCase().replace(/-/g, ' ');
-        return t.includes(clean.slice(0, 8)) || clean.includes(t.slice(0, 8));
+        const title = (ig.title || '').toLowerCase().replace(/-/g, ' ');
+        return title.includes(clean.slice(0, 8)) || clean.includes(title.slice(0, 8));
       });
       return { ...g, img: matched?.cover || g.img };
     })
@@ -68,12 +107,12 @@ export function EvalPage() {
 
   const totalScore = ratings.q1 + ratings.q2 + ratings.q3 + ratings.q4;
   const tier = getEvalScoreTier(totalScore);
+  const localizedTier = getEvalTierLocalized(totalScore, tier, siteLang);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const ratingArr = [ratings.q1, ratings.q2, ratings.q3, ratings.q4];
 
-    // Preserve secret Horror Easter Egg trigger (all 1s empty OR repeated low ratings <= 8)!
     if (checkHorrorEasterEggCondition(ratingArr, praise, fix)) {
       triggerHorrorMode(undefined, 'all_one');
       return;
@@ -90,7 +129,6 @@ export function EvalPage() {
 
     setSubmitting(true);
     try {
-      // Submit natively to hidden iframe for real Google Form recording
       formRef.current?.submit();
     } catch {
       // ignore cross-origin submit restrictions
@@ -119,8 +157,16 @@ export function EvalPage() {
       setFix('');
       showToast(
         bonus > 0
-          ? `📝 ส่งแบบประเมินสำเร็จ! รับโบนัส +${bonus} ${POINT_UNIT}`
-          : '📝 ส่งแบบประเมินเรียบร้อยแล้ว ขอบคุณมากครับ!'
+          ? t({
+              th: `📝 ส่งแบบประเมินสำเร็จ! รับโบนัส +${bonus} ${POINT_UNIT}`,
+              en: `📝 Review submitted! Bonus +${bonus} ${POINT_UNIT}`,
+              ja: `📝 レビュー送信完了！ボーナス +${bonus} ${POINT_UNIT}`,
+            })
+          : t({
+              th: '📝 ส่งแบบประเมินเรียบร้อยแล้ว ขอบคุณมากครับ!',
+              en: '📝 Review submitted. Thank you!',
+              ja: '📝 レビューを送信しました。ありがとうございます！',
+            })
       );
     }, 550);
   };
@@ -129,18 +175,27 @@ export function EvalPage() {
     <div className="space-y-6">
       <iframe name="bgt_hidden_eval_iframe" title="Google Form submit target" className="hidden" />
 
-      {/* Hero */}
       <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">
-              <span>📝 TRANSLATION REVIEW • รับโบนัส +100 {POINT_UNIT}/วัน</span>
+              <span>
+                {t({
+                  th: `📝 TRANSLATION REVIEW • รับโบนัส +100 ${POINT_UNIT}/วัน`,
+                  en: `📝 TRANSLATION REVIEW • +100 ${POINT_UNIT}/day bonus`,
+                  ja: `📝 翻訳レビュー • 毎日ボーナス +100 ${POINT_UNIT}`,
+                })}
+              </span>
             </div>
             <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
-              ประเมินคุณภาพงานแปลไทย
+              {t({ th: 'ประเมินคุณภาพงานแปลไทย', en: 'Review Translation Quality', ja: '翻訳品質レビュー' })}
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-              ช่วยติชมงานแปล แจ้งคำผิด หรือจุดสระลอยเพื่อให้ทีมแปลพัฒนาแพตช์เกมต่อไปให้ดียิ่งขึ้น
+              {t({
+                th: 'ช่วยติชมงานแปล แจ้งคำผิด หรือจุดสระลอยเพื่อให้ทีมแปลพัฒนาแพตช์เกมต่อไปให้ดียิ่งขึ้น',
+                en: 'Share feedback, report typos, or flag font issues to help our team polish future patches.',
+                ja: '感想・誤字・表示崩れの報告をお寄せください。今後のパッチ改善に役立てます。',
+              })}
             </p>
           </div>
           <button
@@ -149,11 +204,15 @@ export function EvalPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0 self-start cursor-pointer"
           >
             <Link2 className="w-3.5 h-3.5" />
-            <span>คัดลอกลิงก์หน้าประเมิน</span>
+            <span>{t({ th: 'คัดลอกลิงก์หน้าประเมิน', en: 'Copy Review Link', ja: 'リンクをコピー' })}</span>
           </button>
         </div>
         <div className="flex flex-wrap gap-2 mt-4">
-          {['1 เลือกเกมที่เล่นจบ', '2 ให้คะแนน 4 หัวข้อ', `3 ส่งรับ +100 ${POINT_UNIT}`].map((s) => (
+          {[
+            t({ th: '1 เลือกเกมที่เล่นจบ', en: '1 Pick a game', ja: '1 ゲームを選ぶ' }),
+            t({ th: '2 ให้คะแนน 4 หัวข้อ', en: '2 Rate 4 categories', ja: '2 4項目を採点' }),
+            t({ th: `3 ส่งรับ +100 ${POINT_UNIT}`, en: `3 Submit for +100 ${POINT_UNIT}`, ja: `3 送信して +100 ${POINT_UNIT}` }),
+          ].map((s) => (
             <span
               key={s}
               className="px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300"
@@ -179,11 +238,10 @@ export function EvalPage() {
         <input type="hidden" name={GOOGLE_FORM_ENTRIES.q3} value={ratings.q3} />
         <input type="hidden" name={GOOGLE_FORM_ENTRIES.q4} value={ratings.q4} />
 
-        {/* Step 1: Game Picker */}
         <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-              ขั้นตอนที่ 1 • เลือกเกมที่ต้องการประเมิน
+              {t({ th: 'ขั้นตอนที่ 1 • เลือกเกมที่ต้องการประเมิน', en: 'Step 1 • Select a Game', ja: 'ステップ1 • 評価するゲームを選択' })}
             </h2>
             <div className="flex flex-wrap gap-2 items-center">
               <div className="relative">
@@ -192,7 +250,7 @@ export function EvalPage() {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="ค้นหาชื่อเกม..."
+                  placeholder={t({ th: 'ค้นหาชื่อเกม...', en: 'Search games...', ja: 'ゲーム検索...' })}
                   className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-44"
                 />
               </div>
@@ -207,7 +265,7 @@ export function EvalPage() {
                       : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  {g === 'all' ? 'ทั้งหมด' : g}
+                  {g === 'all' ? t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' }) : g}
                 </button>
               ))}
             </div>
@@ -249,15 +307,14 @@ export function EvalPage() {
           </div>
         </section>
 
-        {/* Step 2: Ratings + Live Score Summary */}
         <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 space-y-4">
             <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-              ขั้นตอนที่ 2 • ให้คะแนน 4 หัวข้อ
+              {t({ th: 'ขั้นตอนที่ 2 • ให้คะแนน 4 หัวข้อ', en: 'Step 2 • Rate 4 Criteria', ja: 'ステップ2 • 4項目を評価' })}
             </h2>
             {RATING_QUESTIONS.map((q) => (
               <div key={q.key} className="space-y-2">
-                <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{q.label}</div>
+                <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{q.label[siteLang]}</div>
                 <div className="grid grid-cols-5 gap-2">
                   {[1, 2, 3, 4, 5].map((val) => {
                     const checked = ratings[q.key] === val;
@@ -284,58 +341,67 @@ export function EvalPage() {
             ))}
           </div>
 
-          {/* Live Score Summary */}
           <div className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 p-5 text-center">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">คะแนนประเมินรวม</div>
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {t({ th: 'คะแนนประเมินรวม', en: 'Total Score', ja: '総合スコア' })}
+            </div>
             <div className={`font-num font-bold text-5xl mt-2 ${tier.colorClass}`}>
               {totalScore}
               <span className="text-lg text-slate-400">/20</span>
             </div>
             <div className={`inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 ${tier.colorClass}`}>
-              เกรด {tier.badge} • {tier.label}
+              {t({ th: 'เกรด', en: 'Grade', ja: '評価' })} {tier.badge} • {localizedTier.label}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
-              {tier.message}
+              {localizedTier.message}
             </p>
           </div>
         </section>
 
-        {/* Step 3: Comments + Submit */}
         <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 sm:p-6 space-y-4">
           <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-            ขั้นตอนที่ 3 • ข้อเสนอแนะเพิ่มเติม
+            {t({ th: 'ขั้นตอนที่ 3 • ข้อเสนอแนะเพิ่มเติม', en: 'Step 3 • Additional Feedback', ja: 'ステップ3 • ご感想・改善点' })}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                ความประทับใจ / ฉากที่ชอบ
+                {t({ th: 'ความประทับใจ / ฉากที่ชอบ', en: 'What you loved / favorite scenes', ja: '良かった点・好きなシーン' })}
               </span>
               <textarea
                 name={GOOGLE_FORM_ENTRIES.praise}
                 rows={4}
                 value={praise}
                 onChange={(e) => setPraise(e.target.value)}
-                placeholder="เล่าความประทับใจ หรือฉากที่ชอบให้ทีมแปลชื่นใจหน่อยฮะ..."
+                placeholder={t({
+                  th: 'เล่าความประทับใจ หรือฉากที่ชอบให้ทีมแปลชื่นใจหน่อยฮะ...',
+                  en: 'Share your favorite moments or lines with the translation team...',
+                  ja: '印象に残った場面や翻訳の感想をご記入ください...',
+                })}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
             </label>
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                จุดที่ควรแก้ไข / คำผิด / สระลอย
+                {t({ th: 'จุดที่ควรแก้ไข / คำผิด / สระลอย', en: 'Typos / font issues / suggestions', ja: '誤字・表示崩れ・改善してほしい点' })}
               </span>
               <textarea
                 name={GOOGLE_FORM_ENTRIES.fix}
                 rows={4}
                 value={fix}
                 onChange={(e) => setFix(e.target.value)}
-                placeholder="แจ้งจุดที่พบปัญหา (เช่น ชื่อตัวละคร บทพูด หรือสระลอย) ได้เลยฮะ..."
+                placeholder={t({
+                  th: 'แจ้งจุดที่พบปัญหา (เช่น ชื่อตัวละคร บทพูด หรือสระลอย) ได้เลยฮะ...',
+                  en: 'Report any typos, character name errors, or UI bugs...',
+                  ja: '誤字やキャラクター名、表示の問題などをお知らせください...',
+                })}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
             </label>
           </div>
           <div className="flex items-center justify-between flex-wrap gap-3 pt-2">
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              เกมที่เลือก: <strong className="text-slate-900 dark:text-white">{selectedGame}</strong>
+              {t({ th: 'เกมที่เลือก:', en: 'Selected game:', ja: '選択中のゲーム:' })}{' '}
+              <strong className="text-slate-900 dark:text-white">{selectedGame}</strong>
             </span>
             <button
               type="submit"
@@ -343,7 +409,11 @@ export function EvalPage() {
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
             >
               <Send className="w-4 h-4" />
-              <span>{submitting ? 'กำลังส่ง...' : 'ส่งแบบประเมิน'}</span>
+              <span>
+                {submitting
+                  ? t({ th: 'กำลังส่ง...', en: 'Submitting...', ja: '送信中...' })
+                  : t({ th: 'ส่งแบบประเมิน', en: 'Submit Review', ja: 'レビューを送信' })}
+              </span>
             </button>
           </div>
         </section>

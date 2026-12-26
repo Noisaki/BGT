@@ -1,42 +1,71 @@
 import { CheckCircle2, ExternalLink, Heart, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { OFFICIAL_LINKS, POINT_UNIT } from '../lib/constants';
+import { pickLang, type SiteLang } from '../lib/i18n';
 import { formatNum, isVerifiedVoteAdmin, sanitizeSafeImageSrc } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
-const VIP_TIERS = [
+const VIP_TIERS: {
+  key: string;
+  name: Record<SiteLang, string>;
+  amount: Record<SiteLang, string>;
+  bonus: string;
+  desc: Record<SiteLang, string>;
+  accent: string;
+}[] = [
   {
-    name: '🦴 ผู้สนับสนุนทั่วไป',
-    amount: 'ไม่มีขั้นต่ำ',
-    bonus: `+100 ${POINT_UNIT}/วัน`,
-    desc: 'รับยศถาวรและกรอบโปรไฟล์ VIP เพื่อเป็นกำลังใจให้ทีมแปล',
+    key: 't1',
+    name: { th: '🦴 ผู้สนับสนุนทั่วไป', en: '🦴 Community Supporter', ja: '🦴 サポーター' },
+    amount: { th: 'ไม่มีขั้นต่ำ', en: 'Any amount', ja: '金額自由' },
+    bonus: `+100 ${POINT_UNIT}`,
+    desc: {
+      th: 'รับยศถาวรและกรอบโปรไฟล์ VIP เพื่อเป็นกำลังใจให้ทีมแปล',
+      en: 'Permanent rank and VIP profile frame for supporting the team.',
+      ja: '翻訳チーム応援の証として永久ランクとVIPフレームを付与。',
+    },
     accent: 'border-slate-200 dark:border-slate-700',
   },
   {
-    name: '📜 ผู้ร่วมจารึก',
-    amount: 'สะสม 300 ฿',
-    bonus: `+200 ${POINT_UNIT}/วัน`,
-    desc: 'จารึกชื่อในทำเนียบผู้สนับสนุนและรับโบนัสเช็กอินเพิ่มทุกวัน',
+    key: 't2',
+    name: { th: '📜 ผู้ร่วมจารึก', en: '📜 Chronicle Supporter', ja: '📜 記録支援者' },
+    amount: { th: 'สะสม 300 ฿', en: '300 THB total', ja: '累計 300 ฿' },
+    bonus: `+200 ${POINT_UNIT}`,
+    desc: {
+      th: 'จารึกชื่อในทำเนียบผู้สนับสนุนและรับโบนัสเช็กอินเพิ่มทุกวัน',
+      en: 'Honor roll listing plus higher daily check-in crystal rewards.',
+      ja: '支援者名簿への掲載と毎日のチェックインボーナス増量。',
+    },
     accent: 'border-sky-500/40',
   },
   {
-    name: '💖 ผู้พิทักษ์หัวใจ',
-    amount: 'สะสม 500 ฿',
-    bonus: `+350 ${POINT_UNIT}/วัน`,
-    desc: 'รับโบนัสผลึก BGT รายวันสูงขึ้น พร้อมป้ายยศโดดเด่นบนอันดับ',
+    key: 't3',
+    name: { th: '💖 ผู้พิทักษ์หัวใจ', en: '💖 Heart Guardian', ja: '💖 ハートガーディアン' },
+    amount: { th: 'สะสม 500 ฿', en: '500 THB total', ja: '累計 500 ฿' },
+    bonus: `+350 ${POINT_UNIT}`,
+    desc: {
+      th: 'รับโบนัสผลึก BGT รายวันสูงขึ้น พร้อมป้ายยศโดดเด่นบนอันดับ',
+      en: 'Increased daily crystals and a standout badge on the leaderboards.',
+      ja: '毎日ボーナス大幅アップ＆ランキングで際立つ特別バッジ。',
+    },
     accent: 'border-pink-500/40',
   },
   {
-    name: '👑 ภาคีผู้พิทักษ์นิรันดร์',
-    amount: 'สะสม 1,000 ฿+',
-    bonus: `+500 ${POINT_UNIT}/วัน`,
-    desc: 'ยศผู้สนับสนุนสูงสุดตลอดกาล พร้อมโบนัสผลึกสูงสุดทุกวัน',
+    key: 't4',
+    name: { th: '👑 ภาคีผู้พิทักษ์นิรันดร์', en: '👑 Eternal Guardian', ja: '👑 永遠の守護者' },
+    amount: { th: 'สะสม 1,000 ฿+', en: '1,000+ THB total', ja: '累計 1,000 ฿+' },
+    bonus: `+500 ${POINT_UNIT}`,
+    desc: {
+      th: 'ยศผู้สนับสนุนสูงสุดตลอดกาล พร้อมโบนัสผลึกสูงสุดทุกวัน',
+      en: 'Highest lifetime supporter rank with maximum daily crystal bonus.',
+      ja: '生涯最高位の支援者ランクと最大量の毎日ボーナス。',
+    },
     accent: 'border-amber-500/50',
   },
 ];
 
 export function DonatePage() {
   const {
+    siteLang,
     currentUser,
     donateSlips,
     setSlipModalOpen,
@@ -44,10 +73,10 @@ export function DonatePage() {
     adminDeleteSlip,
     openConfirm,
   } = useApp();
+  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
 
   return (
     <div className="space-y-8">
-      {/* Hero */}
       <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-7 space-y-4">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
@@ -55,15 +84,34 @@ export function DonatePage() {
             <span>SUPPORT & VIP ROLES</span>
           </div>
           <h1 className="font-display font-bold text-2xl sm:text-4xl text-slate-900 dark:text-white leading-tight">
-            ร่วมสนับสนุนทีมแปล BGT
+            {t({ th: 'ร่วมสนับสนุนทีมแปล BGT', en: 'Support the BGT Team', ja: 'BGT翻訳チームを支援' })}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            เกมแปลไทยทุกเกมเปิดให้เล่นฟรี 100% หากชื่นชอบผลงานและอยากเลี้ยงกาแฟทีมแปล สามารถสแกน PromptPay QR ด้านข้าง และแนบสลิปหน้าเว็บเพื่อรับยศถาวรได้เลยครับ (ยอดโดเนทสะสมทบกันได้ตลอด!)
+            {t({
+              th: 'เกมแปลไทยทุกเกมเปิดให้เล่นฟรี 100% หากชื่นชอบผลงานและอยากเลี้ยงกาแฟทีมแปล สามารถสแกน PromptPay QR ด้านข้าง และแนบสลิปหน้าเว็บเพื่อรับยศถาวรได้เลยครับ (ยอดโดเนทสะสมทบกันได้ตลอด!)',
+              en: 'All games are 100% free! If you enjoy our work and want to buy us a coffee, scan the PromptPay QR and upload your receipt to receive permanent VIP ranks (donations stack forever!).',
+              ja: 'すべてのゲームは完全無料です！活動を応援したい方はPromptPay QRを読み取り、振込明細をアップロードして永久VIPランクをお受け取りください（支援額は累計加算）。',
+            })}
           </p>
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4 text-xs space-y-1.5">
-            <div>1. สแกน PromptPay QR ชื่อบัญชี: <strong className="text-slate-900 dark:text-white">{OFFICIAL_LINKS.promptPayName}</strong></div>
-            <div>2. กดปุ่ม <strong>"แนบสลิปเพื่อรับยศหน้าเว็บ"</strong> (ไม่ต้องมี Discord ก็รับยศได้!)</div>
-            <div>3. แอดมินตรวจสอบและอัปยศพร้อมโบนัสผลึก BGT รายวันให้อัตโนมัติ</div>
+            <div>
+              {t({ th: '1. สแกน PromptPay QR ชื่อบัญชี:', en: '1. Scan PromptPay QR — Account:', ja: '1. PromptPay QRを読み取り（口座名義）:' })}{' '}
+              <strong className="text-slate-900 dark:text-white">{OFFICIAL_LINKS.promptPayName}</strong>
+            </div>
+            <div>
+              {t({
+                th: '2. กดปุ่ม "แนบสลิปเพื่อรับยศหน้าเว็บ" (ไม่ต้องมี Discord ก็รับยศได้!)',
+                en: '2. Click "Upload Receipt for VIP Rank" (no Discord required!).',
+                ja: '2. 「明細を送信してランク受取」を押してください（Discord不要）。',
+              })}
+            </div>
+            <div>
+              {t({
+                th: '3. แอดมินตรวจสอบและอัปยศพร้อมโบนัสผลึก BGT รายวันให้อัตโนมัติ',
+                en: '3. Admins verify and automatically grant your rank & daily bonus.',
+                ja: '3. 管理者が確認後、ランクと毎日ボーナスを自動付与します。',
+              })}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2.5 pt-1">
             <button
@@ -72,7 +120,7 @@ export function DonatePage() {
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
             >
               <Upload className="w-4 h-4" />
-              <span>แนบสลิปเพื่อรับยศหน้าเว็บ</span>
+              <span>{t({ th: 'แนบสลิปเพื่อรับยศหน้าเว็บ', en: 'Upload Receipt for VIP Rank', ja: '明細を送信してランク受取' })}</span>
             </button>
             <a
               href={OFFICIAL_LINKS.discord}
@@ -80,7 +128,7 @@ export function DonatePage() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium"
             >
-              <span>แจ้งใน Discord</span>
+              <span>{t({ th: 'แจ้งใน Discord', en: 'Notify on Discord', ja: 'Discordで連絡' })}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -88,14 +136,11 @@ export function DonatePage() {
 
         <div className="lg:col-span-5 flex flex-col items-center">
           <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white p-4 shadow-sm max-w-[260px] w-full">
-            <SmartImage
-              src="images/qr.png"
-              alt="PromptPay QR"
-              variant="qr"
-              className="w-full h-auto rounded-xl"
-            />
+            <SmartImage src="images/qr.png" alt="PromptPay QR" variant="qr" className="w-full h-auto rounded-xl" />
             <div className="text-center mt-3">
-              <div className="text-[11px] text-slate-500">ชื่อบัญชี PromptPay</div>
+              <div className="text-[11px] text-slate-500">
+                {t({ th: 'ชื่อบัญชี PromptPay', en: 'PromptPay Account Name', ja: 'PromptPay口座名義' })}
+              </div>
               <div className="font-display font-bold text-base text-slate-900">
                 {OFFICIAL_LINKS.promptPayName}
               </div>
@@ -104,49 +149,47 @@ export function DonatePage() {
         </div>
       </section>
 
-      {/* VIP Tiers */}
       <section className="space-y-4">
         <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
-          ระดับยศผู้สนับสนุนถาวร
+          {t({ th: 'ระดับยศผู้สนับสนุนถาวร', en: 'Permanent Supporter Tiers', ja: '永久サポーターランク一覧' })}
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {VIP_TIERS.map((t) => (
-            <div
-              key={t.name}
-              className={`rounded-2xl border ${t.accent} bg-white dark:bg-[#111A2E] p-5 flex flex-col`}
-            >
+          {VIP_TIERS.map((tier) => (
+            <div key={tier.key} className={`rounded-2xl border ${tier.accent} bg-white dark:bg-[#111A2E] p-5 flex flex-col`}>
               <div className="font-display font-bold text-base text-slate-900 dark:text-white">
-                {t.name}
+                {tier.name[siteLang]}
               </div>
               <div className="font-num font-bold text-xl text-emerald-600 dark:text-emerald-400 mt-2">
-                {t.amount}
+                {tier.amount[siteLang]}
               </div>
               <div className="text-xs font-semibold text-sky-600 dark:text-sky-400 mt-1">
-                โบนัสเช็กอิน {t.bonus}
+                {t({ th: 'โบนัสเช็กอิน', en: 'Daily bonus', ja: '毎日ボーナス' })} {tier.bonus}{t({ th: '/วัน', en: '/day', ja: '/日' })}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
-                {t.desc}
+                {tier.desc[siteLang]}
               </p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Admin Slip Review Panel */}
       {isVerifiedVoteAdmin(currentUser) && (
         <section className="rounded-3xl border border-amber-500/35 bg-amber-500/5 p-6 space-y-4">
           <h2 className="font-display font-bold text-lg text-amber-800 dark:text-amber-300">
-            [Admin] รายการสลิปรอตรวจสอบ ({donateSlips.length})
+            {t({
+              th: `[Admin] รายการสลิปรอตรวจสอบ (${donateSlips.length})`,
+              en: `[Admin] Pending Receipts (${donateSlips.length})`,
+              ja: `[管理] 確認待ち明細 (${donateSlips.length})`,
+            })}
           </h2>
           {donateSlips.length === 0 ? (
-            <p className="text-xs text-slate-500">ไม่มีสลิปค้างตรวจในขณะนี้</p>
+            <p className="text-xs text-slate-500">
+              {t({ th: 'ไม่มีสลิปค้างตรวจในขณะนี้', en: 'No pending receipts right now.', ja: '現在確認待ちの明細はありません。' })}
+            </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {donateSlips.map((s) => (
-                <div
-                  key={s.id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-4 flex gap-3"
-                >
+                <div key={s.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-4 flex gap-3">
                   <img
                     src={sanitizeSafeImageSrc(s.imageData, 2_000_000)}
                     alt={s.name}
@@ -159,7 +202,7 @@ export function DonatePage() {
                     </div>
                     {s.note && <div className="text-xs text-slate-500 truncate">{s.note}</div>}
                     <div className="text-[11px] font-semibold mt-1 text-slate-400">
-                      สถานะ: {s.status}
+                      {t({ th: 'สถานะ:', en: 'Status:', ja: '状態:' })} {s.status}
                     </div>
                     <div className="mt-auto pt-2 flex gap-2">
                       {s.status !== 'approved' && (
@@ -168,17 +211,21 @@ export function DonatePage() {
                           onClick={() => adminApproveSlip(s)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> อนุมัติ
+                          <CheckCircle2 className="w-3.5 h-3.5" /> {t({ th: 'อนุมัติ', en: 'Approve', ja: '承認' })}
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() =>
                           openConfirm({
-                            title: 'สำรองและลบสลิป',
-                            message: 'ระบบจะดาวน์โหลดรูปสลิปสำรองเก็บไว้ก่อนลบออกจากฐานข้อมูล ยืนยันไหมครับ?',
+                            title: t({ th: 'สำรองและลบสลิป', en: 'Backup & Delete Slip', ja: '控え保存＆削除' }),
+                            message: t({
+                              th: 'ระบบจะดาวน์โหลดรูปสลิปสำรองเก็บไว้ก่อนลบออกจากฐานข้อมูล ยืนยันไหมครับ?',
+                              en: 'A backup copy will be downloaded before deleting from the database. Continue?',
+                              ja: '削除前に控え画像をダウンロードします。よろしいですか？',
+                            }),
                             danger: true,
-                            confirmText: 'สำรอง & ลบ',
+                            confirmText: t({ th: 'สำรอง & ลบ', en: 'Backup & Delete', ja: '保存して削除' }),
                             onConfirm: () => {
                               adminDeleteSlip(s);
                             },
@@ -186,7 +233,7 @@ export function DonatePage() {
                         }
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" /> ลบ
+                        <Trash2 className="w-3.5 h-3.5" /> {t({ th: 'ลบ', en: 'Delete', ja: '削除' })}
                       </button>
                     </div>
                   </div>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Copy, Download, Share2 } from 'lucide-react';
+import { useApp } from '../contexts/AppContext';
+import { getQuizDifficultyLabel, pickLang, type SiteLang } from '../lib/i18n';
 import {
-  QUIZ_DIFFICULTY_META,
   STREAK_START_COUNT,
   buildQuizShareEmojiGrid,
   buildQuizShareText,
@@ -21,7 +22,9 @@ interface QuizShareCardProps {
   onNotify: (msg: string) => void;
 }
 
-function drawResultCardPng(props: Omit<QuizShareCardProps, 'onNotify'>): string {
+function drawResultCardPng(
+  props: Omit<QuizShareCardProps, 'onNotify'> & { siteLang: SiteLang }
+): string {
   const width = 1080;
   const height = 600;
   const canvas = document.createElement('canvas');
@@ -29,6 +32,8 @@ function drawResultCardPng(props: Omit<QuizShareCardProps, 'onNotify'>): string 
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
+
+  const t = (th: string, en: string, ja: string) => pickLang(props.siteLang, { th, en, ja });
 
   // Deep slate-emerald editorial background
   const bg = ctx.createLinearGradient(0, 0, width, height);
@@ -64,7 +69,7 @@ function drawResultCardPng(props: Omit<QuizShareCardProps, 'onNotify'>): string 
   // Player Name
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 42px sans-serif';
-  ctx.fillText((props.playerName || 'ผู้เล่น BGT').slice(0, 32), 72, 186);
+  ctx.fillText((props.playerName || t('ผู้เล่น BGT', 'BGT Player', 'BGTプレイヤー')).slice(0, 32), 72, 186);
 
   // Big Score
   ctx.fillStyle = '#34d399';
@@ -74,18 +79,26 @@ function drawResultCardPng(props: Omit<QuizShareCardProps, 'onNotify'>): string 
   const scoreWidth = ctx.measureText(`${props.totalScore.toLocaleString()}`).width;
   ctx.fillStyle = '#cbd5e1';
   ctx.font = 'bold 34px sans-serif';
-  ctx.fillText('แต้ม', 88 + scoreWidth, 292);
+  ctx.fillText(t('แต้ม', 'pts', '点'), 88 + scoreWidth, 292);
 
   // Stats Row
   const correct = props.records.filter((r) => r.isCorrect).length;
   const skipped = props.records.filter((r) => r.skipped).length;
-  const diffLabel = QUIZ_DIFFICULTY_META[props.difficulty].label;
+  const diffLabel = getQuizDifficultyLabel(props.difficulty, props.siteLang);
   ctx.fillStyle = '#e2e8f0';
   ctx.font = '28px sans-serif';
   const statLine = [
-    `ถูก ${correct}/${props.records.length} ข้อ`,
-    skipped > 0 ? `ข้าม ${skipped}` : null,
-    `เวลา ${props.totalTimeSec.toFixed(1)} วิ`,
+    t(
+      `ถูก ${correct}/${props.records.length} ข้อ`,
+      `${correct}/${props.records.length} Correct`,
+      `正解 ${correct}/${props.records.length}`
+    ),
+    skipped > 0 ? t(`ข้าม ${skipped}`, `Skipped ${skipped}`, `スキップ ${skipped}`) : null,
+    t(
+      `เวลา ${props.totalTimeSec.toFixed(1)} วิ`,
+      `Time ${props.totalTimeSec.toFixed(1)}s`,
+      `時間 ${props.totalTimeSec.toFixed(1)}秒`
+    ),
     diffLabel,
     props.challengeMode === 'all_mix' && props.maxStreak >= STREAK_START_COUNT
       ? `Streak ${props.maxStreak}`
@@ -134,7 +147,10 @@ export function QuizShareCard({
   maxStreak,
   onNotify,
 }: QuizShareCardProps) {
+  const { siteLang } = useApp();
   const [copied, setCopied] = useState(false);
+
+  const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
   const emojis = buildQuizShareEmojiGrid(records);
   const shareText = buildQuizShareText({
     records,
@@ -148,10 +164,22 @@ export function QuizShareCard({
     try {
       await navigator.clipboard.writeText(shareText);
       setCopied(true);
-      onNotify('📋 คัดลอกสรุปผลพร้อมอีโมจิแล้ว! นำไปแชร์ต่อได้เลย');
+      onNotify(
+        t(
+          '📋 คัดลอกสรุปผลพร้อมอีโมจิแล้ว! นำไปแชร์ต่อได้เลย',
+          '📋 Copied result summary with emojis! Ready to share.',
+          '📋 絵文字付き結果テキストをコピーしました！'
+        )
+      );
       window.setTimeout(() => setCopied(false), 2400);
     } catch {
-      onNotify('⚠️ เบราว์เซอร์ไม่อนุญาตให้คัดลอกอัตโนมัติ');
+      onNotify(
+        t(
+          '⚠️ เบราว์เซอร์ไม่อนุญาตให้คัดลอกอัตโนมัติ',
+          '⚠️ Browser blocked automatic clipboard copy',
+          '⚠️ ブラウザが自動コピーを許可していません'
+        )
+      );
     }
   };
 
@@ -165,9 +193,10 @@ export function QuizShareCard({
         difficulty,
         challengeMode,
         maxStreak,
+        siteLang,
       });
       if (!dataUrl) {
-        onNotify('⚠️ ไม่สามารถสร้างรูปการ์ดได้');
+        onNotify(t('⚠️ ไม่สามารถสร้างรูปการ์ดได้', '⚠️ Could not generate result card', '⚠️ 画像カードを生成できませんでした'));
         return;
       }
       const a = document.createElement('a');
@@ -176,9 +205,21 @@ export function QuizShareCard({
       document.body.appendChild(a);
       a.click();
       a.remove();
-      onNotify('🖼️ ดาวน์โหลดการ์ดสรุปผล (PNG) เรียบร้อยแล้ว!');
+      onNotify(
+        t(
+          '🖼️ ดาวน์โหลดการ์ดสรุปผล (PNG) เรียบร้อยแล้ว!',
+          '🖼️ Result card (PNG) downloaded!',
+          '🖼️ 結果カード（PNG）をダウンロードしました！'
+        )
+      );
     } catch {
-      onNotify('⚠️ ไม่สามารถสร้างรูปการ์ดได้ในขณะนี้');
+      onNotify(
+        t(
+          '⚠️ ไม่สามารถสร้างรูปการ์ดได้ในขณะนี้',
+          '⚠️ Unable to create result card right now',
+          '⚠️ 現在カード画像を生成できません'
+        )
+      );
     }
   };
 
@@ -187,9 +228,9 @@ export function QuizShareCard({
       <div className="flex items-center justify-between gap-2">
         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
           <Share2 className="w-4 h-4 text-emerald-500" />
-          <span>แชร์ผลลัพธ์ (Share Result Card)</span>
+          <span>{t('แชร์ผลลัพธ์ (Share Result Card)', 'Share Result Card', '結果をシェア')}</span>
         </div>
-        <span className="text-base tracking-wider select-all" aria-label="ผลสรุปรายข้อ">
+        <span className="text-base tracking-wider select-all" aria-label={t('ผลสรุปรายข้อ', 'Question results', '各問の結果')}>
           {emojis}
         </span>
       </div>
@@ -202,7 +243,11 @@ export function QuizShareCard({
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-bold cursor-pointer transition-opacity"
         >
           <Copy className="w-3.5 h-3.5" />
-          <span>{copied ? 'คัดลอกแล้ว ✓' : 'คัดลอกข้อความแชร์'}</span>
+          <span>
+            {copied
+              ? t('คัดลอกแล้ว ✓', 'Copied ✓', 'コピーしました ✓')
+              : t('คัดลอกข้อความแชร์', 'Copy Share Text', 'シェア文をコピー')}
+          </span>
         </button>
         <button
           type="button"
@@ -211,7 +256,7 @@ export function QuizShareCard({
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-emerald-500/45 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer transition-colors"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>ดาวน์โหลดการ์ด PNG</span>
+          <span>{t('ดาวน์โหลดการ์ด PNG', 'Download PNG Card', 'PNGカードを保存')}</span>
         </button>
       </div>
     </div>

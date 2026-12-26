@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { ExternalLink, Heart, MessageCircle, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { DEV_HEART_COST, POINT_UNIT } from '../lib/constants';
+import { pickLang } from '../lib/i18n';
 import { formatNum, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
 export function DevPage() {
   const {
+    siteLang,
     developers,
     currentUser,
     sendDevHeart,
@@ -15,6 +17,7 @@ export function DevPage() {
     openAdminEditor,
     openConfirm,
   } = useApp();
+  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
 
   const [search, setSearch] = useState('');
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
@@ -34,10 +37,14 @@ export function DevPage() {
         <div>
           <span className="text-xs font-bold text-indigo-500 dark:text-indigo-400">ORIGINAL CREATORS</span>
           <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white mt-1">
-            ผู้พัฒนาเกมต้นฉบับ & พาร์ตเนอร์
+            {t({ th: 'ผู้พัฒนาเกมต้นฉบับ & พาร์ตเนอร์', en: 'Original Creators & Partners', ja: '原作開発者・パートナー' })}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            ส่งหัวใจให้กำลังใจ (-{DEV_HEART_COST} {POINT_UNIT}) หรือคอมเมนต์ครั้งแรกของวันเพื่อรับโบนัส +100 {POINT_UNIT}!
+            {t({
+              th: `ส่งหัวใจให้กำลังใจ (-${DEV_HEART_COST} ${POINT_UNIT}) หรือคอมเมนต์ครั้งแรกของวันเพื่อรับโบนัส +100 ${POINT_UNIT}!`,
+              en: `Send a heart (-${DEV_HEART_COST} ${POINT_UNIT}) or leave your first comment today for +100 ${POINT_UNIT}!`,
+              ja: `ハート応援 (-${DEV_HEART_COST} ${POINT_UNIT}) や1日最初のコメントで +100 ${POINT_UNIT}！`,
+            })}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 items-center">
@@ -47,7 +54,7 @@ export function DevPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="ค้นหาชื่อผู้พัฒนา..."
+              placeholder={t({ th: 'ค้นหาชื่อผู้พัฒนา...', en: 'Search creators...', ja: '開発者検索...' })}
               className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-52"
             />
           </div>
@@ -57,7 +64,7 @@ export function DevPage() {
               onClick={() => openAdminEditor('devs')}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> เพิ่ม/จัดการผู้พัฒนา
+              <Plus className="w-3.5 h-3.5" /> {t({ th: 'เพิ่ม/จัดการผู้พัฒนา', en: 'Manage Creators', ja: '開発者管理' })}
             </button>
           )}
         </div>
@@ -65,7 +72,7 @@ export function DevPage() {
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-sm text-slate-500">
-          ยังไม่มีข้อมูลผู้พัฒนาต้นฉบับในระบบ
+          {t({ th: 'ยังไม่มีข้อมูลผู้พัฒนาต้นฉบับในระบบ', en: 'No creators listed yet.', ja: 'まだ開発者情報はありません。' })}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -98,7 +105,7 @@ export function DevPage() {
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
                       >
-                        <span>เยี่ยมชม</span>
+                        <span>{t({ th: 'เยี่ยมชม', en: 'Visit', ja: '訪問' })}</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     )}
@@ -131,7 +138,7 @@ export function DevPage() {
                         <button
                           type="button"
                           onClick={() => openAdminEditor('devs', d.id)}
-                          aria-label="แก้ไขผู้พัฒนา"
+                          aria-label={t({ th: 'แก้ไขผู้พัฒนา', en: 'Edit creator', ja: '編集' })}
                           className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer"
                         >
                           <Pencil className="w-4 h-4" />
@@ -140,10 +147,14 @@ export function DevPage() {
                           type="button"
                           onClick={() =>
                             openConfirm({
-                              title: 'ลบผู้พัฒนา',
-                              message: `ยืนยันลบ "${d.name}" หรือไม่?`,
+                              title: t({ th: 'ลบผู้พัฒนา', en: 'Delete Creator', ja: '開発者削除' }),
+                              message: t({
+                                th: `ยืนยันลบ "${d.name}" หรือไม่?`,
+                                en: `Delete "${d.name}"?`,
+                                ja: `「${d.name}」を削除しますか？`,
+                              }),
                               danger: true,
-                              confirmText: 'ลบเลย',
+                              confirmText: t({ th: 'ลบเลย', en: 'Delete', ja: '削除' }),
                               onConfirm: () => {
                                 adminDeleteDeveloper(d.id);
                               },
@@ -171,13 +182,17 @@ export function DevPage() {
                         <input
                           value={commentText}
                           onChange={(e) => setCommentText(e.target.value)}
-                          placeholder="เขียนคำขอบคุณหรือกำลังใจ..."
+                          placeholder={t({
+                            th: 'เขียนคำขอบคุณหรือกำลังใจ...',
+                            en: 'Write a kind note...',
+                            ja: '応援メッセージを書く...',
+                          })}
                           className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
                         />
                         <button
                           type="submit"
                           className="px-3 py-2 rounded-xl bg-emerald-600 text-white cursor-pointer"
-                          aria-label="Send comment"
+                          aria-label={t({ th: 'ส่งคอมเมนต์', en: 'Send comment', ja: '送信' })}
                         >
                           <Send className="w-3.5 h-3.5" />
                         </button>
@@ -190,7 +205,9 @@ export function DevPage() {
                           </div>
                         ))}
                         {comments.length === 0 && (
-                          <div className="text-center text-xs text-slate-400 py-3">ยังไม่มีคอมเมนต์</div>
+                          <div className="text-center text-xs text-slate-400 py-3">
+                            {t({ th: 'ยังไม่มีคอมเมนต์', en: 'No comments yet', ja: 'まだコメントはありません' })}
+                          </div>
                         )}
                       </div>
                     </div>

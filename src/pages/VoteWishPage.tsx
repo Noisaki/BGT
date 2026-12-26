@@ -2,15 +2,18 @@ import { useMemo, useState } from 'react';
 import { ExternalLink, Flame, Plus, Search, Sparkles, Trophy } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { POINT_UNIT } from '../lib/constants';
+import { getVoteTierLocalized, pickLang } from '../lib/i18n';
 import { formatNum, getNextVoteCost, sanitizeSafeHref } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
 export function VoteWishPage() {
-  const { wishes, myEco, voteWish, setWishModalOpen } = useApp();
+  const { siteLang, wishes, myEco, voteWish, setWishModalOpen } = useApp();
+  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [search, setSearch] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
 
   const nextVote = getNextVoteCost(myEco.votesToday);
+  const tierLabel = getVoteTierLocalized(myEco.votesToday, nextVote.tierLabel, siteLang);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -25,7 +28,6 @@ export function VoteWishPage() {
 
   return (
     <div className="space-y-8">
-      {/* Hero */}
       <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 mb-1">
@@ -33,12 +35,12 @@ export function VoteWishPage() {
             <span>COMMUNITY WISH BOARD</span>
           </div>
           <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
-            กระดานขอเกม & โหวตเกมอยากเล่น
+            {t({ th: 'กระดานขอเกม & โหวตเกมอยากเล่น', en: 'Game Request & Vote Board', ja: 'ゲームリクエスト・投票ボード' })}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            ใช้ผลึก BGT โหวตดันเกมที่อยากให้แปลไทย! ค่าโหวตครั้งถัดไปวันนี้:{' '}
+            {t({ th: 'ใช้ผลึก BGT โหวตดันเกมที่อยากให้แปลไทย! ค่าโหวตครั้งถัดไปวันนี้:', en: 'Spend BGT Crystals to boost games you want translated! Next vote cost:', ja: 'BGTクリスタルで翻訳してほしい作品を応援！次回の投票コスト:' })}{' '}
             <strong className="text-sky-600 dark:text-sky-400 font-num">
-              {nextVote.cost} {POINT_UNIT} ({nextVote.tierLabel})
+              {nextVote.cost} {POINT_UNIT} ({tierLabel})
             </strong>
           </p>
         </div>
@@ -52,7 +54,7 @@ export function VoteWishPage() {
                 setSearch(e.target.value);
                 setPageIdx(0);
               }}
-              placeholder="ค้นหาชื่อเกม..."
+              placeholder={t({ th: 'ค้นหาชื่อเกม...', en: 'Search games...', ja: 'ゲームを検索...' })}
               className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             />
           </div>
@@ -62,17 +64,16 @@ export function VoteWishPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>ขอเกมใหม่</span>
+            <span>{t({ th: 'ขอเกมใหม่', en: 'Request Game', ja: '新規リクエスト' })}</span>
           </button>
         </div>
       </section>
 
-      {/* Top 3 Spotlight */}
       {top3.length > 0 && (
         <section className="space-y-4">
           <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white flex items-center gap-2">
             <Trophy className="w-5 h-5 text-amber-500" />
-            <span>Top 3 เกมคะแนนสูงสุด</span>
+            <span>{t({ th: 'Top 3 เกมคะแนนสูงสุด', en: 'Top 3 Most Requested', ja: 'Top 3 人気リクエスト' })}</span>
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {top3.map((w, i) => (
@@ -88,12 +89,10 @@ export function VoteWishPage() {
                 </div>
                 <div className="p-4 flex-1 flex flex-col">
                   <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">{w.title}</h3>
-                  {w.note && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{w.note}</p>
-                  )}
+                  {w.note && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{w.note}</p>}
                   <div className="mt-auto pt-4 flex items-center justify-between gap-2">
                     <span className="font-num font-bold text-sm text-amber-600 dark:text-amber-400">
-                      {formatNum(w.votes)} โหวต
+                      {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
                     </span>
                     <div className="flex items-center gap-1.5">
                       {sanitizeSafeHref(w.url) && (
@@ -102,7 +101,7 @@ export function VoteWishPage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                          title={w.hostLabel || 'เปิดลิงก์'}
+                          title={w.hostLabel || t({ th: 'เปิดลิงก์', en: 'Open link', ja: 'リンクを開く' })}
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
@@ -113,7 +112,7 @@ export function VoteWishPage() {
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                       >
                         <Flame className="w-3.5 h-3.5" />
-                        <span>โหวต ({nextVote.cost} {POINT_UNIT})</span>
+                        <span>{t({ th: 'โหวต', en: 'Vote', ja: '投票' })} ({nextVote.cost} {POINT_UNIT})</span>
                       </button>
                     </div>
                   </div>
@@ -124,15 +123,18 @@ export function VoteWishPage() {
         </section>
       )}
 
-      {/* Rest of Board */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-            รายชื่อเกมที่ขอทั้งหมด ({rest.length})
+            {t({
+              th: `รายชื่อเกมที่ขอทั้งหมด (${rest.length})`,
+              en: `All Requested Games (${rest.length})`,
+              ja: `その他のリクエスト一覧 (${rest.length})`,
+            })}
           </h2>
           {totalPages > 1 && (
             <span className="font-num text-xs text-slate-500">
-              หน้า {pageIdx + 1} / {totalPages}
+              {t({ th: 'หน้า', en: 'Page', ja: 'ページ' })} {pageIdx + 1} / {totalPages}
             </span>
           )}
         </div>
@@ -140,14 +142,18 @@ export function VoteWishPage() {
         {wishes.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-3">
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              ยังไม่มีคำขอเกมในกระดาน กดปุ่มด้านล่างเพื่อเสนอเกมแรกเลย!
+              {t({
+                th: 'ยังไม่มีคำขอเกมในกระดาน กดปุ่มด้านล่างเพื่อเสนอเกมแรกเลย!',
+                en: 'No game requests yet. Click below to suggest the first one!',
+                ja: 'まだリクエストはありません。下のボタンから最初の作品を投稿しよう！',
+              })}
             </p>
             <button
               type="button"
               onClick={() => setWishModalOpen(true)}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
             >
-              + ขอเกมแรก
+              {t({ th: '+ ขอเกมแรก', en: '+ Request First Game', ja: '+ 最初の作品を投稿' })}
             </button>
           </div>
         ) : (
@@ -167,14 +173,14 @@ export function VoteWishPage() {
                   </div>
                   <div className="flex items-center justify-between gap-2 mt-1.5">
                     <span className="font-num text-xs font-bold text-amber-600 dark:text-amber-400">
-                      {formatNum(w.votes)} โหวต
+                      {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
                     </span>
                     <button
                       type="button"
                       onClick={() => voteWish(w.id)}
                       className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer"
                     >
-                      โหวต ({nextVote.cost})
+                      {t({ th: 'โหวต', en: 'Vote', ja: '投票' })} ({nextVote.cost})
                     </button>
                   </div>
                 </div>
@@ -191,7 +197,7 @@ export function VoteWishPage() {
               onClick={() => setPageIdx((p) => p - 1)}
               className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
             >
-              ก่อนหน้า
+              {t({ th: 'ก่อนหน้า', en: 'Previous', ja: '前へ' })}
             </button>
             <button
               type="button"
@@ -199,7 +205,7 @@ export function VoteWishPage() {
               onClick={() => setPageIdx((p) => p + 1)}
               className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
             >
-              ถัดไป
+              {t({ th: 'ถัดไป', en: 'Next', ja: '次へ' })}
             </button>
           </div>
         )}

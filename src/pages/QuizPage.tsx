@@ -35,6 +35,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { audioEngine } from '../lib/audio';
+import {
+  getQuizDifficultyLabel,
+  getQuizPowerUpText,
+  pickLang,
+  type SiteLang,
+} from '../lib/i18n';
 import { MINIGAME_BGM_SRC } from '../lib/musicConfig';
 import {
   ACTIVE_QUIZ_MODES,
@@ -119,6 +125,55 @@ interface RoundRecord {
 
 const DIFF_ORDER: QuizDifficulty[] = ['easy', 'medium', 'hard'];
 
+function getModeText(mode: ActiveQuizMode, lang: SiteLang): { label: string; shortLabel: string; desc: string } {
+  const base = QUIZ_MODE_META[mode];
+  if (lang === 'th') return { label: base.label, shortLabel: base.shortLabel, desc: base.desc };
+  const map: Record<ActiveQuizMode, { labelEn: string; shortEn: string; descEn: string; labelJa: string; shortJa: string; descJa: string }> = {
+    character: {
+      labelEn: 'Guess VN Character',
+      shortEn: 'Character',
+      descEn: 'Identify characters from silhouettes, zooms, or mystery boxes',
+      labelJa: 'キャラ当てクイズ',
+      shortJa: 'キャラ',
+      descJa: 'シルエット・ズーム・ミステリー枠からキャラを当てよう',
+    },
+    audio: {
+      labelEn: 'Guess Audio / BGM',
+      shortEn: 'Audio / BGM',
+      descEn: 'Listen to a short clip of BGM or SFX and guess the game',
+      labelJa: 'BGM・効果音クイズ',
+      shortJa: 'サウンド',
+      descJa: '短いBGMやSEのクリップを聴いて作品を当てよう',
+    },
+    background: {
+      labelEn: 'Guess Scene / CG',
+      shortEn: 'Scene / CG',
+      descEn: 'Identify the game from blurred or jigsaw-masked scenes & CGs',
+      labelJa: '背景・CGクイズ',
+      shortJa: '背景 / CG',
+      descJa: 'ぼかしやパネルで隠れた背景・イベントCGから作品を当てよう',
+    },
+  };
+  const m = map[mode];
+  return lang === 'en'
+    ? { label: m.labelEn, shortLabel: m.shortEn, desc: m.descEn }
+    : { label: m.labelJa, shortLabel: m.shortJa, desc: m.descJa };
+}
+
+function getDiffRangeText(diff: QuizDifficulty, lang: SiteLang): { choiceRange: string; hintLevel: string } {
+  const base = QUIZ_DIFFICULTY_META[diff];
+  if (lang === 'th') return { choiceRange: base.choiceRangeLabel, hintLevel: base.hintLevelLabel };
+  const map: Record<QuizDifficulty, { rangeEn: string; hintEn: string; rangeJa: string; hintJa: string }> = {
+    easy: { rangeEn: '3–4', hintEn: 'High', rangeJa: '3〜4択', hintJa: '多め' },
+    medium: { rangeEn: '4', hintEn: 'Balanced', rangeJa: '4択', hintJa: '標準' },
+    hard: { rangeEn: '4–5', hintEn: 'Strict', rangeJa: '4〜5択', hintJa: '少なめ' },
+  };
+  const m = map[diff];
+  return lang === 'en'
+    ? { choiceRange: m.rangeEn, hintLevel: m.hintEn }
+    : { choiceRange: m.rangeJa, hintLevel: m.hintJa };
+}
+
 function ModeIcon({ mode, className = 'w-4 h-4' }: { mode: QuizMode; className?: string }) {
   switch (normalizeQuizMode(mode)) {
     case 'character':
@@ -147,6 +202,8 @@ function AudioQuizPlayer({
   revealAllAudio?: boolean;
   paused?: boolean;
 }) {
+  const { siteLang } = useApp();
+  const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const snippetTimerRef = useRef<number | null>(null);
   const actualStartRef = useRef(0);
@@ -343,11 +400,23 @@ function AudioQuizPlayer({
 
       {/* Snippet length badge */}
       <div className="mb-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-200 text-[11px] font-semibold font-num">
-        <span>{revealAllAudio ? 'เปิดฟังยาวเต็มท่อน' : `ตัดเล่นท่อนสั้น ${snippetSec.toFixed(1)} วินาที`}</span>
+        <span>
+          {revealAllAudio
+            ? t('เปิดฟังยาวเต็มท่อน', 'Full Clip Unlocked', 'フル再生解放済み')
+            : t(`ตัดเล่นท่อนสั้น ${snippetSec.toFixed(1)} วินาที`, `Short Clip ${snippetSec.toFixed(1)}s`, `ショート再生 ${snippetSec.toFixed(1)}秒`)}
+        </span>
         {!revealAllAudio && difficulty !== 'easy' ? (
-          <span>• สุ่มช่วง {lockedStartDisplay > 0 ? `${lockedStartDisplay.toFixed(1)}s` : '10%–80%'}</span>
+          <span>
+            • {t(
+              `สุ่มช่วง ${lockedStartDisplay > 0 ? `${lockedStartDisplay.toFixed(1)}s` : '10%–80%'}`,
+              `Random start ${lockedStartDisplay > 0 ? `${lockedStartDisplay.toFixed(1)}s` : '10%–80%'}`,
+              `ランダム開始 ${lockedStartDisplay > 0 ? `${lockedStartDisplay.toFixed(1)}秒` : '10%〜80%'}`
+            )}
+          </span>
         ) : (
-          !revealAllAudio && lockedStartDisplay > 0 && <span>• เริ่ม {lockedStartDisplay.toFixed(1)}s</span>
+          !revealAllAudio && lockedStartDisplay > 0 && (
+            <span>• {t(`เริ่ม ${lockedStartDisplay.toFixed(1)}s`, `Start ${lockedStartDisplay.toFixed(1)}s`, `開始 ${lockedStartDisplay.toFixed(1)}秒`)}</span>
+          )
         )}
       </div>
 
@@ -369,15 +438,19 @@ function AudioQuizPlayer({
 
       <div className="text-sm font-semibold mb-1 text-center">
         {!src
-          ? 'ข้อนี้ยังไม่ได้ใส่ไฟล์เสียง'
+          ? t('ข้อนี้ยังไม่ได้ใส่ไฟล์เสียง', 'No audio file attached to this question', 'この問題には音声ファイルがありません')
           : playing
-            ? 'กำลังเล่นเสียงโจทย์อัตโนมัติ... ฟังแล้วทายเลย!'
+            ? t('กำลังเล่นเสียงโจทย์อัตโนมัติ... ฟังแล้วทายเลย!', 'Playing clip automatically... listen and guess!', '自動再生中…聴いて当てよう！')
             : autoplayBlocked
-              ? 'แตะปุ่ม "ฟังซ้ำ" เพื่อเริ่มเล่นเสียงโจทย์'
-              : 'ฟังท่อนสั้นๆ ของเพลง / ซาวด์เอฟเฟกต์แล้วทายเลย!'}
+              ? t('แตะปุ่ม "ฟังซ้ำ" เพื่อเริ่มเล่นเสียงโจทย์', 'Tap "Replay" to start the audio clip', '「もう一度聴く」を押して再生してください')
+              : t('ฟังท่อนสั้นๆ ของเพลง / ซาวด์เอฟเฟกต์แล้วทายเลย!', 'Listen to the short BGM/SFX clip and guess!', '短いBGM / 効果音を聴いて当てよう！')}
       </div>
       <div className="text-[11px] text-sky-200/75 mb-3 text-center">
-        ระบบเล่นเสียงให้อัตโนมัติทันทีที่เริ่มข้อ (หยุดเพลงพื้นหลังชั่วคราว)
+        {t(
+          'ระบบเล่นเสียงให้อัตโนมัติทันทีที่เริ่มข้อ (หยุดเพลงพื้นหลังชั่วคราว)',
+          'Audio plays automatically at the start of each question (background music paused)',
+          '開始時に自動再生されます（背景BGMは一時停止）'
+        )}
       </div>
 
       {src && (
@@ -399,14 +472,18 @@ function AudioQuizPlayer({
             }`}
           >
             <RotateCcw className="w-4 h-4" />
-            <span>ฟังซ้ำ</span>
+            <span>{t('ฟังซ้ำ', 'Replay', 'もう一度聴く')}</span>
           </button>
         </>
       )}
 
       {audioErr && (
         <div className="mt-2.5 text-[11px] text-amber-300 text-center max-w-sm">
-          ยังไม่พบไฟล์เสียงนี้ในหน้าทดสอบปัจจุบัน (บนเว็บจริงที่มีไฟล์ใน <span className="font-mono">images/</span> จะเล่นเสียงได้ทันที)
+          {t(
+            'ยังไม่พบไฟล์เสียงนี้ในหน้าทดสอบปัจจุบัน (บนเว็บจริงที่มีไฟล์ใน images/ จะเล่นเสียงได้ทันที)',
+            'Audio file not found in this preview (on the live site with images/, playback works immediately).',
+            'プレビュー環境では音声が見つかりません（本番環境の images/ にファイルがあれば再生されます）。'
+          )}
         </div>
       )}
     </div>
@@ -513,6 +590,8 @@ function QuizVisualStage({
   perfProfile: QuizPerfProfile;
   paused?: boolean;
 }) {
+  const { siteLang } = useApp();
+  const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
   const diffMeta = QUIZ_DIFFICULTY_META[difficulty];
   const effectiveRevealed = revealed || revealAllUsed;
   const [imgFailed, setImgFailed] = useState(false);
@@ -621,7 +700,7 @@ function QuizVisualStage({
             <div className="absolute inset-0 bg-rose-600/30 border-2 border-rose-500 rounded-2xl quiz-flash-fade" />
             <div className="relative quiz-stamp-pop px-5 py-2.5 rounded-2xl bg-rose-600/95 text-white font-display font-extrabold text-xl sm:text-2xl shadow-2xl border-2 border-rose-200 flex items-center gap-2">
               <XCircle className="w-7 h-7" />
-              <span>ตอบผิด!</span>
+              <span>{t('ตอบผิด!', 'Wrong!', '不正解！')}</span>
             </div>
           </div>
         )}
@@ -630,7 +709,7 @@ function QuizVisualStage({
             <div className="absolute inset-0 bg-amber-600/30 border-2 border-amber-400 rounded-2xl quiz-flash-fade" />
             <div className="relative quiz-stamp-pop px-5 py-2.5 rounded-2xl bg-amber-600/95 text-white font-display font-extrabold text-xl sm:text-2xl shadow-2xl border-2 border-amber-200 flex items-center gap-2">
               <Clock className="w-7 h-7" />
-              <span>หมดเวลา!</span>
+              <span>{t('หมดเวลา!', "Time's Up!", '時間切れ！')}</span>
             </div>
           </div>
         )}
@@ -1006,7 +1085,7 @@ function QuizVisualStage({
           <div className="absolute inset-0 bg-rose-600/35 border-4 border-rose-500 rounded-2xl quiz-flash-fade" />
           <div className="relative quiz-stamp-pop px-5 py-2.5 rounded-2xl bg-rose-600/95 text-white font-display font-extrabold text-xl sm:text-2xl shadow-2xl border-2 border-rose-200 flex items-center gap-2">
             <XCircle className="w-7 h-7" />
-            <span>ตอบผิด!</span>
+            <span>{t('ตอบผิด!', 'Wrong!', '不正解！')}</span>
           </div>
         </div>
       )}
@@ -1015,7 +1094,7 @@ function QuizVisualStage({
           <div className="absolute inset-0 bg-amber-600/35 border-4 border-amber-400 rounded-2xl quiz-flash-fade" />
           <div className="relative quiz-stamp-pop px-5 py-2.5 rounded-2xl bg-amber-600/95 text-white font-display font-extrabold text-xl sm:text-2xl shadow-2xl border-2 border-amber-200 flex items-center gap-2">
             <Clock className="w-7 h-7" />
-            <span>หมดเวลา!</span>
+            <span>{t('หมดเวลา!', "Time's Up!", '時間切れ！')}</span>
           </div>
         </div>
       )}
@@ -1029,34 +1108,38 @@ function QuizVisualStage({
       <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 z-10">
         <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-white text-[11px] font-semibold inline-flex items-center gap-1`}>
           <ModeIcon mode={question.mode} className="w-3.5 h-3.5" />
-          <span>{QUIZ_MODE_META[normalizedMode].shortLabel}</span>
+          <span>{getModeText(normalizedMode, siteLang).shortLabel}</span>
         </span>
         {revealAllUsed && !revealed && (
           <span className="px-2.5 py-1 rounded-lg bg-amber-500/90 text-slate-950 text-[11px] font-bold inline-flex items-center gap-1 shadow">
             <Eye className="w-3.5 h-3.5" />
-            <span>เปิดทุกช่องแล้ว</span>
+            <span>{t('เปิดทุกช่องแล้ว', 'All Tiles Revealed', '全パネル公開済み')}</span>
           </span>
         )}
         {showJigsawCount && !effectiveRevealed && (
           <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-emerald-300 text-[11px] font-num font-semibold`}>
-            {gridSize}×{gridSize} • เปิด {revealedTileCount}/{revealableCount}
+            {gridSize}×{gridSize} • {t('เปิด', 'Open', '公開')} {revealedTileCount}/{revealableCount}
             {isCharMode && !isHardCharHidden && skippedTransparentCount > 0
-              ? ` (ข้ามช่องใส ${skippedTransparentCount})`
+              ? t(
+                  ` (ข้ามช่องใส ${skippedTransparentCount})`,
+                  ` (skipped ${skippedTransparentCount} blank)`,
+                  ` (透過 ${skippedTransparentCount} 省略)`
+                )
               : ''}
           </span>
         )}
         {isCharMode && !effectiveRevealed && (
           <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-fuchsia-300 text-[11px] font-semibold`}>
             {isEasyCharFull
-              ? 'เงาดำเต็มตัว'
+              ? t('เงาดำเต็มตัว', 'Full Silhouette', 'フルシルエット')
               : isMediumCharPartial
-                ? 'เงาดำบางส่วน • ซูมภาพ'
-                : 'กล่องปริศนา (ซ่อนเงาดำ)'}
+                ? t('เงาดำบางส่วน • ซูมภาพ', 'Partial Silhouette • Zoom', '一部シルエット・ズーム')
+                : t('กล่องปริศนา (ซ่อนเงาดำ)', 'Mystery Box (Hidden)', 'ミステリー枠 (影なし)')}
           </span>
         )}
         {isBlurScene && !effectiveRevealed && (
           <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-amber-300 text-[11px] font-semibold`}>
-            เบลอ {blurPx}px
+            {t(`เบลอ ${blurPx}px`, `Blur ${blurPx}px`, `ぼかし ${blurPx}px`)}
           </span>
         )}
       </div>
@@ -1082,7 +1165,10 @@ export function QuizPage() {
     showToast,
     soundOn,
     bgmVolume,
+    siteLang,
   } = useApp();
+
+  const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const isMaintenance = quizSettings.maintenanceMode;
@@ -1123,11 +1209,15 @@ export function QuizPage() {
     saveQuizPerfPreference(next);
     const label =
       next === 'auto'
-        ? `อัตโนมัติ (${buildQuizPerfProfile('auto', perfCaps).label})`
+        ? t(
+            `อัตโนมัติ (${buildQuizPerfProfile('auto', perfCaps).label})`,
+            `Auto (${buildQuizPerfProfile('auto', perfCaps).label})`,
+            `自動 (${buildQuizPerfProfile('auto', perfCaps).label})`
+          )
         : next === 'lite'
-          ? 'โหมดเบา (Lite / ประหยัดแบต)'
-          : 'โหมดจัดเต็ม (High)';
-    showToast(`ปรับโหมดเอฟเฟกต์เป็น: ${label}`);
+          ? t('โหมดเบา (Lite / ประหยัดแบต)', 'Lite Mode (Battery Saver)', '軽量モード (省電力)')
+          : t('โหมดจัดเต็ม (High)', 'High Mode (Full FX)', '高画質モード (Full FX)');
+    showToast(t(`ปรับโหมดเอฟเฟกต์เป็น: ${label}`, `Effects mode set to: ${label}`, `演出モードを変更: ${label}`));
   };
 
   // Active game state
@@ -1365,7 +1455,7 @@ export function QuizPage() {
 
   const launchRound = (orderedDeck: QuizQuestion[], modeToRun: QuizChallengeMode, runDiff: QuizDifficulty) => {
     if (orderedDeck.length === 0) {
-      showToast('ยังไม่มีโจทย์พร้อมเล่นในหมวดที่เลือกครับ');
+      showToast(t('ยังไม่มีโจทย์พร้อมเล่นในหมวดที่เลือกครับ', 'No questions available in this category yet.', 'このカテゴリにはまだ問題がありません。'));
       return;
     }
     const limitSec = QUIZ_DIFFICULTY_META[runDiff].defaultTimeSec;
@@ -1399,16 +1489,16 @@ export function QuizPage() {
   const startGame = () => {
     if (!isTestActive) {
       if (isMaintenance) {
-        showToast(quizSettings.maintenanceMessage || 'มินิเกมปิดปรับปรุงชั่วคราวครับ');
+        showToast(quizSettings.maintenanceMessage || t('มินิเกมปิดปรับปรุงชั่วคราวครับ', 'Quiz is temporarily under maintenance.', 'ミニゲームは現在メンテナンス中です。'));
         return;
       }
       if (!quizSettings.enabled) {
-        showToast(quizSettings.closedMessage || 'มินิเกมยังไม่เปิดให้เล่นครับ');
+        showToast(quizSettings.closedMessage || t('มินิเกมยังไม่เปิดให้เล่นครับ', 'Quiz is currently closed.', 'ミニゲームは現在準備中です。'));
         return;
       }
     }
     if (availablePool.length === 0) {
-      showToast('ยังไม่มีโจทย์ในหมวดนี้ครับ');
+      showToast(t('ยังไม่มีโจทย์ในหมวดนี้ครับ', 'No questions available in this mode yet.', 'このモードにはまだ問題がありません。'));
       return;
     }
     audioEngine.unlock();
@@ -1439,20 +1529,24 @@ export function QuizPage() {
   const startDailyQuiz = () => {
     if (!isTestActive) {
       if (isMaintenance) {
-        showToast(quizSettings.maintenanceMessage || 'มินิเกมปิดปรับปรุงชั่วคราวครับ');
+        showToast(quizSettings.maintenanceMessage || t('มินิเกมปิดปรับปรุงชั่วคราวครับ', 'Quiz is temporarily under maintenance.', 'ミニゲームは現在メンテナンス中です。'));
         return;
       }
       if (!quizSettings.enabled) {
-        showToast(quizSettings.closedMessage || 'มินิเกมยังไม่เปิดให้เล่นครับ');
+        showToast(quizSettings.closedMessage || t('มินิเกมยังไม่เปิดให้เล่นครับ', 'Quiz is currently closed.', 'ミニゲームは現在準備中です。'));
         return;
       }
       if (isDailyDoneToday) {
-        showToast('วันนี้คุณเล่น Daily Quiz ไปแล้ว กลับมาเล่นใหม่พรุ่งนี้นะครับ!');
+        showToast(t(
+          'วันนี้คุณเล่น Daily Quiz ไปแล้ว กลับมาเล่นใหม่พรุ่งนี้นะครับ!',
+          "You've already completed today's Daily Quiz. Come back tomorrow!",
+          '本日のデイリークイズはプレイ済みです。また明日挑戦してください！'
+        ));
         return;
       }
     }
     if (quizQuestions.length === 0) {
-      showToast('ยังไม่มีโจทย์สำหรับ Daily Quiz ครับ');
+      showToast(t('ยังไม่มีโจทย์สำหรับ Daily Quiz ครับ', 'No questions available for Daily Quiz.', 'デイリークイズ用の問題がありません。'));
       return;
     }
     audioEngine.unlock();
@@ -1637,7 +1731,10 @@ export function QuizPage() {
       audioEngine.playQuizCorrect(nextStreak);
       setConfettiKey((k) => k + 1);
       const floatKey = Date.now();
-      setFloatingScore({ key: floatKey, text: `+${scoreInfo.total.toLocaleString()} แต้ม!` });
+      setFloatingScore({
+        key: floatKey,
+        text: t(`+${scoreInfo.total.toLocaleString()} แต้ม!`, `+${scoreInfo.total.toLocaleString()} pts!`, `+${scoreInfo.total.toLocaleString()} 点！`),
+      });
       if (floatScoreTimerRef.current !== null) window.clearTimeout(floatScoreTimerRef.current);
       floatScoreTimerRef.current = window.setTimeout(() => {
         setFloatingScore(null);
@@ -1694,7 +1791,11 @@ export function QuizPage() {
     setHintsUsed((h) => h + 1);
     setHintMessages((prev) => [
       ...prev,
-      `ล็อคตัดตัวเลือกผิดข้อ ${droppedLabel} ออกแล้ว (-${quizSettings.hintPenaltyPoints} แต้ม)`,
+      t(
+        `ล็อคตัดตัวเลือกผิดข้อ ${droppedLabel} ออกแล้ว (-${quizSettings.hintPenaltyPoints} แต้ม)`,
+        `Locked out wrong choice ${droppedLabel} (-${quizSettings.hintPenaltyPoints} pts)`,
+        `不正解の選択肢 ${droppedLabel} を除外しました (-${quizSettings.hintPenaltyPoints} 点)`
+      ),
     ]);
   };
 
@@ -1707,12 +1808,20 @@ export function QuizPage() {
       setAudioBonusSec((s) => Math.max(s, 12));
       setHintMessages((prev) => [
         ...prev,
-        `เปิดฟังเสียงยาวเต็มท่อนแล้ว (-${revealAllPenaltyPoints} แต้ม)`,
+        t(
+          `เปิดฟังเสียงยาวเต็มท่อนแล้ว (-${revealAllPenaltyPoints} แต้ม)`,
+          `Full audio clip unlocked (-${revealAllPenaltyPoints} pts)`,
+          `フル音声再生を解放しました (-${revealAllPenaltyPoints} 点)`
+        ),
       ]);
     } else {
       setHintMessages((prev) => [
         ...prev,
-        `เปิดทุกช่องให้ดูทั้งหมดแล้ว! (-${revealAllPenaltyPoints} แต้ม)`,
+        t(
+          `เปิดทุกช่องให้ดูทั้งหมดแล้ว! (-${revealAllPenaltyPoints} แต้ม)`,
+          `All tiles revealed! (-${revealAllPenaltyPoints} pts)`,
+          `すべてのパネルを公開しました！ (-${revealAllPenaltyPoints} 点)`
+        ),
       ]);
     }
   };
@@ -1774,10 +1883,22 @@ export function QuizPage() {
     setPowerUps((prev) => ({ ...prev, reveal: Math.max(0, prev.reveal - 1) }));
     if (currentQuestion.mode === 'audio') {
       setAudioBonusSec((s) => +(s + POWERUP_REVEAL_AUDIO_SEC).toFixed(1));
-      setPowerUpFeedback(`🟢 ใช้เปิดภาพเพิ่ม: เพิ่มความยาวเสียง +${POWERUP_REVEAL_AUDIO_SEC} วิ (ไม่หักแต้ม)`);
+      setPowerUpFeedback(
+        t(
+          `🟢 ใช้เปิดภาพเพิ่ม: เพิ่มความยาวเสียง +${POWERUP_REVEAL_AUDIO_SEC} วิ (ไม่หักแต้ม)`,
+          `🟢 Extra Reveal used: Audio +${POWERUP_REVEAL_AUDIO_SEC}s (no penalty)`,
+          `🟢 追加オープン使用：音声 +${POWERUP_REVEAL_AUDIO_SEC}秒（減点なし）`
+        )
+      );
     } else {
       setBonusTilesFromHint((b) => b + POWERUP_REVEAL_TILES);
-      setPowerUpFeedback(`🟢 ใช้เปิดภาพเพิ่ม: เปิดช่องจิ๊กซอว์เพิ่ม +${POWERUP_REVEAL_TILES} ช่อง (ไม่หักแต้ม)`);
+      setPowerUpFeedback(
+        t(
+          `🟢 ใช้เปิดภาพเพิ่ม: เปิดช่องจิ๊กซอว์เพิ่ม +${POWERUP_REVEAL_TILES} ช่อง (ไม่หักแต้ม)`,
+          `🟢 Extra Reveal used: +${POWERUP_REVEAL_TILES} tiles opened (no penalty)`,
+          `🟢 追加オープン使用：パネル +${POWERUP_REVEAL_TILES} 枚公開（減点なし）`
+        )
+      );
     }
   };
 
@@ -1789,7 +1910,13 @@ export function QuizPage() {
     const picked = shuffleArray(wrongChoicesRemaining).slice(0, toDrop);
     setPowerUps((prev) => ({ ...prev, cut: Math.max(0, prev.cut - 1) }));
     setEliminatedChoices((prev) => [...prev, ...picked]);
-    setPowerUpFeedback(`🟡 ใช้ตัดช้อยส์ผิด: ตัดตัวเลือกหลอกออก ${toDrop} ข้อ (ไม่หักแต้ม)`);
+    setPowerUpFeedback(
+      t(
+        `🟡 ใช้ตัดช้อยส์ผิด: ตัดตัวเลือกหลอกออก ${toDrop} ข้อ (ไม่หักแต้ม)`,
+        `🟡 Cut Wrong used: Removed ${toDrop} wrong choice(s) (no penalty)`,
+        `🟡 不正解カット使用：${toDrop}択除外（減点なし）`
+      )
+    );
   };
 
   const handleUseFreezePowerUp = () => {
@@ -1799,7 +1926,13 @@ export function QuizPage() {
     setFreezeUsedThisQuestion(true);
     freezeLeftRef.current = POWERUP_FREEZE_SEC;
     setFreezeLeftSec(POWERUP_FREEZE_SEC);
-    setPowerUpFeedback(`🟣 ใช้แช่เวลา: หยุดเวลาและการลดแต้ม ${POWERUP_FREEZE_SEC} วินาที!`);
+    setPowerUpFeedback(
+      t(
+        `🟣 ใช้แช่เวลา: หยุดเวลาและการลดแต้ม ${POWERUP_FREEZE_SEC} วินาที!`,
+        `🟣 Time Freeze used: Timer & decay paused for ${POWERUP_FREEZE_SEC}s!`,
+        `🟣 時間停止使用：${POWERUP_FREEZE_SEC}秒間タイマーと減点を停止！`
+      )
+    );
   };
 
   const handleNext = () => {
@@ -1872,7 +2005,7 @@ export function QuizPage() {
   const correctCount = records.filter((r) => r.isCorrect).length;
   const skippedCount = records.filter((r) => r.skipped).length;
   const activePlayerName =
-    myUserRecord.customName || currentUser?.name || guestName.trim() || 'ผู้เล่น BGT';
+    myUserRecord.customName || currentUser?.name || guestName.trim() || t('ผู้เล่น BGT', 'BGT Player', 'BGTプレイヤー');
 
   const handleSaveScore = async () => {
     if (scoreSaved || isTestActive) return;
@@ -1929,7 +2062,13 @@ export function QuizPage() {
         <div className="sticky top-2 z-30 rounded-2xl border border-sky-500/50 bg-sky-500/15 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900 dark:text-sky-100 shadow-sm">
           <div className="flex items-center gap-2 font-semibold">
             <FlaskConical className="w-4 h-4 text-sky-600 dark:text-sky-300 shrink-0" />
-            <span>โหมดทดสอบ (Test Mode) — เล่นทดสอบได้แม้ปิดปรับปรุง และไม่บันทึกลงตารางคะแนนจริง</span>
+            <span>
+              {t(
+                'โหมดทดสอบ (Test Mode) — เล่นทดสอบได้แม้ปิดปรับปรุง และไม่บันทึกลงตารางคะแนนจริง',
+                'Test Mode — Playable even during maintenance; scores are not saved to the leaderboard',
+                'テストモード — メンテナンス中でもプレイ可能（ランキングには記録されません）'
+              )}
+            </span>
           </div>
           <button
             type="button"
@@ -1940,7 +2079,7 @@ export function QuizPage() {
             }}
             className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] cursor-pointer shrink-0"
           >
-            ออกจากการทดสอบ
+            {t('ออกจากการทดสอบ', 'Exit Test Mode', 'テスト終了')}
           </button>
         </div>
       )}
@@ -1954,10 +2093,14 @@ export function QuizPage() {
               <span>VISUAL NOVEL / GAME QUIZ</span>
             </div>
             <h1 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
-              มินิเกมทายปริศนาเกม
+              {t('มินิเกมทายปริศนาเกม', 'BGT Game Quiz Minigame', 'BGT ゲームクイズ')}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              ทายภาพเงาตัวละคร, เสียงเพลง/SFX, พื้นหลัง และฉาก Event CG — ยิ่งตอบไวและใช้คำใบ้น้อย ยิ่งได้คะแนนสูง!
+              {t(
+                'ทายภาพเงาตัวละคร, เสียงเพลง/SFX, พื้นหลัง และฉาก Event CG — ยิ่งตอบไวและใช้คำใบ้น้อย ยิ่งได้คะแนนสูง!',
+                'Guess characters from silhouettes, BGM/SFX clips, backgrounds & Event CGs — answer fast with fewer hints for higher scores!',
+                'キャラのシルエット・BGM/SE・背景・イベントCGを当てよう！素早く少ヒントで高スコアを狙え！'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1967,10 +2110,14 @@ export function QuizPage() {
               onClick={cyclePerfPref}
               title={
                 perfPref === 'auto'
-                  ? `เอฟเฟกต์อัตโนมัติ: ${perfProfile.label} (แตะเพื่อสลับ Auto / Lite / High)`
+                  ? t(
+                      `เอฟเฟกต์อัตโนมัติ: ${perfProfile.label} (แตะเพื่อสลับ Auto / Lite / High)`,
+                      `Auto FX: ${perfProfile.label} (tap to cycle Auto / Lite / High)`,
+                      `自動演出: ${perfProfile.label} (タップで切替)`
+                    )
                   : perfPref === 'lite'
-                    ? 'โหมดเบา Lite (ประหยัดแบต/ลื่นบนมือถือ) — แตะเพื่อสลับ'
-                    : 'โหมดจัดเต็ม High — แตะเพื่อสลับ'
+                    ? t('โหมดเบา Lite (ประหยัดแบต/ลื่นบนมือถือ) — แตะเพื่อสลับ', 'Lite mode (battery saver / smooth mobile) — tap to cycle', '軽量モード (省電力/モバイル快適) — タップで切替')
+                    : t('โหมดจัดเต็ม High — แตะเพื่อสลับ', 'High FX mode — tap to cycle', '高演出モード — タップで切替')
               }
               className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer active:scale-95 transition-[transform,background-color,border-color] ${
                 perfProfile.isLite
@@ -1994,7 +2141,7 @@ export function QuizPage() {
               }`}
             >
               <Trophy className="w-4 h-4 text-amber-500" />
-              <span>{view === 'leaderboard' ? 'กลับไปหน้าเลือกโหมด' : 'ตารางคะแนน'}</span>
+              <span>{view === 'leaderboard' ? t('กลับไปหน้าเลือกโหมด', 'Back to Lobby', 'ロビーへ戻る') : t('ตารางคะแนน', 'Leaderboard', 'ランキング')}</span>
             </button>
             {isAdmin && (
               <button
@@ -2003,7 +2150,7 @@ export function QuizPage() {
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-amber-500/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer active:scale-95 transition-[transform,background-color,border-color]"
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>จัดการโจทย์</span>
+                <span>{t('จัดการโจทย์', 'Manage Quiz', '問題管理')}</span>
               </button>
             )}
           </div>
@@ -2022,7 +2169,7 @@ export function QuizPage() {
                 </div>
                 <div className="space-y-1">
                   <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
-                    กำลังปิดปรับปรุงระบบมินิเกม (Maintenance Mode)
+                    {t('กำลังปิดปรับปรุงระบบมินิเกม (Maintenance Mode)', 'Quiz Under Maintenance', 'ミニゲームはメンテナンス中です')}
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
                     {quizSettings.maintenanceMessage}
@@ -2041,7 +2188,7 @@ export function QuizPage() {
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
                     >
                       <FlaskConical className="w-3.5 h-3.5" />
-                      <span>เข้าสู่โหมดทดสอบ</span>
+                      <span>{t('เข้าสู่โหมดทดสอบ', 'Enter Test Mode', 'テストモード開始')}</span>
                     </button>
                   )}
                   <button
@@ -2050,7 +2197,7 @@ export function QuizPage() {
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
                   >
                     <Unlock className="w-3.5 h-3.5" />
-                    <span>ปิดโหมดปรับปรุง</span>
+                    <span>{t('ปิดโหมดปรับปรุง', 'End Maintenance', 'メンテナンス解除')}</span>
                   </button>
                 </div>
               )}
@@ -2067,13 +2214,13 @@ export function QuizPage() {
                 <div className="space-y-1">
                   <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
                     {!quizSettings.enabled
-                      ? 'มินิเกมยังไม่เปิดให้เล่นในขณะนี้'
-                      : 'ยังไม่มีโจทย์มินิเกมพร้อมเล่น'}
+                      ? t('มินิเกมยังไม่เปิดให้เล่นในขณะนี้', 'Quiz is currently closed', 'ミニゲームは現在クローズ中です')
+                      : t('ยังไม่มีโจทย์มินิเกมพร้อมเล่น', 'No quiz questions ready yet', 'まだ問題が準備されていません')}
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                     {!quizSettings.enabled
                       ? quizSettings.closedMessage
-                      : 'แอดมินกำลังเตรียมชุดโจทย์ใหม่ กรุณากลับมาลองเล่นภายหลังครับ'}
+                      : t('แอดมินกำลังเตรียมชุดโจทย์ใหม่ กรุณากลับมาลองเล่นภายหลังครับ', 'Admins are preparing new questions. Please check back soon!', '管理者が新しい問題を準備中です。しばらくお待ちください！')}
                   </p>
                 </div>
               </div>
@@ -2089,7 +2236,7 @@ export function QuizPage() {
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
                     >
                       <FlaskConical className="w-3.5 h-3.5" />
-                      <span>โหมดทดสอบ</span>
+                      <span>{t('โหมดทดสอบ', 'Test Mode', 'テストモード')}</span>
                     </button>
                   )}
                   <button
@@ -2102,7 +2249,7 @@ export function QuizPage() {
                     }`}
                   >
                     {quizSettings.enabled ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-                    <span>{quizSettings.enabled ? 'ปิดชั่วคราว' : 'เปิดให้เล่นเลย'}</span>
+                    <span>{quizSettings.enabled ? t('ปิดชั่วคราว', 'Close Quiz', '一時停止') : t('เปิดให้เล่นเลย', 'Open Quiz', '公開する')}</span>
                   </button>
                   <button
                     type="button"
@@ -2110,7 +2257,7 @@ export function QuizPage() {
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-amber-500/45 bg-white/70 dark:bg-slate-900/70 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>จัดการโจทย์</span>
+                    <span>{t('จัดการโจทย์', 'Manage Quiz', '問題管理')}</span>
                   </button>
                 </div>
               )}
@@ -2122,7 +2269,7 @@ export function QuizPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Layers className="w-5 h-5 text-emerald-500" />
-                <span>ขั้นที่ 1 — เลือกโหมดการเล่น (3 ประเภท + All-Mix Endless)</span>
+                <span>{t('ขั้นที่ 1 — เลือกโหมดการเล่น (3 ประเภท + All-Mix Endless)', 'Step 1 — Choose Play Mode (3 Categories + All-Mix Endless)', 'ステップ1 — モードを選択（3種類 + オールミックス）')}</span>
               </h2>
               <button
                 type="button"
@@ -2138,8 +2285,12 @@ export function QuizPage() {
                 <Calendar className="w-4 h-4 shrink-0" />
                 <span>
                   {isDailyDoneToday
-                    ? `Daily Quiz วันนี้เล่นแล้ว (${todayKey})`
-                    : `Daily Quiz ประจำวัน (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} ข้อ)`}
+                    ? t(`Daily Quiz วันนี้เล่นแล้ว (${todayKey})`, `Daily Quiz Completed (${todayKey})`, `本日のデイリー完了 (${todayKey})`)
+                    : t(
+                        `Daily Quiz ประจำวัน (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} ข้อ)`,
+                        `Daily Quiz (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} Qs)`,
+                        `デイリークイズ (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))}問)`
+                      )}
                 </span>
               </button>
             </div>
@@ -2165,17 +2316,25 @@ export function QuizPage() {
                     <span>×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} • Endless</span>
                   </span>
                   <span className="font-num text-[11px] font-bold text-orange-600 dark:text-orange-400">
-                    {quizQuestions.length} ข้อรวมทุกโหมด
+                    {t(`${quizQuestions.length} ข้อรวมทุกโหมด`, `${quizQuestions.length} total questions`, `全モード合計 ${quizQuestions.length}問`)}
                   </span>
                 </div>
                 <div className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
-                  🔥 โหมดท้าทายมัดรวม (All-Mix Endless)
+                  {t('🔥 โหมดท้าทายมัดรวม (All-Mix Endless)', '🔥 All-Mix Endless Challenge', '🔥 オールミックス・エンドレス')}
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  สุ่มไม่จำกัดข้อจากทุกเกมและทุกโหมด (จบเมื่อตอบผิด/ข้าม/หมดเวลา) ทุก {ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูกเวลาลดลง 1 วิ (ต่ำสุด {ENDLESS_FLOOR_TIME_SEC} วิ) พร้อมไอเทมตัวช่วยไม่หักแต้ม!
+                  {t(
+                    `สุ่มไม่จำกัดข้อจากทุกเกมและทุกโหมด (จบเมื่อตอบผิด/ข้าม/หมดเวลา) ทุก ${ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูกเวลาลดลง 1 วิ (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วิ) พร้อมไอเทมตัวช่วยไม่หักแต้ม!`,
+                    `Endless random mix across all games & modes (ends on wrong/skip/timeout). Timer drops 1s every ${ENDLESS_ESCALATION_EVERY_CORRECT} right answers (min ${ENDLESS_FLOOR_TIME_SEC}s). Includes penalty-free power-ups!`,
+                    `全ゲーム・全モードから無限出題（不正解/スキップ/時間切れで終了）。${ENDLESS_ESCALATION_EVERY_CORRECT}問連続正解ごとに制限時間が1秒短縮（最短${ENDLESS_FLOOR_TIME_SEC}秒）。減点なしアイテム付き！`
+                  )}
                 </p>
                 <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  🟢 เปิดภาพ • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา {POWERUP_FREEZE_SEC} วิ • ไม่สุ่มเกม/ข้อเดิมซ้ำติดกัน
+                  {t(
+                    `🟢 เปิดภาพ • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา ${POWERUP_FREEZE_SEC} วิ • ไม่สุ่มเกม/ข้อเดิมซ้ำติดกัน`,
+                    `🟢 Extra Reveal • 🟡 Cut Choice • 🟣 Freeze ${POWERUP_FREEZE_SEC}s • No back-to-back repeats`,
+                    `🟢 追加オープン • 🟡 不正解カット • 🟣 時間停止 ${POWERUP_FREEZE_SEC}秒 • 連続重複なし`
+                  )}
                 </div>
               </div>
               <div className="shrink-0 sm:text-right">
@@ -2187,7 +2346,7 @@ export function QuizPage() {
                   }`}
                 >
                   <Flame className="w-3.5 h-3.5" />
-                  <span>{selectedMode === 'all' ? 'เลือกโหมดนี้อยู่' : 'เลือกเล่นโหมดท้าทาย'}</span>
+                  <span>{selectedMode === 'all' ? t('เลือกโหมดนี้อยู่', 'Selected', '選択中') : t('เลือกเล่นโหมดท้าทาย', 'Choose Endless', 'このモードを選ぶ')}</span>
                 </span>
               </div>
             </button>
@@ -2195,6 +2354,7 @@ export function QuizPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {ACTIVE_QUIZ_MODES.map((modeId) => {
                 const meta = QUIZ_MODE_META[modeId];
+                const modeTxt = getModeText(modeId, siteLang);
                 const count = modeCounts[modeId];
                 const active = selectedMode === modeId;
                 return (
@@ -2215,22 +2375,22 @@ export function QuizPage() {
                     <div className="flex items-center justify-between gap-2">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-bold ${meta.badgeCls}`}>
                         <ModeIcon mode={modeId} className="w-3.5 h-3.5" />
-                        <span>{meta.shortLabel}</span>
+                        <span>{modeTxt.shortLabel}</span>
                       </span>
                       <span className="font-num text-[11px] font-semibold text-slate-500 shrink-0">
-                        {count} ข้อ
+                        {t(`${count} ข้อ`, `${count} Qs`, `${count}問`)}
                       </span>
                     </div>
                     <div className="font-display font-bold text-sm text-slate-900 dark:text-white">
-                      {meta.label}
+                      {modeTxt.label}
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      {meta.desc}
+                      {modeTxt.desc}
                     </p>
                     <div className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 pt-0.5">
                       {modeId === 'character'
-                        ? '✓ เลือกกรองเฉพาะเกมได้ในขั้นถัดไป'
-                        : '🎲 สุ่มจากทุกเกม (เลี่ยงเกมซ้ำติดกัน)'}
+                        ? t('✓ เลือกกรองเฉพาะเกมได้ในขั้นถัดไป', '✓ Filter by specific games in next step', '✓ 次のステップで作品絞り込み可能')
+                        : t('🎲 สุ่มจากทุกเกม (เลี่ยงเกมซ้ำติดกัน)', '🎲 Random across all games', '🎲 全作品からランダム出題')}
                     </div>
                   </button>
                 );
@@ -2248,7 +2408,7 @@ export function QuizPage() {
                 <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                   <Filter className="w-5 h-5 text-sky-500" />
                   <span>
-                    ขั้นที่ 2 — เลือกเฉพาะเกม (เฉพาะโหมดทายตัวละคร VN)
+                    {t('ขั้นที่ 2 — เลือกเฉพาะเกม (เฉพาะโหมดทายตัวละคร VN)', 'Step 2 — Filter Games (Character Mode Only)', 'ステップ2 — 作品を絞り込み（キャラモードのみ）')}
                   </span>
                 </h2>
                 <div className="flex items-center gap-2 text-xs">
@@ -2261,7 +2421,7 @@ export function QuizPage() {
                     }
                     className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
                   >
-                    เลือกทั้งหมดที่มีโจทย์
+                    {t('เลือกทั้งหมดที่มีโจทย์', 'Select All Available', 'すべて選択')}
                   </button>
                   {selectedGameIds.length > 0 && (
                     <button
@@ -2269,15 +2429,23 @@ export function QuizPage() {
                       onClick={() => setSelectedGameIds([])}
                       className="text-[11px] font-semibold text-slate-500 hover:text-rose-500 hover:underline cursor-pointer"
                     >
-                      สุ่มทุกเกม (ล้างที่เลือก)
+                      {t('สุ่มทุกเกม (ล้างที่เลือก)', 'Clear Filter (All Games)', 'クリア（全作品）')}
                     </button>
                   )}
                 </div>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {selectedGameIds.length === 0
-                  ? 'ไม่ได้ติ๊กเลือกเกมใดไว้ — ระบบจะสุ่มโจทย์ตัวละครจากทุกเกมที่มีอยู่ในระบบให้อัตโนมัติ (หรือกดติ๊กเฉพาะเกมที่อยากเล่นได้ครับ)'
-                  : `เลือกกรองไว้ ${selectedGameIds.length} เกม — จะสุ่มเฉพาะตัวละครจากเกมที่เลือกไว้เท่านั้น`}
+                  ? t(
+                      'ไม่ได้ติ๊กเลือกเกมใดไว้ — ระบบจะสุ่มโจทย์ตัวละครจากทุกเกมที่มีอยู่ในระบบให้อัตโนมัติ (หรือกดติ๊กเฉพาะเกมที่อยากเล่นได้ครับ)',
+                      'No games filtered — characters will be sampled from all available games.',
+                      '作品未選択 — 全作品のキャラクターからランダム出題されます。'
+                    )
+                  : t(
+                      `เลือกกรองไว้ ${selectedGameIds.length} เกม — จะสุ่มเฉพาะตัวละครจากเกมที่เลือกไว้เท่านั้น`,
+                      `Filtered to ${selectedGameIds.length} game(s) — only characters from selected titles will appear.`,
+                      `${selectedGameIds.length}作品で絞り込み中 — 選択した作品のキャラのみ出題されます。`
+                    )}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {quizSettings.gamePool.map((g) => {
@@ -2311,7 +2479,7 @@ export function QuizPage() {
                         </span>
                         <span className="truncate">{formatGameLabel(g)}</span>
                       </span>
-                      <span className="font-num text-[11px] shrink-0 opacity-80">{count} ข้อ</span>
+                      <span className="font-num text-[11px] shrink-0 opacity-80">{t(`${count} ข้อ`, `${count} Qs`, `${count}問`)}</span>
                     </button>
                   );
                 })}
@@ -2325,16 +2493,25 @@ export function QuizPage() {
               <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Grid className="w-5 h-5 text-sky-500" />
                 <span>
-                  ขั้นที่ {selectedMode === 'character' ? 3 : 2} — เลือกระดับความยาก (สุ่มเจอได้ครบทุกตัวละคร)
+                  {t(
+                    `ขั้นที่ ${selectedMode === 'character' ? 3 : 2} — เลือกระดับความยาก (สุ่มเจอได้ครบทุกตัวละคร)`,
+                    `Step ${selectedMode === 'character' ? 3 : 2} — Select Difficulty`,
+                    `ステップ${selectedMode === 'character' ? 3 : 2} — 難易度を選択`
+                  )}
                 </span>
               </h2>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                ฐานกลาง 100 แต้ม • ขั้นต่ำ {QUIZ_MIN_SCORE} แต้ม • หักคำใบ้ -{quizSettings.hintPenaltyPoints}/ครั้ง
+                {t(
+                  `ฐานกลาง 100 แต้ม • ขั้นต่ำ ${QUIZ_MIN_SCORE} แต้ม • หักคำใบ้ -${quizSettings.hintPenaltyPoints}/ครั้ง`,
+                  `Base 100 pts • Min ${QUIZ_MIN_SCORE} pts • Hint -${quizSettings.hintPenaltyPoints}/use`,
+                  `基準 100点 • 最低 ${QUIZ_MIN_SCORE}点 • ヒント -${quizSettings.hintPenaltyPoints}/回`
+                )}
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {DIFF_ORDER.map((diffId) => {
                 const d = QUIZ_DIFFICULTY_META[diffId];
+                const dRange = getDiffRangeText(diffId, siteLang);
                 const active = selectedDiff === diffId;
                 return (
                   <button
@@ -2352,17 +2529,21 @@ export function QuizPage() {
                   >
                     <div className="flex items-center justify-between">
                       <span className={`px-2.5 py-0.5 rounded-lg border text-xs font-bold ${d.badgeCls}`}>
-                        {d.label}
+                        {getQuizDifficultyLabel(diffId, siteLang)}
                       </span>
                       <span className="font-num font-bold text-sm text-emerald-600 dark:text-emerald-400">
                         ×{d.multiplier.toFixed(1)}
                       </span>
                     </div>
                     <div className="text-xs text-slate-700 dark:text-slate-200 pt-1">
-                      <strong>{d.choiceCount} ช้อยส์ ({d.choiceRangeLabel})</strong> • ตัวช่วย <strong>{d.hintLevelLabel}</strong>
+                      <strong>{t(`${d.choiceCount} ช้อยส์ (${dRange.choiceRange})`, `${d.choiceCount} choices (${dRange.choiceRange})`, `${dRange.choiceRange}`)}</strong> • {t('ตัวช่วย', 'Hints', 'ヒント')} <strong>{dRange.hintLevel}</strong>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      เวลา {d.defaultTimeSec} วิ • ตาราง {d.gridSize}×{d.gridSize} • เสียง {d.audioSnippetSec} วิ • เจอตัวละครครบทุกตัว
+                      {t(
+                        `เวลา ${d.defaultTimeSec} วิ • ตาราง ${d.gridSize}×${d.gridSize} • เสียง ${d.audioSnippetSec} วิ • เจอตัวละครครบทุกตัว`,
+                        `Time ${d.defaultTimeSec}s • Grid ${d.gridSize}×${d.gridSize} • Audio ${d.audioSnippetSec}s`,
+                        `制限時間 ${d.defaultTimeSec}秒 • グリッド ${d.gridSize}×${d.gridSize} • 音声 ${d.audioSnippetSec}秒`
+                      )}
                     </div>
                   </button>
                 );
@@ -2372,7 +2553,7 @@ export function QuizPage() {
             {selectedMode !== 'all' && (
               <div className="pt-1 flex flex-wrap items-center gap-2.5">
                 <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  จำนวนข้อต่อรอบ:
+                  {t('จำนวนข้อต่อรอบ:', 'Questions per round:', '1ラウンドの問題数：')}
                 </span>
                 <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-900/70 p-0.5">
                   {QUIZ_ROUND_COUNT_OPTIONS.map((cnt) => {
@@ -2392,14 +2573,18 @@ export function QuizPage() {
                             : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
-                        {cnt} ข้อ
+                        {t(`${cnt} ข้อ`, `${cnt} Qs`, `${cnt}問`)}
                       </button>
                     );
                   })}
                 </div>
                 {availablePool.length > 0 && availablePool.length < roundCount && (
                   <span className="text-[11px] text-amber-600 dark:text-amber-400">
-                    คลังจริงมี {availablePool.length} ข้อ — ระบบจะสุ่มวนไม่ซ้ำติดกัน{selectedMode === 'audio' ? ' และสุ่มจุดเริ่มเสียงใหม่' : ''}
+                    {t(
+                      `คลังจริงมี ${availablePool.length} ข้อ — ระบบจะสุ่มวนไม่ซ้ำติดกัน${selectedMode === 'audio' ? ' และสุ่มจุดเริ่มเสียงใหม่' : ''}`,
+                      `Pool has ${availablePool.length} Qs — cycling without immediate repeats${selectedMode === 'audio' ? ' & fresh audio offsets' : ''}`,
+                      `出題数は${availablePool.length}問 — 連続重複なしでループ出題します`
+                    )}
                   </span>
                 )}
               </div>
@@ -2418,10 +2603,14 @@ export function QuizPage() {
                     <Play className="w-4 h-4 fill-current" />
                     <span>
                       {isTestActive
-                        ? 'เริ่มทดสอบโจทย์!'
+                        ? t('เริ่มทดสอบโจทย์!', 'Start Test Run!', 'テスト開始！')
                         : selectedMode === 'all'
-                          ? 'เริ่ม Endless (×1.3)!'
-                          : `เริ่มโหมด${QUIZ_MODE_META[selectedMode].shortLabel} (${roundCount} ข้อ)!`}
+                          ? t('เริ่ม Endless (×1.3)!', 'Start Endless (×1.3)!', 'エンドレス開始 (×1.3)！')
+                          : t(
+                              `เริ่มโหมด${getModeText(selectedMode, siteLang).shortLabel} (${roundCount} ข้อ)!`,
+                              `Start ${getModeText(selectedMode, siteLang).shortLabel} (${roundCount} Qs)!`,
+                              `${getModeText(selectedMode, siteLang).shortLabel}開始 (${roundCount}問)！`
+                            )}
                     </span>
                   </>
                 ) : (
@@ -2429,10 +2618,10 @@ export function QuizPage() {
                     <Lock className="w-4 h-4" />
                     <span>
                       {isMaintenance
-                        ? 'กำลังปิดปรับปรุง'
+                        ? t('กำลังปิดปรับปรุง', 'Under Maintenance', 'メンテナンス中')
                         : !quizSettings.enabled
-                          ? 'รอแอดมินเปิดให้เล่น'
-                          : 'ยังไม่มีโจทย์ในโหมดนี้'}
+                          ? t('รอแอดมินเปิดให้เล่น', 'Waiting for Admin', '公開待ち')
+                          : t('ยังไม่มีโจทย์ในโหมดนี้', 'No Questions Available', '問題がありません')}
                     </span>
                   </>
                 )}
@@ -2442,32 +2631,36 @@ export function QuizPage() {
                   <>
                     {selectedMode === 'all' ? (
                       <>
-                        รูปแบบ:{' '}
+                        {t('รูปแบบ:', 'Format:', '形式：')}{' '}
                         <strong className="text-slate-900 dark:text-white">
-                          Endless ไม่จำกัดข้อ (คลัง {availablePool.length} ข้อ)
+                          {t(`Endless ไม่จำกัดข้อ (คลัง ${availablePool.length} ข้อ)`, `Endless (${availablePool.length} Q pool)`, `エンドレス（全${availablePool.length}問）`)}
                         </strong>{' '}
-                        • เร่งเวลาทุก {ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูก (ต่ำสุด {ENDLESS_FLOOR_TIME_SEC} วิ)
+                        • {t(
+                          `เร่งเวลาทุก ${ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูก (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วิ)`,
+                          `Faster every ${ENDLESS_ESCALATION_EVERY_CORRECT} correct (min ${ENDLESS_FLOOR_TIME_SEC}s)`,
+                          `${ENDLESS_ESCALATION_EVERY_CORRECT}問正解ごとに短縮（最短${ENDLESS_FLOOR_TIME_SEC}秒）`
+                        )}
                       </>
                     ) : (
                       <>
-                        พร้อมสุ่มเล่น:{' '}
+                        {t('พร้อมสุ่มเล่น:', 'Round size:', '出題数：')}{' '}
                         <strong className="text-slate-900 dark:text-white font-num">
-                          {roundCount} ข้อ
+                          {t(`${roundCount} ข้อ`, `${roundCount} Qs`, `${roundCount}問`)}
                         </strong>
                         {availablePool.length < roundCount
-                          ? ` (วนจากคลัง ${availablePool.length} ข้อ ไม่ซ้ำติดกัน)`
+                          ? t(` (วนจากคลัง ${availablePool.length} ข้อ ไม่ซ้ำติดกัน)`, ` (cycling ${availablePool.length} Qs)`, ` (${availablePool.length}問から重複なしループ)`)
                           : selectedMode !== 'character'
-                            ? ' (สุ่มจากทุกเกม เลี่ยงเกมซ้ำติดกัน)'
+                            ? t(' (สุ่มจากทุกเกม เลี่ยงเกมซ้ำติดกัน)', ' (all games, no back-to-back)', ' (全作品ランダム)')
                             : ''}
                       </>
                     )}{' '}
-                    • ตัวคูณรวมเริ่มต้น{' '}
+                    • {t('ตัวคูณรวมเริ่มต้น', 'Base multiplier', '基本倍率')}{' '}
                     <strong className="text-emerald-600 dark:text-emerald-400 font-num">
                       ×{(diffMeta.multiplier * (selectedMode === 'all' ? CHALLENGE_MULTIPLIER_ALL_MIX : 1)).toFixed(2)}
                     </strong>
                   </>
                 ) : (
-                  'สามารถดูตารางคะแนนด้านบนได้ระหว่างรอแอดมินเปิดให้เล่นครับ'
+                  t('สามารถดูตารางคะแนนด้านบนได้ระหว่างรอแอดมินเปิดให้เล่นครับ', 'You can browse the leaderboard above while waiting for the quiz to open.', '公開をお待ちの間、上のランキングをご覧いただけます。')
                 )}
               </div>
             </div>
@@ -2510,11 +2703,11 @@ export function QuizPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-num font-bold text-xs">
                 {activeChallengeMode === 'all_mix'
-                  ? `ข้อที่ ${qIdx + 1} (Endless)`
-                  : `ข้อ ${qIdx + 1} / ${deck.length}`}
+                  ? t(`ข้อที่ ${qIdx + 1} (Endless)`, `Q ${qIdx + 1} (Endless)`, `第${qIdx + 1}問 (エンドレス)`)
+                  : t(`ข้อ ${qIdx + 1} / ${deck.length}`, `Q ${qIdx + 1} / ${deck.length}`, `${qIdx + 1} / ${deck.length}問`)}
               </span>
               <span className={`px-2.5 py-1 rounded-xl border text-xs font-bold ${diffMeta.badgeCls}`}>
-                {diffMeta.label}
+                {getQuizDifficultyLabel(selectedDiff, siteLang)}
               </span>
               {activeChallengeMode === 'all_mix' && (
                 <span className="px-2.5 py-1 rounded-xl border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-num text-xs font-bold">
@@ -2524,10 +2717,10 @@ export function QuizPage() {
               {activeChallengeMode === 'all_mix' && roundTimeLimit < diffMeta.defaultTimeSec && (
                 <span
                   className="px-2.5 py-1 rounded-xl border border-amber-500/45 bg-amber-500/12 text-amber-700 dark:text-amber-300 font-num text-xs font-bold"
-                  title={`เวลาเต็มลดลงตามจำนวนข้อที่ตอบถูก (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วินาที)`}
+                  title={t(`เวลาเต็มลดลงตามจำนวนข้อที่ตอบถูก (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วินาที)`, `Timer decreases as you progress (min ${ENDLESS_FLOOR_TIME_SEC}s)`, `正解数に応じて制限時間が短縮されます（最短${ENDLESS_FLOOR_TIME_SEC}秒）`)}
                 >
-                  ⚡ เวลาเต็ม {roundTimeLimit} วิ
-                  {roundTimeLimit <= ENDLESS_FLOOR_TIME_SEC ? ' (ต่ำสุด)' : ''}
+                  {t(`⚡ เวลาเต็ม ${roundTimeLimit} วิ`, `⚡ Max ${roundTimeLimit}s`, `⚡ 制限 ${roundTimeLimit}秒`)}
+                  {roundTimeLimit <= ENDLESS_FLOOR_TIME_SEC ? t(' (ต่ำสุด)', ' (min)', ' (最短)') : ''}
                 </span>
               )}
               {activeChallengeMode === 'daily' && (
@@ -2558,8 +2751,8 @@ export function QuizPage() {
               <button
                 type="button"
                 onClick={cyclePerfPref}
-                aria-label="สลับโหมดประสิทธิภาพเอฟเฟกต์"
-                title={`โหมดเอฟเฟกต์: ${perfProfile.label} (แตะเพื่อสลับ)`}
+                aria-label={t('สลับโหมดประสิทธิภาพเอฟเฟกต์', 'Toggle effects performance mode', '演出モードを切替')}
+                title={t(`โหมดเอฟเฟกต์: ${perfProfile.label} (แตะเพื่อสลับ)`, `FX mode: ${perfProfile.label} (tap to cycle)`, `演出モード: ${perfProfile.label}`)}
                 className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2.5 rounded-xl border cursor-pointer active:scale-95 transition-transform ${
                   perfProfile.isLite
                     ? 'border-sky-500/40 bg-sky-500/12 text-sky-600 dark:text-sky-300'
@@ -2573,12 +2766,8 @@ export function QuizPage() {
                   type="button"
                   id="btnToggleMinigameBgm"
                   onClick={() => setMinigameBgmEnabled((v) => !v)}
-                  aria-label={minigameBgmEnabled ? 'ปิดเพลงมินิเกม' : 'เปิดเพลงมินิเกม'}
-                  title={
-                    minigameBgmEnabled
-                      ? 'ปิดเพลงมินิเกม (images/minigame_bgm.mp3)'
-                      : 'เปิดเพลงมินิเกม (images/minigame_bgm.mp3)'
-                  }
+                  aria-label={minigameBgmEnabled ? t('ปิดเพลงมินิเกม', 'Mute quiz BGM', 'クイズBGMオフ') : t('เปิดเพลงมินิเกม', 'Enable quiz BGM', 'クイズBGMオン')}
+                  title={minigameBgmEnabled ? t('ปิดเพลงมินิเกม (images/minigame_bgm.mp3)', 'Mute quiz BGM', 'クイズBGMをオフ') : t('เปิดเพลงมินิเกม (images/minigame_bgm.mp3)', 'Play quiz BGM', 'クイズBGMをオン')}
                   className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border cursor-pointer active:scale-95 transition-transform ${
                     minigameBgmEnabled && soundOn
                       ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
@@ -2591,8 +2780,8 @@ export function QuizPage() {
               <button
                 type="button"
                 onClick={() => setTickSfxEnabled((v) => !v)}
-                aria-label={tickSfxEnabled ? 'ปิดเสียงเอฟเฟกต์นับเวลา' : 'เปิดเสียงเอฟเฟกต์นับเวลา'}
-                title={tickSfxEnabled ? 'ปิดเสียงนาฬิกานับถอยหลัง' : 'เปิดเสียงนาฬิกานับถอยหลัง'}
+                aria-label={tickSfxEnabled ? t('ปิดเสียงเอฟเฟกต์นับเวลา', 'Mute countdown ticks', 'カウント音をオフ') : t('เปิดเสียงเอฟเฟกต์นับเวลา', 'Enable countdown ticks', 'カウント音をオン')}
+                title={tickSfxEnabled ? t('ปิดเสียงนาฬิกานับถอยหลัง', 'Mute countdown ticks', 'カウント音をオフ') : t('เปิดเสียงนาฬิกานับถอยหลัง', 'Play countdown ticks', 'カウント音をオン')}
                 className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border cursor-pointer active:scale-95 transition-transform ${
                   tickSfxEnabled
                     ? 'border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-300'
@@ -2609,14 +2798,14 @@ export function QuizPage() {
                       ? 'border-cyan-400/70 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200'
                       : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                   }`}
-                  title="คะแนนสุทธิที่จะได้รับหากตอบถูกตอนนี้ (ลดลงตามเวลาและคำใบ้)"
+                  title={t('คะแนนสุทธิที่จะได้รับหากตอบถูกตอนนี้ (ลดลงตามเวลาและคำใบ้)', 'Points earned if answered correctly right now', '今正解した場合の獲得スコア')}
                 >
                   {freezeLeftSec > 0 ? (
                     <Snowflake className="w-3.5 h-3.5" />
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
-                  <span>+{potentialScore.total} แต้ม</span>
+                  <span>{t(`+${potentialScore.total} แต้ม`, `+${potentialScore.total} pts`, `+${potentialScore.total} 点`)}</span>
                 </div>
               )}
               <div className="inline-flex items-center gap-1.5 font-num font-bold text-slate-700 dark:text-slate-200 px-1">
@@ -2639,13 +2828,13 @@ export function QuizPage() {
                   <>
                     <Snowflake className="w-3.5 h-3.5" />
                     <span>
-                      แช่เวลา {freezeLeftSec.toFixed(1)}วิ • {timeLeft.toFixed(1)}
+                      {t(`แช่เวลา ${freezeLeftSec.toFixed(1)}วิ • ${timeLeft.toFixed(1)}`, `Frozen ${freezeLeftSec.toFixed(1)}s • ${timeLeft.toFixed(1)}`, `停止 ${freezeLeftSec.toFixed(1)}秒 • ${timeLeft.toFixed(1)}`)}
                     </span>
                   </>
                 ) : (
                   <>
                     <Clock className="w-3.5 h-3.5" />
-                    <span>{timeLeft.toFixed(1)} วิ</span>
+                    <span>{t(`${timeLeft.toFixed(1)} วิ`, `${timeLeft.toFixed(1)}s`, `${timeLeft.toFixed(1)}秒`)}</span>
                   </>
                 )}
               </div>
@@ -2686,9 +2875,9 @@ export function QuizPage() {
             >
               <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
               <span>
-                ได้รับไอเทม:{' '}
+                {t('ได้รับไอเทม:', 'Power-up received:', 'アイテム獲得：')}{' '}
                 {powerUpPopup
-                  .map((p) => `${QUIZ_POWERUP_META[p].emoji} ${QUIZ_POWERUP_META[p].label} x1`)
+                  .map((p) => `${QUIZ_POWERUP_META[p].emoji} ${getQuizPowerUpText(p, QUIZ_POWERUP_META[p].label, QUIZ_POWERUP_META[p].desc, siteLang).name} x1`)
                   .join(' • ')}
                 !
               </span>
@@ -2730,7 +2919,7 @@ export function QuizPage() {
                     >
                       <Lightbulb className="w-3.5 h-3.5 shrink-0" />
                       <span>
-                        คำใบ้ #{i + 1}: {msg}
+                        {t(`คำใบ้ #${i + 1}:`, `Hint #${i + 1}:`, `ヒント #${i + 1}:`)} {msg}
                       </span>
                     </div>
                   ))}
@@ -2748,7 +2937,7 @@ export function QuizPage() {
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <span className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 font-num">
                   <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                  <span>ตัวช่วยเหลือ {hintsRemaining}/{diffMeta.maxHints}</span>
+                  <span>{t(`ตัวช่วยเหลือ ${hintsRemaining}/${diffMeta.maxHints}`, `Hints ${hintsRemaining}/${diffMeta.maxHints}`, `ヒント ${hintsRemaining}/${diffMeta.maxHints}`)}</span>
                 </span>
                 <button
                   type="button"
@@ -2756,11 +2945,11 @@ export function QuizPage() {
                   onClick={handleLockWrongChoice}
                   disabled={!canLockWrongChoice}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 dark:text-rose-300 text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
-                  title="สุ่มล็อคและตัดตัวเลือกที่ผิดออก 1 ข้อ"
+                  title={t('สุ่มล็อคและตัดตัวเลือกที่ผิดออก 1 ข้อ', 'Randomly lock out 1 wrong choice', '不正解の選択肢をランダムで1つ除外')}
                 >
                   <Scissors className="w-3.5 h-3.5" />
                   <span>
-                    ล็อคตัวเลือกผิด ({remainingLockHints} ครั้ง)
+                    {t(`ล็อคตัวเลือกผิด (${remainingLockHints} ครั้ง)`, `Cut Wrong (${remainingLockHints})`, `不正解除外 (${remainingLockHints}回)`)}
                     {quizSettings.hintPenaltyPoints > 0
                       ? ` • -${quizSettings.hintPenaltyPoints}`
                       : ''}
@@ -2774,19 +2963,19 @@ export function QuizPage() {
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-amber-500/50 bg-amber-500/12 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
                   title={
                     currentQuestion.mode === 'audio'
-                      ? 'เปิดฟังเสียงยาวเต็มท่อน (ตัดคะแนนตามความเหมาะสม)'
-                      : 'เปิดทุกช่องให้ดูทั้งภาพทันที (ตัดคะแนนตามความเหมาะสม)'
+                      ? t('เปิดฟังเสียงยาวเต็มท่อน (ตัดคะแนนตามความเหมาะสม)', 'Unlock full audio clip (point penalty)', 'フル音声再生を解放（減点あり）')
+                      : t('เปิดทุกช่องให้ดูทั้งภาพทันที (ตัดคะแนนตามความเหมาะสม)', 'Reveal all tiles immediately (point penalty)', '全パネルを即時公開（減点あり）')
                   }
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>
                     {revealAllUsed
-                      ? 'เปิดทุกช่องแล้ว'
+                      ? t('เปิดทุกช่องแล้ว', 'All Revealed', '全公開済み')
                       : hintsRemaining <= 0
-                        ? 'ตัวช่วยหมดแล้ว'
+                        ? t('ตัวช่วยหมดแล้ว', 'No Hints Left', 'ヒント切れ')
                         : currentQuestion.mode === 'audio'
-                          ? `เปิดฟังยาว • -${revealAllPenaltyPoints}`
-                          : `เปิดทุกช่อง • -${revealAllPenaltyPoints}`}
+                          ? t(`เปิดฟังยาว • -${revealAllPenaltyPoints}`, `Full Audio • -${revealAllPenaltyPoints}`, `フル再生 • -${revealAllPenaltyPoints}`)
+                          : t(`เปิดทุกช่อง • -${revealAllPenaltyPoints}`, `Reveal All • -${revealAllPenaltyPoints}`, `全公開 • -${revealAllPenaltyPoints}`)}
                   </span>
                 </button>
                 <button
@@ -2796,23 +2985,23 @@ export function QuizPage() {
                   className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
                   title={
                     activeChallengeMode === 'all_mix'
-                      ? 'ข้ามข้อนี้ (จบโหมด Endless ทันที)'
-                      : 'ข้ามข้อนี้ (ได้ 0 แต้ม และรีเซ็ต Streak)'
+                      ? t('ข้ามข้อนี้ (จบโหมด Endless ทันที)', 'Skip question (ends Endless immediately)', 'スキップ（エンドレス即終了）')
+                      : t('ข้ามข้อนี้ (ได้ 0 แต้ม และรีเซ็ต Streak)', 'Skip question (0 pts & resets streak)', 'スキップ（0点・連続リセット）')
                   }
                 >
                   <SkipForward className="w-3.5 h-3.5" />
-                  <span>ข้ามข้อ</span>
+                  <span>{t('ข้ามข้อ', 'Skip', 'スキップ')}</span>
                 </button>
                 <button
                   type="button"
                   id="btnReportQuestion"
                   onClick={() => setReportOpen(true)}
-                  aria-label="แจ้งปัญหาโจทย์ข้อนี้"
-                  title="แจ้งปัญหาโจทย์ข้อนี้ (รูปเสีย/เสียงไม่ดัง/เฉลยผิด)"
+                  aria-label={t('แจ้งปัญหาโจทย์ข้อนี้', 'Report this question', 'この問題を報告')}
+                  title={t('แจ้งปัญหาโจทย์ข้อนี้ (รูปเสีย/เสียงไม่ดัง/เฉลยผิด)', 'Report broken image/audio or wrong answer', '画像/音声不良や誤答を報告')}
                   className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 py-2 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
                 >
                   <Flag className="w-3.5 h-3.5" />
-                  <span>แจ้งปัญหา</span>
+                  <span>{t('แจ้งปัญหา', 'Report', '報告')}</span>
                 </button>
               </div>
             )}
@@ -2825,7 +3014,7 @@ export function QuizPage() {
               className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
             >
               <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                ไอเทมตัวช่วย (ไม่หักแต้ม • เก็บได้สูงสุด {POWERUP_MAX_STOCK}/ชิ้น)
+                {t(`ไอเทมตัวช่วย (ไม่หักแต้ม • เก็บได้สูงสุด ${POWERUP_MAX_STOCK}/ชิ้น)`, `Power-ups (No Penalty • Max ${POWERUP_MAX_STOCK} each)`, `アイテム（減点なし • 最大${POWERUP_MAX_STOCK}個所持）`)}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -2833,14 +3022,14 @@ export function QuizPage() {
                   id="btnPowerUpReveal"
                   disabled={!canUseRevealPowerUp}
                   onClick={handleUseRevealPowerUp}
-                  title={QUIZ_POWERUP_META.reveal.desc}
+                  title={getQuizPowerUpText('reveal', QUIZ_POWERUP_META.reveal.label, QUIZ_POWERUP_META.reveal.desc, siteLang).desc}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.reveal.btnCls}`}
                 >
                   <span>{QUIZ_POWERUP_META.reveal.emoji}</span>
                   <span>
                     {currentQuestion.mode === 'audio'
-                      ? `เสียง +${POWERUP_REVEAL_AUDIO_SEC}วิ`
-                      : `เปิดภาพ +${POWERUP_REVEAL_TILES}`}
+                      ? t(`เสียง +${POWERUP_REVEAL_AUDIO_SEC}วิ`, `Audio +${POWERUP_REVEAL_AUDIO_SEC}s`, `音声 +${POWERUP_REVEAL_AUDIO_SEC}秒`)
+                      : t(`เปิดภาพ +${POWERUP_REVEAL_TILES}`, `Reveal +${POWERUP_REVEAL_TILES}`, `パネル +${POWERUP_REVEAL_TILES}`)}
                   </span>
                   <span className={`px-1.5 py-0.5 rounded-md font-num text-[10px] ${QUIZ_POWERUP_META.reveal.badgeCls}`}>
                     x{powerUps.reveal}
@@ -2852,12 +3041,12 @@ export function QuizPage() {
                   id="btnPowerUpCut"
                   disabled={!canUseCutPowerUp}
                   onClick={handleUseCutPowerUp}
-                  title={QUIZ_POWERUP_META.cut.desc}
+                  title={getQuizPowerUpText('cut', QUIZ_POWERUP_META.cut.label, QUIZ_POWERUP_META.cut.desc, siteLang).desc}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.cut.btnCls}`}
                 >
                   <span>{QUIZ_POWERUP_META.cut.emoji}</span>
                   <span>
-                    ตัดช้อยส์{cutCountAvailable > 0 ? ` -${cutCountAvailable}` : ''}
+                    {t('ตัดช้อยส์', 'Cut', '除外')}{cutCountAvailable > 0 ? ` -${cutCountAvailable}` : ''}
                   </span>
                   <span className={`px-1.5 py-0.5 rounded-md font-num text-[10px] ${QUIZ_POWERUP_META.cut.badgeCls}`}>
                     x{powerUps.cut}
@@ -2871,18 +3060,18 @@ export function QuizPage() {
                   onClick={handleUseFreezePowerUp}
                   title={
                     freezeUsedThisQuestion
-                      ? 'ใช้แช่เวลาไปแล้วในข้อนี้ (สูงสุด 1 ครั้ง/ข้อ)'
-                      : QUIZ_POWERUP_META.freeze.desc
+                      ? t('ใช้แช่เวลาไปแล้วในข้อนี้ (สูงสุด 1 ครั้ง/ข้อ)', 'Freeze already used on this question (max 1/Q)', 'この問題では既に使用済みです（1問1回まで）')
+                      : getQuizPowerUpText('freeze', QUIZ_POWERUP_META.freeze.label, QUIZ_POWERUP_META.freeze.desc, siteLang).desc
                   }
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${QUIZ_POWERUP_META.freeze.btnCls}`}
                 >
                   <span>{QUIZ_POWERUP_META.freeze.emoji}</span>
                   <span>
                     {freezeLeftSec > 0
-                      ? `กำลังแช่ ${freezeLeftSec.toFixed(1)}วิ`
+                      ? t(`กำลังแช่ ${freezeLeftSec.toFixed(1)}วิ`, `Frozen ${freezeLeftSec.toFixed(1)}s`, `停止中 ${freezeLeftSec.toFixed(1)}秒`)
                       : freezeUsedThisQuestion
-                        ? 'ใช้แล้วในข้อนี้'
-                        : `แช่เวลา ${POWERUP_FREEZE_SEC}วิ`}
+                        ? t('ใช้แล้วในข้อนี้', 'Used', '使用済み')
+                        : t(`แช่เวลา ${POWERUP_FREEZE_SEC}วิ`, `Freeze ${POWERUP_FREEZE_SEC}s`, `時間停止 ${POWERUP_FREEZE_SEC}秒`)}
                   </span>
                   <span className={`px-1.5 py-0.5 rounded-md font-num text-[10px] ${QUIZ_POWERUP_META.freeze.badgeCls}`}>
                     x{powerUps.freeze}
@@ -2953,7 +3142,7 @@ export function QuizPage() {
                   {isEliminated && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-[10px] font-bold text-rose-500 dark:text-rose-300 shrink-0 no-underline">
                       <Lock className="w-2.5 h-2.5" />
-                      <span>ล็อคออก</span>
+                      <span>{t('ล็อคออก', 'Locked', '除外')}</span>
                     </span>
                   )}
                   {answered && isCorrectChoice && (
@@ -2971,11 +3160,11 @@ export function QuizPage() {
           {!answered && potentialScore && (
             <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 border-t border-slate-100 dark:border-slate-800">
               <span>
-                คะแนนสุทธิตอนนี้:{' '}
+                {t('คะแนนสุทธิตอนนี้:', 'Potential score:', '現在の獲得予定：')}{' '}
                 <strong className="text-emerald-600 dark:text-emerald-400 font-num">
-                  +{potentialScore.total.toLocaleString()} แต้ม
+                  {t(`+${potentialScore.total.toLocaleString()} แต้ม`, `+${potentialScore.total.toLocaleString()} pts`, `+${potentialScore.total.toLocaleString()} 点`)}
                 </strong>{' '}
-                (ฐานขั้นต่ำ {potentialScore.rawScore} × {potentialScore.multiplier.toFixed(1)}
+                ({t(`ฐานขั้นต่ำ ${potentialScore.rawScore}`, `Base ${potentialScore.rawScore}`, `基礎 ${potentialScore.rawScore}`)} × {potentialScore.multiplier.toFixed(1)}
                 {potentialScore.challengeMultiplier > 1 ? ` × ${potentialScore.challengeMultiplier.toFixed(1)}` : ''}
                 {potentialScore.streakMultiplier > 1 ? ` × ${potentialScore.streakMultiplier.toFixed(1)}` : ''})
               </span>
@@ -2984,7 +3173,7 @@ export function QuizPage() {
                 onClick={() => setView('lobby')}
                 className="text-slate-400 hover:text-rose-500 underline-offset-2 hover:underline cursor-pointer"
               >
-                ออกจากการเล่น
+                {t('ออกจากการเล่น', 'Quit Round', '中断する')}
               </button>
             </div>
           )}
@@ -3002,18 +3191,28 @@ export function QuizPage() {
               <div className="space-y-1.5 text-xs min-w-0">
                 <div className="font-bold text-sm text-slate-900 dark:text-white">
                   {selectedChoice === currentQuestion.correctIndex
-                    ? `ถูกต้อง! +${lastScoreInfo.total.toLocaleString()} แต้ม (×${lastScoreInfo.multiplier.toFixed(1)}${
-                        lastScoreInfo.challengeMultiplier > 1 ? ` ×${lastScoreInfo.challengeMultiplier.toFixed(1)}` : ''
-                      }${lastScoreInfo.streakMultiplier > 1 ? ` ×${lastScoreInfo.streakMultiplier.toFixed(1)}` : ''}${
-                        lastScoreInfo.hintPenaltyApplied > 0
-                          ? ` • หักคำใบ้ -${lastScoreInfo.hintPenaltyApplied}`
-                          : ''
-                      })`
+                    ? t(
+                        `ถูกต้อง! +${lastScoreInfo.total.toLocaleString()} แต้ม (×${lastScoreInfo.multiplier.toFixed(1)}${lastScoreInfo.challengeMultiplier > 1 ? ` ×${lastScoreInfo.challengeMultiplier.toFixed(1)}` : ''}${lastScoreInfo.streakMultiplier > 1 ? ` ×${lastScoreInfo.streakMultiplier.toFixed(1)}` : ''}${lastScoreInfo.hintPenaltyApplied > 0 ? ` • หักคำใบ้ -${lastScoreInfo.hintPenaltyApplied}` : ''})`,
+                        `Correct! +${lastScoreInfo.total.toLocaleString()} pts (×${lastScoreInfo.multiplier.toFixed(1)}${lastScoreInfo.challengeMultiplier > 1 ? ` ×${lastScoreInfo.challengeMultiplier.toFixed(1)}` : ''}${lastScoreInfo.streakMultiplier > 1 ? ` ×${lastScoreInfo.streakMultiplier.toFixed(1)}` : ''}${lastScoreInfo.hintPenaltyApplied > 0 ? ` • hint -${lastScoreInfo.hintPenaltyApplied}` : ''})`,
+                        `正解！+${lastScoreInfo.total.toLocaleString()} 点 (×${lastScoreInfo.multiplier.toFixed(1)}${lastScoreInfo.challengeMultiplier > 1 ? ` ×${lastScoreInfo.challengeMultiplier.toFixed(1)}` : ''}${lastScoreInfo.streakMultiplier > 1 ? ` ×${lastScoreInfo.streakMultiplier.toFixed(1)}` : ''}${lastScoreInfo.hintPenaltyApplied > 0 ? ` • ヒント -${lastScoreInfo.hintPenaltyApplied}` : ''})`
+                      )
                     : lastSkipped
-                      ? `ข้ามข้อนี้ (0 แต้ม, รีเซ็ต Streak) • เฉลยคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`
+                      ? t(
+                          `ข้ามข้อนี้ (0 แต้ม, รีเซ็ต Streak) • เฉลยคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`,
+                          `Skipped (0 pts, streak reset) • Answer: "${currentQuestion.choices[currentQuestion.correctIndex]}"`,
+                          `スキップ（0点・連続リセット）• 正解：「${currentQuestion.choices[currentQuestion.correctIndex]}」`
+                        )
                       : selectedChoice === null
-                        ? `หมดเวลา! คำตอบคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`
-                        : `เสียดาย! คำตอบที่ถูกคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`}
+                        ? t(
+                            `หมดเวลา! คำตอบคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`,
+                            `Time's up! Answer: "${currentQuestion.choices[currentQuestion.correctIndex]}"`,
+                            `時間切れ！正解：「${currentQuestion.choices[currentQuestion.correctIndex]}」`
+                          )
+                        : t(
+                            `เสียดาย! คำตอบที่ถูกคือ "${currentQuestion.choices[currentQuestion.correctIndex]}"`,
+                            `Wrong! Correct answer: "${currentQuestion.choices[currentQuestion.correctIndex]}"`,
+                            `残念！正解：「${currentQuestion.choices[currentQuestion.correctIndex]}」`
+                          )}
                 </div>
                 {currentQuestion.answerNote && (
                   <div className="text-slate-600 dark:text-slate-300">{currentQuestion.answerNote}</div>
@@ -3022,9 +3221,9 @@ export function QuizPage() {
                   <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 font-bold text-[11px]">
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     <span>
-                      ได้รับไอเทม:{' '}
+                      {t('ได้รับไอเทม:', 'Power-up received:', 'アイテム獲得：')}{' '}
                       {lastDroppedPowerUps
-                        .map((p) => `${QUIZ_POWERUP_META[p].emoji} ${QUIZ_POWERUP_META[p].label} x1`)
+                        .map((p) => `${QUIZ_POWERUP_META[p].emoji} ${getQuizPowerUpText(p, QUIZ_POWERUP_META[p].label, QUIZ_POWERUP_META[p].desc, siteLang).name} x1`)
                         .join(' • ')}
                       !
                     </span>
@@ -3037,7 +3236,7 @@ export function QuizPage() {
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-rose-500/35 text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 text-[11px] font-semibold cursor-pointer"
                   >
                     <Flag className="w-3 h-3" />
-                    <span>แจ้งปัญหาข้อนี้</span>
+                    <span>{t('แจ้งปัญหาข้อนี้', 'Report Question', 'この問題を報告')}</span>
                   </button>
                 </div>
               </div>
@@ -3048,11 +3247,11 @@ export function QuizPage() {
               >
                 {activeChallengeMode === 'all_mix'
                   ? selectedChoice === currentQuestion.correctIndex
-                    ? 'ข้อถัดไป →'
-                    : 'ดูสรุปคะแนน'
+                    ? t('ข้อถัดไป →', 'Next →', '次の問題 →')
+                    : t('ดูสรุปคะแนน', 'View Results', '結果を見る')
                   : qIdx + 1 < deck.length
-                    ? 'ข้อถัดไป →'
-                    : 'ดูสรุปคะแนน'}
+                    ? t('ข้อถัดไป →', 'Next →', '次の問題 →')
+                    : t('ดูสรุปคะแนน', 'View Results', '結果を見る')}
               </button>
             </div>
           )}
@@ -3066,17 +3265,25 @@ export function QuizPage() {
             <Trophy className="w-12 h-12 text-amber-500 mx-auto" />
             <h2 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
               {activeChallengeMode === 'all_mix'
-                ? `จบโหมด Endless! คะแนนรวม ${totalScore.toLocaleString()} แต้ม`
-                : `จบเกมแล้ว! คะแนนรวม ${totalScore.toLocaleString()} แต้ม`}
+                ? t(
+                    `จบโหมด Endless! คะแนนรวม ${totalScore.toLocaleString()} แต้ม`,
+                    `Endless Over! Final Score: ${totalScore.toLocaleString()} pts`,
+                    `エンドレス終了！合計 ${totalScore.toLocaleString()} 点`
+                  )
+                : t(
+                    `จบเกมแล้ว! คะแนนรวม ${totalScore.toLocaleString()} แต้ม`,
+                    `Game Complete! Final Score: ${totalScore.toLocaleString()} pts`,
+                    `クイズ完了！合計 ${totalScore.toLocaleString()} 点`
+                  )}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               {activeChallengeMode === 'all_mix'
-                ? `ตอบถูก ${correctCount} ข้อ • ผ่านไป ${records.length} ข้อ`
-                : `ตอบถูก ${correctCount}/${deck.length} ข้อ`}
-              {skippedCount > 0 ? ` • ข้าม ${skippedCount}` : ''} • ใช้เวลารวม {totalTimeSec.toFixed(1)} วินาที • ระดับ{' '}
-              {diffMeta.label}
+                ? t(`ตอบถูก ${correctCount} ข้อ • ผ่านไป ${records.length} ข้อ`, `${correctCount} correct • ${records.length} played`, `正解 ${correctCount}問 • 挑戦 ${records.length}問`)
+                : t(`ตอบถูก ${correctCount}/${deck.length} ข้อ`, `${correctCount}/${deck.length} correct`, `正解 ${correctCount}/${deck.length}問`)}
+              {skippedCount > 0 ? t(` • ข้าม ${skippedCount}`, ` • ${skippedCount} skipped`, ` • スキップ ${skippedCount}`) : ''} • {t(`ใช้เวลารวม ${totalTimeSec.toFixed(1)} วินาที`, `Total time ${totalTimeSec.toFixed(1)}s`, `合計時間 ${totalTimeSec.toFixed(1)}秒`)} • {t('ระดับ', 'Difficulty', '難易度')}{' '}
+              {getQuizDifficultyLabel(selectedDiff, siteLang)}
               {activeChallengeMode === 'all_mix' && maxStreak >= STREAK_START_COUNT
-                ? ` • 🔥 Streak สูงสุด ${maxStreak}`
+                ? t(` • 🔥 Streak สูงสุด ${maxStreak}`, ` • 🔥 Best Streak ${maxStreak}`, ` • 🔥 最高連続 ${maxStreak}`)
                 : ''}
             </p>
           </div>
@@ -3098,7 +3305,7 @@ export function QuizPage() {
             <div className="max-w-md mx-auto rounded-2xl border border-sky-500/40 bg-sky-500/10 p-4 text-center space-y-3">
               <div className="flex items-center justify-center gap-2 text-sky-700 dark:text-sky-200 text-xs font-bold">
                 <FlaskConical className="w-4 h-4" />
-                <span>ผลรอบนี้เป็นโหมดทดสอบ — ไม่บันทึกลงตารางคะแนนจริง</span>
+                <span>{t('ผลรอบนี้เป็นโหมดทดสอบ — ไม่บันทึกลงตารางคะแนนจริง', 'Test mode run — not saved to the real leaderboard', 'テストモードのためランキングには記録されません')}</span>
               </div>
               <div className="flex flex-wrap gap-2 justify-center">
                 <button
@@ -3106,7 +3313,7 @@ export function QuizPage() {
                   onClick={() => setView('lobby')}
                   className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
                 >
-                  ทดสอบอีกครั้ง
+                  {t('ทดสอบอีกครั้ง', 'Test Again', 'もう一度テスト')}
                 </button>
                 <button
                   type="button"
@@ -3116,7 +3323,7 @@ export function QuizPage() {
                   }}
                   className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
                 >
-                  ออกจากการทดสอบ
+                  {t('ออกจากการทดสอบ', 'Exit Test Mode', 'テスト終了')}
                 </button>
               </div>
             </div>
@@ -3125,12 +3332,12 @@ export function QuizPage() {
               {!currentUser && !scoreSaved && (
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    ชื่อที่แสดงบนตารางคะแนน
+                    {t('ชื่อที่แสดงบนตารางคะแนน', 'Leaderboard Display Name', 'ランキング表示名')}
                   </label>
                   <input
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="กรอกชื่อเล่นของคุณ..."
+                    placeholder={t('กรอกชื่อเล่นของคุณ...', 'Enter your nickname...', 'ニックネームを入力...')}
                     maxLength={40}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                   />
@@ -3143,21 +3350,21 @@ export function QuizPage() {
                   onClick={handleSaveScore}
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-xs cursor-pointer"
                 >
-                  {scoreSaved ? 'บันทึกอันดับเรียบร้อยแล้ว ✓' : 'บันทึกคะแนนลงตารางอันดับ'}
+                  {scoreSaved ? t('บันทึกอันดับเรียบร้อยแล้ว ✓', 'Score Saved ✓', 'ランキングに保存済 ✓') : t('บันทึกคะแนนลงตารางอันดับ', 'Save Score to Leaderboard', 'ランキングに保存')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setView('leaderboard')}
                   className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
                 >
-                  ดูตารางคะแนน
+                  {t('ดูตารางคะแนน', 'View Leaderboard', 'ランキングを見る')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setView('lobby')}
                   className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
                 >
-                  เล่นอีกครั้ง
+                  {t('เล่นอีกครั้ง', 'Play Again', 'もう一度遊ぶ')}
                 </button>
               </div>
             </div>
@@ -3166,7 +3373,7 @@ export function QuizPage() {
           {/* Breakdown per question */}
           <div className="space-y-2">
             <h3 className="font-semibold text-sm text-slate-800 dark:text-slate-200">
-              สรุปคำตอบรายข้อ
+              {t('สรุปคำตอบรายข้อ', 'Question Breakdown', '問題別リザルト')}
             </h3>
             <div className="space-y-2 max-h-72 overflow-y-auto bgt-scroll pr-1">
               {records.map((r, i) => (
@@ -3179,9 +3386,9 @@ export function QuizPage() {
                       {i + 1}. {r.question.prompt}
                     </div>
                     <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2">
-                      <span>เฉลย: {r.question.choices[r.question.correctIndex]}</span>
-                      <span>• {r.skipped ? 'ข้ามข้อ' : `ใช้เวลา ${r.timeUsedSec} วิ`}</span>
-                      <span>• คำใบ้ {r.hintsUsed}{r.hintPenaltyApplied > 0 ? ` (-${r.hintPenaltyApplied})` : ''}</span>
+                      <span>{t('เฉลย:', 'Answer:', '正解：')} {r.question.choices[r.question.correctIndex]}</span>
+                      <span>• {r.skipped ? t('ข้ามข้อ', 'Skipped', 'スキップ') : t(`ใช้เวลา ${r.timeUsedSec} วิ`, `${r.timeUsedSec}s`, `${r.timeUsedSec}秒`)}</span>
+                      <span>• {t(`คำใบ้ ${r.hintsUsed}`, `Hints ${r.hintsUsed}`, `ヒント ${r.hintsUsed}`)}{r.hintPenaltyApplied > 0 ? ` (-${r.hintPenaltyApplied})` : ''}</span>
                     </div>
                   </div>
                   <div
@@ -3193,7 +3400,7 @@ export function QuizPage() {
                           : 'text-rose-500'
                     }`}
                   >
-                    {r.isCorrect ? `+${r.scoreEarned}` : r.skipped ? 'ข้าม' : '0'}
+                    {r.isCorrect ? `+${r.scoreEarned}` : r.skipped ? t('ข้าม', 'Skip', 'Skip') : '0'}
                   </div>
                 </div>
               ))}
@@ -3208,7 +3415,7 @@ export function QuizPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white flex items-center gap-2">
               <Medal className="w-5 h-5 text-amber-500" />
-              <span>ตารางคะแนน (Leaderboard)</span>
+              <span>{t('ตารางคะแนน (Leaderboard)', 'Quiz Leaderboard', 'クイズランキング')}</span>
             </h2>
             <div className="flex flex-wrap gap-1.5">
               {(['all', 'easy', 'medium', 'hard'] as const).map((f) => (
@@ -3222,7 +3429,7 @@ export function QuizPage() {
                       : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
-                  {f === 'all' ? 'คะแนนรวมทั้งหมด' : QUIZ_DIFFICULTY_META[f].label}
+                  {f === 'all' ? t('คะแนนรวมทั้งหมด', 'All Difficulties', 'すべて') : getQuizDifficultyLabel(f, siteLang)}
                 </button>
               ))}
             </div>
@@ -3230,7 +3437,7 @@ export function QuizPage() {
 
           {filteredBoard.length === 0 ? (
             <div className="text-center py-12 text-sm text-slate-400">
-              ยังไม่มีสถิติในระดับนี้ มาเป็นคนแรกที่ขึ้นอันดับ 1 กันเลย!
+              {t('ยังไม่มีสถิติในระดับนี้ มาเป็นคนแรกที่ขึ้นอันดับ 1 กันเลย!', 'No records for this difficulty yet. Be the first to take #1!', 'この難易度の記録はまだありません。最初の1位を目指そう！')}
             </div>
           ) : (
             <div className="space-y-2">
@@ -3259,20 +3466,20 @@ export function QuizPage() {
                       <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
                         <span>
                           {entry.difficulty === 'mixed'
-                            ? 'รวม'
-                            : QUIZ_DIFFICULTY_META[entry.difficulty].label}
+                            ? t('รวม', 'Mixed', '混合')
+                            : getQuizDifficultyLabel(entry.difficulty, siteLang)}
                         </span>
                         <span>•</span>
-                        <span>ถูก {entry.correctCount}/{entry.totalQuestions} ข้อ</span>
+                        <span>{t(`ถูก ${entry.correctCount}/${entry.totalQuestions} ข้อ`, `${entry.correctCount}/${entry.totalQuestions} correct`, `正解 ${entry.correctCount}/${entry.totalQuestions}`)}</span>
                       </div>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
                     <div className="font-num font-bold text-sm text-emerald-600 dark:text-emerald-400">
-                      {entry.totalScore.toLocaleString()} แต้ม
+                      {t(`${entry.totalScore.toLocaleString()} แต้ม`, `${entry.totalScore.toLocaleString()} pts`, `${entry.totalScore.toLocaleString()} 点`)}
                     </div>
                     <div className="font-num text-[11px] text-slate-500">
-                      {entry.totalTimeSec.toFixed(1)} วิ
+                      {t(`${entry.totalTimeSec.toFixed(1)} วิ`, `${entry.totalTimeSec.toFixed(1)}s`, `${entry.totalTimeSec.toFixed(1)}秒`)}
                     </div>
                   </div>
                 </div>

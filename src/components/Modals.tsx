@@ -11,6 +11,15 @@ import {
   STORAGE_KEYS,
 } from '../lib/constants';
 import {
+  getAchievementText,
+  getDecorationText,
+  getLocalizedLevelTitle,
+  getLocalizedTitleByThai,
+  getProfileBgLabel,
+  getRoleTierLabel,
+  pickLang,
+} from '../lib/i18n';
+import {
   formatNum,
   getEffectiveRoleTier,
   getLevelData,
@@ -81,7 +90,11 @@ export function Modals() {
     thankYouModal,
     setThankYouModal,
     showToast,
+    siteLang,
   } = useApp();
+
+  const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
+  const unitLabel = t(POINT_UNIT, 'BGT Crystals', 'BGTクリスタル');
 
   // Edit Profile State
   const [epName, setEpName] = useState('');
@@ -165,7 +178,7 @@ export function Modals() {
       const dataUrl = await compressImageFile(file, maxDim, quality);
       setter(dataUrl);
     } catch {
-      showToast('⚠️ ไม่สามารถอ่านไฟล์รูปภาพได้');
+      showToast(t('⚠️ ไม่สามารถอ่านไฟล์รูปภาพได้', '⚠️ Failed to read image file', '⚠️ 画像ファイルを読み込めませんでした'));
     }
   };
 
@@ -183,7 +196,7 @@ export function Modals() {
                 onClick={closeLoginInfo}
                 className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
               >
-                ปิด
+                {t('ปิด', 'Close', '閉じる')}
               </button>
               <button
                 type="button"
@@ -193,7 +206,7 @@ export function Modals() {
                 }}
                 className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
               >
-                ไปหน้าเข้าสู่ระบบ
+                {t('ไปหน้าเข้าสู่ระบบ', 'Go to Sign In', 'ログイン画面へ')}
               </button>
             </div>
           </div>
@@ -205,7 +218,9 @@ export function Modals() {
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-6 shadow-2xl space-y-5 my-8">
             <div className="flex items-center justify-between">
-              <h3 className="font-display font-bold text-xl">แก้ไขโปรไฟล์ & กรอบรูป</h3>
+              <h3 className="font-display font-bold text-xl">
+                {t('แก้ไขโปรไฟล์ & กรอบรูป', 'Edit Profile & Frame', 'プロフィール・フレーム編集')}
+              </h3>
               <button type="button" onClick={() => setEditProfileOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
@@ -233,14 +248,14 @@ export function Modals() {
                 </div>
                 <div className="min-w-0">
                   <div className="font-display font-bold text-base truncate">{epName || currentUser.name}</div>
-                  <div className="text-xs opacity-75 truncate max-w-xs">{epBio || 'คำแนะนำตัวของคุณ...'}</div>
+                  <div className="text-xs opacity-75 truncate max-w-xs">{epBio || t('คำแนะนำตัวของคุณ...', 'Your bio...', '自己紹介文...')}</div>
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1 text-xs">
-                <span className="font-semibold">ชื่อแสดงผล</span>
+                <span className="font-semibold">{t('ชื่อแสดงผล', 'Display Name', '表示名')}</span>
                 <input
                   value={epName}
                   maxLength={40}
@@ -249,38 +264,48 @@ export function Modals() {
                 />
               </label>
               <label className="space-y-1 text-xs">
-                <span className="font-semibold">ฉายาที่สวมใส่</span>
+                <span className="font-semibold">{t('ฉายาที่สวมใส่', 'Equipped Title', '装備する称号')}</span>
                 <select
                   value={epTitle}
                   onChange={(e) => setEpTitle(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
                 >
-                  <option value="">ใช้ฉายาตามเลเวลอัตโนมัติ</option>
-                  {unlockedTitles.map((t) => (
-                    <option key={t.minLv} value={t.title}>{t.title}</option>
+                  <option value="">{t('ใช้ฉายาตามเลเวลอัตโนมัติ', 'Auto title based on level', 'レベルに応じて自動設定')}</option>
+                  {unlockedTitles.map((ti) => (
+                    <option key={ti.minLv} value={ti.title}>
+                      {getLocalizedLevelTitle(ti.minLv, ti.title, siteLang)}
+                    </option>
                   ))}
-                  {hasHorrorTitle && <option value={CURSED_TITLES[0]}>{CURSED_TITLES[0]}</option>}
-                  {hasCurseKingTitle && <option value={CURSED_TITLES[1]}>{CURSED_TITLES[1]}</option>}
+                  {hasHorrorTitle && (
+                    <option value={CURSED_TITLES[0]}>
+                      {getLocalizedTitleByThai(CURSED_TITLES[0], myLv, siteLang)}
+                    </option>
+                  )}
+                  {hasCurseKingTitle && (
+                    <option value={CURSED_TITLES[1]}>
+                      {getLocalizedTitleByThai(CURSED_TITLES[1], myLv, siteLang)}
+                    </option>
+                  )}
                 </select>
               </label>
               <label className="sm:col-span-2 space-y-1 text-xs">
-                <span className="font-semibold">คำแนะนำตัว (Bio)</span>
+                <span className="font-semibold">{t('คำแนะนำตัว (Bio)', 'Bio', '自己紹介')}</span>
                 <input
                   value={epBio}
                   maxLength={240}
                   onChange={(e) => setEpBio(e.target.value)}
-                  placeholder="ทักทายเพื่อนๆ ชุมชน BGT..."
+                  placeholder={t('ทักทายเพื่อนๆ ชุมชน BGT...', 'Say hi to the BGT community...', 'BGTコミュニティへひとこと...')}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
                 />
               </label>
 
               {/* Avatar URL + Upload */}
               <div className="space-y-1.5 text-xs">
-                <span className="font-semibold block">รูปโปรไฟล์ (อัปโหลดหรือวางลิงก์)</span>
+                <span className="font-semibold block">{t('รูปโปรไฟล์ (อัปโหลดหรือวางลิงก์)', 'Avatar (Upload or URL)', 'アイコン (アップロード / URL)')}</span>
                 <input
                   value={epAvatar.startsWith('data:') ? '' : epAvatar}
                   onChange={(e) => setEpAvatar(e.target.value)}
-                  placeholder="https://... (ลิงก์รูป)"
+                  placeholder={t('https://... (ลิงก์รูป)', 'https://... (image URL)', 'https://... (画像URL)')}
                   className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px]"
                 />
                 <input
@@ -293,11 +318,11 @@ export function Modals() {
 
               {/* Banner URL + Upload */}
               <div className="space-y-1.5 text-xs">
-                <span className="font-semibold block">แบนเนอร์ด้านบน (อัปโหลดหรือวางลิงก์)</span>
+                <span className="font-semibold block">{t('แบนเนอร์ด้านบน (อัปโหลดหรือวางลิงก์)', 'Banner Image (Upload or URL)', 'バナー画像 (アップロード / URL)')}</span>
                 <input
                   value={epBanner.startsWith('data:') ? '' : epBanner}
                   onChange={(e) => setEpBanner(e.target.value)}
-                  placeholder="https://... (ลิงก์รูป)"
+                  placeholder={t('https://... (ลิงก์รูป)', 'https://... (image URL)', 'https://... (画像URL)')}
                   className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px]"
                 />
                 <input
@@ -313,7 +338,7 @@ export function Modals() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold flex items-center gap-1.5">
                     <Link2 className="w-3.5 h-3.5 text-sky-500" />
-                    พื้นหลัง & กรอบการ์ดโปรไฟล์ (วางลิงก์ภาพ หรืออัปโหลด)
+                    {t('พื้นหลัง & กรอบการ์ดโปรไฟล์ (วางลิงก์ภาพ หรืออัปโหลด)', 'Card Background & Theme (URL or Upload)', 'カード背景・テーマ (URL / アップロード)')}
                   </span>
                   {epCardBg && (
                     <button
@@ -321,7 +346,7 @@ export function Modals() {
                       onClick={() => setEpCardBg('')}
                       className="text-[11px] text-rose-500 hover:underline cursor-pointer"
                     >
-                      ลบรูปพื้นหลัง
+                      {t('ลบรูปพื้นหลัง', 'Remove Background', '背景画像を削除')}
                     </button>
                   )}
                 </div>
@@ -338,7 +363,7 @@ export function Modals() {
                           : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {p.label}
+                      {getProfileBgLabel(p.id, p.label, siteLang)}
                     </button>
                   ))}
                 </div>
@@ -347,7 +372,7 @@ export function Modals() {
                   <input
                     value={epCardBg.startsWith('data:') ? '' : epCardBg}
                     onChange={(e) => setEpCardBg(e.target.value)}
-                    placeholder="วางลิงก์ภาพพื้นหลัง https://..."
+                    placeholder={t('วางลิงก์ภาพพื้นหลัง https://...', 'Background image URL https://...', '背景画像URL https://...')}
                     className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px]"
                   />
                   <input
@@ -362,12 +387,13 @@ export function Modals() {
 
             {/* Avatar Decorations Picker */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold">เลือกกรอบรูปโปรไฟล์</div>
+              <div className="text-xs font-semibold">{t('เลือกกรอบรูปโปรไฟล์', 'Choose Avatar Frame', 'アバターフレーム選択')}</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto bgt-scroll pr-1">
                 {AVATAR_DECORATIONS.map((d) => {
                   const unlocked = isDecorationUnlocked(d.id, myUserRecord, localOpts);
                   if (d.isSecret && !unlocked) return null;
                   const active = epDeco === d.id;
+                  const decoTxt = getDecorationText(d.id, d.name, d.reqText, siteLang);
                   return (
                     <button
                       key={d.id}
@@ -382,8 +408,8 @@ export function Modals() {
                     >
                       <AvatarFrame src={epAvatar} name={epName} decorationId={d.id} size="xs" />
                       <div className="min-w-0">
-                        <div className="text-[11px] font-semibold truncate">{d.name}</div>
-                        <div className="text-[9px] text-slate-400 truncate">{unlocked ? d.rarityLabel : d.reqText}</div>
+                        <div className="text-[11px] font-semibold truncate">{decoTxt.name}</div>
+                        <div className="text-[9px] text-slate-400 truncate">{unlocked ? d.rarityLabel : decoTxt.req}</div>
                       </div>
                     </button>
                   );
@@ -393,7 +419,7 @@ export function Modals() {
 
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditProfileOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer">
-                ยกเลิก
+                {t('ยกเลิก', 'Cancel', 'キャンセル')}
               </button>
               <button
                 type="button"
@@ -415,7 +441,7 @@ export function Modals() {
                 }}
                 className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
               >
-                บันทึกการเปลี่ยนแปลง
+                {t('บันทึกการเปลี่ยนแปลง', 'Save Changes', '変更を保存')}
               </button>
             </div>
           </div>
@@ -430,10 +456,14 @@ export function Modals() {
               <div>
                 <h3 className="font-display font-bold text-xl flex items-center gap-2">
                   <Award className="w-5 h-5 text-amber-500" />
-                  <span>ตู้โชว์อชีฟเม้น BGT</span>
+                  <span>{t('ตู้โชว์อชีฟเม้น BGT', 'BGT Achievements', 'BGTアチーブメント')}</span>
                 </h3>
                 <p className="text-xs text-slate-500">
-                  ปลดล็อกแล้ว {Object.keys(myEco.achUnlocked).length} / {BGT_ACHIEVEMENTS.length} • ปักหมุดโชว์ได้สูงสุด 3 เหรียญ
+                  {t(
+                    `ปลดล็อกแล้ว ${Object.keys(myEco.achUnlocked).length} / ${BGT_ACHIEVEMENTS.length} • ปักหมุดโชว์ได้สูงสุด 3 เหรียญ`,
+                    `Unlocked ${Object.keys(myEco.achUnlocked).length} / ${BGT_ACHIEVEMENTS.length} • Pin up to 3 badges`,
+                    `解放済み ${Object.keys(myEco.achUnlocked).length} / ${BGT_ACHIEVEMENTS.length} • 最大3つまでピン留め可能`
+                  )}
                 </p>
               </div>
               <button type="button" onClick={() => setAchievementsOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
@@ -447,6 +477,7 @@ export function Modals() {
                 const claimed = Boolean(myEco.achClaimed[a.id]);
                 const pinned = myEco.achPinned.includes(a.id);
                 const hidden = a.secret && !unlocked;
+                const achTxt = getAchievementText(a.id, a.title, a.desc, siteLang);
                 return (
                   <div
                     key={a.id}
@@ -460,12 +491,18 @@ export function Modals() {
                       <div className="flex items-center gap-2.5">
                         <span className="text-2xl">{hidden ? '❓' : a.icon}</span>
                         <div>
-                          <div className="font-display font-bold text-sm">{hidden ? '??? (ความลับ)' : a.title}</div>
-                          <div className="text-[11px] text-slate-500">{hidden ? 'ค้นพบเงื่อนไขลับเพื่อปลดล็อก' : a.desc}</div>
+                          <div className="font-display font-bold text-sm">
+                            {hidden ? t('??? (ความลับ)', '??? (Secret)', '??? (シークレット)') : achTxt.title}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {hidden
+                              ? t('ค้นพบเงื่อนไขลับเพื่อปลดล็อก', 'Discover the secret condition to unlock', '隠し条件を見つけて解放しよう')
+                              : achTxt.desc}
+                          </div>
                         </div>
                       </div>
                       <span className="font-num text-[11px] font-bold text-sky-600 dark:text-sky-400 shrink-0">
-                        +{a.reward} {POINT_UNIT}
+                        +{a.reward} {unitLabel}
                       </span>
                     </div>
 
@@ -477,11 +514,11 @@ export function Modals() {
                             onClick={() => claimAchievement(a.id)}
                             className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
                           >
-                            รับรางวัล
+                            {t('รับรางวัล', 'Claim', '受け取る')}
                           </button>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                            <Check className="w-3.5 h-3.5" /> รับแล้ว
+                            <Check className="w-3.5 h-3.5" /> {t('รับแล้ว', 'Claimed', '受取済')}
                           </span>
                         )}
                         <button
@@ -493,7 +530,7 @@ export function Modals() {
                               : 'border border-slate-200 dark:border-slate-700 text-slate-500'
                           }`}
                         >
-                          <Pin className="w-3 h-3" /> {pinned ? 'ปักแล้ว' : 'ปักหมุด'}
+                          <Pin className="w-3 h-3" /> {pinned ? t('ปักแล้ว', 'Pinned', 'ピン留め中') : t('ปักหมุด', 'Pin', 'ピン留め')}
                         </button>
                       </div>
                     )}
@@ -510,13 +547,13 @@ export function Modals() {
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-display font-bold text-lg">แนบสลิปเพื่อรับยศหน้าเว็บ</h3>
+              <h3 className="font-display font-bold text-lg">{t('แนบสลิปเพื่อรับยศหน้าเว็บ', 'Upload Slip for Supporter Role', '明細を添付してランク受取')}</h3>
               <button type="button" onClick={() => setSlipModalOpen(false)} className="p-1 rounded-lg cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <label className="block space-y-1 text-xs">
-              <span className="font-semibold">จำนวนเงิน (บาท)</span>
+              <span className="font-semibold">{t('จำนวนเงิน (บาท)', 'Amount (THB)', '金額 (バーツ)')}</span>
               <input
                 type="number"
                 min={1}
@@ -526,11 +563,11 @@ export function Modals() {
               />
             </label>
             <label className="block space-y-1 text-xs">
-              <span className="font-semibold">ข้อความถึงทีมแปล (ไม่บังคับ)</span>
+              <span className="font-semibold">{t('ข้อความถึงทีมแปล (ไม่บังคับ)', 'Note to the team (optional)', '翻訳チームへのメッセージ (任意)')}</span>
               <input
                 value={slipNote}
                 onChange={(e) => setSlipNote(e.target.value)}
-                placeholder="เช่น สนับสนุนเกม..."
+                placeholder={t('เช่น สนับสนุนเกม...', 'e.g., Supporting game...', '例：ゲーム翻訳応援しています...')}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
               />
             </label>
@@ -552,7 +589,7 @@ export function Modals() {
                 ) : (
                   <>
                     <Upload className="w-5 h-5" />
-                    <span>แตะเพื่อเลือกรูปสลิปโอนเงิน</span>
+                    <span>{t('แตะเพื่อเลือกรูปสลิปโอนเงิน', 'Tap to select transfer slip', 'タップして振込明細を選択')}</span>
                   </>
                 )}
               </button>
@@ -561,7 +598,7 @@ export function Modals() {
               type="button"
               onClick={async () => {
                 if (!slipImg) {
-                  showToast('กรุณาแนบรูปสลิปก่อนกดส่งครับ');
+                  showToast(t('กรุณาแนบรูปสลิปก่อนกดส่งครับ', 'Please attach a slip image before submitting.', '送信前に明細画像を添付してください。'));
                   return;
                 }
                 const ok = await submitSlip(slipAmt, slipNote, slipImg);
@@ -573,7 +610,7 @@ export function Modals() {
               }}
               className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
             >
-              ส่งสลิปให้แอดมินตรวจสอบ
+              {t('ส่งสลิปให้แอดมินตรวจสอบ', 'Submit Slip for Review', '明細を管理者へ送信')}
             </button>
           </div>
         </div>
@@ -584,7 +621,7 @@ export function Modals() {
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-6 shadow-2xl space-y-3.5">
             <div className="flex items-center justify-between">
-              <h3 className="font-display font-bold text-lg">✨ ขอเกมใหม่ลง Wish Board</h3>
+              <h3 className="font-display font-bold text-lg">{t('✨ ขอเกมใหม่ลง Wish Board', '✨ Request a New Game', '✨ 新しいゲームをリクエスト')}</h3>
               <button type="button" onClick={() => setWishModalOpen(false)} className="p-1 rounded-lg cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
@@ -592,14 +629,14 @@ export function Modals() {
             <input
               value={wTitle}
               onChange={(e) => setWTitle(e.target.value)}
-              placeholder="ชื่อเกม *"
+              placeholder={t('ชื่อเกม *', 'Game title *', 'ゲームタイトル *')}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
             />
             <div className="grid grid-cols-3 gap-2">
               <input
                 value={wUrl}
                 onChange={(e) => setWUrl(e.target.value)}
-                placeholder="ลิงก์ (itch.io / Steam / VNDB)"
+                placeholder={t('ลิงก์ (itch.io / Steam / VNDB)', 'URL (itch.io / Steam / VNDB)', 'リンク (itch.io / Steam / VNDB)')}
                 className="col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
               />
               <select
@@ -609,17 +646,17 @@ export function Modals() {
               >
                 <option value="VN">VN</option>
                 <option value="RPG">RPG</option>
-                <option value="Other">อื่นๆ</option>
+                <option value="Other">{t('อื่นๆ', 'Other', 'その他')}</option>
               </select>
             </div>
             <input
               value={wNote}
               onChange={(e) => setWNote(e.target.value)}
-              placeholder="เหตุผลที่อยากให้แปล (ไม่บังคับ)"
+              placeholder={t('เหตุผลที่อยากให้แปล (ไม่บังคับ)', 'Why you want it translated (optional)', '翻訳してほしい理由 (任意)')}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
             />
             <label className="block text-xs space-y-1">
-              <span className="text-slate-500">รูปปกเกม (ไม่บังคับ)</span>
+              <span className="text-slate-500">{t('รูปปกเกม (ไม่บังคับ)', 'Game cover (optional)', 'カバー画像 (任意)')}</span>
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
@@ -631,12 +668,16 @@ export function Modals() {
               type="button"
               onClick={async () => {
                 if (!wTitle.trim()) {
-                  showToast('กรุณากรอกชื่อเกมก่อนครับ');
+                  showToast(t('กรุณากรอกชื่อเกมก่อนครับ', 'Please enter a game title first.', '先にゲームタイトルを入力してください。'));
                   return;
                 }
                 const checked = sanitizeTrustedGameUrl(wUrl);
                 if (!checked.ok) {
-                  showToast('⚠️ อนุญาตเฉพาะลิงก์จาก itch.io, Steam, VNDB, BOOTH, DLsite หรือ Game Jolt');
+                  showToast(t(
+                    '⚠️ อนุญาตเฉพาะลิงก์จาก itch.io, Steam, VNDB, BOOTH, DLsite หรือ Game Jolt',
+                    '⚠️ Only links from itch.io, Steam, VNDB, BOOTH, DLsite, or Game Jolt are allowed',
+                    '⚠️ itch.io、Steam、VNDB、BOOTH、DLsite、Game Jolt のリンクのみ許可されています'
+                  ));
                   return;
                 }
                 const ok = await adminAddWish({
@@ -657,7 +698,7 @@ export function Modals() {
               }}
               className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
             >
-              ส่งคำขอเกมขึ้นกระดาน
+              {t('ส่งคำขอเกมขึ้นกระดาน', 'Post Game Request', 'リクエストを投稿')}
             </button>
           </div>
         </div>
@@ -666,7 +707,7 @@ export function Modals() {
       {/* 6. Discord-style User Hover/Profile Card */}
       {hoverUser && (() => {
         const u = usersCache[hoverUser.uid];
-        const name = u?.customName || u?.name || 'สมาชิก BGT';
+        const name = u?.customName || u?.name || t('สมาชิก BGT', 'BGT Member', 'BGTメンバー');
         const avatar = u?.customAvatar || u?.avatar || '';
         const lv = getLevelData(Number(u?.heartsClicked) || 0);
         const effTier = getEffectiveRoleTier(u?.roleTier, u?.donateAmount);
@@ -719,11 +760,11 @@ export function Modals() {
                 </div>
                 {u?.equippedTitle && (
                   <div className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-300">
-                    {u.equippedTitle}
+                    {getLocalizedTitleByThai(u.equippedTitle, lv.level, siteLang)}
                   </div>
                 )}
                 <div className={`text-xs mt-0.5 ${hasDarkCard ? 'text-slate-200/85' : 'text-slate-500'}`}>
-                  {roleMeta?.name || 'สมาชิกชุมชน BGT'}
+                  {getRoleTierLabel(effTier, roleMeta?.name || 'สมาชิกชุมชน BGT', siteLang)}
                 </div>
                 {u?.bio && (
                   <p className={`text-xs mt-2 ${hasDarkCard ? 'text-slate-100/90' : 'text-slate-600 dark:text-slate-300'}`}>
@@ -734,22 +775,22 @@ export function Modals() {
                 <div className="grid grid-cols-3 gap-2 mt-4 text-center">
                   <div className={`rounded-xl p-2 ${hasDarkCard ? 'bg-black/40 border border-white/10' : 'bg-slate-50 dark:bg-slate-900'}`}>
                     <div className={`font-num font-bold text-xs ${hasDarkCard ? 'text-white' : ''}`}>{formatNum(u?.heartsClicked)}</div>
-                    <div className="text-[10px] text-slate-400">หัวใจ</div>
+                    <div className="text-[10px] text-slate-400">{t('หัวใจ', 'Hearts', 'ハート')}</div>
                   </div>
                   <div className={`rounded-xl p-2 ${hasDarkCard ? 'bg-black/40 border border-white/10' : 'bg-slate-50 dark:bg-slate-900'}`}>
                     <div className={`font-num font-bold text-xs ${hasDarkCard ? 'text-white' : ''}`}>{formatNum(u?.donateAmount)}฿</div>
-                    <div className="text-[10px] text-slate-400">สนับสนุน</div>
+                    <div className="text-[10px] text-slate-400">{t('สนับสนุน', 'Support', '支援額')}</div>
                   </div>
                   <div className={`rounded-xl p-2 ${hasDarkCard ? 'bg-black/40 border border-white/10' : 'bg-slate-50 dark:bg-slate-900'}`}>
                     <div className={`font-num font-bold text-xs ${hasDarkCard ? 'text-white' : ''}`}>{formatNum(u?.pawPoints)}</div>
-                    <div className="text-[10px] text-slate-400">{POINT_UNIT}</div>
+                    <div className="text-[10px] text-slate-400">{t(POINT_UNIT, 'Crystals', 'クリスタル')}</div>
                   </div>
                 </div>
 
                 {isAdmin && hoverUser.uid !== currentUser?.id && (
                   <div className="mt-4 pt-3 border-t border-slate-100/20 dark:border-slate-800 space-y-2">
                     <div className="text-[10px] font-bold text-amber-500 flex items-center gap-1">
-                      <Shield className="w-3 h-3" /> Admin Moderation
+                      <Shield className="w-3 h-3" /> {t('จัดการแอดมิน', 'Admin Moderation', '管理者操作')}
                     </div>
                     <div className="flex gap-2">
                       <button
@@ -757,14 +798,14 @@ export function Modals() {
                         onClick={() => adminResetProfile(hoverUser.uid)}
                         className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white text-[11px] font-semibold cursor-pointer"
                       >
-                        <RotateCcw className="w-3 h-3" /> ล้างโปรไฟล์
+                        <RotateCcw className="w-3 h-3" /> {t('ล้างโปรไฟล์', 'Reset Profile', '初期化')}
                       </button>
                       <button
                         type="button"
                         onClick={() => adminToggleBanProfile(hoverUser.uid)}
                         className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-rose-500/20 text-rose-500 dark:text-rose-300 text-[11px] font-semibold cursor-pointer"
                       >
-                        <Ban className="w-3 h-3" /> {u?.profileBanned ? 'ปลดแบน' : 'แบนแก้ไข'}
+                        <Ban className="w-3 h-3" /> {u?.profileBanned ? t('ปลดแบน', 'Unban', '解除') : t('แบนแก้ไข', 'Ban Edit', '編集停止')}
                       </button>
                     </div>
                   </div>
@@ -780,14 +821,14 @@ export function Modals() {
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-3xl border border-emerald-500/35 bg-white dark:bg-[#111A2E] p-6 text-center shadow-2xl space-y-3">
             <div className="text-4xl">🎉</div>
-            <h3 className="font-display font-bold text-xl">ขอบคุณสำหรับแบบประเมิน!</h3>
+            <h3 className="font-display font-bold text-xl">{t('ขอบคุณสำหรับแบบประเมิน!', 'Thank You for Your Review!', 'レビューありがとうございます！')}</h3>
             <p className="text-xs text-slate-500">
-              {thankYouModal.gameName} • คะแนนรวม{' '}
+              {thankYouModal.gameName} • {t('คะแนนรวม', 'Total Score', '合計スコア')}{' '}
               <strong className="font-num text-emerald-500">{thankYouModal.totalScore}/20</strong>
             </p>
             {thankYouModal.bonus > 0 && (
               <div className="inline-block px-3 py-1 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300 font-num text-xs font-bold">
-                รับโบนัส +{thankYouModal.bonus} {POINT_UNIT}
+                {t(`รับโบนัส +${thankYouModal.bonus} ${POINT_UNIT}`, `Bonus +${thankYouModal.bonus} ${unitLabel}`, `ボーナス +${thankYouModal.bonus} ${unitLabel}`)}
               </div>
             )}
             <button
@@ -795,7 +836,7 @@ export function Modals() {
               onClick={() => setThankYouModal(null)}
               className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold mt-2 cursor-pointer"
             >
-              ตกลง
+              {t('ตกลง', 'OK', 'OK')}
             </button>
           </div>
         </div>
@@ -821,7 +862,7 @@ export function Modals() {
                 onClick={closeConfirm}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
               >
-                {confirmDialog.cancelText || 'ยกเลิก'}
+                {confirmDialog.cancelText || t('ยกเลิก', 'Cancel', 'キャンセル')}
               </button>
               <button
                 type="button"
@@ -835,7 +876,7 @@ export function Modals() {
                   confirmDialog.danger ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'
                 }`}
               >
-                {confirmDialog.confirmText || 'ยืนยัน'}
+                {confirmDialog.confirmText || t('ยืนยัน', 'Confirm', '確認')}
               </button>
             </div>
           </div>

@@ -2,13 +2,16 @@ import { useMemo, useState } from 'react';
 import { Award, Shield, Trophy } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { BGT_ACHIEVEMENTS, POINT_UNIT, PROFILE_BG_PRESETS } from '../lib/constants';
+import { getLocalizedTitleByThai, getRoleShortLabel, pickLang } from '../lib/i18n';
 import { formatNum, getEffectiveRoleTier, getLevelData, getRoleTierMeta, isVerifiedVoteAdmin } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
 
 type RankTab = 'all' | 'donate' | 'hearts' | 'vote' | 'devHearts' | 'lkArchive';
 
 export function RankPage() {
-  const { usersCache, lkArchive, setHoverUser, currentUser, adminUpdateDonate } = useApp();
+  const { siteLang, usersCache, lkArchive, setHoverUser, currentUser, adminUpdateDonate } = useApp();
+  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+
   const [tab, setTab] = useState<RankTab>('donate');
   const [pageIdx, setPageIdx] = useState(0);
   const [admUid, setAdmUid] = useState('');
@@ -25,8 +28,8 @@ export function RankPage() {
         cardFrameStyle: 'none',
         equippedTitle: '',
         score: e.score,
-        unit: 'คะแนน',
-        roleShort: 'ผู้ร่วมลอยกระทง 2026',
+        unit: pickLang(siteLang, { th: 'คะแนน', en: 'pts', ja: 'pt' }),
+        roleShort: pickLang(siteLang, { th: 'ผู้ร่วมลอยกระทง 2026', en: 'Loy Krathong 2026', ja: 'ロイクラトン2026' }),
         lv: 1,
         pinned: [] as string[],
       }));
@@ -39,6 +42,7 @@ export function RankPage() {
       const devHearts = Number(u.devHeartsGiven) || 0;
       const effTier = getEffectiveRoleTier(u.roleTier, donate);
       const roleMeta = getRoleTierMeta(effTier);
+      const lv = getLevelData(hearts).level;
       const score =
         tab === 'donate'
           ? donate
@@ -53,33 +57,42 @@ export function RankPage() {
         tab === 'donate'
           ? '฿'
           : tab === 'hearts'
-            ? 'ดวง'
+            ? pickLang(siteLang, { th: 'ดวง', en: 'hearts', ja: 'ハート' })
             : tab === 'vote'
               ? POINT_UNIT
               : tab === 'devHearts'
-                ? 'ครั้ง'
+                ? pickLang(siteLang, { th: 'ครั้ง', en: 'times', ja: '回' })
                 : 'pts';
       return {
         uid,
-        name: u.customName || u.name || 'สมาชิก BGT',
+        name: u.customName || u.name || pickLang(siteLang, { th: 'สมาชิก BGT', en: 'BGT Member', ja: 'BGTメンバー' }),
         avatar: u.customAvatar || u.avatar || '',
         decoration: u.decoration || 'none',
         cardFrameStyle: u.cardFrameStyle || 'none',
-        equippedTitle: u.equippedTitle || '',
+        equippedTitle: u.equippedTitle ? getLocalizedTitleByThai(u.equippedTitle, lv, siteLang) : '',
         score,
         unit,
-        roleShort: roleMeta?.short || 'สมาชิก',
-        lv: getLevelData(hearts).level,
+        roleShort: getRoleShortLabel(effTier, roleMeta?.short || 'สมาชิก', siteLang),
+        lv,
         pinned: Array.isArray(u.achievements?.pinned) ? u.achievements!.pinned! : [],
       };
     });
 
     return mapped.filter((r) => r.score > 0).sort((a, b) => b.score - a.score);
-  }, [lkArchive, tab, usersCache]);
+  }, [lkArchive, siteLang, tab, usersCache]);
 
   const PER_PAGE = 15;
   const totalPages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
   const paged = rows.slice(pageIdx * PER_PAGE, pageIdx * PER_PAGE + PER_PAGE);
+
+  const tabs: [RankTab, string][] = [
+    ['donate', t({ th: '👑 โดเนท', en: '👑 Donate', ja: '👑 支援' })],
+    ['hearts', t({ th: '❤️ กดหัวใจ', en: '❤️ Hearts', ja: '❤️ ハート' })],
+    ['vote', t({ th: '🔥 โหวตเกม', en: '🔥 Votes', ja: '🔥 投票' })],
+    ['devHearts', t({ th: '🤝 ใจผู้สร้าง', en: '🤝 Creators', ja: '🤝 開発者応援' })],
+    ['all', t({ th: '🌟 รวม', en: '🌟 Overall', ja: '🌟 総合' })],
+    ['lkArchive', t({ th: '🪷 ลอยกระทง 2026', en: '🪷 Loy Krathong 2026', ja: '🪷 ロイクラトン2026' })],
+  ];
 
   return (
     <div className="space-y-6">
@@ -91,21 +104,18 @@ export function RankPage() {
               <span>REAL-TIME LEADERBOARDS</span>
             </div>
             <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
-              กระดานจัดอันดับชุมชน BGT
+              {t({ th: 'กระดานจัดอันดับชุมชน BGT', en: 'BGT Community Leaderboards', ja: 'BGTコミュニティランキング' })}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-              แตะที่ชื่อสมาชิกเพื่อเปิดดูการ์ดโปรไฟล์ กรอบรูป และตู้โชว์อชีฟเม้น
+              {t({
+                th: 'แตะที่ชื่อสมาชิกเพื่อเปิดดูการ์ดโปรไฟล์ กรอบรูป และตู้โชว์อชีฟเม้น',
+                en: 'Tap any member to view their profile card, frame, and pinned badges.',
+                ja: 'メンバーをタップしてプロフィールカードやバッジを確認できます。',
+              })}
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {([
-              ['donate', '👑 โดเนท'],
-              ['hearts', '❤️ กดหัวใจ'],
-              ['vote', '🔥 โหวตเกม'],
-              ['devHearts', '🤝 ใจผู้สร้าง'],
-              ['all', '🌟 รวม'],
-              ['lkArchive', '🪷 ลอยกระทง 2026'],
-            ] as [RankTab, string][]).map(([key, label]) => (
+            {tabs.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -126,12 +136,11 @@ export function RankPage() {
         </div>
       </section>
 
-      {/* Admin Donate Panel */}
       {isVerifiedVoteAdmin(currentUser) && (
         <section className="rounded-2xl border border-amber-500/35 bg-amber-500/5 p-5">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300 mb-3">
             <Shield className="w-4 h-4" />
-            <span>[Admin] อัปเดตยอดสนับสนุนผู้ใช้</span>
+            <span>{t({ th: '[Admin] อัปเดตยอดสนับสนุนผู้ใช้', en: '[Admin] Update Supporter Amount', ja: '[管理] 支援金額を更新' })}</span>
           </div>
           <div className="flex flex-wrap gap-2">
             <select
@@ -139,7 +148,7 @@ export function RankPage() {
               onChange={(e) => setAdmUid(e.target.value)}
               className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs min-w-[200px]"
             >
-              <option value="">-- เลือกสมาชิก --</option>
+              <option value="">{t({ th: '-- เลือกสมาชิก --', en: '-- Select member --', ja: '-- メンバー選択 --' })}</option>
               {Object.entries(usersCache).map(([uid, u]) => (
                 <option key={uid} value={uid}>
                   {u.customName || u.name || uid} ({Number(u.donateAmount) || 0}฿)
@@ -151,8 +160,8 @@ export function RankPage() {
               onChange={(e) => setAdmMode(e.target.value as 'add' | 'set')}
               className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
             >
-              <option value="add">บวกเพิ่ม (+)</option>
-              <option value="set">ตั้งค่าใหม่ (=)</option>
+              <option value="add">{t({ th: 'บวกเพิ่ม (+)', en: 'Add (+)', ja: '加算 (+)' })}</option>
+              <option value="set">{t({ th: 'ตั้งค่าใหม่ (=)', en: 'Set (=)', ja: '上書き (=)' })}</option>
             </select>
             <input
               type="number"
@@ -166,17 +175,16 @@ export function RankPage() {
               onClick={() => adminUpdateDonate(admUid, admAmt, admMode)}
               className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
             >
-              บันทึกยอด
+              {t({ th: 'บันทึกยอด', en: 'Save', ja: '保存' })}
             </button>
           </div>
         </section>
       )}
 
-      {/* Table */}
       <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden">
         {paged.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            ยังไม่มีข้อมูลอันดับในหมวดนี้
+            {t({ th: 'ยังไม่มีข้อมูลอันดับในหมวดนี้', en: 'No rankings in this category yet.', ja: 'このカテゴリの記録はまだありません。' })}
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -189,9 +197,7 @@ export function RankPage() {
                   type="button"
                   onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
                   className={`w-full px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 transition-colors text-left cursor-pointer ${
-                    framePreset
-                      ? `${framePreset.className} hover:opacity-95`
-                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                    framePreset ? `${framePreset.className} hover:opacity-95` : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -248,7 +254,7 @@ export function RankPage() {
             onClick={() => setPageIdx((p) => p - 1)}
             className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
           >
-            ก่อนหน้า
+            {t({ th: 'ก่อนหน้า', en: 'Previous', ja: '前へ' })}
           </button>
           <span className="font-num text-xs self-center text-slate-500">
             {pageIdx + 1} / {totalPages}
@@ -259,7 +265,7 @@ export function RankPage() {
             onClick={() => setPageIdx((p) => p + 1)}
             className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
           >
-            ถัดไป
+            {t({ th: 'ถัดไป', en: 'Next', ja: '次へ' })}
           </button>
         </div>
       )}

@@ -24,7 +24,16 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { BGT_ACHIEVEMENTS, OFFICIAL_LINKS, POINT_UNIT, PROFILE_BG_PRESETS, WORKSHOP_CONSTANTS } from '../lib/constants';
 import {
-  formatCompact,
+  formatCompactLang,
+  getAchievementText,
+  getLocalizedLevelTitle,
+  getLocalizedTitleByThai,
+  getRoleTierLabel,
+  getThaiModHubText,
+  getWorkshopRankLocalized,
+  pickLang,
+} from '../lib/i18n';
+import {
   formatNum,
   getBangkokDateStr,
   getLevelData,
@@ -39,6 +48,7 @@ import { SmartImage } from '../components/SmartImage';
 
 export function HomePage() {
   const {
+    siteLang,
     currentUser,
     myUserRecord,
     myEco,
@@ -70,6 +80,8 @@ export function HomePage() {
     lkArchive,
   } = useApp();
 
+  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+
   const [podiumPage, setPodiumPage] = useState(0);
   const [heartPulse, setHeartPulse] = useState(false);
   const [floaters, setFloaters] = useState<{ id: number; text: string; x: number }[]>([]);
@@ -77,7 +89,6 @@ export function HomePage() {
   const [giftPickerOpen, setGiftPickerOpen] = useState(false);
   const [giftSearch, setGiftSearch] = useState('');
 
-  // Workshop craft countdown ticker
   useEffect(() => {
     const tick = () => {
       const diff = Math.max(0, xmasCraftEndAt - Date.now());
@@ -90,22 +101,30 @@ export function HomePage() {
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
 
-  // Profile metrics
   const myHearts = Number(myUserRecord.heartsClicked) || 0;
   const lvData = useMemo(() => getLevelData(myHearts), [myHearts]);
   const roleMeta = getRoleTierMeta(effectiveTier);
   const checkedInToday = myUserRecord.lastCheckinDate === getBangkokDateStr(0);
-  const displayName = myUserRecord.customName || currentUser?.name || 'ผู้เยี่ยมชม BGT';
+  const displayName =
+    myUserRecord.customName ||
+    currentUser?.name ||
+    t({ th: 'ผู้เยี่ยมชม BGT', en: 'BGT Guest', ja: 'BGTゲスト' });
   const displayAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
   const pinnedAchs = myEco.achPinned
     .map((id) => BGT_ACHIEVEMENTS.find((a) => a.id === id))
     .filter(Boolean);
 
-  // Podium Top 3 categories
+  const localizedLevelTitle = getLocalizedLevelTitle(lvData.level, lvData.title, siteLang);
+  const localizedEquippedTitle = myUserRecord.equippedTitle
+    ? getLocalizedTitleByThai(myUserRecord.equippedTitle, lvData.level, siteLang)
+    : localizedLevelTitle;
+  const localizedBadge = myUserRecord.bio || `Lv.${lvData.level} ${localizedLevelTitle}`;
+  const localizedHub = getThaiModHubText(thaiModHub, siteLang);
+
   const userEntries = useMemo(() => {
     return Object.entries(usersCache).map(([uid, u]) => ({
       uid,
-      name: u.customName || u.name || 'สมาชิก BGT',
+      name: u.customName || u.name || t({ th: 'สมาชิก BGT', en: 'BGT Member', ja: 'BGTメンバー' }),
       avatar: u.customAvatar || u.avatar || '',
       decoration: u.decoration || 'none',
       cardFrameStyle: u.cardFrameStyle || 'none',
@@ -115,48 +134,73 @@ export function HomePage() {
       devHearts: Number(u.devHeartsGiven) || 0,
       xmasGifts: Number(u.xmasGiftCountV2) || 0,
     }));
-  }, [usersCache]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usersCache, siteLang]);
 
   const podiums = useMemo(() => {
     const list = [
       {
         key: 'donate',
-        title: '👑 ผู้สนับสนุนสูงสุด',
+        title: pickLang(siteLang, {
+          th: '👑 ผู้สนับสนุนสูงสุด',
+          en: '👑 Top Supporters',
+          ja: '👑 トップサポーター',
+        }),
         unit: '฿',
         rows: [...userEntries].filter((x) => x.donate > 0).sort((a, b) => b.donate - a.donate).slice(0, 3).map((x) => ({ ...x, val: x.donate })),
       },
       {
         key: 'hearts',
-        title: '❤️ กองกำลังส่งหัวใจ',
-        unit: 'ดวง',
+        title: pickLang(siteLang, {
+          th: '❤️ กองกำลังส่งหัวใจ',
+          en: '❤️ Heart Champions',
+          ja: '❤️ ハート応援王',
+        }),
+        unit: pickLang(siteLang, { th: 'ดวง', en: 'hearts', ja: 'ハート' }),
         rows: [...userEntries].filter((x) => x.hearts > 0).sort((a, b) => b.hearts - a.hearts).slice(0, 3).map((x) => ({ ...x, val: x.hearts })),
       },
       {
         key: 'vote',
-        title: '🔥 สายเปย์ดันเกม',
+        title: pickLang(siteLang, {
+          th: '🔥 สายเปย์ดันเกม',
+          en: '🔥 Top Game Boosters',
+          ja: '🔥 ゲーム投票王',
+        }),
         unit: POINT_UNIT,
         rows: [...userEntries].filter((x) => x.vote > 0).sort((a, b) => b.vote - a.vote).slice(0, 3).map((x) => ({ ...x, val: x.vote })),
       },
       {
         key: 'dev',
-        title: '🤝 ผู้พิทักษ์ผู้สร้าง',
-        unit: 'ครั้ง',
+        title: pickLang(siteLang, {
+          th: '🤝 ผู้พิทักษ์ผู้สร้าง',
+          en: '🤝 Creator Guardians',
+          ja: '🤝 開発者サポーター',
+        }),
+        unit: pickLang(siteLang, { th: 'ครั้ง', en: 'times', ja: '回' }),
         rows: [...userEntries].filter((x) => x.devHearts > 0).sort((a, b) => b.devHearts - a.devHearts).slice(0, 3).map((x) => ({ ...x, val: x.devHearts })),
       },
     ];
     if (isXmasActive) {
       list.push({
         key: 'xmas',
-        title: '🎅 ซานต้าคริสต์มาส',
-        unit: 'กล่อง',
+        title: pickLang(siteLang, {
+          th: '🎅 ซานต้าคริสต์มาส',
+          en: '🎅 Holiday Santas',
+          ja: '🎅 クリスマスサンタ',
+        }),
+        unit: pickLang(siteLang, { th: 'กล่อง', en: 'gifts', ja: '箱' }),
         rows: [...userEntries].filter((x) => x.xmasGifts > 0).sort((a, b) => b.xmasGifts - a.xmasGifts).slice(0, 3).map((x) => ({ ...x, val: x.xmasGifts })),
       });
     }
     if (lkArchive.length > 0) {
       list.push({
         key: 'lk',
-        title: '🪷 ตำนานลอยกระทง 2026',
-        unit: 'คะแนน',
+        title: pickLang(siteLang, {
+          th: '🪷 ตำนานลอยกระทง 2026',
+          en: '🪷 Loy Krathong 2026',
+          ja: '🪷 ロイクラトン2026',
+        }),
+        unit: pickLang(siteLang, { th: 'คะแนน', en: 'pts', ja: 'pt' }),
         rows: lkArchive.slice(0, 3).map((x) => ({
           uid: x.id,
           name: x.name,
@@ -173,7 +217,7 @@ export function HomePage() {
       });
     }
     return list;
-  }, [isXmasActive, lkArchive, userEntries]);
+  }, [isXmasActive, lkArchive, siteLang, userEntries]);
 
   const totalPodiumPages = Math.max(1, Math.ceil(podiums.length / 4));
   const visiblePodiums = podiums.slice(podiumPage * 4, podiumPage * 4 + 4);
@@ -190,6 +234,14 @@ export function HomePage() {
   };
 
   const wsRank = getWorkshopRankMeta(xmasStats.exp);
+  const wsRankText = wsRank
+    ? getWorkshopRankLocalized(xmasStats.exp, wsRank.name, siteLang)
+    : t({
+        th: 'ผลิตและแจกของขวัญให้เพื่อนๆ เพื่อรับผลึก BGT & ยศพิเศษ',
+        en: 'Craft and share gifts with friends to earn BGT Crystals & special ranks',
+        ja: 'ギフトを作ってフレンドに贈り、BGTクリスタルと特別ランクを獲得しよう',
+      });
+
   const inboxList = Object.entries(myUserRecord.xmasInbox || {})
     .map(([id, g]) => ({ ...g, id }))
     .filter((g) => !g.opened)
@@ -209,6 +261,8 @@ export function HomePage() {
   const safeCardBg = sanitizeSafeImageSrc(myUserRecord.cardBg);
   const hasDarkCardBg = Boolean(safeCardBg || (activeBgPreset.id !== 'none' && activeBgPreset.className));
 
+  const secUnit = t({ th: 'วิ', en: 's', ja: '秒' });
+
   return (
     <div className="space-y-8">
       {/* 1. Hero + KPI Strip */}
@@ -223,7 +277,11 @@ export function HomePage() {
               Ben the Game Translator
             </h1>
             <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
-              ศูนย์รวมเกมแปลไทยคุณภาพจากนักแปลอิสระ เปิดให้เล่นฟรี 100% พร้อมระบบติดตามงานแปล กระดานโหวตขอเกม และผลึก BGT ประจำชุมชน
+              {t({
+                th: 'ศูนย์รวมเกมแปลไทยคุณภาพจากนักแปลอิสระ เปิดให้เล่นฟรี 100% พร้อมระบบติดตามงานแปล กระดานโหวตขอเกม และผลึก BGT ประจำชุมชน',
+                en: 'A community hub for quality indie Thai game translations—100% free to play, with live progress tracking, a game request board, and BGT Crystals.',
+                ja: '独立系タイ語ゲーム翻訳のコミュニティ拠点。すべて100%無料で、翻訳進捗トラッカー・リクエスト投票・BGTクリスタルを楽しめます。',
+              })}
             </p>
             <div className="flex flex-wrap gap-2.5 mt-5">
               <button
@@ -232,14 +290,14 @@ export function HomePage() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 <Gamepad2 className="w-4 h-4" />
-                <span>ดูโปรเจกต์ทั้งหมด</span>
+                <span>{t({ th: 'ดูโปรเจกต์ทั้งหมด', en: 'Browse Projects', ja: 'プロジェクト一覧' })}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setPage('vote')}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-semibold transition-colors cursor-pointer"
               >
-                <span>โหวตขอเกมใหม่</span>
+                <span>{t({ th: 'โหวตขอเกมใหม่', en: 'Request a Game', ja: 'ゲームをリクエスト' })}</span>
               </button>
               <a
                 href={OFFICIAL_LINKS.itch}
@@ -257,7 +315,8 @@ export function HomePage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 shrink-0 lg:w-[320px]">
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                <Gamepad2 className="w-3.5 h-3.5 text-emerald-500" /> เกมที่แปล
+                <Gamepad2 className="w-3.5 h-3.5 text-emerald-500" />{' '}
+                {t({ th: 'เกมที่แปล', en: 'Translated', ja: '翻訳ゲーム数' })}
               </div>
               <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
                 {formatNum(totalGames)}
@@ -265,23 +324,26 @@ export function HomePage() {
             </div>
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                <Download className="w-3.5 h-3.5 text-sky-500" /> ดาวน์โหลด
+                <Download className="w-3.5 h-3.5 text-sky-500" />{' '}
+                {t({ th: 'ดาวน์โหลด', en: 'Downloads', ja: 'ダウンロード' })}
               </div>
               <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
-                {itchStats?.totalDownloads ? formatCompact(itchStats.totalDownloads) : '—'}
+                {itchStats?.totalDownloads ? formatCompactLang(itchStats.totalDownloads, siteLang) : '—'}
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                <Eye className="w-3.5 h-3.5 text-indigo-400" /> ยอดเข้าชม
+                <Eye className="w-3.5 h-3.5 text-indigo-400" />{' '}
+                {t({ th: 'ยอดเข้าชม', en: 'Views', ja: '閲覧数' })}
               </div>
               <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
-                {itchStats?.totalViews ? formatCompact(itchStats.totalViews) : '—'}
+                {itchStats?.totalViews ? formatCompactLang(itchStats.totalViews, siteLang) : '—'}
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                <Users className="w-3.5 h-3.5 text-amber-500" /> สมาชิกเว็บ
+                <Users className="w-3.5 h-3.5 text-amber-500" />{' '}
+                {t({ th: 'สมาชิกเว็บ', en: 'Members', ja: 'メンバー数' })}
               </div>
               <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
                 {memberCount > 0 ? formatNum(memberCount) : '—'}
@@ -315,7 +377,6 @@ export function HomePage() {
               />
             </>
           )}
-          {/* Banner */}
           <div className="relative z-10 h-28 sm:h-32 overflow-hidden bg-slate-800">
             <SmartImage
               src={myUserRecord.banner}
@@ -331,7 +392,7 @@ export function HomePage() {
                 className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950/65 hover:bg-slate-950/85 text-white text-xs font-medium backdrop-blur-sm cursor-pointer"
               >
                 <UserCog className="w-3.5 h-3.5" />
-                <span>แก้ไขโปรไฟล์</span>
+                <span>{t({ th: 'แก้ไขโปรไฟล์', en: 'Edit Profile', ja: 'プロフィール編集' })}</span>
               </button>
             )}
           </div>
@@ -352,12 +413,17 @@ export function HomePage() {
                     {displayName}
                   </h2>
                   <p className={`text-xs mt-0.5 truncate ${hasDarkCardBg ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
-                    {currentUser ? roleMeta?.name || currentUser.roleName : 'เข้าสู่ระบบเพื่อบันทึกเลเวลและรับผลึก BGT'}
+                    {currentUser
+                      ? getRoleTierLabel(effectiveTier, roleMeta?.name || currentUser.roleName, siteLang)
+                      : t({
+                          th: 'เข้าสู่ระบบเพื่อบันทึกเลเวลและรับผลึก BGT',
+                          en: 'Sign in to save your level and earn BGT Crystals',
+                          ja: 'ログインしてレベルを保存しBGTクリスタルを受け取ろう',
+                        })}
                   </p>
                 </div>
               </div>
 
-              {/* Steam-style Level Circle */}
               <div className="flex flex-col items-center shrink-0">
                 <div className={`w-12 h-12 rounded-full border-2 border-emerald-500 flex flex-col items-center justify-center leading-none ${hasDarkCardBg ? 'bg-slate-950/60' : 'bg-emerald-500/10'}`}>
                   <span className="text-[9px] font-bold text-emerald-400">LV</span>
@@ -374,14 +440,13 @@ export function HomePage() {
             {currentUser ? (
               <>
                 <div className={`text-xs mb-3 ${hasDarkCardBg ? 'text-slate-100/90' : 'text-slate-600 dark:text-slate-300'}`}>
-                  {myUserRecord.bio || lvData.badge}
+                  {localizedBadge}
                 </div>
 
-                {/* Level Progress */}
                 <div className="mb-4">
                   <div className="flex items-center justify-between text-[11px] mb-1">
                     <span className={`font-medium ${hasDarkCardBg ? 'text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
-                      {myUserRecord.equippedTitle || lvData.title}
+                      {localizedEquippedTitle}
                     </span>
                     <span className={`font-num ${hasDarkCardBg ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
                       {formatNum(myHearts)} / {formatNum(lvData.nextMin)} ({lvData.progress}%)
@@ -395,10 +460,11 @@ export function HomePage() {
                   </div>
                 </div>
 
-                {/* Crystal HUD + Quick Actions */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-auto">
                   <div className="rounded-xl border border-sky-500/25 bg-sky-500/8 px-3.5 py-2.5 flex items-center justify-between">
-                    <span className="text-xs text-sky-700 dark:text-sky-300 font-medium">ผลึก BGT</span>
+                    <span className="text-xs text-sky-700 dark:text-sky-300 font-medium">
+                      {t({ th: 'ผลึก BGT', en: 'Crystals', ja: 'クリスタル' })}
+                    </span>
                     <span className="font-num font-bold text-base text-sky-700 dark:text-sky-300">
                       {POINT_UNIT} {formatNum(myEco.points)}
                     </span>
@@ -413,7 +479,11 @@ export function HomePage() {
                     }`}
                   >
                     <CalendarCheck className="w-4 h-4" />
-                    <span>{checkedInToday ? 'เช็กอินแล้ว ✓' : 'เช็กอินรายวัน'}</span>
+                    <span>
+                      {checkedInToday
+                        ? t({ th: 'เช็กอินแล้ว ✓', en: 'Checked In ✓', ja: 'チェックイン済 ✓' })
+                        : t({ th: 'เช็กอินรายวัน', en: 'Daily Check-in', ja: '毎日チェックイン' })}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -421,35 +491,44 @@ export function HomePage() {
                     className="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 px-3.5 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Award className="w-4 h-4" />
-                    <span>อชีฟเม้น ({Object.keys(myEco.achUnlocked).length}/{BGT_ACHIEVEMENTS.length})</span>
+                    <span>
+                      {t({ th: 'อชีฟเม้น', en: 'Badges', ja: '実績' })} ({Object.keys(myEco.achUnlocked).length}/{BGT_ACHIEVEMENTS.length})
+                    </span>
                   </button>
                 </div>
 
                 {pinnedAchs.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
-                    {pinnedAchs.map((ach) => (
-                      <span
-                        key={ach!.id}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200"
-                      >
-                        <span>{ach!.icon}</span>
-                        <span>{ach!.title}</span>
-                      </span>
-                    ))}
+                  <div className="mt-3 pt-3 border-t border-slate-100/25 dark:border-slate-800 flex flex-wrap gap-2">
+                    {pinnedAchs.map((ach) => {
+                      const info = getAchievementText(ach!.id, ach!.title, ach!.desc, siteLang);
+                      return (
+                        <span
+                          key={ach!.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                        >
+                          <span>{ach!.icon}</span>
+                          <span>{info.title}</span>
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
               </>
             ) : (
               <div className="mt-auto pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  ล็อกอินด้วย Discord, Google หรือ Facebook เพื่อรับโบนัสเช็กอินรายวันและเก็บสะสมกรอบรูปสุดเท่
+                  {t({
+                    th: 'ล็อกอินด้วย Discord, Google หรือ Facebook เพื่อรับโบนัสเช็กอินรายวันและเก็บสะสมกรอบรูปสุดเท่',
+                    en: 'Sign in with Discord, Google, or Facebook to claim daily bonuses and unlock profile frames.',
+                    ja: 'Discord / Google / Facebook でログインして毎日ボーナスや限定フレームを獲得しよう。',
+                  })}
                 </p>
                 <button
                   type="button"
                   onClick={openLoginGate}
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 cursor-pointer"
                 >
-                  เข้าสู่ระบบทันที
+                  {t({ th: 'เข้าสู่ระบบทันที', en: 'Sign In Now', ja: '今すぐログイン' })}
                 </button>
               </div>
             )}
@@ -460,13 +539,23 @@ export function HomePage() {
         <div className="lg:col-span-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 flex flex-col items-center justify-center text-center relative overflow-hidden">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 mb-2">
             <Heart className="w-3.5 h-3.5 fill-current" />
-            <span>ส่งหัวใจให้กำลังใจทีมแปล</span>
+            <span>
+              {t({
+                th: 'ส่งหัวใจให้กำลังใจทีมแปล',
+                en: 'Send Hearts to Support the Team',
+                ja: '翻訳チームにハートを送ろう',
+              })}
+            </span>
           </div>
           <div className="font-num font-bold text-3xl sm:text-4xl text-slate-900 dark:text-white tracking-tight">
             {formatNum(globalHearts)}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-5">
-            หัวใจรวมจากสมาชิกทั่วประเทศ
+            {t({
+              th: 'หัวใจรวมจากสมาชิกทั่วประเทศ',
+              en: 'Total hearts sent by the community',
+              ja: 'コミュニティ累計ハート数',
+            })}
           </div>
 
           <div className="relative">
@@ -493,7 +582,9 @@ export function HomePage() {
               }
             >
               <Heart className="w-10 h-10 fill-current" />
-              <span className="font-display text-xs font-bold">กดส่งใจ</span>
+              <span className="font-display text-xs font-bold">
+                {t({ th: 'กดส่งใจ', en: 'Send Heart', ja: 'ハート送信' })}
+              </span>
             </button>
           </div>
 
@@ -501,7 +592,7 @@ export function HomePage() {
             <div className="flex items-center justify-between text-[11px] font-semibold mb-1">
               <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
                 <Zap className="w-3.5 h-3.5" style={{ color: genkiStage.hex }} />
-                พลังคอมโบ
+                {t({ th: 'พลังคอมโบ', en: 'Combo Power', ja: 'コンボパワー' })}
               </span>
               <span className="font-num" style={{ color: genkiStage.hex }}>
                 {genkiStage.label}
@@ -517,7 +608,11 @@ export function HomePage() {
               />
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
-              กดรัวๆ เพื่อชาร์จตัวคูณผลึก BGT สูงสุด x2.0 และกระตุ้น PROTO-AI เชียร์!
+              {t({
+                th: 'กดรัวๆ เพื่อชาร์จตัวคูณผลึก BGT สูงสุด x2.0 และกระตุ้น PROTO-AI เชียร์!',
+                en: 'Tap rapidly to boost your BGT Crystal multiplier up to x2.0 and cheer up PROTO-AI!',
+                ja: '連打してクリスタル倍率を最大x2.0までチャージし、PROTO-AIを応援させよう！',
+              })}
             </p>
           </div>
         </div>
@@ -533,10 +628,14 @@ export function HomePage() {
                 <span>SEASONAL EVENT • CHRISTMAS 2026 WORKSHOP</span>
               </div>
               <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
-                โรงงานผลิตของขวัญซานต้า (Lv.{xmasStats.lv})
+                {t({
+                  th: `โรงงานผลิตของขวัญซานต้า (Lv.${xmasStats.lv})`,
+                  en: `Santa's Gift Workshop (Lv.${xmasStats.lv})`,
+                  ja: `サンタのギフト工房 (Lv.${xmasStats.lv})`,
+                })}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {wsRank ? wsRank.name : 'ผลิตและแจกของขวัญให้เพื่อนๆ เพื่อรับผลึก BGT & ยศพิเศษ'} • เวลาผลิต {xmasStats.craftSec} วิ • โอกาส Rare {xmasStats.rareChance}%
+                {wsRankText} • {t({ th: 'เวลาผลิต', en: 'Craft Time', ja: '作成時間' })} {xmasStats.craftSec} {secUnit} • {t({ th: 'โอกาส Rare', en: 'Rare Rate', ja: 'レア率' })} {xmasStats.rareChance}%
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -547,10 +646,22 @@ export function HomePage() {
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
               >
                 {xmasBagCount >= xmasStats.maxBag
-                  ? `กระเป๋าเต็ม (${xmasBagCount}/${xmasStats.maxBag})`
+                  ? t({
+                      th: `กระเป๋าเต็ม (${xmasBagCount}/${xmasStats.maxBag})`,
+                      en: `Bag Full (${xmasBagCount}/${xmasStats.maxBag})`,
+                      ja: `バッグ満杯 (${xmasBagCount}/${xmasStats.maxBag})`,
+                    })
                   : craftRemainSec > 0
-                    ? `กำลังห่อกล่อง... ${craftRemainSec}วิ`
-                    : `🎁 เก็บกล่อง (+1)`}
+                    ? t({
+                        th: `กำลังห่อกล่อง... ${craftRemainSec}วิ`,
+                        en: `Wrapping... ${craftRemainSec}s`,
+                        ja: `作成中... ${craftRemainSec}秒`,
+                      })
+                    : t({
+                        th: '🎁 เก็บกล่อง (+1)',
+                        en: '🎁 Collect Gift (+1)',
+                        ja: '🎁 ギフト回収 (+1)',
+                      })}
               </button>
               <button
                 type="button"
@@ -558,7 +669,11 @@ export function HomePage() {
                 disabled={xmasBagCount <= 0}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
               >
-                สุ่มแจก 1 กล่อง ({xmasBagCount}/{xmasStats.maxBag})
+                {t({
+                  th: `สุ่มแจก 1 กล่อง (${xmasBagCount}/${xmasStats.maxBag})`,
+                  en: `Random Gift (${xmasBagCount}/${xmasStats.maxBag})`,
+                  ja: `ランダム配布 (${xmasBagCount}/${xmasStats.maxBag})`,
+                })}
               </button>
               <button
                 type="button"
@@ -566,7 +681,7 @@ export function HomePage() {
                 disabled={xmasBagCount <= 0}
                 className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold cursor-pointer"
               >
-                เลือกผู้รับ
+                {t({ th: 'เลือกผู้รับ', en: 'Pick Recipient', ja: '送り先を選ぶ' })}
               </button>
             </div>
           </div>
@@ -577,8 +692,10 @@ export function HomePage() {
               onClick={() => buyXmasUpgrade('exp')}
               className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
             >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">เร่งความเร็ว</div>
-              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.craftSec} วิ</div>
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {t({ th: 'เร่งความเร็ว', en: 'Craft Speed', ja: '作成速度' })}
+              </div>
+              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.craftSec} {secUnit}</div>
               <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
                 {xmasStats.exp >= 500 ? 'MAX' : `+20 EXP (${WORKSHOP_CONSTANTS.EXP_BUY_COST} 💠)`}
               </div>
@@ -588,8 +705,12 @@ export function HomePage() {
               onClick={() => buyXmasUpgrade('bag')}
               className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
             >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">ขยายกระเป๋า</div>
-              <div className="font-num font-bold text-sm mt-0.5">จุ {xmasStats.maxBag} กล่อง</div>
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {t({ th: 'ขยายกระเป๋า', en: 'Bag Capacity', ja: 'バッグ容量' })}
+              </div>
+              <div className="font-num font-bold text-sm mt-0.5">
+                {t({ th: `จุ ${xmasStats.maxBag} กล่อง`, en: `${xmasStats.maxBag} slots`, ja: `最大 ${xmasStats.maxBag} 箱` })}
+              </div>
               <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
                 {xmasStats.bagLv >= 5 ? 'MAX' : `Lv.${xmasStats.bagLv + 1} (${WORKSHOP_CONSTANTS.BAG_COSTS[xmasStats.bagLv]} 💠)`}
               </div>
@@ -599,7 +720,9 @@ export function HomePage() {
               onClick={() => buyXmasUpgrade('luck')}
               className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
             >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">เครื่องรางดวง</div>
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {t({ th: 'เครื่องรางดวง', en: 'Luck Charm', ja: '幸運のお守り' })}
+              </div>
               <div className="font-num font-bold text-sm mt-0.5">Epic {xmasStats.epicChance}%</div>
               <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
                 {xmasStats.luckLv >= 5 ? 'MAX' : `Lv.${xmasStats.luckLv + 1} (${WORKSHOP_CONSTANTS.LUCK_COSTS[xmasStats.luckLv]} 💠)`}
@@ -610,8 +733,10 @@ export function HomePage() {
               onClick={() => buyXmasUpgrade('elfSpeed')}
               className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
             >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">ความเร็วเอลฟ์</div>
-              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.elfIntervalSec} วิ</div>
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {t({ th: 'ความเร็วเอลฟ์', en: 'Elf Speed', ja: 'エルフ速度' })}
+              </div>
+              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.elfIntervalSec} {secUnit}</div>
               <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
                 {xmasStats.elfSpeedLv >= 5 ? 'MAX' : `Lv.${xmasStats.elfSpeedLv + 1} (${WORKSHOP_CONSTANTS.ELF_SPEED_COSTS[xmasStats.elfSpeedLv]} 💠)`}
               </div>
@@ -621,8 +746,12 @@ export function HomePage() {
               onClick={() => buyXmasUpgrade('elfCount')}
               className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 hover:border-emerald-500/40 p-3 text-left cursor-pointer transition-colors"
             >
-              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">จำนวนเอลฟ์</div>
-              <div className="font-num font-bold text-sm mt-0.5">{xmasStats.elfBatch} ตัว</div>
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {t({ th: 'จำนวนเอลฟ์', en: 'Elf Crew', ja: 'エルフ人数' })}
+              </div>
+              <div className="font-num font-bold text-sm mt-0.5">
+                {t({ th: `${xmasStats.elfBatch} ตัว`, en: `${xmasStats.elfBatch} elves`, ja: `${xmasStats.elfBatch} 人` })}
+              </div>
               <div className="text-[10px] text-sky-600 dark:text-sky-400 mt-1">
                 {xmasStats.elfCountLv >= 5 ? 'MAX' : `Lv.${xmasStats.elfCountLv + 1} (${WORKSHOP_CONSTANTS.ELF_COUNT_COSTS[xmasStats.elfCountLv]} 💠)`}
               </div>
@@ -632,7 +761,11 @@ export function HomePage() {
           {inboxList.length > 0 && (
             <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-slate-800">
               <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
-                📬 กล่องของขวัญจากเพื่อนรอเปิด ({inboxList.length})
+                {t({
+                  th: `📬 กล่องของขวัญจากเพื่อนรอเปิด (${inboxList.length})`,
+                  en: `📬 Unopened Gifts from Friends (${inboxList.length})`,
+                  ja: `📬 フレンドからの未開封ギフト (${inboxList.length})`,
+                })}
               </div>
               <div className="flex flex-wrap gap-2">
                 {inboxList.map((g) => (
@@ -643,7 +776,9 @@ export function HomePage() {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-800 dark:text-amber-300 cursor-pointer"
                   >
                     <Gift className="w-3.5 h-3.5" />
-                    <span>จาก {g.fromName} (+{g.pts} 💠)</span>
+                    <span>
+                      {t({ th: 'จาก', en: 'From', ja: '差出人:' })} {g.fromName} (+{g.pts} 💠)
+                    </span>
                   </button>
                 ))}
               </div>
@@ -652,7 +787,7 @@ export function HomePage() {
         </section>
       )}
 
-      {/* 4. Thai Mod Hub Spotlight (Replaces old individual game list) */}
+      {/* 4. Thai Mod Hub Spotlight */}
       <section className="rounded-3xl border border-emerald-500/35 bg-gradient-to-br from-emerald-950/90 via-slate-900 to-sky-950/85 text-white overflow-hidden relative shadow-xl">
         {sanitizeSafeImageSrc(thaiModHub.cover) && (
           <>
@@ -684,16 +819,16 @@ export function HomePage() {
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[11px] font-bold hover:bg-amber-500/35 cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
-                  แก้ไข
+                  {t({ th: 'แก้ไข', en: 'Edit', ja: '編集' })}
                 </button>
               )}
             </div>
             <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-tight">
-              {thaiModHub.title}
+              {localizedHub.title}
             </h2>
-            <p className="text-sm font-semibold text-emerald-300">{thaiModHub.subtitle}</p>
+            <p className="text-sm font-semibold text-emerald-300">{localizedHub.subtitle}</p>
             <p className="text-xs sm:text-sm text-slate-200/85 leading-relaxed">
-              {thaiModHub.description}
+              {localizedHub.description}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 sm:min-w-[240px]">
@@ -704,7 +839,7 @@ export function HomePage() {
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors"
             >
               <Monitor className="w-4 h-4" />
-              <span>ดาวน์โหลดสำหรับ PC</span>
+              <span>{t({ th: 'ดาวน์โหลดสำหรับ PC', en: 'Download for PC', ja: 'PC版をダウンロード' })}</span>
             </a>
             <a
               href={sanitizeSafeHref(thaiModHub.mobileUrl) || OFFICIAL_LINKS.itch}
@@ -713,7 +848,7 @@ export function HomePage() {
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-sky-400/50 bg-sky-500/20 hover:bg-sky-500/30 text-white font-bold text-sm transition-colors"
             >
               <Smartphone className="w-4 h-4" />
-              <span>ดาวน์โหลดสำหรับมือถือ</span>
+              <span>{t({ th: 'ดาวน์โหลดสำหรับมือถือ', en: 'Download for Mobile', ja: 'モバイル版をダウンロード' })}</span>
             </a>
           </div>
         </div>
@@ -725,7 +860,7 @@ export function HomePage() {
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
               <Megaphone className="w-5 h-5 text-emerald-500" />
-              <span>ข่าวสาร & โพสต์อัปเดตจากทีมแปล</span>
+              <span>{t({ th: 'ข่าวสาร & โพสต์อัปเดตจากทีมแปล', en: 'News & Team Updates', ja: 'ニュース・翻訳チーム更新情報' })}</span>
             </h2>
             {isAdmin && (
               <button
@@ -734,13 +869,17 @@ export function HomePage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>เพิ่มโพสต์</span>
+                <span>{t({ th: 'เพิ่มโพสต์', en: 'New Post', ja: '新規投稿' })}</span>
               </button>
             )}
           </div>
           {posts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-500">
-              ยังไม่มีโพสต์ข่าวสาร — แอดมินสามารถกดปุ่ม "เพิ่มโพสต์" เพื่อใส่ลิงก์และรูปภาพได้เลย
+              {t({
+                th: 'ยังไม่มีโพสต์ข่าวสาร — แอดมินสามารถกดปุ่ม "เพิ่มโพสต์" เพื่อใส่ลิงก์และรูปภาพได้เลย',
+                en: 'No announcements yet—Admins can click "New Post" to share updates.',
+                ja: 'まだお知らせはありません。管理者は「新規投稿」から追加できます。',
+              })}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -764,7 +903,7 @@ export function HomePage() {
                         <button
                           type="button"
                           onClick={() => openAdminEditor('posts', post.id)}
-                          aria-label="แก้ไขโพสต์"
+                          aria-label={t({ th: 'แก้ไขโพสต์', en: 'Edit post', ja: '投稿を編集' })}
                           className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer shrink-0"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -784,7 +923,7 @@ export function HomePage() {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
                         >
-                          <span>{post.linkLabel || 'เปิดลิงก์'}</span>
+                          <span>{post.linkLabel || t({ th: 'เปิดลิงก์', en: 'Open Link', ja: 'リンクを開く' })}</span>
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       </div>
@@ -803,7 +942,7 @@ export function HomePage() {
           <div>
             <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
               <Trophy className="w-5 h-5 text-amber-500" />
-              <span>แท่นเกียรติยศ Top 3 ประจำเว็บ</span>
+              <span>{t({ th: 'แท่นเกียรติยศ Top 3 ประจำเว็บ', en: 'Community Top 3 Podium', ja: 'コミュニティ Top 3 表彰台' })}</span>
             </h2>
           </div>
           {totalPodiumPages > 1 && (
@@ -841,35 +980,37 @@ export function HomePage() {
                 {pod.title}
               </div>
               {pod.rows.length === 0 ? (
-                <div className="text-xs text-slate-400 py-4 text-center">ยังไม่มีข้อมูลอันดับ</div>
+                <div className="text-xs text-slate-400 py-4 text-center">
+                  {t({ th: 'ยังไม่มีข้อมูลอันดับ', en: 'No rankings yet', ja: 'ランキングデータがありません' })}
+                </div>
               ) : (
                 <div className="space-y-2.5">
                   {pod.rows.map((r, i) => {
                     const frameMeta = PROFILE_BG_PRESETS.find((p) => p.id === r.cardFrameStyle && p.id !== 'none');
                     return (
-                    <button
-                      key={r.uid}
-                      type="button"
-                      onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
-                      className={`w-full flex items-center gap-2.5 p-2 rounded-xl border transition-colors text-left cursor-pointer ${
-                        frameMeta
-                          ? `${frameMeta.className} hover:opacity-95`
-                          : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                      }`}
-                    >
-                      <span className={`font-num font-bold text-xs w-5 text-center ${i === 0 ? 'text-amber-400' : i === 1 ? 'text-slate-400' : 'text-orange-500'}`}>
-                        #{i + 1}
-                      </span>
-                      <AvatarFrame src={r.avatar} name={r.name} decorationId={r.decoration} size="xs" />
-                      <div className="flex-1 min-w-0">
-                        <div className={`text-xs font-semibold truncate ${frameMeta ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
-                          {r.name}
+                      <button
+                        key={r.uid}
+                        type="button"
+                        onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
+                        className={`w-full flex items-center gap-2.5 p-2 rounded-xl border transition-colors text-left cursor-pointer ${
+                          frameMeta
+                            ? `${frameMeta.className} hover:opacity-95`
+                            : 'border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                        }`}
+                      >
+                        <span className={`font-num font-bold text-xs w-5 text-center ${i === 0 ? 'text-amber-400' : i === 1 ? 'text-slate-400' : 'text-orange-500'}`}>
+                          #{i + 1}
+                        </span>
+                        <AvatarFrame src={r.avatar} name={r.name} decorationId={r.decoration} size="xs" />
+                        <div className="flex-1 min-w-0">
+                          <div className={`text-xs font-semibold truncate ${frameMeta ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
+                            {r.name}
+                          </div>
+                          <div className={`font-num text-[11px] ${frameMeta ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
+                            {formatCompactLang(r.val, siteLang)} {pod.unit}
+                          </div>
                         </div>
-                        <div className={`font-num text-[11px] ${frameMeta ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
-                          {formatCompact(r.val)} {pod.unit}
-                        </div>
-                      </div>
-                    </button>
+                      </button>
                     );
                   })}
                 </div>
@@ -884,20 +1025,22 @@ export function HomePage() {
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-display font-bold text-lg">เลือกผู้รับของขวัญ</h3>
+              <h3 className="font-display font-bold text-lg">
+                {t({ th: 'เลือกผู้รับของขวัญ', en: 'Choose Gift Recipient', ja: 'ギフトの送り先を選択' })}
+              </h3>
               <button
                 type="button"
                 onClick={() => setGiftPickerOpen(false)}
                 className="text-xs font-semibold text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
               >
-                ปิด
+                {t({ th: 'ปิด', en: 'Close', ja: '閉じる' })}
               </button>
             </div>
             <input
               type="text"
               value={giftSearch}
               onChange={(e) => setGiftSearch(e.target.value)}
-              placeholder="ค้นหาชื่อเพื่อน..."
+              placeholder={t({ th: 'ค้นหาชื่อเพื่อน...', en: 'Search member name...', ja: 'メンバー名を検索...' })}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs mb-3"
             />
             <div className="max-h-64 overflow-y-auto space-y-1.5 bgt-scroll">
@@ -908,9 +1051,13 @@ export function HomePage() {
                   onClick={() => {
                     setGiftPickerOpen(false);
                     openConfirm({
-                      title: 'ส่งของขวัญคริสต์มาส',
-                      message: `ยืนยันส่งของขวัญ 1 กล่องให้ "${u.name}" ใช่ไหมครับ?`,
-                      confirmText: 'ส่งของขวัญ',
+                      title: t({ th: 'ส่งของขวัญคริสต์มาส', en: 'Send Christmas Gift', ja: 'クリスマスギフト送信' }),
+                      message: t({
+                        th: `ยืนยันส่งของขวัญ 1 กล่องให้ "${u.name}" ใช่ไหมครับ?`,
+                        en: `Send 1 gift box to "${u.name}"?`,
+                        ja: `「${u.name}」さんにギフトを1箱贈りますか？`,
+                      }),
+                      confirmText: t({ th: 'ส่งของขวัญ', en: 'Send Gift', ja: '贈る' }),
                       onConfirm: () => {
                         sendXmasGift(u.uid, 1);
                       },
@@ -923,7 +1070,9 @@ export function HomePage() {
                 </button>
               ))}
               {filteredGiftTargets.length === 0 && (
-                <div className="text-center text-xs text-slate-400 py-6">ไม่พบรายชื่อสมาชิก</div>
+                <div className="text-center text-xs text-slate-400 py-6">
+                  {t({ th: 'ไม่พบรายชื่อสมาชิก', en: 'No members found', ja: 'メンバーが見つかりません' })}
+                </div>
               )}
             </div>
           </div>

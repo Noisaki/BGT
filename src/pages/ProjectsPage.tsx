@@ -15,7 +15,13 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { OFFICIAL_LINKS, PROJECT_STATUS_META } from '../lib/constants';
 import {
-  formatCompact,
+  formatCompactLang,
+  getProjectStatusLabel,
+  getThaiModHubText,
+  pickLang,
+  type SiteLang,
+} from '../lib/i18n';
+import {
   isVerifiedVoteAdmin,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
@@ -24,23 +30,54 @@ import { SmartImage } from '../components/SmartImage';
 
 type FilterStatus = 'all' | 'translating' | 'updating' | 'qc' | 'testing' | 'paused';
 
-const ACCORDION_ITEMS = [
-  {
-    title: '🚀 วิธีติดตั้งเกมแปลไทยผ่าน Thai Mod Hub (PC & มือถือ)',
-    body: '1. กดปุ่มดาวน์โหลดให้ตรงกับอุปกรณ์ของคุณ (PC Windows หรือ มือถือ Android/iOS)\n2. เปิดตัวโหลด Thai Mod Hub แล้วเลือกเกมแปลไทยที่ต้องการ\n3. ระบบจะติดตั้งและอัปเดตแพตช์ภาษาไทยให้อัตโนมัติ ไม่ต้องแตกไฟล์เอง!',
-  },
-  {
-    title: '🏷️ ความหมายของป้ายสถานะงานแปล',
-    body: '• กำลังแปล: กำลังแปลเนื้อเรื่องและบทสนทนาเป็นภาษาไทย\n• ตรวจคำ / QC: แปลเสร็จแล้ว กำลังเกลาภาษาและเช็กคำผิด\n• ทดสอบบั๊ก: นำเข้าเกมเพื่อตรวจสระลอยและทดสอบการเล่นจริง\n• กำลังอัปเดต: ตัวเกมต้นฉบับออกเวอร์ชันใหม่ กำลังแปลเนื้อหาส่วนเพิ่ม',
-  },
-  {
-    title: '📜 นโยบายลิขสิทธิ์ & การแจ้งคำผิด',
-    body: 'ทุกโปรเจกต์แปลไทยได้รับอนุญาตจากผู้พัฒนาต้นฉบับอย่างถูกต้อง และเปิดให้เล่นฟรี 100% หากพบคำผิดหรือบั๊กสระลอย สามารถแจ้งได้ที่หน้า "ประเมิน" หรือใน Discord ได้ตลอดครับ',
-  },
-];
+const ACCORDION_ITEMS: Record<SiteLang, { title: string; body: string }[]> = {
+  th: [
+    {
+      title: '🚀 วิธีติดตั้งเกมแปลไทยผ่าน Thai Mod Hub (PC & มือถือ)',
+      body: '1. กดปุ่มดาวน์โหลดให้ตรงกับอุปกรณ์ของคุณ (PC Windows หรือ มือถือ Android/iOS)\n2. เปิดตัวโหลด Thai Mod Hub แล้วเลือกเกมแปลไทยที่ต้องการ\n3. ระบบจะติดตั้งและอัปเดตแพตช์ภาษาไทยให้อัตโนมัติ ไม่ต้องแตกไฟล์เอง!',
+    },
+    {
+      title: '🏷️ ความหมายของป้ายสถานะงานแปล',
+      body: '• กำลังแปล: กำลังแปลเนื้อเรื่องและบทสนทนาเป็นภาษาไทย\n• ตรวจคำ / QC: แปลเสร็จแล้ว กำลังเกลาภาษาและเช็กคำผิด\n• ทดสอบบั๊ก: นำเข้าเกมเพื่อตรวจสระลอยและทดสอบการเล่นจริง\n• กำลังอัปเดต: ตัวเกมต้นฉบับออกเวอร์ชันใหม่ กำลังแปลเนื้อหาส่วนเพิ่ม',
+    },
+    {
+      title: '📜 นโยบายลิขสิทธิ์ & การแจ้งคำผิด',
+      body: 'ทุกโปรเจกต์แปลไทยได้รับอนุญาตจากผู้พัฒนาต้นฉบับอย่างถูกต้อง และเปิดให้เล่นฟรี 100% หากพบคำผิดหรือบั๊กสระลอย สามารถแจ้งได้ที่หน้า "ประเมิน" หรือใน Discord ได้ตลอดครับ',
+    },
+  ],
+  en: [
+    {
+      title: '🚀 How to Install Thai Patches via Thai Mod Hub (PC & Mobile)',
+      body: '1. Click the download button for your device (Windows PC or Android/iOS Mobile).\n2. Open Thai Mod Hub and select the game you want to play in Thai.\n3. Patches are automatically installed and kept up to date—no manual extraction needed!',
+    },
+    {
+      title: '🏷️ Translation Status Labels',
+      body: '• Translating: Actively translating story and dialogue into Thai.\n• QC / Editing: First draft complete; polishing prose and proofreading.\n• Testing: Imported into the game for font alignment and QA playtesting.\n• Updating: Translating newly released content from the original game.',
+    },
+    {
+      title: '📜 Licensing Policy & Bug Reports',
+      body: 'Every translation is officially permitted by the original creators and 100% free. Report typos or display issues anytime on the Review page or in Discord.',
+    },
+  ],
+  ja: [
+    {
+      title: '🚀 Thai Mod Hub でのインストール方法（PC・モバイル）',
+      body: '1. お使いの端末（Windows PC または Android/iOS）のダウンロードボタンを押します。\n2. Thai Mod Hub を開き、遊びたいタイ語翻訳ゲームを選択します。\n3. パッチの適用と更新が自動で行われ、手動解凍は不要です！',
+    },
+    {
+      title: '🏷️ ステータス表示の意味',
+      body: '• 翻訳中：ストーリーと台詞をタイ語へ翻訳しています。\n• 校正 / QC：初稿完了後、表現の調整と誤字チェックを実施中。\n• テスト中：ゲームに組み込んで表示崩れや動作を確認中。\n• 更新中：原作アップデートに伴う追加テキストを翻訳中。',
+    },
+    {
+      title: '📜 許諾ポリシーと不具合報告',
+      body: 'すべての翻訳は原作開発者の許可を得て100%無料で公開しています。誤字や不具合は「評価」ページまたはDiscordからいつでもご報告ください。',
+    },
+  ],
+};
 
 export function ProjectsPage() {
   const {
+    siteLang,
     projects,
     thaiModHub,
     hypeProject,
@@ -49,11 +86,13 @@ export function ProjectsPage() {
     openAdminEditor,
     openConfirm,
   } = useApp();
+  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
 
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [search, setSearch] = useState('');
   const [openAcc, setOpenAcc] = useState<number | null>(0);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
+  const localizedHub = getThaiModHubText(thaiModHub, siteLang);
 
   const wipProjects = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -65,9 +104,18 @@ export function ProjectsPage() {
       );
   }, [filter, projects, search]);
 
+  const filterItems: [FilterStatus, string][] = [
+    ['all', t({ th: '🌟 ทั้งหมด', en: '🌟 All', ja: '🌟 すべて' })],
+    ['translating', t({ th: '✍️ กำลังแปล', en: '✍️ Translating', ja: '✍️ 翻訳中' })],
+    ['updating', t({ th: '🔄 อัปเดต', en: '🔄 Updating', ja: '🔄 更新中' })],
+    ['qc', '🔍 QC'],
+    ['testing', t({ th: '🧪 ทดสอบ', en: '🧪 Testing', ja: '🧪 テスト' })],
+    ['paused', t({ th: '⏸️ พัก', en: '⏸️ Paused', ja: '⏸️ 停止' })],
+  ];
+
   return (
     <div className="space-y-8">
-      {/* Thai Mod Hub Hero Downloader (Replaces old released itch.io grid!) */}
+      {/* Thai Mod Hub Hero Downloader */}
       <section className="rounded-3xl border border-emerald-500/35 bg-gradient-to-br from-emerald-950/90 via-slate-900 to-sky-950/85 text-white overflow-hidden relative shadow-xl">
         {sanitizeSafeImageSrc(thaiModHub.cover) && (
           <>
@@ -85,7 +133,7 @@ export function ProjectsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold">
                 <Download className="w-3.5 h-3.5" />
-                ศูนย์รวมดาวน์โหลดเกมแปลไทย
+                {t({ th: 'ศูนย์รวมดาวน์โหลดเกมแปลไทย', en: 'Thai Game Patch Hub', ja: 'タイ語パッチ配布ハブ' })}
               </span>
               {thaiModHub.version && (
                 <span className="px-2 py-0.5 rounded-full bg-white/10 text-xs font-num font-semibold text-sky-200">
@@ -99,16 +147,16 @@ export function ProjectsPage() {
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[11px] font-bold hover:bg-amber-500/35 cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
-                  <span>แก้ไข Thai Mod Hub</span>
+                  <span>{t({ th: 'แก้ไข Thai Mod Hub', en: 'Edit Thai Mod Hub', ja: 'Hubを編集' })}</span>
                 </button>
               )}
             </div>
             <h1 className="font-display font-bold text-3xl sm:text-4xl tracking-tight">
-              {thaiModHub.title}
+              {localizedHub.title}
             </h1>
-            <p className="text-sm font-semibold text-emerald-300">{thaiModHub.subtitle}</p>
+            <p className="text-sm font-semibold text-emerald-300">{localizedHub.subtitle}</p>
             <p className="text-xs sm:text-sm text-slate-200/85 leading-relaxed">
-              {thaiModHub.description}
+              {localizedHub.description}
             </p>
           </div>
 
@@ -120,7 +168,7 @@ export function ProjectsPage() {
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors"
             >
               <Monitor className="w-4 h-4" />
-              <span>ดาวน์โหลดสำหรับ PC</span>
+              <span>{t({ th: 'ดาวน์โหลดสำหรับ PC', en: 'Download for PC', ja: 'PC版をダウンロード' })}</span>
             </a>
             <a
               href={sanitizeSafeHref(thaiModHub.mobileUrl) || OFFICIAL_LINKS.itch}
@@ -129,7 +177,7 @@ export function ProjectsPage() {
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-sky-400/50 bg-sky-500/20 hover:bg-sky-500/30 text-white font-bold text-sm transition-colors"
             >
               <Smartphone className="w-4 h-4" />
-              <span>ดาวน์โหลดสำหรับมือถือ</span>
+              <span>{t({ th: 'ดาวน์โหลดสำหรับมือถือ', en: 'Download for Mobile', ja: 'モバイル版をダウンロード' })}</span>
             </a>
           </div>
         </div>
@@ -143,7 +191,11 @@ export function ProjectsPage() {
               TRANSLATION TRACKER
             </span>
             <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
-              ⚡ โปรเจกต์ที่กำลังแปล & อัปเดต ({wipProjects.length})
+              {t({
+                th: `⚡ โปรเจกต์ที่กำลังแปล & อัปเดต (${wipProjects.length})`,
+                en: `⚡ Active & Updating Projects (${wipProjects.length})`,
+                ja: `⚡ 翻訳中・更新中プロジェクト (${wipProjects.length})`,
+              })}
             </h2>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
@@ -153,7 +205,7 @@ export function ProjectsPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="ค้นหาชื่อโปรเจกต์..."
+                placeholder={t({ th: 'ค้นหาชื่อโปรเจกต์...', en: 'Search projects...', ja: 'プロジェクト検索...' })}
                 className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
             </div>
@@ -164,21 +216,14 @@ export function ProjectsPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>เพิ่ม/จัดการโปรเจกต์</span>
+                <span>{t({ th: 'เพิ่ม/จัดการโปรเจกต์', en: 'Manage Projects', ja: 'プロジェクト管理' })}</span>
               </button>
             )}
           </div>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {([
-            ['all', '🌟 ทั้งหมด'],
-            ['translating', '✍️ กำลังแปล'],
-            ['updating', '🔄 อัปเดต'],
-            ['qc', '🔍 QC'],
-            ['testing', '🧪 ทดสอบ'],
-            ['paused', '⏸️ พัก'],
-          ] as [FilterStatus, string][]).map(([key, label]) => (
+          {filterItems.map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -196,7 +241,11 @@ export function ProjectsPage() {
 
         {wipProjects.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-            ยังไม่มีโปรเจกต์ในสถานะที่เลือกในขณะนี้ เกมที่แปลเสร็จทั้งหมดดาวน์โหลดได้ผ่าน Thai Mod Hub ด้านบนครับ
+            {t({
+              th: 'ยังไม่มีโปรเจกต์ในสถานะที่เลือกในขณะนี้ เกมที่แปลเสร็จทั้งหมดดาวน์โหลดได้ผ่าน Thai Mod Hub ด้านบนครับ',
+              en: 'No projects in this status right now. All completed games are available via Thai Mod Hub above.',
+              ja: 'このステータスのプロジェクトはありません。公開済みの作品は上のThai Mod Hubから入手できます。',
+            })}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -211,11 +260,11 @@ export function ProjectsPage() {
                     <SmartImage src={p.cover} alt={p.title} className="w-full h-full object-cover" />
                     {p.pinned && (
                       <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-bold">
-                        <Pin className="w-3 h-3" /> ปักหมุด
+                        <Pin className="w-3 h-3" /> {t({ th: 'ปักหมุด', en: 'Pinned', ja: '固定' })}
                       </span>
                     )}
                     <span className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-sm bg-white/90 dark:bg-slate-950/80 ${meta.badgeCls}`}>
-                      {meta.label}
+                      {getProjectStatusLabel(p.status, meta.label, siteLang)}
                     </span>
                   </div>
                   <div className="p-4 flex-1 flex flex-col">
@@ -227,14 +276,11 @@ export function ProjectsPage() {
                     )}
                     <div className="mt-3">
                       <div className="flex justify-between text-[11px] font-num mb-1">
-                        <span className="text-slate-500">ความคืบหน้า</span>
+                        <span className="text-slate-500">{t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗' })}</span>
                         <span className="font-bold text-emerald-600 dark:text-emerald-400">{p.progress}%</span>
                       </div>
                       <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-emerald-500"
-                          style={{ width: `${p.progress}%` }}
-                        />
+                        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${p.progress}%` }} />
                       </div>
                     </div>
                     <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
@@ -244,7 +290,9 @@ export function ProjectsPage() {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/12 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold cursor-pointer"
                       >
                         <Flame className="w-3.5 h-3.5" />
-                        <span>รอเล่น! ({formatCompact(p.hypeCount)})</span>
+                        <span>
+                          {t({ th: 'รอเล่น!', en: 'Hype!', ja: '楽しみ!' })} ({formatCompactLang(p.hypeCount || 0, siteLang)})
+                        </span>
                       </button>
                       <div className="flex items-center gap-1">
                         {sanitizeSafeHref(p.url) && (
@@ -262,7 +310,7 @@ export function ProjectsPage() {
                             <button
                               type="button"
                               onClick={() => openAdminEditor('projects', p.id)}
-                              aria-label="แก้ไขโปรเจกต์"
+                              aria-label={t({ th: 'แก้ไขโปรเจกต์', en: 'Edit project', ja: '編集' })}
                               className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -271,10 +319,14 @@ export function ProjectsPage() {
                               type="button"
                               onClick={() =>
                                 openConfirm({
-                                  title: 'ลบโปรเจกต์',
-                                  message: `ต้องการลบ "${p.title}" ใช่ไหม?`,
+                                  title: t({ th: 'ลบโปรเจกต์', en: 'Delete Project', ja: 'プロジェクト削除' }),
+                                  message: t({
+                                    th: `ต้องการลบ "${p.title}" ใช่ไหม?`,
+                                    en: `Delete "${p.title}"?`,
+                                    ja: `「${p.title}」を削除しますか？`,
+                                  }),
                                   danger: true,
-                                  confirmText: 'ลบเลย',
+                                  confirmText: t({ th: 'ลบเลย', en: 'Delete', ja: '削除' }),
                                   onConfirm: () => {
                                     adminDeleteProject(p.id);
                                   },
@@ -299,9 +351,13 @@ export function ProjectsPage() {
       {/* How It Works Accordion */}
       <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 space-y-2.5">
         <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white mb-3">
-          📌 วิธีโหลดเกมผ่าน Thai Mod Hub & ติดตามสถานะงานแปล
+          {t({
+            th: '📌 วิธีโหลดเกมผ่าน Thai Mod Hub & ติดตามสถานะงานแปล',
+            en: '📌 How Thai Mod Hub & Status Badges Work',
+            ja: '📌 Thai Mod Hub の使い方・ステータス説明',
+          })}
         </h3>
-        {ACCORDION_ITEMS.map((item, idx) => (
+        {ACCORDION_ITEMS[siteLang].map((item, idx) => (
           <div key={item.title} className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <button
               type="button"
