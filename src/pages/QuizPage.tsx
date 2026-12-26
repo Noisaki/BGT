@@ -2538,35 +2538,15 @@ export function QuizPage() {
               </button>
 
               {selectedMode === 'all' && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border border-orange-500/30 bg-orange-500/8">
-                  <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300 flex items-center gap-1.5">
-                    <Zap className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t('ความยากเริ่มต้น:', 'Starting difficulty:', '開始難易度：')}</span>
+                <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-orange-500/25 bg-orange-500/8 text-[11px] font-medium text-orange-700 dark:text-orange-300">
+                  <Zap className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t(
+                      'เลือกระดับความยากเริ่มต้นได้ที่ “ขั้นที่ 2” ด้านล่าง (คำนวณตัวคูณ ×1.3 รวมให้แล้ว)',
+                      'Pick your starting difficulty in Step 2 below (×1.3 multiplier already applied).',
+                      '開始難易度は下の「ステップ2」で選べます（×1.3倍率は自動反映済み）。'
+                    )}
                   </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {DIFF_ORDER.map((diffId) => {
-                      const d = QUIZ_DIFFICULTY_META[diffId];
-                      const active = selectedDiff === diffId;
-                      return (
-                        <button
-                          key={diffId}
-                          type="button"
-                          onClick={() => {
-                            audioEngine.playClick();
-                            setSelectedDiff(diffId);
-                            setRoundCount(d.recommendedQuestions as QuizRoundCountOption);
-                          }}
-                          className={`min-h-[36px] px-3 py-1 rounded-xl text-[11px] font-bold font-num border cursor-pointer transition-all ${
-                            active
-                              ? 'bg-orange-500 border-orange-400 text-white shadow-sm'
-                              : 'bg-white/75 dark:bg-slate-900/70 border-orange-500/30 text-slate-700 dark:text-slate-200 hover:border-orange-500/60'
-                          }`}
-                        >
-                          {getQuizDifficultyLabel(diffId, siteLang)} · ×{(d.multiplier * CHALLENGE_MULTIPLIER_ALL_MIX).toFixed(2).replace(/0$/, '')}
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
               )}
             </div>
@@ -2748,9 +2728,19 @@ export function QuizPage() {
                     ? t('สายชิล · มือใหม่', 'Casual / Warmup', '初心者向け')
                     : diffId === 'medium'
                       ? t('แนะนำ · สมดุล', 'Recommended', 'おすすめ')
-                      : t('สายโหด · คูณ 2', 'Pro · High Risk', '上級者向け');
+                      : selectedMode === 'all'
+                        ? t('สายโหด · สูงสุด', 'Pro · Max Score', '上級者向け')
+                        : t('สายโหด · คูณ 2', 'Pro · High Risk', '上級者向け');
                 const maxRoundBonus =
                   diffId === 'easy' ? 150 : diffId === 'medium' ? 400 : 800;
+                const effectiveMult =
+                  selectedMode === 'all'
+                    ? +(d.multiplier * CHALLENGE_MULTIPLIER_ALL_MIX).toFixed(2)
+                    : d.multiplier;
+                const multText =
+                  selectedMode === 'all'
+                    ? `×${effectiveMult.toFixed(2).replace(/0$/, '').replace(/\.0$/, '')}`
+                    : `×${d.multiplier.toFixed(1)}`;
                 return (
                   <button
                     key={diffId}
@@ -2762,7 +2752,9 @@ export function QuizPage() {
                     }}
                     className={`text-left p-4 min-h-[44px] rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
                       active
-                        ? 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20'
+                        ? selectedMode === 'all'
+                          ? 'border-orange-500 bg-orange-500/10 ring-2 ring-orange-500/20'
+                          : 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20'
                         : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
                     }`}
                   >
@@ -2775,19 +2767,38 @@ export function QuizPage() {
                           {roleTag}
                         </span>
                       </div>
-                      <span className="font-num font-bold text-sm text-emerald-600 dark:text-emerald-400 shrink-0">
-                        ×{d.multiplier.toFixed(1)}
-                      </span>
+                      <div className="text-right shrink-0">
+                        <span
+                          className={`font-num font-bold text-sm ${
+                            selectedMode === 'all'
+                              ? 'text-orange-600 dark:text-orange-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {multText}
+                        </span>
+                        {selectedMode === 'all' && (
+                          <div className="text-[9.5px] font-num text-slate-400 leading-none">
+                            ×{d.multiplier.toFixed(1)} × {CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)}
+                          </div>
+                        )}
+                      </div>
                     </div>
                     <div className="text-xs text-slate-700 dark:text-slate-200 pt-1">
                       <strong>{t(`${d.choiceCount} ช้อยส์ (${dRange.choiceRange})`, `${d.choiceCount} choices (${dRange.choiceRange})`, `${dRange.choiceRange}`)}</strong> • {t('ตัวช่วย', 'Hints', 'ヒント')} <strong>{dRange.hintLevel}</strong>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {t(
-                        `แนะนำ ${d.recommendedQuestions} ข้อ • เวลา ${d.defaultTimeSec} วิ • ตาราง ${d.gridSize}×${d.gridSize} • เสียง ${d.audioSnippetSec} วิ`,
-                        `Rec. ${d.recommendedQuestions} Qs • ${d.defaultTimeSec}s • Grid ${d.gridSize}×${d.gridSize} • Audio ${d.audioSnippetSec}s`,
-                        `推奨 ${d.recommendedQuestions}問 • ${d.defaultTimeSec}秒 • グリッド ${d.gridSize}×${d.gridSize} • 音声 ${d.audioSnippetSec}秒`
-                      )}
+                      {selectedMode === 'all'
+                        ? t(
+                            `ไม่จำกัดข้อ • เวลาเริ่มต้น ${d.defaultTimeSec} วิ • ตาราง ${d.gridSize}×${d.gridSize} • เสียง ${d.audioSnippetSec} วิ`,
+                            `Unlimited Qs • Starts ${d.defaultTimeSec}s • Grid ${d.gridSize}×${d.gridSize} • Audio ${d.audioSnippetSec}s`,
+                            `無制限 • 開始${d.defaultTimeSec}秒 • グリッド ${d.gridSize}×${d.gridSize} • 音声 ${d.audioSnippetSec}秒`
+                          )
+                        : t(
+                            `แนะนำ ${d.recommendedQuestions} ข้อ • เวลา ${d.defaultTimeSec} วิ • ตาราง ${d.gridSize}×${d.gridSize} • เสียง ${d.audioSnippetSec} วิ`,
+                            `Rec. ${d.recommendedQuestions} Qs • ${d.defaultTimeSec}s • Grid ${d.gridSize}×${d.gridSize} • Audio ${d.audioSnippetSec}s`,
+                            `推奨 ${d.recommendedQuestions}問 • ${d.defaultTimeSec}秒 • グリッド ${d.gridSize}×${d.gridSize} • 音声 ${d.audioSnippetSec}秒`
+                          )}
                     </div>
                     {selectedMode !== 'all' && (
                       <div className="text-[10.5px] font-semibold font-num text-amber-600 dark:text-amber-400 pt-0.5">

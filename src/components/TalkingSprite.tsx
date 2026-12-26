@@ -16,6 +16,22 @@ interface TalkingSpriteProps {
   alt?: string;
 }
 
+const failedSpriteUrls = new Set<string>();
+const preloadedSpriteUrls = new Set<string>();
+
+function preloadSprites(urls: (string | undefined)[]): void {
+  if (typeof window === 'undefined') return;
+  for (const url of urls) {
+    if (!url || preloadedSpriteUrls.has(url) || failedSpriteUrls.has(url)) continue;
+    preloadedSpriteUrls.add(url);
+    const img = new Image();
+    img.onerror = () => {
+      failedSpriteUrls.add(url);
+    };
+    img.src = url;
+  }
+}
+
 /**
  * Reusable character sprite with automatic lip-sync mouth switching (open <-> closed)
  * and graceful fallback chain: exact slot -> fallback slot -> polished SVG.
@@ -30,7 +46,27 @@ export function TalkingSprite({
   alt,
 }: TalkingSpriteProps) {
   const [mouthOpen, setMouthOpen] = useState(false);
-  const [candidateIdx, setCandidateIdx] = useState(0);
+  const [failTick, setFailTick] = useState(0);
+
+  const set = CHARACTER_SPRITES[character];
+
+  // Preload all available expression sprites once per character so frame swaps are instant
+  useEffect(() => {
+    preloadSprites([
+      set.idle,
+      set.blink,
+      set.mouthOpen,
+      set.mouthClosed,
+      set.blush,
+      set.cheer,
+      set.jumpscare,
+      set.corruptedIdle,
+      set.corruptedOpen,
+      set.corruptedClosed,
+      set.fallbackIdle,
+      set.fallbackTalk,
+    ]);
+  }, [set]);
 
   // Alternate mouth open/closed smoothly while speaking
   useEffect(() => {
@@ -41,11 +77,9 @@ export function TalkingSprite({
     setMouthOpen(true);
     const id = setInterval(() => {
       setMouthOpen((prev) => !prev);
-    }, 150);
+    }, 185);
     return () => clearInterval(id);
   }, [speaking]);
-
-  const set = CHARACTER_SPRITES[character];
 
   const candidates = useMemo(() => {
     const list: string[] = [];
@@ -80,26 +114,47 @@ export function TalkingSprite({
       list.push(set.idle, set.fallbackIdle || '');
     }
 
-    // De-duplicate & filter empty
-    return Array.from(new Set(list.filter(Boolean)));
-  }, [character, corrupted, customSrc, mood, mouthOpen, set, speaking]);
+    // De-duplicate, filter empty & skip URLs that already failed to load
+    return Array.from(new Set(list.filter((u) => Boolean(u) && !failedSpriteUrls.has(u))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [character, corrupted, customSrc, failTick, mood, mouthOpen, set, speaking]);
 
-  const candidateKey = candidates.join('|');
-  useEffect(() => {
-    setCandidateIdx(0);
-  }, [candidateKey]);
-
-  const currentSrc = candidates[candidateIdx];
+  const currentSrc = candidates[0];
+  const baseIdleSrc =
+    set.idle && !failedSpriteUrls.has(set.idle) ? set.idle : undefined;
+  const label = alt || (character === 'proto' ? 'PROTO-AI' : 'Entity');
 
   if (currentSrc) {
+    const showOverlay = baseIdleSrc && baseIdleSrc !== currentSrc;
     return (
-      <img
-        src={currentSrc}
-        alt={alt || (character === 'proto' ? 'PROTO-AI' : 'Entity')}
-        referrerPolicy="no-referrer"
-        onError={() => setCandidateIdx((i) => i + 1)}
-        className={`object-contain select-none pointer-events-none ${className}`}
-      />
+      <span className={`relative inline-block shrink-0 ${className}`}>
+        {/* Keep idle frame anchored underneath so swapping expressions never flashes blank */}
+        <img
+          src={baseIdleSrc || currentSrc}
+          alt={label}
+          referrerPolicy="no-referrer"
+          decoding="async"
+          onError={() => {
+            failedSpriteUrls.add(baseIdleSrc || currentSrc);
+            setFailTick((n) => n + 1);
+          }}
+          className="w-full h-full object-contain select-none pointer-events-none block"
+        />
+        {showOverlay && (
+          <img
+            src={currentSrc}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            decoding="async"
+            onError={() => {
+              failedSpriteUrls.add(currentSrc);
+              setFailTick((n) => n + 1);
+            }}
+            className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none"
+          />
+        )}
+      </span>
     );
   }
 

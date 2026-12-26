@@ -823,36 +823,50 @@ export function HomePage() {
             })}
           </div>
 
-          {/* Grand Center-#1 Spotlight Podium Stage */}
+          {/* Balanced Top 3 Hall of Fame Podium (Mobile: #1 hero card + #2/#3 side-by-side; Desktop: centered proportional podium) */}
           {activePodium && activePodium.rows.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 py-10 text-center text-xs text-slate-400">
               {t({ th: 'ยังไม่มีข้อมูลอันดับในหมวดนี้', en: 'No rankings in this category yet', ja: 'このカテゴリの記録はまだありません' })}
             </div>
           ) : activePodium ? (
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-4 items-end pt-6 sm:pt-8">
-              {([1, 0, 2] as const).map((slotIdx) => {
+            <div className="max-w-3xl mx-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 items-end pt-3 sm:pt-6">
+              {([0, 1, 2] as const).map((slotIdx) => {
                 const r = activePodium.rows[slotIdx];
                 const rank = slotIdx + 1;
+                const isGold = rank === 1;
+                const isSilver = rank === 2;
+                // Mobile: #1 spans full top row, #2 & #3 sit side-by-side underneath
+                // Desktop: classic podium order [#2 left, #1 center, #3 right]
+                const orderCls = isGold
+                  ? 'col-span-2 sm:col-span-1 order-1 sm:order-2'
+                  : isSilver
+                    ? 'col-span-1 order-2 sm:order-1'
+                    : 'col-span-1 order-3 sm:order-3';
+
                 if (!r) {
                   return (
                     <div
                       key={`empty_${slotIdx}`}
-                      className={`min-w-0 w-full rounded-2xl border border-dashed border-slate-300/70 dark:border-slate-700/80 bg-slate-100/40 dark:bg-slate-900/35 flex flex-col items-center justify-center text-slate-400 text-[11px] ${
-                        rank === 1 ? 'min-h-[168px] sm:min-h-[245px]' : 'min-h-[144px] sm:min-h-[200px]'
+                      className={`${orderCls} min-w-0 w-full rounded-2xl border border-dashed border-slate-300/70 dark:border-slate-700/80 bg-slate-100/40 dark:bg-slate-900/35 flex flex-col items-center justify-center text-slate-400 text-xs gap-1 ${
+                        isGold ? 'py-7 sm:py-12' : 'py-6 sm:py-9'
                       }`}
                     >
-                      <span className="font-num font-black text-sm sm:text-base opacity-50">#{rank}</span>
+                      <span className="font-num font-black text-base opacity-50">#{rank}</span>
                       <span>{t({ th: 'ว่าง', en: 'Open', ja: '空席' })}</span>
                     </div>
                   );
                 }
-                const isGold = rank === 1;
-                const isSilver = rank === 2;
+
                 const cardCls = isGold
-                  ? 'min-h-[186px] sm:min-h-[260px] border-amber-400/75 bg-gradient-to-b from-amber-500/22 via-amber-500/10 to-slate-950/60 fan-card-glow-1'
+                  ? 'border-amber-400/75 bg-gradient-to-b from-amber-500/20 via-amber-500/8 to-white/95 dark:to-slate-900/90 fan-card-glow-1'
                   : isSilver
-                    ? 'min-h-[156px] sm:min-h-[216px] border-sky-300/65 bg-gradient-to-b from-sky-400/18 via-slate-400/10 to-slate-950/50 fan-card-glow-2'
-                    : 'min-h-[148px] sm:min-h-[204px] border-orange-400/60 bg-gradient-to-b from-orange-500/18 via-amber-800/10 to-slate-950/50 fan-card-glow-3';
+                    ? 'border-sky-300/65 bg-gradient-to-b from-sky-400/16 via-slate-400/6 to-white/95 dark:to-slate-900/90 fan-card-glow-2'
+                    : 'border-orange-400/60 bg-gradient-to-b from-orange-500/16 via-amber-700/6 to-white/95 dark:to-slate-900/90 fan-card-glow-3';
+                const baseBarCls = isGold
+                  ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500'
+                  : isSilver
+                    ? 'bg-gradient-to-r from-sky-300 via-slate-200 to-sky-400'
+                    : 'bg-gradient-to-r from-orange-400 via-amber-400 to-orange-500';
                 const badgeCls = isGold
                   ? 'bg-amber-400 text-amber-950 shadow-sm shadow-amber-400/40'
                   : isSilver
@@ -872,47 +886,60 @@ export function HomePage() {
                     key={r.uid}
                     type="button"
                     onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
-                    className={`relative min-w-0 w-full rounded-xl sm:rounded-2xl border px-1.5 py-2.5 sm:p-4 flex flex-col items-center justify-end text-center gap-1 sm:gap-2 cursor-pointer transition-transform hover:-translate-y-1 ${cardCls}`}
+                    className={`${orderCls} relative min-w-0 w-full rounded-2xl border flex ${
+                      isGold
+                        ? 'flex-row sm:flex-col items-center sm:justify-center text-left sm:text-center px-4 py-4 sm:px-5 sm:pt-7 sm:pb-6 gap-4 sm:gap-2.5 sm:mb-3'
+                        : 'flex-col items-center justify-center text-center px-2.5 pt-5 pb-4 sm:px-4 sm:pt-6 sm:pb-5 gap-2'
+                    } cursor-pointer transition-transform hover:-translate-y-1 shadow-md ${cardCls}`}
                   >
-                    {isGold && (
-                      <Crown className="w-5 h-5 sm:w-7 sm:h-7 text-amber-300 absolute -top-3 sm:-top-3.5 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
-                    )}
-                    <span className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-num font-black ${badgeCls}`}>
-                      #{rank}
-                    </span>
-                    <div className="my-0.5 sm:my-1 flex items-center justify-center scale-[0.78] sm:scale-100 origin-center -my-1.5 sm:my-0.5">
+                    {/* Bottom pedestal accent bar */}
+                    <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-0 h-1.5 rounded-b-2xl ${baseBarCls}`} />
+
+                    {/* Rank + Avatar */}
+                    <div className={`relative shrink-0 flex flex-col items-center ${isGold ? 'sm:mb-0.5' : ''}`}>
+                      {isGold && (
+                        <Crown className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 -mb-1 sm:-mb-0.5 drop-shadow-[0_0_8px_rgba(251,191,36,0.75)] z-20" />
+                      )}
                       <AvatarFrame
                         src={r.avatar}
                         name={r.name}
                         decorationId={decoToShow}
-                        size={isGold ? 'md' : 'sm'}
-                        className={isGold ? 'sm:w-16 sm:h-16' : 'sm:w-12 sm:h-12'}
+                        size={isGold ? 'lg' : 'md'}
                       />
+                      <span
+                        className={`-mt-2 z-20 px-2 py-0.5 rounded-full text-[10px] font-num font-black border border-white/70 dark:border-slate-900 ${badgeCls}`}
+                      >
+                        #{rank}
+                      </span>
                     </div>
-                    <div className="font-display font-bold text-[11px] sm:text-sm text-slate-900 dark:text-white w-full min-w-0 truncate px-0.5">
-                      {r.name}
-                    </div>
-                    <div className="max-w-full w-full hidden sm:flex justify-center overflow-hidden">
-                      <TitleBadge
-                        rawTitle={r.equippedTitle}
-                        level={r.level}
-                        roleTier={r.roleTier}
-                        lang={siteLang}
-                        size="xs"
-                        fallback={getLocalizedLevelTitle(r.level, getLevelData(r.hearts).title, siteLang)}
-                      />
-                    </div>
-                    <div
-                      className={`font-num font-black text-[11px] sm:text-lg leading-tight w-full truncate ${
-                        isGold
-                          ? 'text-amber-500 dark:text-amber-300'
-                          : isSilver
-                            ? 'text-sky-600 dark:text-sky-300'
-                            : 'text-orange-600 dark:text-orange-300'
-                      }`}
-                    >
-                      {formatCompactLang(r.val, siteLang)}{' '}
-                      <span className="text-[9px] sm:text-xs font-semibold opacity-85">{activePodium.unit}</span>
+
+                    {/* User Info + Value */}
+                    <div className={`min-w-0 flex-1 sm:w-full flex flex-col ${isGold ? 'items-start sm:items-center' : 'items-center'} gap-1`}>
+                      <div className="font-display font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white w-full min-w-0 truncate">
+                        {r.name}
+                      </div>
+                      <div className={`max-w-full ${isGold ? 'flex' : 'hidden sm:flex'} justify-center overflow-hidden`}>
+                        <TitleBadge
+                          rawTitle={r.equippedTitle}
+                          level={r.level}
+                          roleTier={r.roleTier}
+                          lang={siteLang}
+                          size="xs"
+                          fallback={getLocalizedLevelTitle(r.level, getLevelData(r.hearts).title, siteLang)}
+                        />
+                      </div>
+                      <div
+                        className={`font-num font-black leading-tight ${
+                          isGold
+                            ? 'text-lg sm:text-xl text-amber-600 dark:text-amber-300'
+                            : isSilver
+                              ? 'text-base sm:text-lg text-sky-600 dark:text-sky-300'
+                              : 'text-base sm:text-lg text-orange-600 dark:text-orange-300'
+                        }`}
+                      >
+                        {formatCompactLang(r.val, siteLang)}{' '}
+                        <span className="text-[11px] sm:text-xs font-semibold opacity-80">{activePodium.unit}</span>
+                      </div>
                     </div>
                   </button>
                 );

@@ -36,13 +36,10 @@ export const CHARACTER_SPRITES: Record<'proto' | 'horror', TalkingSpriteSet> = {
   proto: {
     idle: 'images/proto_idle.png',
     blink: 'images/proto_blink.png',
-    mouthOpen: 'images/proto_open.png', // ← วางไฟล์อ้าปากที่นี่ (ถ้ายังไม่มีจะใช้ proto_talk.png แทน)
-    mouthClosed: 'images/proto_closed.png', // ← วางไฟล์ปิดปากที่นี่ (ถ้ายังไม่มีจะใช้ proto_idle.png แทน)
+    mouthOpen: 'images/proto_talk.png',
+    mouthClosed: 'images/proto_idle.png',
     blush: 'images/proto_blush.png',
     cheer: 'images/proto_cheer.png',
-    corruptedIdle: 'images/proto_corrupt_idle.png', // ← รูป PROTO-AI โดนคำสาปตอนนิ่ง
-    corruptedOpen: 'images/proto_corrupt_open.png', // ← รูป PROTO-AI โดนคำสาปตอนอ้าปาก
-    corruptedClosed: 'images/proto_corrupt_closed.png', // ← รูป PROTO-AI โดนคำสาปตอนปิดปาก
     fallbackIdle: 'images/proto_idle.png',
     fallbackTalk: 'images/proto_talk.png',
   },

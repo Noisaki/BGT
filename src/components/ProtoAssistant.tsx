@@ -54,29 +54,40 @@ export function ProtoAssistant() {
 
   const typeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const blinkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cheerEndRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCheerLineRef = useRef(0);
   const minimizedRef = useRef(minimized);
 
+  const clearAllTimers = useCallback(() => {
+    if (typeTimerRef.current) {
+      clearInterval(typeTimerRef.current);
+      typeTimerRef.current = null;
+    }
+    if (stateTimerRef.current) {
+      clearTimeout(stateTimerRef.current);
+      stateTimerRef.current = null;
+    }
+    if (blinkTimerRef.current) {
+      clearTimeout(blinkTimerRef.current);
+      blinkTimerRef.current = null;
+    }
+    if (cheerEndRef.current) {
+      clearTimeout(cheerEndRef.current);
+      cheerEndRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearAllTimers(), [clearAllTimers]);
+
   useEffect(() => {
     minimizedRef.current = minimized;
     if (minimized) {
-      if (typeTimerRef.current) {
-        clearInterval(typeTimerRef.current);
-        typeTimerRef.current = null;
-      }
-      if (stateTimerRef.current) {
-        clearTimeout(stateTimerRef.current);
-        stateTimerRef.current = null;
-      }
-      if (cheerEndRef.current) {
-        clearTimeout(cheerEndRef.current);
-        cheerEndRef.current = null;
-      }
+      clearAllTimers();
       setIsSpeaking(false);
       setMood('idle');
     }
-  }, [minimized]);
+  }, [clearAllTimers, minimized]);
 
   const speakLine = useCallback(
     (text: string, nextMood: SpriteMood = 'idle', holdMs = 1800) => {
@@ -154,18 +165,27 @@ export function ProtoAssistant() {
     };
   }, [page, protoCorrupted, siteLang, speakLine, visible, minimized]);
 
-  // Blinking loop when idle & not speaking
+  // Blinking loop when idle & not speaking (properly tracked & cleaned up)
   useEffect(() => {
     if (!visible || protoCorrupted || minimized) return;
     const blink = setInterval(() => {
-      if (isSpeaking) return;
+      if (isSpeaking || minimizedRef.current) return;
       setMood((m) => {
         if (m !== 'idle') return m;
-        setTimeout(() => setMood((cur) => (cur === 'blink' ? 'idle' : cur)), 170);
+        if (blinkTimerRef.current) clearTimeout(blinkTimerRef.current);
+        blinkTimerRef.current = setTimeout(() => {
+          setMood((cur) => (cur === 'blink' ? 'idle' : cur));
+        }, 160);
         return 'blink';
       });
-    }, 4400);
-    return () => clearInterval(blink);
+    }, 4600);
+    return () => {
+      clearInterval(blink);
+      if (blinkTimerRef.current) {
+        clearTimeout(blinkTimerRef.current);
+        blinkTimerRef.current = null;
+      }
+    };
   }, [isSpeaking, protoCorrupted, visible, minimized]);
 
   // React to explicit hint messages
@@ -175,10 +195,22 @@ export function ProtoAssistant() {
     }
   }, [minimized, protoCorrupted, protoHintMessage, speakLine, visible]);
 
-  // React to rapid heart combo cheers
+  // React to rapid heart combo cheers (cancel pending typing timers so text never fights)
   useEffect(() => {
     if (!visible || minimized || protoCheerTick === 0 || protoCorrupted) return;
     const now = Date.now();
+    if (typeTimerRef.current) {
+      clearInterval(typeTimerRef.current);
+      typeTimerRef.current = null;
+    }
+    if (stateTimerRef.current) {
+      clearTimeout(stateTimerRef.current);
+      stateTimerRef.current = null;
+    }
+    if (blinkTimerRef.current) {
+      clearTimeout(blinkTimerRef.current);
+      blinkTimerRef.current = null;
+    }
     setMood('cheer');
     setIsSpeaking(true);
     if (now - lastCheerLineRef.current > 2200) {
@@ -262,7 +294,7 @@ export function ProtoAssistant() {
     <aside
       id="bgtProtoWidget"
       aria-label="PROTO-AI Assistant"
-      className={`fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-[390px] pointer-events-auto ${
+      className={`fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 w-[calc(100vw-24px)] max-w-[390px] pointer-events-auto proto-panel-enter ${
         page === 'gacha' ? 'hidden sm:block' : 'block'
       }`}
     >
@@ -337,7 +369,7 @@ export function ProtoAssistant() {
           </div>
           <p
             id="globalProtoText"
-            className={`text-[12.5px] leading-relaxed min-h-[48px] ${
+            className={`text-[12.5px] leading-relaxed h-[60px] overflow-y-auto bgt-scroll pr-0.5 ${
               protoCorrupted
                 ? 'font-mono text-rose-200 tracking-wide'
                 : 'text-slate-700 dark:text-slate-200'

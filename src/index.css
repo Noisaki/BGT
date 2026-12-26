@@ -123,6 +123,11 @@
 
 .animate-mascot-bob { animation: mascotBob 3.4s ease-in-out infinite; }
 .animate-proto-cheer { animation: protoCheerBounce 0.42s ease-in-out infinite; }
+@keyframes protoPanelEnter {
+  0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.proto-panel-enter { animation: protoPanelEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 .animate-heart-pop { animation: heartPop 0.25s ease-out; }
 .animate-float-up { animation: floatUpFade 0.9s ease-out forwards; }
 .animate-marquee { display: flex; width: max-content; animation: marqueeScroll 28s linear infinite; }
