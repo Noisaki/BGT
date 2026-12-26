@@ -47,6 +47,40 @@ export function normalizeQuizMode(mode?: QuizMode | string | null): ActiveQuizMo
 
 export const HINT_MAX_CHARS = 80;
 export const QUIZ_BASE_SCORE = 100;
+export const QUIZ_MODE_BASE_SCORES: Record<ActiveQuizMode, number> = {
+  character: 100,
+  audio: 100,
+  background: 100,
+};
+
+/** ฐานคะแนนกลางของระบบตามโหมด (แทนการกรอก baseScore รายข้อ) */
+export function getCentralBaseScoreForMode(mode?: QuizMode | string | null): number {
+  const norm = normalizeQuizMode(mode);
+  return QUIZ_MODE_BASE_SCORES[norm] ?? QUIZ_BASE_SCORE;
+}
+
+/** ข้อความคำถามสำเร็จรูป (Quick-Select Presets) ตามแต่ละโหมด */
+export const QUIZ_PROMPT_PRESETS: Record<ActiveQuizMode, readonly string[]> = {
+  character: [
+    'ตัวละครอะไร?',
+    'ตัวละครนี้มาจากเกมอะไร?',
+    'เงาดำนี้คือตัวละครใด?',
+    'ภาพนี้คือตัวละครคนไหน?',
+  ],
+  audio: [
+    'เสียงเพลงนี้มาจากเกมอะไร?',
+    'ซาวด์เอฟเฟกต์นี้มาจากเกมอะไร?',
+    'เพลงประกอบนี้เป็นธีมของเกมอะไร?',
+    'เสียงนี้มาจากฉากหรือเกมใด?',
+  ],
+  background: [
+    'ฉาก / พื้นหลังนี้มาจากเกมอะไร?',
+    'ภาพเหตุการณ์ (CG) นี้มาจากเกมอะไร?',
+    'สถานที่ในภาพนี้อยู่ในเกมอะไร?',
+    'เปิดแผ่นป้ายแล้วทายว่ามาจากเกมอะไร?',
+  ],
+};
+
 export const QUIZ_MIN_SCORE = 20;
 export const DEFAULT_HINT_PENALTY = 15;
 export const CHAR_ALPHA_MIN_RATIO = 0.05;
@@ -208,9 +242,9 @@ export interface QuizQuestion {
   useAnswerPool?: boolean;
   /** คำตอบที่ถูกต้อง 1 ข้อ (ใช้ร่วมกับ useAnswerPool) */
   correctAnswer?: string;
-  /** จำนวนตัวเลือกทั้งหมดเมื่อสุ่มจากคลัง (2-4) */
+  /** จำนวนตัวเลือกทั้งหมดเมื่อสุ่มจากคลัง (2-5) */
   choiceCount?: number;
-  /** ตัวเลือก 2-4 ข้อ */
+  /** ตัวเลือก 2-5 ข้อ */
   choices: string[];
   /** index ของคำตอบที่ถูกต้อง (0-based) */
   correctIndex: number;
@@ -336,6 +370,8 @@ export interface QuizModeMeta {
 export interface QuizDifficultyMeta {
   id: QuizDifficulty;
   label: string;
+  choiceCount: number;
+  choiceRangeLabel: string;
   gridSize: number;
   tileCount: number;
   multiplier: number;
@@ -344,6 +380,7 @@ export interface QuizDifficultyMeta {
   maxRevealFraction: number;
   defaultBaseScore: number;
   maxHints: number;
+  hintLevelLabel: string;
   charSilhouetteMode: CharacterSilhouetteMode;
   charBehaviorLabel: string;
   badgeCls: string;
@@ -384,6 +421,8 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
   easy: {
     id: 'easy',
     label: 'ง่าย (Easy)',
+    choiceCount: 3,
+    choiceRangeLabel: 'A–C',
     gridSize: 2,
     tileCount: 4,
     multiplier: 1.0,
@@ -391,7 +430,8 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     audioSnippetSec: 5.0,
     maxRevealFraction: 1.0,
     defaultBaseScore: QUIZ_BASE_SCORE,
-    maxHints: 2,
+    maxHints: 3,
+    hintLevelLabel: 'เยอะ (3 ครั้ง)',
     charSilhouetteMode: 'silhouette_full',
     charBehaviorLabel: 'เงาดำเต็มตัว เปิดช่องสี 2×2',
     badgeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
@@ -399,6 +439,8 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
   medium: {
     id: 'medium',
     label: 'ปานกลาง (Medium)',
+    choiceCount: 4,
+    choiceRangeLabel: 'A–D',
     gridSize: 4,
     tileCount: 16,
     multiplier: 1.5,
@@ -406,7 +448,8 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     audioSnippetSec: 3.0,
     maxRevealFraction: 0.75,
     defaultBaseScore: QUIZ_BASE_SCORE,
-    maxHints: 3,
+    maxHints: 2,
+    hintLevelLabel: 'ปานกลาง (2 ครั้ง)',
     charSilhouetteMode: 'silhouette_partial',
     charBehaviorLabel: 'เงาดำบางส่วน & ซูมภาพ เปิดช่องสี 4×4',
     badgeCls: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30',
@@ -414,6 +457,8 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
   hard: {
     id: 'hard',
     label: 'ยาก (Hard)',
+    choiceCount: 5,
+    choiceRangeLabel: 'A–E',
     gridSize: 6,
     tileCount: 36,
     multiplier: 2.0,
@@ -421,19 +466,18 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     audioSnippetSec: 1.8,
     maxRevealFraction: 0.5,
     defaultBaseScore: QUIZ_BASE_SCORE,
-    maxHints: 4,
+    maxHints: 1,
+    hintLevelLabel: 'น้อย (1 ครั้ง)',
     charSilhouetteMode: 'hidden_box',
     charBehaviorLabel: 'ซ่อนเงาดำสนิท เปิดกล่องปริศนา 6×6',
     badgeCls: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30',
   },
 };
 
-/** คืนระดับตัวละคร (characterTier) ที่เหมาะสมกับแต่ละระดับความยาก */
+/** ปลดล็อกทุกตัวละครในทุกระดับความยาก — ความต่างอยู่ที่จำนวนช้อยส์ ตัวช่วย และตัวคูณคะแนน */
 export function getAllowedCharacterTiersForDifficulty(
-  difficulty: QuizDifficulty
+  _difficulty: QuizDifficulty
 ): QuizCharacterTier[] {
-  if (difficulty === 'easy') return ['main'];
-  if (difficulty === 'medium') return ['main', 'supporting'];
   return ['main', 'supporting', 'minor'];
 }
 
@@ -1034,11 +1078,12 @@ function dedupeCandidateStrings(
 }
 
 /**
- * ผสมคำตอบที่ถูกต้องกับตัวเลือกหลอกแบบแยกคลัง (gamePool vs characterPool):
- * - หาก answerType === 'game': ดึงตัวเลือกหลอกจาก gamePool (11 เกม)
- * - หาก answerType === 'character': ดึงจากเกมเดียวกัน + ระดับ tier ที่ตรงความยากก่อน
- *   หากไม่พอจะขยายไปดึงตัวละครจากเกมเดียวกันทุก tier และข้ามเกมใน characterPool อัตโนมัติ (Cross-Game Fallback)
- * - สลับตำแหน่ง A/B/C/D ทุกครั้ง
+ * ผสมคำตอบที่ถูกต้องกับตัวเลือกหลอกตามระดับความยาก (ง่าย 3 / กลาง 4 / ยาก 5 ช้อยส์):
+ * - หาก answerType === 'game': ดึงตัวเลือกหลอกจาก gamePool
+ * - หาก answerType === 'character': ดึงตัวละครจากเกมเดียวกันทุก tier ก่อน
+ *   หากไม่พอจะขยายไปดึงตัวละครข้ามเกมใน characterPool อัตโนมัติ (Cross-Game Fallback)
+ * - หากเป็นโจทย์กรอกเอง (useAnswerPool = false): ตัดลดเหลือ 3 ข้อในโหมดง่าย หรือเติมจากคลังเพิ่มเป็น 5 ข้อในโหมดยาก
+ * - สลับตำแหน่ง A–E ทุกครั้ง
  */
 export function resolveQuestionChoices(
   question: QuizQuestion,
@@ -1050,12 +1095,14 @@ export function resolveQuestionChoices(
     difficulty?: QuizDifficulty;
   }
 ): { choices: string[]; correctIndex: number } {
-  const desiredCount = Math.min(4, Math.max(2, Math.floor(Number(question.choiceCount) || 4)));
+  const desiredCount = options?.difficulty
+    ? QUIZ_DIFFICULTY_META[options.difficulty].choiceCount
+    : Math.min(5, Math.max(2, Math.floor(Number(question.choiceCount) || 4)));
   const canonicalCorrect = String(
     question.correctAnswer || question.choices[question.correctIndex] || ''
   ).trim();
 
-  if (question.useAnswerPool && canonicalCorrect) {
+  if (canonicalCorrect && (question.useAnswerPool || options?.difficulty)) {
     const excludeKey = canonicalCorrect.toLowerCase();
     const seenLower = new Set<string>();
     const distractors: string[] = [];
@@ -1075,28 +1122,20 @@ export function resolveQuestionChoices(
       options?.characterPool && options.characterPool.length > 0
         ? options.characterPool
         : DEFAULT_CHARACTER_POOL;
-    const effectiveDiff = options?.difficulty || question.difficulty || 'medium';
-    const allowedTiers = getAllowedCharacterTiersForDifficulty(effectiveDiff);
+
+    // For manual questions during gameplay, prioritize the admin's custom wrong choices first
+    if (!question.useAnswerPool) {
+      pushFrom(question.choices);
+    }
 
     if (question.answerType === 'character') {
-      // 1) Same game + allowed tier for this difficulty
+      // 1) Same game across all tiers (no difficulty tier lock)
       if (question.gameId) {
-        pushFrom(
-          cPool
-            .filter((c) => c.gameId === question.gameId && allowedTiers.includes(c.tier))
-            .map((c) => formatCharLabel(c))
-        );
-        // 2) Same game any tier
         pushFrom(cPool.filter((c) => c.gameId === question.gameId).map((c) => formatCharLabel(c)));
       }
-      // 3) Cross-game fallback: other games (allowed tiers first, then all tiers)
-      pushFrom(
-        cPool
-          .filter((c) => c.gameId !== question.gameId && allowedTiers.includes(c.tier))
-          .map((c) => formatCharLabel(c))
-      );
+      // 2) Cross-game fallback: any other character from characterPool
       pushFrom(cPool.filter((c) => c.gameId !== question.gameId).map((c) => formatCharLabel(c)));
-      // 4) Legacy answerPool / manual fallback
+      // 3) Legacy answerPool / manual fallback
       pushFrom(answerPool);
       pushFrom(question.choices);
     } else if (question.answerType === 'game') {
@@ -1107,9 +1146,10 @@ export function resolveQuestionChoices(
       pushFrom(answerPool);
       pushFrom(question.choices);
     } else {
-      // Legacy Master Answer Pool
+      // Legacy Master Answer Pool or manual question fallback
       pushFrom(answerPool);
       pushFrom(question.choices);
+      // If a manual question without answerType needs extra distractors (e.g. Hard 5 choices), leave as-is unless answerPool has more
     }
 
     const tagged = [
@@ -1210,13 +1250,6 @@ export function buildRoundQuizDeck(
       : [...pool];
 
   const sourcePool = gameFiltered.length > 0 ? gameFiltered : [...pool];
-  const allowedTiers = getAllowedCharacterTiersForDifficulty(difficulty);
-  const tierMatched = sourcePool.filter(
-    (q) => !q.characterTier || q.answerType !== 'character' || allowedTiers.includes(q.characterTier)
-  );
-  const tierFallback = sourcePool.filter((q) => !tierMatched.includes(q));
-  const primaryPool = tierMatched.length > 0 ? tierMatched : sourcePool;
-
   const safeTarget = Math.max(1, Math.floor(targetCount));
   const allowRepeat = Boolean(options?.allowRepeat);
   const enforceCooldown = Boolean(options?.enforceGameCooldown);
@@ -1239,21 +1272,12 @@ export function buildRoundQuizDeck(
     }
   };
 
-  if (tierMatched.length > 0 && tierFallback.length > 0 && !allowRepeat) {
-    pushCycle(tierMatched);
-    if (selected.length < safeTarget) pushCycle(tierFallback);
-  } else if (!allowRepeat) {
+  if (!allowRepeat) {
     pushCycle(sourcePool);
   } else {
     // Allow repeating cycles until reaching safeTarget while preserving anti-repeat & game cooldown
-    const cycleSource =
-      primaryPool.length >= 2 || sourcePool.length <= 1 ? primaryPool : sourcePool;
     while (selected.length < safeTarget) {
-      pushCycle(cycleSource);
-      // If tier-matched pool has only 1 item and fallback has more, weave in fallback to avoid immediate repeat
-      if (cycleSource.length === 1 && tierFallback.length > 0 && selected.length < safeTarget) {
-        pushCycle(tierFallback);
-      }
+      pushCycle(sourcePool);
     }
   }
 
@@ -1273,10 +1297,9 @@ export function buildRoundQuizDeck(
 
 /**
  * สร้างชุดคำถามแบบสุ่มจากคลังโจทย์ชุดเดียวร่วมกันทุกความยาก
+ * - ทุกระดับความยากสุ่มเจอตัวละครและโจทย์ได้ครบทุกตัวเหมือนกัน (ไม่ล็อก tier)
  * - รองรับกรองเกม (allowedGameIds)
- * - ให้ความสำคัญตาม characterTier ของแต่ละความยาก (easy=main, medium=main+supporting, hard=all)
- *   พร้อม fallback รวมข้ออื่นที่เหลือหากไม่มีข้อตรง tier
- * - สุ่มตำแหน่งคำตอบและดึงตัวเลือกหลอกแยกคลัง (gamePool / characterPool) ทุกรอบ
+ * - สุ่มตำแหน่งคำตอบและจำนวนช้อยส์ตามระดับความยาก (ง่าย 3 / กลาง 4 / ยาก 5)
  */
 export function buildRandomizedQuizDeck(
   pool: readonly QuizQuestion[],
@@ -1509,11 +1532,11 @@ export function diagnoseQuizQuestion(
     return { question: null, reason: 'ไม่มีข้อความคำถาม (prompt)' };
   }
 
-  const choiceCount = Math.min(4, Math.max(2, Math.floor(Number(raw.choiceCount) || 4)));
+  const choiceCount = Math.min(5, Math.max(2, Math.floor(Number(raw.choiceCount) || 4)));
   const choicesRaw = toStringArray(raw.choices)
     .map((c) => c.trim().slice(0, 120))
     .filter(Boolean)
-    .slice(0, 4);
+    .slice(0, 5);
 
   const rawIdxForFallback = Math.max(0, Math.floor(Number(raw.correctIndex) || 0));
   const correctAnswer = String(
@@ -1536,7 +1559,7 @@ export function diagnoseQuizQuestion(
     }
     if (choices.length === 0) choices = [correctAnswer];
     if (!choices.some((c) => c.toLowerCase() === correctAnswer.toLowerCase())) {
-      choices = [correctAnswer, ...choices].slice(0, 4);
+      choices = [correctAnswer, ...choices].slice(0, 5);
     }
     const foundIdx = choices.findIndex((c) => c.toLowerCase() === correctAnswer.toLowerCase());
     correctIndex = foundIdx >= 0 ? foundIdx : 0;

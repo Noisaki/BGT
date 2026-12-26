@@ -361,6 +361,97 @@ body.xmas-mode main > div > section:first-of-type::before {
   animation: quizVignetteFlash 1s ease-out forwards;
 }
 
+/* Adaptive Performance & GPU-Safe Quiz Juice Animations (transform & opacity only) */
+@keyframes quizScoreFloat {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.82); }
+  18% { opacity: 1; transform: translate(-50%, -8px) scale(1.1); }
+  36% { opacity: 1; transform: translate(-50%, -22px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -64px) scale(0.95); }
+}
+@keyframes quizCorrectPop {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+@keyframes quizTimerBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+@keyframes quizTimerBarPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+@keyframes quizTileGlint {
+  0% { opacity: 0.85; transform: scale(0.86); }
+  45% { opacity: 0.5; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+@keyframes quizDominoFlip {
+  0% { opacity: 1; transform: scale(1) rotateY(0deg); }
+  100% { opacity: 0; transform: scale(0.86) rotateY(88deg); }
+}
+@keyframes quizEliminateFold {
+  0% { opacity: 1; transform: scale(1) translateX(0); }
+  35% { opacity: 0.85; transform: scale(0.96) translateX(-4px); }
+  100% { opacity: 0.55; transform: scale(0.98) translateX(0); }
+}
+@keyframes quizStageAmbient {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+}
+
+.quiz-score-float {
+  animation: quizScoreFloat 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+.quiz-correct-pop {
+  animation: quizCorrectPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.quiz-timer-bounce {
+  animation: quizTimerBounce 0.55s ease-in-out infinite;
+  will-change: transform;
+}
+.quiz-timer-bar-pulse {
+  animation: quizTimerBarPulse 0.65s ease-in-out infinite;
+  will-change: opacity;
+}
+.quiz-tile-glint {
+  animation: quizTileGlint 0.42s ease-out forwards;
+  will-change: transform, opacity;
+}
+.quiz-domino-flip {
+  animation: quizDominoFlip 0.34s ease-out forwards;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+.quiz-eliminate-fold {
+  animation: quizEliminateFold 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.quiz-stage-glow-high {
+  box-shadow:
+    0 18px 42px -18px rgba(15, 23, 42, 0.65),
+    0 0 0 1px rgba(16, 185, 129, 0.24),
+    0 0 32px -10px rgba(16, 185, 129, 0.28);
+}
+.quiz-stage-ambient-layer {
+  background: radial-gradient(circle at 20% 15%, rgba(16, 185, 129, 0.16), transparent 55%),
+              radial-gradient(circle at 82% 85%, rgba(56, 189, 248, 0.14), transparent 55%);
+  animation: quizStageAmbient 4.2s ease-in-out infinite;
+}
+.quiz-stage-lite {
+  box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.45);
+}
+.quiz-choice-glow {
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.32), 0 10px 24px -10px rgba(16, 185, 129, 0.48);
+}
+.quiz-lite .quiz-urgent-ring {
+  animation: none !important;
+  box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.65);
+}
+.quiz-paused * {
+  animation-play-state: paused !important;
+}
+
 /* Respect Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   .animate-mascot-bob,
@@ -389,7 +480,15 @@ body.xmas-mode main > div > section:first-of-type::before {
   .quiz-reveal-burst,
   .quiz-urgent-ring,
   .quiz-vignette-wrong,
-  .quiz-vignette-timeout {
+  .quiz-vignette-timeout,
+  .quiz-score-float,
+  .quiz-correct-pop,
+  .quiz-timer-bounce,
+  .quiz-timer-bar-pulse,
+  .quiz-tile-glint,
+  .quiz-domino-flip,
+  .quiz-eliminate-fold,
+  .quiz-stage-ambient-layer {
     animation: none !important;
   }
 }

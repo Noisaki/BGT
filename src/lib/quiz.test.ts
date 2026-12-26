@@ -14,6 +14,7 @@ import {
   QUIZ_BASE_SCORE,
   QUIZ_DIFFICULTY_META,
   QUIZ_MIN_SCORE,
+  QUIZ_PROMPT_PRESETS,
   analyzeOpaqueGridCells,
   buildDailyQuizDeck,
   buildQuizShareEmojiGrid,
@@ -26,6 +27,7 @@ import {
   diagnoseQuizQuestion,
   formatCharLabel,
   getAllowedCharacterTiersForDifficulty,
+  getCentralBaseScoreForMode,
   getCgBlurPx,
   getChallengeModeMultiplier,
   getCharacterRevealClipPath,
@@ -60,36 +62,51 @@ import {
 } from './quiz';
 
 describe('v4 difficulty config & unified pool rules', () => {
-  it('matches exact Easy / Medium / Hard timers, grids, audio snippets, hints, and character modes', () => {
+  it('matches exact Easy / Medium / Hard timers, grids, choice counts, audio snippets, hints, and character modes', () => {
     assert.equal(QUIZ_DIFFICULTY_META.easy.multiplier, 1.0);
+    assert.equal(QUIZ_DIFFICULTY_META.easy.choiceCount, 3);
+    assert.equal(QUIZ_DIFFICULTY_META.easy.choiceRangeLabel, 'A–C');
     assert.equal(QUIZ_DIFFICULTY_META.easy.defaultTimeSec, 20);
     assert.equal(QUIZ_DIFFICULTY_META.easy.gridSize, 2);
     assert.equal(QUIZ_DIFFICULTY_META.easy.tileCount, 4);
     assert.equal(QUIZ_DIFFICULTY_META.easy.audioSnippetSec, 5.0);
-    assert.equal(QUIZ_DIFFICULTY_META.easy.maxHints, 2);
+    assert.equal(QUIZ_DIFFICULTY_META.easy.maxHints, 3);
     assert.equal(QUIZ_DIFFICULTY_META.easy.charSilhouetteMode, 'silhouette_full');
 
     assert.equal(QUIZ_DIFFICULTY_META.medium.multiplier, 1.5);
+    assert.equal(QUIZ_DIFFICULTY_META.medium.choiceCount, 4);
+    assert.equal(QUIZ_DIFFICULTY_META.medium.choiceRangeLabel, 'A–D');
     assert.equal(QUIZ_DIFFICULTY_META.medium.defaultTimeSec, 15);
     assert.equal(QUIZ_DIFFICULTY_META.medium.gridSize, 4);
     assert.equal(QUIZ_DIFFICULTY_META.medium.tileCount, 16);
     assert.equal(QUIZ_DIFFICULTY_META.medium.audioSnippetSec, 3.0);
-    assert.equal(QUIZ_DIFFICULTY_META.medium.maxHints, 3);
+    assert.equal(QUIZ_DIFFICULTY_META.medium.maxHints, 2);
     assert.equal(QUIZ_DIFFICULTY_META.medium.charSilhouetteMode, 'silhouette_partial');
 
     assert.equal(QUIZ_DIFFICULTY_META.hard.multiplier, 2.0);
+    assert.equal(QUIZ_DIFFICULTY_META.hard.choiceCount, 5);
+    assert.equal(QUIZ_DIFFICULTY_META.hard.choiceRangeLabel, 'A–E');
     assert.equal(QUIZ_DIFFICULTY_META.hard.defaultTimeSec, 10);
     assert.equal(QUIZ_DIFFICULTY_META.hard.gridSize, 6);
     assert.equal(QUIZ_DIFFICULTY_META.hard.tileCount, 36);
     assert.equal(QUIZ_DIFFICULTY_META.hard.audioSnippetSec, 1.8);
-    assert.equal(QUIZ_DIFFICULTY_META.hard.maxHints, 4);
+    assert.equal(QUIZ_DIFFICULTY_META.hard.maxHints, 1);
     assert.equal(QUIZ_DIFFICULTY_META.hard.charSilhouetteMode, 'hidden_box');
   });
 
-  it('maps character tiers strictly to difficulty levels', () => {
-    assert.deepEqual(getAllowedCharacterTiersForDifficulty('easy'), ['main']);
-    assert.deepEqual(getAllowedCharacterTiersForDifficulty('medium'), ['main', 'supporting']);
+  it('allows every character tier across all difficulty levels and exposes prompt presets & central base scores', () => {
+    assert.deepEqual(getAllowedCharacterTiersForDifficulty('easy'), ['main', 'supporting', 'minor']);
+    assert.deepEqual(getAllowedCharacterTiersForDifficulty('medium'), ['main', 'supporting', 'minor']);
     assert.deepEqual(getAllowedCharacterTiersForDifficulty('hard'), ['main', 'supporting', 'minor']);
+
+    assert.equal(getCentralBaseScoreForMode('character'), 100);
+    assert.equal(getCentralBaseScoreForMode('audio'), 100);
+    assert.equal(getCentralBaseScoreForMode('background'), 100);
+    assert.equal(getCentralBaseScoreForMode('cg'), 100);
+
+    assert.ok(QUIZ_PROMPT_PRESETS.character.includes('ตัวละครอะไร?'));
+    assert.ok(QUIZ_PROMPT_PRESETS.audio.includes('เสียงเพลงนี้มาจากเกมอะไร?'));
+    assert.ok(QUIZ_PROMPT_PRESETS.background.includes('ฉาก / พื้นหลังนี้มาจากเกมอะไร?'));
   });
 });
 
@@ -225,7 +242,7 @@ describe('v4 11-game database & separate answer pools with cross-game fallback',
     );
   });
 
-  it('draws cross-game character distractors when a game has fewer than 4 characters', () => {
+  it('sizes choices to 3/4/5 by difficulty with cross-game character distractors when needed', () => {
     const jordan = DEFAULT_CHARACTER_POOL.find((c) => c.gameId === 'two_hours' && c.en === 'Jordan')!;
     const correctLabel = formatCharLabel(jordan);
     const q: QuizQuestion = {
@@ -235,7 +252,7 @@ describe('v4 11-game database & separate answer pools with cross-game fallback',
       answerType: 'character',
       characterTier: 'main',
       difficulty: 'easy',
-      prompt: 'ตัวละครนี้คือใคร?',
+      prompt: 'ตัวละครอะไร?',
       mediaUrl: 'images/mascot.png',
       timeLimitSec: 20,
       baseScore: 100,
@@ -247,15 +264,32 @@ describe('v4 11-game database & separate answer pools with cross-game fallback',
       createdAt: 1,
     };
 
-    const resolved = resolveQuestionChoices(q, [], () => 0.31, {
+    const easyResolved = resolveQuestionChoices(q, [], () => 0.31, {
       gamePool: DEFAULT_GAME_POOL,
       characterPool: DEFAULT_CHARACTER_POOL,
       difficulty: 'easy',
     });
+    assert.equal(easyResolved.choices.length, 3);
+    assert.equal(new Set(easyResolved.choices).size, 3);
+    assert.equal(easyResolved.choices[easyResolved.correctIndex], correctLabel);
 
-    assert.equal(resolved.choices.length, 4);
-    assert.equal(new Set(resolved.choices).size, 4);
-    assert.equal(resolved.choices[resolved.correctIndex], correctLabel);
+    const medResolved = resolveQuestionChoices(q, [], () => 0.31, {
+      gamePool: DEFAULT_GAME_POOL,
+      characterPool: DEFAULT_CHARACTER_POOL,
+      difficulty: 'medium',
+    });
+    assert.equal(medResolved.choices.length, 4);
+    assert.equal(new Set(medResolved.choices).size, 4);
+    assert.equal(medResolved.choices[medResolved.correctIndex], correctLabel);
+
+    const hardResolved = resolveQuestionChoices(q, [], () => 0.31, {
+      gamePool: DEFAULT_GAME_POOL,
+      characterPool: DEFAULT_CHARACTER_POOL,
+      difficulty: 'hard',
+    });
+    assert.equal(hardResolved.choices.length, 5);
+    assert.equal(new Set(hardResolved.choices).size, 5);
+    assert.equal(hardResolved.choices[hardResolved.correctIndex], correctLabel);
   });
 
   it('draws distractors from gamePool when answerType is game', () => {
@@ -610,7 +644,7 @@ describe('unified pool randomization, filtering, sanitization & leaderboard', ()
     createdAt: 1,
   };
 
-  it('shuffles choices, filters by allowedGameIds, and prioritizes characterTier per difficulty', () => {
+  it('shuffles choices, filters by allowedGameIds without tier locking, and adapts choice count by difficulty', () => {
     const shuffled = shuffleQuestionChoices(sampleQ, () => 0.4);
     assert.equal(shuffled.choices[shuffled.correctIndex], 'ถูกแน่นอน');
     assert.equal(sampleQ.choices[sampleQ.correctIndex], 'ถูกแน่นอน');
@@ -620,12 +654,21 @@ describe('unified pool randomization, filtering, sanitization & leaderboard', ()
       { ...sampleQ, id: 'echo_main', gameId: 'echo', characterTier: 'main' },
       { ...sampleQ, id: 'arches_main', gameId: 'arches', characterTier: 'main' },
     ];
-    const filteredDeck = buildRandomizedQuizDeck(pool, 'easy', 1, () => 0.2, [], {
+    const easyDeck = buildRandomizedQuizDeck(pool, 'easy', 2, () => 0.2, [], {
       allowedGameIds: ['echo'],
     });
-    assert.equal(filteredDeck.length, 1);
-    assert.equal(filteredDeck[0].id, 'echo_main');
-    assert.equal(filteredDeck[0].choices[filteredDeck[0].correctIndex], 'ถูกแน่นอน');
+    assert.equal(easyDeck.length, 2);
+    assert.deepEqual(new Set(easyDeck.map((q) => q.id)), new Set(['echo_minor', 'echo_main']));
+    assert.ok(easyDeck.every((q) => q.choices.length === 3));
+    assert.ok(easyDeck.every((q) => q.choices[q.correctIndex] === 'ถูกแน่นอน'));
+
+    const hardDeck = buildRandomizedQuizDeck([sampleQ], 'hard', 1, () => 0.2, [], {
+      characterPool: DEFAULT_CHARACTER_POOL,
+      gamePool: DEFAULT_GAME_POOL,
+    });
+    assert.equal(hardDeck.length, 1);
+    assert.equal(hardDeck[0].choices.length, 5);
+    assert.equal(hardDeck[0].choices[hardDeck[0].correctIndex], 'ถูกแน่นอน');
   });
 
   it('validates settings defaults, audio URLs, pool distractors, cloning, and leaderboard sorting', () => {

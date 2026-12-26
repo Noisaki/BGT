@@ -4,7 +4,6 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  ExternalLink,
   Eye,
   Filter,
   Flag,
@@ -32,6 +31,7 @@ import {
   VolumeX,
   Wrench,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { audioEngine } from '../lib/audio';
@@ -61,12 +61,11 @@ import {
   buildRoundQuizDeck,
   calculateQuizScore,
   formatGameLabel,
-  getAllowedCharacterTiersForDifficulty,
   getBangkokDateKey,
+  getCentralBaseScoreForMode,
   getCgBlurPx,
   getCutEliminationCount,
   getEscalatedTimeLimitSec,
-  getGameById,
   getProgressiveRevealedTileCount,
   getRandomAudioStartSec,
   getRevealAllPenaltyPoints,
@@ -90,10 +89,20 @@ import {
   type QuizRoundCountOption,
   type QuizQuestion,
 } from '../lib/quiz';
-import { isVerifiedVoteAdmin, sanitizeSafeHref, sanitizeSafeImageSrc } from '../lib/rules';
+import { isVerifiedVoteAdmin, sanitizeSafeImageSrc } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
+import { QuizConfettiCanvas } from '../components/QuizConfettiCanvas';
 import { QuizReportModal } from '../components/QuizReportModal';
 import { QuizShareCard } from '../components/QuizShareCard';
+import {
+  buildQuizPerfProfile,
+  getQuizTimerZone,
+  loadQuizPerfPreference,
+  readBrowserPerfCapabilities,
+  saveQuizPerfPreference,
+  type QuizPerfPreference,
+  type QuizPerfProfile,
+} from '../lib/quizPerf';
 
 type ViewMode = 'lobby' | 'playing' | 'summary' | 'leaderboard';
 
@@ -128,6 +137,7 @@ function AudioQuizPlayer({
   difficulty,
   startOffsetSec = 0,
   revealAllAudio = false,
+  paused = false,
 }: {
   src: string;
   autoPauseKey: string;
@@ -135,6 +145,7 @@ function AudioQuizPlayer({
   difficulty: QuizDifficulty;
   startOffsetSec?: number;
   revealAllAudio?: boolean;
+  paused?: boolean;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const snippetTimerRef = useRef<number | null>(null);
@@ -283,6 +294,13 @@ function AudioQuizPlayer({
   }, [revealAllAudio, src, snippetSec]);
 
   useEffect(() => {
+    if (paused) {
+      stopSnippet(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused]);
+
+  useEffect(() => {
     return () => {
       clearSnippetTimer();
       audioRef.current?.pause();
@@ -374,7 +392,7 @@ function AudioQuizPlayer({
             type="button"
             id="btnAudioQuizReplay"
             onClick={replay}
-            className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-xl active:scale-95 text-white font-bold text-sm cursor-pointer transition-all shadow-lg ${
+            className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-xl active:scale-95 text-white font-bold text-sm cursor-pointer transition-transform shadow-lg ${
               autoplayBlocked
                 ? 'bg-amber-500 hover:bg-amber-400 shadow-amber-500/35 ring-2 ring-amber-200/80 animate-pulse'
                 : 'bg-sky-500 hover:bg-sky-400 shadow-sky-500/25'
@@ -475,6 +493,8 @@ function QuizVisualStage({
   questionKey,
   elapsedSec,
   timeLimitSec,
+  perfProfile,
+  paused = false,
 }: {
   question: QuizQuestion;
   difficulty: QuizDifficulty;
@@ -490,14 +510,18 @@ function QuizVisualStage({
   questionKey: string;
   elapsedSec: number;
   timeLimitSec: number;
+  perfProfile: QuizPerfProfile;
+  paused?: boolean;
 }) {
   const diffMeta = QUIZ_DIFFICULTY_META[difficulty];
   const effectiveRevealed = revealed || revealAllUsed;
   const [imgFailed, setImgFailed] = useState(false);
+  const prevRevealedCountRef = useRef<number>(0);
 
   useEffect(() => {
     setImgFailed(false);
-  }, [question.id, question.mediaUrl]);
+    prevRevealedCountRef.current = 0;
+  }, [question.id, question.mediaUrl, questionKey]);
 
   const isAudioMode = question.mode === 'audio';
   const safeSrc = sanitizeSafeImageSrc(question.mediaUrl);
@@ -545,10 +569,28 @@ function QuizVisualStage({
   // Avoid flashing an arbitrary corner tile during the brief (~15ms) pixel density scan on character mode
   const revealedTileCount = isCharMode && !effectiveRevealed && !cellsReady ? 0 : rawRevealedTileCount;
 
+  // Play soft card-flip SFX when a new jigsaw tile reveals during active play
+  useEffect(() => {
+    if (isAudioMode || revealed) {
+      prevRevealedCountRef.current = revealedTileCount;
+      return;
+    }
+    if (revealedTileCount > prevRevealedCountRef.current && prevRevealedCountRef.current > 0) {
+      audioEngine.playQuizTileFlip();
+    }
+    prevRevealedCountRef.current = revealedTileCount;
+  }, [isAudioMode, revealed, revealedTileCount]);
+
   const revealedSet = useMemo(
     () => (isAudioMode ? new Set<number>() : new Set(activePool.slice(0, revealedTileCount))),
     [isAudioMode, activePool, revealedTileCount]
   );
+
+  const revealOrderMap = useMemo(() => {
+    const map = new Map<number, number>();
+    activePool.forEach((cellIdx, orderIdx) => map.set(cellIdx, orderIdx));
+    return map;
+  }, [activePool]);
 
   const mediumHiddenSilhouetteSet = useMemo(() => {
     if (isAudioMode || !isMediumCharPartial) return new Set<number>();
@@ -564,7 +606,7 @@ function QuizVisualStage({
 
   if (isAudioMode) {
     return (
-      <div className="relative">
+      <div className={`relative rounded-2xl ${perfProfile.enableGlow ? 'quiz-stage-glow-high' : 'quiz-stage-lite'}`}>
         <AudioQuizPlayer
           src={sanitizeSafeAudioSrc(question.mediaUrl)}
           autoPauseKey={questionKey}
@@ -572,6 +614,7 @@ function QuizVisualStage({
           difficulty={difficulty}
           startOffsetSec={question.audioStartSec || 0}
           revealAllAudio={revealAllUsed}
+          paused={paused}
         />
         {impactEffect === 'wrong' && (
           <div className="pointer-events-none absolute inset-0 rounded-2xl flex items-center justify-center overflow-hidden z-20">
@@ -605,16 +648,24 @@ function QuizVisualStage({
       ? `translate(50 50) scale(${CHAR_MEDIUM_ZOOM_SCALE}) translate(-50 -50)`
       : undefined;
 
-  const blurPx = isBlurScene
+  const rawBlurPx = isBlurScene
     ? getCgBlurPx(difficulty, 0, diffMeta.maxHints, effectiveRevealed)
     : 0;
+  // Cap live blur filter intensity on Lite/mobile devices to avoid GPU overheating & frame drops
+  const blurPx = perfProfile.enableHeavyBlurFilter ? rawBlurPx : Math.min(rawBlurPx, 8);
 
   const maskId = `quiz_char_mask_${question.id.replace(/[^a-zA-Z0-9_-]/g, '')}_${roundSeed}`;
   const cellSize = 100 / gridSize;
+  const maxStaggerMs = 420;
+  const badgeSurfaceCls = perfProfile.enableBackdropBlur
+    ? 'bg-slate-950/80 backdrop-blur-sm border border-white/15'
+    : 'bg-slate-950/92 border border-white/20';
 
   return (
     <div
-      className={`relative w-full h-[240px] sm:h-[272px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 flex items-center justify-center ${
+      className={`relative w-full h-[240px] sm:h-[272px] rounded-2xl overflow-hidden border flex items-center justify-center ${
+        perfProfile.enableGlow ? 'quiz-stage-glow-high border-emerald-400/35' : 'quiz-stage-lite border-slate-200 dark:border-slate-700'
+      } ${
         isCharMode && !effectiveRevealed
           ? isHardCharHidden
             ? 'bg-slate-950'
@@ -622,6 +673,9 @@ function QuizVisualStage({
           : 'bg-slate-900'
       }`}
     >
+      {perfProfile.enableAmbientMotion && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 quiz-stage-ambient-layer z-0" />
+      )}
       {!safeSrc || imgFailed ? (
         <div
           className="w-full h-full flex flex-col items-center justify-center text-slate-300/90 p-6 text-center gap-2.5 bg-slate-900"
@@ -859,6 +913,33 @@ function QuizVisualStage({
               </g>
             )}
           </svg>
+          {/* Subtle tile reveal glint / domino wave overlay (GPU transform/opacity only) */}
+          {!perfProfile.reducedMotion && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 p-4 grid"
+              style={{
+                gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${gridSize}, minmax(0, 1fr))`,
+              }}
+            >
+              {Array.from({ length: totalGridCells }, (_, idx) => {
+                const isOpen = revealedSet.has(idx) || effectiveRevealed;
+                if (!isOpen) return <div key={`glint_c_${idx}`} />;
+                const order = revealOrderMap.get(idx) ?? idx;
+                const delay = revealAllUsed && !revealed
+                  ? Math.min(maxStaggerMs, order * perfProfile.dominoStaggerMs)
+                  : 0;
+                return (
+                  <div
+                    key={`glint_open_${questionKey}_${idx}_${revealAllUsed ? 'all' : 'step'}`}
+                    className="bg-emerald-200/45 dark:bg-emerald-300/35 quiz-tile-glint"
+                    style={delay > 0 ? { animationDelay: `${delay}ms` } : undefined}
+                  />
+                );
+              })}
+            </div>
+          )}
         </>
       ) : (
         <>
@@ -868,7 +949,7 @@ function QuizVisualStage({
             alt="Quiz challenge"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover select-none transition-all duration-500"
+            className="w-full h-full object-cover select-none transition-[transform,opacity] duration-500"
             style={
               isBlurScene
                 ? {
@@ -879,25 +960,34 @@ function QuizVisualStage({
             }
           />
 
-          {/* Progressive Jigsaw Grid Cover Mask for Background & Event CG (Grid mode) */}
-          {useGridMask && !effectiveRevealed && (
+          {/* Progressive Jigsaw Grid Cover Mask for Background & Event CG (Grid mode, domino flip on reveal-all) */}
+          {useGridMask && (!effectiveRevealed || (revealAllUsed && !revealed && !perfProfile.reducedMotion)) && (
             <div
-              className="absolute inset-0 grid"
+              className={`absolute inset-0 grid ${effectiveRevealed ? 'pointer-events-none' : ''}`}
               style={{
                 gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
                 gridTemplateRows: `repeat(${gridSize}, minmax(0, 1fr))`,
               }}
             >
               {Array.from({ length: totalGridCells }, (_, idx) => {
-                const isOpen = revealedSet.has(idx);
+                const isOpen = revealedSet.has(idx) || effectiveRevealed;
+                const order = revealOrderMap.get(idx) ?? idx;
+                const dominoDelay = revealAllUsed && !revealed
+                  ? Math.min(maxStaggerMs, order * perfProfile.dominoStaggerMs)
+                  : 0;
                 return (
                   <div
-                    key={idx}
-                    className={`border border-slate-700/45 flex items-center justify-center transition-all duration-300 ${
+                    key={`bg_tile_${idx}_${revealAllUsed ? 'all' : 'step'}`}
+                    className={`border border-slate-700/45 flex items-center justify-center relative overflow-hidden ${
                       isOpen
-                        ? 'opacity-0 pointer-events-none scale-95'
-                        : 'bg-slate-950/95 text-slate-600'
+                        ? revealAllUsed && !revealed && !perfProfile.reducedMotion
+                          ? 'bg-slate-950/90 text-emerald-300 quiz-domino-flip pointer-events-none'
+                          : perfProfile.reducedMotion
+                            ? 'opacity-0 pointer-events-none'
+                            : 'bg-emerald-300/35 quiz-tile-glint pointer-events-none'
+                        : 'bg-slate-950/95 text-slate-500'
                     }`}
+                    style={dominoDelay > 0 ? { animationDelay: `${dominoDelay}ms` } : undefined}
                   >
                     {!isOpen && gridSize <= 4 && (
                       <span className="font-num text-[11px] font-bold opacity-50">?</span>
@@ -935,9 +1025,9 @@ function QuizVisualStage({
         </div>
       )}
 
-      {/* Corner badge showing active mask / reveal info */}
+      {/* Corner badge showing active mask / reveal info (no stacked backdrop-blur on Lite mode) */}
       <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 z-10">
-        <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-white text-[11px] font-semibold inline-flex items-center gap-1">
+        <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-white text-[11px] font-semibold inline-flex items-center gap-1`}>
           <ModeIcon mode={question.mode} className="w-3.5 h-3.5" />
           <span>{QUIZ_MODE_META[normalizedMode].shortLabel}</span>
         </span>
@@ -948,7 +1038,7 @@ function QuizVisualStage({
           </span>
         )}
         {showJigsawCount && !effectiveRevealed && (
-          <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-emerald-300 text-[11px] font-num font-semibold">
+          <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-emerald-300 text-[11px] font-num font-semibold`}>
             {gridSize}×{gridSize} • เปิด {revealedTileCount}/{revealableCount}
             {isCharMode && !isHardCharHidden && skippedTransparentCount > 0
               ? ` (ข้ามช่องใส ${skippedTransparentCount})`
@@ -956,7 +1046,7 @@ function QuizVisualStage({
           </span>
         )}
         {isCharMode && !effectiveRevealed && (
-          <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-fuchsia-300 text-[11px] font-semibold">
+          <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-fuchsia-300 text-[11px] font-semibold`}>
             {isEasyCharFull
               ? 'เงาดำเต็มตัว'
               : isMediumCharPartial
@@ -965,7 +1055,7 @@ function QuizVisualStage({
           </span>
         )}
         {isBlurScene && !effectiveRevealed && (
-          <span className="px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/15 text-amber-300 text-[11px] font-semibold">
+          <span className={`px-2.5 py-1 rounded-lg ${badgeSurfaceCls} text-amber-300 text-[11px] font-semibold`}>
             เบลอ {blurPx}px
           </span>
         )}
@@ -1010,6 +1100,35 @@ export function QuizPage() {
   const [tickSfxEnabled, setTickSfxEnabled] = useState(true);
   const [minigameBgmEnabled, setMinigameBgmEnabled] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
+  const [perfPref, setPerfPref] = useState<QuizPerfPreference>(() => loadQuizPerfPreference());
+  const [perfCaps, setPerfCaps] = useState(() => readBrowserPerfCapabilities());
+  const [pageHidden, setPageHidden] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
+  const [confettiKey, setConfettiKey] = useState(0);
+  const [floatingScore, setFloatingScore] = useState<{ key: number; text: string } | null>(null);
+  const floatScoreTimerRef = useRef<number | null>(null);
+  const wasGlobalBgmOnRef = useRef(false);
+  const soundOnRef = useRef(soundOn);
+
+  const perfProfile = useMemo(
+    () => buildQuizPerfProfile(perfPref, perfCaps),
+    [perfPref, perfCaps]
+  );
+
+  const cyclePerfPref = () => {
+    audioEngine.playQuizSelect();
+    const next: QuizPerfPreference = perfPref === 'auto' ? 'lite' : perfPref === 'lite' ? 'high' : 'auto';
+    setPerfPref(next);
+    saveQuizPerfPreference(next);
+    const label =
+      next === 'auto'
+        ? `อัตโนมัติ (${buildQuizPerfProfile('auto', perfCaps).label})`
+        : next === 'lite'
+          ? 'โหมดเบา (Lite / ประหยัดแบต)'
+          : 'โหมดจัดเต็ม (High)';
+    showToast(`ปรับโหมดเอฟเฟกต์เป็น: ${label}`);
+  };
 
   // Active game state
   const [activeChallengeMode, setActiveChallengeMode] = useState<QuizChallengeMode>('all_mix');
@@ -1060,13 +1179,67 @@ export function QuizPage() {
     freezeLeftRef.current = freezeLeftSec;
   }, [freezeLeftSec]);
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let resizeTimer: number | null = null;
+    const syncCaps = () => setPerfCaps(readBrowserPerfCapabilities());
+    const onResize = () => {
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(syncCaps, 180);
+    };
+    let reducedMq: MediaQueryList | null = null;
+    try {
+      reducedMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      reducedMq.addEventListener?.('change', syncCaps);
+    } catch {
+      // ignore
+    }
+    const onVisibility = () => {
+      const hidden = document.hidden;
+      setPageHidden(hidden);
+      if (hidden) {
+        audioEngine.suspend();
+        if (minigameBgmRef.current) {
+          try {
+            minigameBgmRef.current.pause();
+          } catch {
+            // ignore
+          }
+        }
+      } else {
+        audioEngine.resume();
+      }
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      try {
+        reducedMq?.removeEventListener?.('change', syncCaps);
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    soundOnRef.current = soundOn;
+  }, [soundOn]);
+
+  useEffect(() => {
     return () => {
       if (popupTimerRef.current !== null) window.clearTimeout(popupTimerRef.current);
       if (impactTimerRef.current !== null) window.clearTimeout(impactTimerRef.current);
       if (elimAnimTimerRef.current !== null) window.clearTimeout(elimAnimTimerRef.current);
+      if (floatScoreTimerRef.current !== null) window.clearTimeout(floatScoreTimerRef.current);
       if (minigameBgmRef.current) {
         minigameBgmRef.current.pause();
         minigameBgmRef.current = null;
+      }
+      if (wasGlobalBgmOnRef.current && soundOnRef.current) {
+        wasGlobalBgmOnRef.current = false;
+        audioEngine.playBgm();
       }
     };
   }, []);
@@ -1180,6 +1353,12 @@ export function QuizPage() {
     setFreezeUsedThisQuestion(false);
     setLastDroppedPowerUps([]);
     setPowerUpFeedback('');
+    setConfettiKey(0);
+    setFloatingScore(null);
+    if (floatScoreTimerRef.current !== null) {
+      window.clearTimeout(floatScoreTimerRef.current);
+      floatScoreTimerRef.current = null;
+    }
   };
 
   const canStart = (quizOpen || isTestActive) && availablePool.length > 0;
@@ -1213,6 +1392,7 @@ export function QuizPage() {
     setRoundTimeLimit(limitSec);
     setTimeLeft(limitSec);
     tickBeatRef.current = true;
+    wasGlobalBgmOnRef.current = wasGlobalBgmOnRef.current || audioEngine.bgmEnabled;
     setView('playing');
   };
 
@@ -1288,9 +1468,9 @@ export function QuizPage() {
     launchRound(dailyDeck, 'daily', 'medium');
   };
 
-  // Countdown timer while question is active (pauses cleanly during Freeze power-up)
+  // Countdown timer while question is active (pauses cleanly during Freeze power-up & hidden tab)
   useEffect(() => {
-    if (view !== 'playing' || answered || !currentQuestion) return;
+    if (view !== 'playing' || answered || !currentQuestion || pageHidden) return;
     const timer = setInterval(() => {
       if (freezeLeftRef.current > 0) {
         const nextFreeze =
@@ -1308,13 +1488,14 @@ export function QuizPage() {
       });
     }, 100);
     return () => clearInterval(timer);
-  }, [view, answered, currentQuestion]);
+  }, [view, answered, currentQuestion, pageHidden]);
 
-  // Minigame background music (images/minigame_bgm.mp3) — pauses automatically on audio questions
+  // Minigame background music (images/minigame_bgm.mp3) — pauses automatically on audio questions & hidden tab
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const shouldPlay =
       view === 'playing' &&
+      !pageHidden &&
       minigameBgmEnabled &&
       soundOn &&
       currentQuestion !== null &&
@@ -1327,6 +1508,11 @@ export function QuizPage() {
         } catch {
           // ignore
         }
+      }
+      // Restore global BGM smoothly when leaving active gameplay
+      if (view !== 'playing' && wasGlobalBgmOnRef.current && soundOn && !pageHidden) {
+        wasGlobalBgmOnRef.current = false;
+        audioEngine.playBgm();
       }
       return;
     }
@@ -1345,11 +1531,11 @@ export function QuizPage() {
         // Ignore missing file or browser autoplay block gracefully
       });
     }
-  }, [view, minigameBgmEnabled, soundOn, bgmVolume, currentQuestion]);
+  }, [view, pageHidden, minigameBgmEnabled, soundOn, bgmVolume, currentQuestion]);
 
-  // Web Audio API Tick-Tock countdown SFX (pauses during Freeze, accelerates in final 5s and 3s)
+  // Web Audio API Tick-Tock countdown SFX (pauses during Freeze & hidden tab, accelerates in final 5s and 3s)
   useEffect(() => {
-    if (view !== 'playing' || answered || !tickSfxEnabled || !currentQuestion) return;
+    if (view !== 'playing' || answered || !tickSfxEnabled || !currentQuestion || pageHidden) return;
     let cancelled = false;
     let timeoutId: number | null = null;
 
@@ -1371,7 +1557,7 @@ export function QuizPage() {
       cancelled = true;
       if (timeoutId !== null) window.clearTimeout(timeoutId);
     };
-  }, [view, answered, tickSfxEnabled, currentQuestion?.id]);
+  }, [view, answered, tickSfxEnabled, currentQuestion?.id, pageHidden]);
 
   // Auto-submit when time hits 0
   useEffect(() => {
@@ -1388,17 +1574,18 @@ export function QuizPage() {
     const nextStreak = isCorrect ? streakCount + 1 : 0;
     const limit = roundTimeLimit;
     const timeUsed = Math.max(0.1, +(limit - timeLeft).toFixed(1));
+    const centralBaseScore = getCentralBaseScoreForMode(currentQuestion.mode);
     const revealAllPenalty = revealAllUsed
-      ? getRevealAllPenaltyPoints(currentQuestion.baseScore, quizSettings.hintPenaltyPoints)
+      ? getRevealAllPenaltyPoints(centralBaseScore, quizSettings.hintPenaltyPoints)
       : 0;
     const scoreInfo = calculateQuizScore({
       isCorrect,
-      baseScore: currentQuestion.baseScore,
+      baseScore: centralBaseScore,
       difficulty: selectedDiff,
       timeLeftSec: timeLeft,
       timeLimitSec: limit,
       hintsUsed,
-      maxHints: Math.max(diffMeta.maxHints, currentQuestion.choices.length),
+      maxHints: diffMeta.maxHints,
       hintPenaltyPoints: quizSettings.hintPenaltyPoints,
       extraPenaltyPoints: revealAllPenalty,
       challengeMode: activeChallengeMode,
@@ -1447,7 +1634,15 @@ export function QuizPage() {
     ]);
 
     if (isCorrect) {
-      audioEngine.playCoin();
+      audioEngine.playQuizCorrect(nextStreak);
+      setConfettiKey((k) => k + 1);
+      const floatKey = Date.now();
+      setFloatingScore({ key: floatKey, text: `+${scoreInfo.total.toLocaleString()} แต้ม!` });
+      if (floatScoreTimerRef.current !== null) window.clearTimeout(floatScoreTimerRef.current);
+      floatScoreTimerRef.current = window.setTimeout(() => {
+        setFloatingScore(null);
+        floatScoreTimerRef.current = null;
+      }, 1200);
     } else if (isTimeout) {
       audioEngine.playQuizTimeout();
       triggerImpact('timeout', 1200);
@@ -1455,7 +1650,7 @@ export function QuizPage() {
       audioEngine.playQuizWrong();
       triggerImpact('wrong', 1200);
     } else {
-      audioEngine.playClick();
+      audioEngine.playQuizSelect();
     }
   };
 
@@ -1469,13 +1664,20 @@ export function QuizPage() {
         .map((_, i) => i)
         .filter((i) => i !== currentQuestion.correctIndex && !eliminatedChoices.includes(i))
     : [];
-  const maxLockableWrong = currentQuestion ? Math.max(0, currentQuestion.choices.length - 2) : 0;
-  const remainingLockHints = Math.max(0, wrongCandidatesForHint.length - 1);
-  const canLockWrongChoice = !answered && Boolean(currentQuestion) && remainingLockHints > 0;
+  const hintsSpent = hintsUsed + (revealAllUsed ? 1 : 0);
+  const hintsRemaining = Math.max(0, diffMeta.maxHints - hintsSpent);
+  const remainingLockSlots = Math.max(0, wrongCandidatesForHint.length - 1);
+  const remainingLockHints = Math.min(hintsRemaining, remainingLockSlots);
+  const canLockWrongChoice =
+    !answered && Boolean(currentQuestion) && hintsRemaining > 0 && remainingLockSlots > 0;
+  const activeCentralBaseScore = currentQuestion
+    ? getCentralBaseScoreForMode(currentQuestion.mode)
+    : 100;
   const revealAllPenaltyPoints = currentQuestion
-    ? getRevealAllPenaltyPoints(currentQuestion.baseScore, quizSettings.hintPenaltyPoints)
+    ? getRevealAllPenaltyPoints(activeCentralBaseScore, quizSettings.hintPenaltyPoints)
     : 50;
-  const canRevealAllHint = !answered && Boolean(currentQuestion) && !revealAllUsed;
+  const canRevealAllHint =
+    !answered && Boolean(currentQuestion) && !revealAllUsed && hintsRemaining > 0;
 
   const handleLockWrongChoice = () => {
     if (!canLockWrongChoice || !currentQuestion) return;
@@ -1568,7 +1770,7 @@ export function QuizPage() {
 
   const handleUseRevealPowerUp = () => {
     if (!canUseRevealPowerUp || !currentQuestion) return;
-    audioEngine.playCoin();
+    audioEngine.playQuizPowerUpReveal();
     setPowerUps((prev) => ({ ...prev, reveal: Math.max(0, prev.reveal - 1) }));
     if (currentQuestion.mode === 'audio') {
       setAudioBonusSec((s) => +(s + POWERUP_REVEAL_AUDIO_SEC).toFixed(1));
@@ -1583,7 +1785,7 @@ export function QuizPage() {
     if (!canUseCutPowerUp || !currentQuestion) return;
     const toDrop = Math.min(cutCountAvailable, wrongChoicesRemaining.length);
     if (toDrop <= 0) return;
-    audioEngine.playCoin();
+    audioEngine.playQuizPowerUpCut();
     const picked = shuffleArray(wrongChoicesRemaining).slice(0, toDrop);
     setPowerUps((prev) => ({ ...prev, cut: Math.max(0, prev.cut - 1) }));
     setEliminatedChoices((prev) => [...prev, ...picked]);
@@ -1592,7 +1794,7 @@ export function QuizPage() {
 
   const handleUseFreezePowerUp = () => {
     if (!canUseFreezePowerUp || !currentQuestion) return;
-    audioEngine.playCoin();
+    audioEngine.playQuizPowerUpFreeze();
     setPowerUps((prev) => ({ ...prev, freeze: Math.max(0, prev.freeze - 1) }));
     setFreezeUsedThisQuestion(true);
     freezeLeftRef.current = POWERUP_FREEZE_SEC;
@@ -1699,12 +1901,12 @@ export function QuizPage() {
   const potentialScore = currentQuestion
     ? calculateQuizScore({
         isCorrect: true,
-        baseScore: currentQuestion.baseScore,
+        baseScore: activeCentralBaseScore,
         difficulty: selectedDiff,
         timeLeftSec: timeLeft,
         timeLimitSec: roundTimeLimit,
         hintsUsed,
-        maxHints: Math.max(diffMeta.maxHints, currentQuestion.choices.length),
+        maxHints: diffMeta.maxHints,
         hintPenaltyPoints: quizSettings.hintPenaltyPoints,
         extraPenaltyPoints: revealAllUsed ? revealAllPenaltyPoints : 0,
         challengeMode: activeChallengeMode,
@@ -1713,18 +1915,15 @@ export function QuizPage() {
     : null;
 
   const activeStreakMult = getStreakMultiplier(streakCount, activeChallengeMode);
-  const activeModUrl = currentQuestion
-    ? sanitizeSafeHref(
-        currentQuestion.modDownloadUrl ||
-          getGameById(currentQuestion.gameId, quizSettings.gamePool)?.modDownloadUrl ||
-          ''
-      )
-    : '';
 
   const elapsedSec = Math.max(0, +(roundTimeLimit - timeLeft).toFixed(2));
+  const timerZone = getQuizTimerZone(timeLeft, roundTimeLimit, freezeLeftSec > 0);
+  const timerRatio = Math.min(1, Math.max(0, timeLeft / Math.max(0.1, roundTimeLimit)));
 
   return (
-    <div className="space-y-4 pb-20 sm:pb-10">
+    <div
+      className={`space-y-4 pb-20 sm:pb-10 ${perfProfile.isLite ? 'quiz-lite' : ''} ${pageHidden ? 'quiz-paused' : ''}`}
+    >
       {/* Sticky Admin Test Mode Banner */}
       {isTestActive && (
         <div className="sticky top-2 z-30 rounded-2xl border border-sky-500/50 bg-sky-500/15 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900 dark:text-sky-100 shadow-sm">
@@ -1764,11 +1963,31 @@ export function QuizPage() {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
+              id="btnToggleQuizPerfMode"
+              onClick={cyclePerfPref}
+              title={
+                perfPref === 'auto'
+                  ? `เอฟเฟกต์อัตโนมัติ: ${perfProfile.label} (แตะเพื่อสลับ Auto / Lite / High)`
+                  : perfPref === 'lite'
+                    ? 'โหมดเบา Lite (ประหยัดแบต/ลื่นบนมือถือ) — แตะเพื่อสลับ'
+                    : 'โหมดจัดเต็ม High — แตะเพื่อสลับ'
+              }
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer active:scale-95 transition-[transform,background-color,border-color] ${
+                perfProfile.isLite
+                  ? 'border-sky-500/45 bg-sky-500/12 text-sky-700 dark:text-sky-300'
+                  : 'border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+              }`}
+            >
+              <Zap className="w-4 h-4 shrink-0" />
+              <span>{perfPref === 'auto' ? `Auto: ${perfProfile.label}` : perfProfile.label}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => {
-                audioEngine.playClick();
+                audioEngine.playQuizSelect();
                 setView(view === 'leaderboard' ? 'lobby' : 'leaderboard');
               }}
-              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold cursor-pointer active:scale-95 transition-[transform,background-color,border-color] ${
                 view === 'leaderboard'
                   ? 'bg-emerald-600 text-white'
                   : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100'
@@ -1781,7 +2000,7 @@ export function QuizPage() {
               <button
                 type="button"
                 onClick={() => openAdminEditor('quiz')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-amber-500/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-amber-500/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer active:scale-95 transition-[transform,background-color,border-color]"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>จัดการโจทย์</span>
@@ -2106,17 +2325,16 @@ export function QuizPage() {
               <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Grid className="w-5 h-5 text-sky-500" />
                 <span>
-                  ขั้นที่ {selectedMode === 'character' ? 3 : 2} — เลือกระดับความยาก (กรองระดับตัวละครอัตโนมัติ)
+                  ขั้นที่ {selectedMode === 'character' ? 3 : 2} — เลือกระดับความยาก (สุ่มเจอได้ครบทุกตัวละคร)
                 </span>
               </h2>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                ฐาน 100 แต้ม • ขั้นต่ำ {QUIZ_MIN_SCORE} แต้ม • หักคำใบ้ -{quizSettings.hintPenaltyPoints}/ครั้ง
+                ฐานกลาง 100 แต้ม • ขั้นต่ำ {QUIZ_MIN_SCORE} แต้ม • หักคำใบ้ -{quizSettings.hintPenaltyPoints}/ครั้ง
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {DIFF_ORDER.map((diffId) => {
                 const d = QUIZ_DIFFICULTY_META[diffId];
-                const tiers = getAllowedCharacterTiersForDifficulty(diffId).join(' / ');
                 const active = selectedDiff === diffId;
                 return (
                   <button
@@ -2140,11 +2358,11 @@ export function QuizPage() {
                         ×{d.multiplier.toFixed(1)}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-600 dark:text-slate-300 pt-1">
-                      เวลา <strong>{d.defaultTimeSec} วิ</strong> • ตาราง <strong>{d.gridSize}×{d.gridSize}</strong> • เสียง <strong>{d.audioSnippetSec} วิ</strong>
+                    <div className="text-xs text-slate-700 dark:text-slate-200 pt-1">
+                      <strong>{d.choiceCount} ช้อยส์ ({d.choiceRangeLabel})</strong> • ตัวช่วย <strong>{d.hintLevelLabel}</strong>
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {d.charBehaviorLabel} • คำใบ้ {d.maxHints} ครั้ง • ตัวละคร: <span className="uppercase font-semibold">{tiers}</span>
+                      เวลา {d.defaultTimeSec} วิ • ตาราง {d.gridSize}×{d.gridSize} • เสียง {d.audioSnippetSec} วิ • เจอตัวละครครบทุกตัว
                     </div>
                   </button>
                 );
@@ -2260,16 +2478,33 @@ export function QuizPage() {
       {/* ACTIVE GAMEPLAY VIEW */}
       {view === 'playing' && currentQuestion && (
         <section
-          className={`rounded-3xl border bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3.5 transition-colors ${
+          className={`relative overflow-hidden rounded-3xl border bg-white dark:bg-[#0F172A] p-4 sm:p-5 space-y-3.5 transition-colors ${
             impactEffect === 'wrong'
               ? 'border-rose-500 quiz-wrong-shake shadow-lg shadow-rose-500/20'
               : impactEffect === 'timeout'
                 ? 'border-amber-500 quiz-wrong-shake shadow-lg shadow-amber-500/20'
-                : !answered && timeLeft <= 3 && timeLeft > 0 && freezeLeftSec <= 0
+                : !answered && timerZone === 'danger'
                   ? 'border-rose-500/80 quiz-urgent-ring'
                   : 'border-slate-200 dark:border-slate-800'
           }`}
         >
+          {/* Self-cleaning lightweight Canvas Confetti Burst on correct answer */}
+          <QuizConfettiCanvas
+            burstKey={confettiKey}
+            particleCount={perfProfile.particleCount}
+            durationMs={perfProfile.confettiDurationMs}
+            paused={pageHidden}
+          />
+          {/* Floating Score Popup (+64 แต้ม!) */}
+          {floatingScore && !perfProfile.reducedMotion && (
+            <div
+              key={floatingScore.key}
+              aria-live="polite"
+              className="pointer-events-none fixed sm:absolute left-1/2 top-1/3 z-30 px-4 py-1.5 rounded-2xl bg-emerald-500 text-white font-display font-extrabold text-xl sm:text-2xl shadow-xl border border-emerald-200/80 quiz-score-float whitespace-nowrap"
+            >
+              {floatingScore.text}
+            </div>
+          )}
           {/* HUD Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -2319,44 +2554,59 @@ export function QuizPage() {
               )}
             </div>
 
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={cyclePerfPref}
+                aria-label="สลับโหมดประสิทธิภาพเอฟเฟกต์"
+                title={`โหมดเอฟเฟกต์: ${perfProfile.label} (แตะเพื่อสลับ)`}
+                className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2.5 rounded-xl border cursor-pointer active:scale-95 transition-transform ${
+                  perfProfile.isLite
+                    ? 'border-sky-500/40 bg-sky-500/12 text-sky-600 dark:text-sky-300'
+                    : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+                }`}
+              >
+                <Zap className="w-4 h-4" />
+              </button>
               {currentQuestion.mode !== 'audio' && (
                 <button
                   type="button"
                   id="btnToggleMinigameBgm"
                   onClick={() => setMinigameBgmEnabled((v) => !v)}
+                  aria-label={minigameBgmEnabled ? 'ปิดเพลงมินิเกม' : 'เปิดเพลงมินิเกม'}
                   title={
                     minigameBgmEnabled
                       ? 'ปิดเพลงมินิเกม (images/minigame_bgm.mp3)'
                       : 'เปิดเพลงมินิเกม (images/minigame_bgm.mp3)'
                   }
-                  className={`inline-flex items-center justify-center w-8 h-8 rounded-xl border cursor-pointer transition-colors ${
+                  className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border cursor-pointer active:scale-95 transition-transform ${
                     minigameBgmEnabled && soundOn
                       ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
                       : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400'
                   }`}
                 >
-                  <Music className="w-3.5 h-3.5" />
+                  <Music className="w-4 h-4" />
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setTickSfxEnabled((v) => !v)}
+                aria-label={tickSfxEnabled ? 'ปิดเสียงเอฟเฟกต์นับเวลา' : 'เปิดเสียงเอฟเฟกต์นับเวลา'}
                 title={tickSfxEnabled ? 'ปิดเสียงนาฬิกานับถอยหลัง' : 'เปิดเสียงนาฬิกานับถอยหลัง'}
-                className={`inline-flex items-center justify-center w-8 h-8 rounded-xl border cursor-pointer transition-colors ${
+                className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border cursor-pointer active:scale-95 transition-transform ${
                   tickSfxEnabled
                     ? 'border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-300'
                     : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-400'
                 }`}
               >
-                {tickSfxEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                {tickSfxEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
               </button>
               {!answered && potentialScore && (
                 <div
                   id="livePotentialScore"
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border font-num font-bold transition-colors ${
+                  className={`inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-xl border font-num font-bold transition-colors ${
                     freezeLeftSec > 0
-                      ? 'border-cyan-400/70 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200 shadow-sm shadow-cyan-400/25'
+                      ? 'border-cyan-400/70 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200'
                       : 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                   }`}
                   title="คะแนนสุทธิที่จะได้รับหากตอบถูกตอนนี้ (ลดลงตามเวลาและคำใบ้)"
@@ -2369,23 +2619,25 @@ export function QuizPage() {
                   <span>+{potentialScore.total} แต้ม</span>
                 </div>
               )}
-              <div className="inline-flex items-center gap-1.5 font-num font-bold text-slate-700 dark:text-slate-200">
+              <div className="inline-flex items-center gap-1.5 font-num font-bold text-slate-700 dark:text-slate-200 px-1">
                 <Trophy className="w-4 h-4 text-amber-500" />
                 <span>{totalScore.toLocaleString()}</span>
               </div>
               <div
                 id="quizTimerBadge"
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-num font-bold border transition-all ${
-                  freezeLeftSec > 0
-                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-700 dark:text-cyan-100 ring-2 ring-cyan-400/40 shadow-md shadow-cyan-400/25'
-                    : timeLeft <= 5
-                      ? 'border-rose-500/50 bg-rose-500/15 text-rose-600 dark:text-rose-300 animate-pulse'
-                      : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800'
+                className={`inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl font-num font-bold border transition-colors ${
+                  timerZone === 'frozen'
+                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-700 dark:text-cyan-100 ring-2 ring-cyan-400/40'
+                    : timerZone === 'danger'
+                      ? `border-rose-500/60 bg-rose-500/15 text-rose-600 dark:text-rose-300 ${!answered && timeLeft < 5 && !perfProfile.reducedMotion ? 'quiz-timer-bounce' : ''}`
+                      : timerZone === 'warn'
+                        ? `border-amber-500/55 bg-amber-500/15 text-amber-700 dark:text-amber-300 ${!answered && timeLeft < 5 && !perfProfile.reducedMotion ? 'quiz-timer-bounce' : ''}`
+                        : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                 }`}
               >
                 {freezeLeftSec > 0 ? (
                   <>
-                    <Snowflake className="w-3.5 h-3.5 animate-spin" />
+                    <Snowflake className="w-3.5 h-3.5" />
                     <span>
                       แช่เวลา {freezeLeftSec.toFixed(1)}วิ • {timeLeft.toFixed(1)}
                     </span>
@@ -2400,24 +2652,27 @@ export function QuizPage() {
             </div>
           </div>
 
-          {/* Timer Bar (icy-blue freeze state when Freeze power-up is active) */}
+          {/* Dynamic GPU-accelerated Timer Bar (Green -> Amber < 50% -> Pulsing Rose < 25%) */}
           <div
-            className={`h-2.5 w-full rounded-full overflow-hidden transition-all ${
-              freezeLeftSec > 0
-                ? 'bg-cyan-950/30 dark:bg-cyan-950/80 ring-1 ring-cyan-400/70 shadow-sm shadow-cyan-400/30'
+            className={`h-3 w-full rounded-full overflow-hidden transition-colors ${
+              timerZone === 'frozen'
+                ? 'bg-cyan-950/30 dark:bg-cyan-950/80 ring-1 ring-cyan-400/70'
                 : 'bg-slate-200 dark:bg-slate-800'
             }`}
           >
             <div
-              className={`h-full transition-all duration-100 ${
-                freezeLeftSec > 0
-                  ? 'bg-gradient-to-r from-sky-300 via-cyan-400 to-blue-400 animate-pulse'
-                  : timeLeft <= 5
-                    ? 'bg-rose-500'
-                    : 'bg-emerald-500'
+              className={`h-full w-full origin-left transition-transform duration-100 ease-linear ${
+                timerZone === 'frozen'
+                  ? 'bg-gradient-to-r from-sky-300 via-cyan-400 to-blue-400'
+                  : timerZone === 'danger'
+                    ? 'bg-gradient-to-r from-rose-500 to-red-500 quiz-timer-bar-pulse'
+                    : timerZone === 'warn'
+                      ? 'bg-gradient-to-r from-amber-400 to-orange-500'
+                      : 'bg-gradient-to-r from-emerald-400 to-teal-500'
               }`}
               style={{
-                width: `${Math.min(100, (timeLeft / Math.max(1, roundTimeLimit)) * 100)}%`,
+                transform: `scaleX(${timerRatio})`,
+                willChange: 'transform',
               }}
             />
           </div>
@@ -2456,6 +2711,8 @@ export function QuizPage() {
             questionKey={`${currentQuestion.id}_q${qIdx}_${roundSeed}`}
             elapsedSec={elapsedSec}
             timeLimitSec={roundTimeLimit}
+            perfProfile={perfProfile}
+            paused={pageHidden}
           />
 
           {/* Prompt + Hint Controls */}
@@ -2489,17 +2746,21 @@ export function QuizPage() {
 
             {!answered && (
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span className="inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 font-num">
+                  <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                  <span>ตัวช่วยเหลือ {hintsRemaining}/{diffMeta.maxHints}</span>
+                </span>
                 <button
                   type="button"
                   id="btnHintLockWrong"
                   onClick={handleLockWrongChoice}
                   disabled={!canLockWrongChoice}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 dark:text-rose-300 text-xs font-bold cursor-pointer transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-rose-500/45 bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-40 disabled:cursor-not-allowed text-rose-700 dark:text-rose-300 text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
                   title="สุ่มล็อคและตัดตัวเลือกที่ผิดออก 1 ข้อ"
                 >
                   <Scissors className="w-3.5 h-3.5" />
                   <span>
-                    ล็อคตัวเลือกผิด ({remainingLockHints}/{maxLockableWrong})
+                    ล็อคตัวเลือกผิด ({remainingLockHints} ครั้ง)
                     {quizSettings.hintPenaltyPoints > 0
                       ? ` • -${quizSettings.hintPenaltyPoints}`
                       : ''}
@@ -2510,7 +2771,7 @@ export function QuizPage() {
                   id="btnHintRevealAll"
                   onClick={handleRevealAllHint}
                   disabled={!canRevealAllHint}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-500/50 bg-amber-500/12 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border border-amber-500/50 bg-amber-500/12 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer active:scale-[0.97] transition-transform"
                   title={
                     currentQuestion.mode === 'audio'
                       ? 'เปิดฟังเสียงยาวเต็มท่อน (ตัดคะแนนตามความเหมาะสม)'
@@ -2521,16 +2782,18 @@ export function QuizPage() {
                   <span>
                     {revealAllUsed
                       ? 'เปิดทุกช่องแล้ว'
-                      : currentQuestion.mode === 'audio'
-                        ? `เปิดฟังยาว • -${revealAllPenaltyPoints}`
-                        : `เปิดทุกช่อง • -${revealAllPenaltyPoints}`}
+                      : hintsRemaining <= 0
+                        ? 'ตัวช่วยหมดแล้ว'
+                        : currentQuestion.mode === 'audio'
+                          ? `เปิดฟังยาว • -${revealAllPenaltyPoints}`
+                          : `เปิดทุกช่อง • -${revealAllPenaltyPoints}`}
                   </span>
                 </button>
                 <button
                   type="button"
                   id="btnSkipQuestion"
                   onClick={handleSkipQuestion}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
                   title={
                     activeChallengeMode === 'all_mix'
                       ? 'ข้ามข้อนี้ (จบโหมด Endless ทันที)'
@@ -2546,7 +2809,7 @@ export function QuizPage() {
                   onClick={() => setReportOpen(true)}
                   aria-label="แจ้งปัญหาโจทย์ข้อนี้"
                   title="แจ้งปัญหาโจทย์ข้อนี้ (รูปเสีย/เสียงไม่ดัง/เฉลยผิด)"
-                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3 py-2 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform"
                 >
                   <Flag className="w-3.5 h-3.5" />
                   <span>แจ้งปัญหา</span>
@@ -2641,28 +2904,35 @@ export function QuizPage() {
                 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-emerald-500 hover:bg-emerald-500/10 text-slate-900 dark:text-slate-100';
               if (answered) {
                 if (isCorrectChoice) {
-                  btnCls =
-                    'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 shadow-sm shadow-emerald-500/20';
+                  btnCls = `border-emerald-500 bg-emerald-500/18 text-emerald-700 dark:text-emerald-200 ${
+                    perfProfile.enableGlow ? 'quiz-choice-glow' : ''
+                  } ${isPicked && !perfProfile.reducedMotion ? 'quiz-correct-pop' : ''}`;
                 } else if (isPicked) {
                   btnCls =
                     'border-rose-500 bg-rose-500/20 text-rose-700 dark:text-rose-200 shadow-md shadow-rose-500/20 quiz-choice-shake';
                 } else {
                   btnCls =
-                    'border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/40 text-slate-400 opacity-70';
+                    'border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/40 text-slate-400 opacity-65';
                 }
               } else if (isEliminated) {
-                btnCls = `border-rose-500/35 bg-rose-950/15 dark:bg-rose-950/25 text-slate-400 dark:text-slate-500 line-through opacity-60 ${
+                btnCls = `border-rose-500/35 bg-rose-950/15 dark:bg-rose-950/25 text-slate-400 dark:text-slate-500 line-through decoration-2 decoration-rose-500/70 opacity-60 quiz-eliminate-fold ${
                   isJustEliminated ? 'quiz-eliminate-pop ring-2 ring-rose-500/60' : ''
                 }`;
               }
 
+              const isSpanFull = currentQuestion.choices.length === 5 && idx === 4;
               return (
                 <button
                   key={idx}
                   type="button"
                   disabled={answered || isEliminated}
+                  onMouseEnter={() => {
+                    if (!answered && !isEliminated && !perfProfile.isLite) {
+                      audioEngine.playQuizHover();
+                    }
+                  }}
                   onClick={() => handleAnswer(idx)}
-                  className={`relative overflow-hidden w-full text-left px-4 py-3.5 rounded-2xl border font-semibold text-sm flex items-center gap-3 transition-all cursor-pointer disabled:cursor-default ${btnCls}`}
+                  className={`relative overflow-hidden w-full min-h-[52px] text-left px-4 py-3.5 rounded-2xl border font-semibold text-sm flex items-center gap-3 active:scale-[0.97] transition-[transform,opacity,background-color,border-color] duration-150 cursor-pointer disabled:cursor-default disabled:active:scale-100 ${isSpanFull ? 'sm:col-span-2' : ''} ${btnCls}`}
                 >
                   {isJustEliminated && (
                     <span
@@ -2761,17 +3031,6 @@ export function QuizPage() {
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  {activeModUrl && (
-                    <a
-                      href={activeModUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition-colors"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      <span>ไปหน้าโหลดม็อดแปลไทย</span>
-                    </a>
-                  )}
                   <button
                     type="button"
                     onClick={() => setReportOpen(true)}
@@ -2910,52 +3169,34 @@ export function QuizPage() {
               สรุปคำตอบรายข้อ
             </h3>
             <div className="space-y-2 max-h-72 overflow-y-auto bgt-scroll pr-1">
-              {records.map((r, i) => {
-                const modHref = sanitizeSafeHref(
-                  r.question.modDownloadUrl ||
-                    getGameById(r.question.gameId, quizSettings.gamePool)?.modDownloadUrl ||
-                    ''
-                );
-                return (
-                  <div
-                    key={r.question.id + i}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="font-semibold truncate text-slate-900 dark:text-white">
-                        {i + 1}. {r.question.prompt}
-                      </div>
-                      <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2">
-                        <span>เฉลย: {r.question.choices[r.question.correctIndex]}</span>
-                        <span>• {r.skipped ? 'ข้ามข้อ' : `ใช้เวลา ${r.timeUsedSec} วิ`}</span>
-                        <span>• คำใบ้ {r.hintsUsed}{r.hintPenaltyApplied > 0 ? ` (-${r.hintPenaltyApplied})` : ''}</span>
-                        {modHref && (
-                          <a
-                            href={modHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 hover:underline font-semibold"
-                          >
-                            <ExternalLink className="w-3 h-3" />
-                            <span>โหลดม็อดไทย</span>
-                          </a>
-                        )}
-                      </div>
+              {records.map((r, i) => (
+                <div
+                  key={r.question.id + i}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-semibold truncate text-slate-900 dark:text-white">
+                      {i + 1}. {r.question.prompt}
                     </div>
-                    <div
-                      className={`shrink-0 font-num font-bold ${
-                        r.isCorrect
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : r.skipped
-                            ? 'text-slate-400'
-                            : 'text-rose-500'
-                      }`}
-                    >
-                      {r.isCorrect ? `+${r.scoreEarned}` : r.skipped ? 'ข้าม' : '0'}
+                    <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2">
+                      <span>เฉลย: {r.question.choices[r.question.correctIndex]}</span>
+                      <span>• {r.skipped ? 'ข้ามข้อ' : `ใช้เวลา ${r.timeUsedSec} วิ`}</span>
+                      <span>• คำใบ้ {r.hintsUsed}{r.hintPenaltyApplied > 0 ? ` (-${r.hintPenaltyApplied})` : ''}</span>
                     </div>
                   </div>
-                );
-              })}
+                  <div
+                    className={`shrink-0 font-num font-bold ${
+                      r.isCorrect
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : r.skipped
+                          ? 'text-slate-400'
+                          : 'text-rose-500'
+                    }`}
+                  >
+                    {r.isCorrect ? `+${r.scoreEarned}` : r.skipped ? 'ข้าม' : '0'}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </section>

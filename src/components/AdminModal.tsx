@@ -47,9 +47,11 @@ import {
   QUIZ_CHARACTER_TIER_META,
   QUIZ_DIFFICULTY_META,
   QUIZ_MODE_META,
+  QUIZ_PROMPT_PRESETS,
   QUIZ_REPORT_REASON_META,
   formatCharLabel,
   formatGameLabel,
+  getCentralBaseScoreForMode,
   getGameById,
   getQuestionHintsList,
   normalizeQuizMode,
@@ -253,12 +255,169 @@ function AudioField({
   );
 }
 
+interface PromptPresetFieldProps {
+  value: string;
+  onChange: (val: string) => void;
+  presets: readonly string[];
+  placeholder: string;
+}
+
+function PromptPresetField({ value, onChange, presets, placeholder }: PromptPresetFieldProps) {
+  const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setActiveIdx(-1);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const pickPreset = (preset: string) => {
+    onChange(preset);
+    setOpen(false);
+    setActiveIdx(-1);
+    inputRef.current?.focus();
+  };
+
+  return (
+    <div ref={containerRef} className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          ข้อความคำถาม / หัวข้อโจทย์ <span className="text-rose-500">*</span>
+        </label>
+        <span className="text-[10px] text-slate-400">เลือกคำถามสำเร็จรูปหรือพิมพ์เองได้</span>
+      </div>
+      <div className="relative">
+        <input
+          ref={inputRef}
+          type="text"
+          value={value}
+          onFocus={() => setActiveIdx(-1)}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setOpen(false);
+              setActiveIdx(-1);
+              return;
+            }
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setOpen(true);
+              setActiveIdx((prev) => (prev + 1) % presets.length);
+              return;
+            }
+            if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setOpen(true);
+              setActiveIdx((prev) => (prev <= 0 ? presets.length - 1 : prev - 1));
+              return;
+            }
+            if (e.key === 'Enter' && open && activeIdx >= 0 && presets[activeIdx]) {
+              e.preventDefault();
+              pickPreset(presets[activeIdx]);
+            }
+          }}
+          placeholder={placeholder}
+          className="w-full pl-3 pr-15 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500/60"
+        />
+        <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+          {value && (
+            <button
+              type="button"
+              aria-label="ล้างข้อความคำถาม"
+              onClick={() => {
+                onChange('');
+                setOpen(true);
+                inputRef.current?.focus();
+              }}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="เปิดรายการคำถามสำเร็จรูป"
+            onClick={() => {
+              setActiveIdx(-1);
+              setOpen((prev) => !prev);
+            }}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
+
+        {open && (
+          <div className="absolute left-0 right-0 top-full mt-1 z-40 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950/60 text-[10px] font-semibold text-slate-500">
+              คำถามสำเร็จรูปตามโหมดนี้ (คลิกเพื่อใส่ทันที หรือพิมพ์แก้เอง)
+            </div>
+            {presets.map((preset, idx) => {
+              const selected = value.trim() === preset;
+              const active = idx === activeIdx;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickPreset(preset);
+                  }}
+                  onMouseEnter={() => setActiveIdx(idx)}
+                  className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                    selected
+                      ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold'
+                      : active
+                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                  }`}
+                >
+                  <span>{preset}</span>
+                  {selected && <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-sky-500" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {presets.map((preset) => {
+          const active = value.trim() === preset;
+          return (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => pickPreset(preset)}
+              className={`px-2 py-0.5 rounded-lg border text-[10.5px] font-medium cursor-pointer transition-colors ${
+                active
+                  ? 'border-sky-500 bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-sky-400 hover:text-sky-600 dark:hover:text-sky-300'
+              }`}
+            >
+              {preset}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 interface AnswerPickerOption {
   key: string;
   value: string;
   secondary?: string;
   badge?: string;
   badgeCls?: string;
+  usedCount?: number;
   group: 'same_game' | 'other_game' | 'game' | 'legacy';
   searchText: string;
   gameId?: string;
@@ -274,6 +433,7 @@ function AnswerPickerField({
   gamePool,
   characterPool,
   legacyPool,
+  usedCharacterCounts,
 }: {
   value: string;
   onChange: (val: string) => void;
@@ -283,10 +443,12 @@ function AnswerPickerField({
   gamePool: QuizGameItem[];
   characterPool: QuizCharacterItem[];
   legacyPool: string[];
+  usedCharacterCounts?: Map<string, number>;
 }) {
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [isFiltering, setIsFiltering] = useState(false);
+  const [showUsedChars, setShowUsedChars] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -318,12 +480,17 @@ function AnswerPickerField({
         const gObj = gameMap.get(c.gameId);
         const tMeta = QUIZ_CHARACTER_TIER_META[c.tier];
         const gameText = gObj ? `${gObj.en} ${gObj.th}` : c.gameId;
+        const usedCount =
+          usedCharacterCounts?.get(`id:${c.id}`) ||
+          usedCharacterCounts?.get(label.toLowerCase()) ||
+          0;
         items.push({
           key: `char_${c.id}`,
           value: label,
           secondary: gObj ? gObj.en : c.gameId,
           badge: tMeta.shortLabel,
           badgeCls: tMeta.badgeCls,
+          usedCount,
           group: gameId && c.gameId === gameId ? 'same_game' : 'other_game',
           searchText: `${c.en} ${c.th} ${label} ${gameText}`.toLowerCase(),
           gameId: c.gameId,
@@ -350,24 +517,41 @@ function AnswerPickerField({
       const clean = raw.trim();
       if (!clean || seen.has(clean.toLowerCase())) continue;
       seen.add(clean.toLowerCase());
+      const usedCount = answerType === 'character' ? usedCharacterCounts?.get(clean.toLowerCase()) || 0 : 0;
       items.push({
         key: `legacy_${clean.toLowerCase()}`,
         value: clean,
         badge: 'คลังสำรอง',
         badgeCls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30',
+        usedCount,
         group: 'legacy',
         searchText: clean.toLowerCase(),
       });
     }
 
     return items;
-  }, [answerType, gameId, gamePool, characterPool, legacyPool]);
+  }, [answerType, gameId, gamePool, characterPool, legacyPool, usedCharacterCounts]);
 
   const query = isFiltering ? value.trim().toLowerCase() : '';
+  const currentValueLower = value.trim().toLowerCase();
+  const usedTotalCount = useMemo(
+    () => (answerType === 'character' ? allOptions.filter((opt) => (opt.usedCount || 0) > 0).length : 0),
+    [allOptions, answerType]
+  );
   const filteredOptions = useMemo(() => {
-    if (!query) return allOptions;
-    return allOptions.filter((opt) => opt.searchText.includes(query));
-  }, [allOptions, query]);
+    return allOptions.filter((opt) => {
+      if (
+        answerType === 'character' &&
+        !showUsedChars &&
+        (opt.usedCount || 0) > 0 &&
+        opt.value.toLowerCase() !== currentValueLower
+      ) {
+        return false;
+      }
+      if (!query) return true;
+      return opt.searchText.includes(query);
+    });
+  }, [allOptions, answerType, showUsedChars, currentValueLower, query]);
 
   const exactMatch = useMemo(() => {
     const clean = value.trim().toLowerCase();
@@ -484,12 +668,27 @@ function AnswerPickerField({
         </div>
       </div>
 
+      {answerType === 'character' && usedTotalCount > 0 && (
+        <label className="mt-1.5 inline-flex items-center gap-1.5 text-[10.5px] text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={showUsedChars}
+            onChange={(e) => setShowUsedChars(e.target.checked)}
+            className="rounded border-slate-300 dark:border-slate-600 accent-emerald-600 cursor-pointer"
+          />
+          <span>
+            แสดงตัวละครที่ใช้ไปแล้วด้วย{' '}
+            <span className="text-slate-400 font-num">({usedTotalCount})</span>
+          </span>
+        </label>
+      )}
+
       {open && (
         <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
           <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between gap-2 text-[10px] text-slate-500">
             <span>
               {answerType === 'character'
-                ? `คลังตัวละคร (${filteredOptions.length} รายการ)${selectedGameName ? ` • เน้นเกม ${selectedGameName} ก่อน` : ''}`
+                ? `คลังตัวละคร (${filteredOptions.length} รายการ${!showUsedChars && usedTotalCount > 0 ? ` • ซ่อนที่ใช้แล้ว ${usedTotalCount}` : ''})${selectedGameName ? ` • เน้นเกม ${selectedGameName} ก่อน` : ''}`
                 : `คลังเกม (${filteredOptions.length} รายการ)`}
             </span>
             <span className="shrink-0">พิมพ์เพื่อกรองหรือใช้คำตอบเอง</span>
@@ -542,6 +741,11 @@ function AnswerPickerField({
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {(opt.usedCount || 0) > 0 && (
+                          <span className="px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-bold">
+                            {opt.usedCount && opt.usedCount > 1 ? `ใช้แล้ว ×${opt.usedCount}` : 'ใช้แล้ว'}
+                          </span>
+                        )}
                         {opt.badge && opt.badgeCls && (
                           <span className={`px-1.5 py-0.5 rounded border text-[9px] font-bold ${opt.badgeCls}`}>
                             {opt.badge}
@@ -687,19 +891,17 @@ export function AdminModal() {
   const [quizGameId, setQuizGameId] = useState<string>('');
   const [quizAnswerType, setQuizAnswerType] = useState<QuizAnswerType>('character');
   const [quizCharTier, setQuizCharTier] = useState<QuizCharacterTier>('main');
-  const [quizModUrl, setQuizModUrl] = useState('');
   const [quizRevealStyle, setQuizRevealStyle] = useState<CgRevealStyle>('grid');
   const [quizPrompt, setQuizPrompt] = useState('');
   const [quizMedia, setQuizMedia] = useState('');
   const [quizHint, setQuizHint] = useState('');
   const [quizNote, setQuizNote] = useState('');
   const [quizTime, setQuizTime] = useState(10);
-  const [quizBaseScore, setQuizBaseScore] = useState(100);
   const [quizAudioStart, setQuizAudioStart] = useState(0);
   const [quizUsePool, setQuizUsePool] = useState(false);
   const [quizCorrectAnswer, setQuizCorrectAnswer] = useState('');
   const [quizChoiceCount, setQuizChoiceCount] = useState(4);
-  const [quizChoices, setQuizChoices] = useState<string[]>(['', '', '', '']);
+  const [quizChoices, setQuizChoices] = useState<string[]>(['', '', '', '', '']);
   const [quizCorrectIdx, setQuizCorrectIdx] = useState(0);
   const [quizClosedMsg, setQuizClosedMsg] = useState('');
   const [quizMaintMsg, setQuizMaintMsg] = useState('');
@@ -887,44 +1089,41 @@ export function AdminModal() {
       setQuizGameId(target.gameId || '');
       setQuizAnswerType(target.answerType || (normalizedMode === 'character' ? 'character' : 'game'));
       setQuizCharTier(target.characterTier || 'main');
-      setQuizModUrl(target.modDownloadUrl || '');
       setQuizRevealStyle(target.revealStyle || 'grid');
       setQuizPrompt(target.prompt);
       setQuizMedia(target.mediaUrl);
       setQuizHint(getQuestionHintsList(target).join('\n'));
       setQuizNote(target.answerNote || '');
       setQuizTime(target.timeLimitSec);
-      setQuizBaseScore(target.baseScore);
       setQuizAudioStart(Number(target.audioStartSec) || 0);
       setQuizUsePool(target.useAnswerPool === true);
       setQuizCorrectAnswer(target.correctAnswer || target.choices[target.correctIndex] || '');
-      setQuizChoiceCount(Math.min(4, Math.max(2, Number(target.choiceCount) || 4)));
+      setQuizChoiceCount(Math.min(5, Math.max(2, Number(target.choiceCount) || 4)));
       setQuizChoices([
         target.choices[0] || '',
         target.choices[1] || '',
         target.choices[2] || '',
         target.choices[3] || '',
+        target.choices[4] || '',
       ]);
-      setQuizCorrectIdx(target.correctIndex);
+      setQuizCorrectIdx(Math.min(4, Math.max(0, target.correctIndex)));
     } else {
       setQuizMode('character');
       setQuizDiff('medium');
       setQuizGameId('');
       setQuizAnswerType('character');
       setQuizCharTier('main');
-      setQuizModUrl('');
       setQuizRevealStyle('grid');
       setQuizPrompt('');
       setQuizMedia('');
       setQuizHint('');
       setQuizNote('');
       setQuizTime(QUIZ_DIFFICULTY_META.medium.defaultTimeSec);
-      setQuizBaseScore(QUIZ_DIFFICULTY_META.medium.defaultBaseScore);
       setQuizAudioStart(0);
       setQuizUsePool((quizSettings.answerPool || []).length >= 2);
       setQuizCorrectAnswer('');
       setQuizChoiceCount(4);
-      setQuizChoices(['', '', '', '']);
+      setQuizChoices(['', '', '', '', '']);
       setQuizCorrectIdx(0);
     }
   }, [adminEditQuizId, quizQuestions, adminModalOpen, quizSettings.answerPool]);
@@ -936,6 +1135,36 @@ export function AdminModal() {
     }
     return counts;
   }, [quizQuestions]);
+
+  const usedCharacterCounts = useMemo(() => {
+    const pool = quizSettings.characterPool || DEFAULT_CHARACTER_POOL;
+    const counts = new Map<string, number>();
+    const bump = (key: string) => {
+      counts.set(key, (counts.get(key) || 0) + 1);
+    };
+    for (const q of quizQuestions) {
+      if (adminEditQuizId && q.id === adminEditQuizId) continue;
+      const qMode = normalizeQuizMode(q.mode);
+      if (qMode !== 'character' && q.answerType !== 'character') continue;
+      const raw = (q.correctAnswer || q.choices?.[q.correctIndex] || '').trim().toLowerCase();
+      if (!raw) continue;
+      const matches = pool.filter((c) => {
+        const label = formatCharLabel(c).trim().toLowerCase();
+        const en = c.en.trim().toLowerCase();
+        const th = (c.th || '').trim().toLowerCase();
+        return label === raw || en === raw || (th && th === raw);
+      });
+      const sameGameMatch = q.gameId ? matches.find((c) => c.gameId === q.gameId) : undefined;
+      const matched = sameGameMatch || (matches.length === 1 ? matches[0] : matches[0]);
+      if (matched) {
+        bump(`id:${matched.id}`);
+        bump(formatCharLabel(matched).trim().toLowerCase());
+      } else {
+        bump(raw);
+      }
+    }
+    return counts;
+  }, [quizQuestions, adminEditQuizId, quizSettings.characterPool]);
 
   const filteredQuizQuestions = useMemo(() => {
     const needle = quizListSearch.trim().toLowerCase();
@@ -1462,17 +1691,16 @@ export function AdminModal() {
                 showToast('กรุณากรอกคำถามก่อนบันทึก');
                 return;
               }
-              const safeModUrl = sanitizeSafeHref(quizModUrl);
               const sharedMeta = {
                 ...(quizGameId ? { gameId: quizGameId } : {}),
                 answerType: quizAnswerType,
                 ...(quizAnswerType === 'character' || quizMode === 'character'
                   ? { characterTier: quizCharTier }
                   : {}),
-                ...(safeModUrl ? { modDownloadUrl: safeModUrl } : {}),
               };
               const parsedHints = parseHintsText(quizHint);
               const saveMode = normalizeQuizMode(quizMode);
+              const centralBaseScore = getCentralBaseScoreForMode(saveMode);
               if (quizUsePool) {
                 const ans = quizCorrectAnswer.trim();
                 if (!ans) {
@@ -1490,7 +1718,7 @@ export function AdminModal() {
                   hintText: parsedHints[0] || '',
                   answerNote: quizNote,
                   timeLimitSec: quizTime,
-                  baseScore: quizBaseScore,
+                  baseScore: centralBaseScore,
                   ...(saveMode === 'audio' ? { audioStartSec: quizAudioStart } : {}),
                   useAnswerPool: true,
                   correctAnswer: ans,
@@ -1523,7 +1751,7 @@ export function AdminModal() {
                 hintText: parsedHints[0] || '',
                 answerNote: quizNote,
                 timeLimitSec: quizTime,
-                baseScore: quizBaseScore,
+                baseScore: centralBaseScore,
                 ...(saveMode === 'audio' ? { audioStartSec: quizAudioStart } : {}),
                 useAnswerPool: false,
                 correctAnswer: validChoices[mappedCorrect],
@@ -1637,7 +1865,6 @@ export function AdminModal() {
                           {qTier.shortLabel}
                         </span>
                       )}
-                      <span className="font-num">{q.baseScore} แต้ม</span>
                     </div>
                   </div>
 
@@ -1920,20 +2147,29 @@ export function AdminModal() {
 
                           {/* Game Filter */}
                           <div className="flex items-center gap-2">
-                            <select
-                              value={quizListGameFilter}
-                              onChange={(e) => setQuizListGameFilter(e.target.value)}
-                              aria-label="กรองโจทย์ตามเกม"
-                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px] text-slate-900 dark:text-slate-100"
-                            >
-                              <option value="all">🎮 ทุกเกม ({quizQuestions.length} ข้อ)</option>
-                              {gamePool.map((g) => (
-                                <option key={g.id} value={g.id}>
-                                  {formatGameLabel(g)} ({quizQuestions.filter((q) => q.gameId === g.id).length})
-                                </option>
-                              ))}
-                              <option value="__none__">ไม่ระบุเกม ({quizQuestions.filter((q) => !q.gameId).length})</option>
-                            </select>
+                            {(() => {
+                              const modeScopedQuestions = quizQuestions.filter(
+                                (q) => quizListModeFilter === 'all' || normalizeQuizMode(q.mode) === quizListModeFilter
+                              );
+                              return (
+                                <select
+                                  value={quizListGameFilter}
+                                  onChange={(e) => setQuizListGameFilter(e.target.value)}
+                                  aria-label="กรองโจทย์ตามเกม"
+                                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px] text-slate-900 dark:text-slate-100"
+                                >
+                                  <option value="all">🎮 ทุกเกม ({modeScopedQuestions.length} ข้อ)</option>
+                                  {gamePool.map((g) => (
+                                    <option key={g.id} value={g.id}>
+                                      {formatGameLabel(g)} ({modeScopedQuestions.filter((q) => q.gameId === g.id).length})
+                                    </option>
+                                  ))}
+                                  <option value="__none__">
+                                    ไม่ระบุเกม ({modeScopedQuestions.filter((q) => !q.gameId).length})
+                                  </option>
+                                </select>
+                              );
+                            })()}
                             {(quizListModeFilter !== 'all' || quizListGameFilter !== 'all' || quizListSearch) && (
                               <button
                                 type="button"
@@ -2218,14 +2454,7 @@ export function AdminModal() {
                                 </label>
                                 <select
                                   value={quizGameId}
-                                  onChange={(e) => {
-                                    const nextId = e.target.value;
-                                    setQuizGameId(nextId);
-                                    const gObj = getGameById(nextId, gamePool);
-                                    if (gObj?.modDownloadUrl && !quizModUrl.trim()) {
-                                      setQuizModUrl(gObj.modDownloadUrl);
-                                    }
-                                  }}
+                                  onChange={(e) => setQuizGameId(e.target.value)}
                                   className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs"
                                 >
                                   <option value="">-- ไม่ระบุเกม --</option>
@@ -2255,9 +2484,9 @@ export function AdminModal() {
                               </div>
 
                               {(quizAnswerType === 'character' || quizMode === 'character') && (
-                                <div>
+                                <div className="sm:col-span-2">
                                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                                    ระดับความยากของตัวละคร
+                                    ป้ายกำกับบทบาทตัวละคร (ใช้จัดหมวดหมู่ — ทุกระดับความยากสุ่มเจอได้หมด)
                                   </label>
                                   <select
                                     value={quizCharTier}
@@ -2272,18 +2501,6 @@ export function AdminModal() {
                                   </select>
                                 </div>
                               )}
-
-                              <div className={quizAnswerType === 'character' || quizMode === 'character' ? '' : 'sm:col-span-2'}>
-                                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                                  ลิงก์ดาวน์โหลดม็อดไทย (หลังเฉลย)
-                                </label>
-                                <input
-                                  value={quizModUrl}
-                                  onChange={(e) => setQuizModUrl(e.target.value)}
-                                  placeholder="https://ben-the-game-translator.itch.io/..."
-                                  className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs"
-                                />
-                              </div>
                             </div>
 
                             {normalizedFormMode === 'background' && (
@@ -2331,23 +2548,18 @@ export function AdminModal() {
                               <span className="text-[10px] font-semibold text-rose-500">* จำเป็น</span>
                             </div>
 
-                            <div>
-                              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                                ข้อความคำถาม / หัวข้อโจทย์ <span className="text-rose-500">*</span>
-                              </label>
-                              <input
-                                value={quizPrompt}
-                                onChange={(e) => setQuizPrompt(e.target.value)}
-                                placeholder={
-                                  normalizedFormMode === 'character'
-                                    ? 'เช่น ตัวละครนี้คือใคร?'
-                                    : normalizedFormMode === 'audio'
-                                      ? 'เช่น เพลงนี้มาจากเกมใด?'
-                                      : 'เช่น ฉากของเกมอะไร?'
-                                }
-                                className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs"
-                              />
-                            </div>
+                            <PromptPresetField
+                              value={quizPrompt}
+                              onChange={setQuizPrompt}
+                              presets={QUIZ_PROMPT_PRESETS[normalizedFormMode]}
+                              placeholder={
+                                normalizedFormMode === 'character'
+                                  ? 'เช่น ตัวละครอะไร?'
+                                  : normalizedFormMode === 'audio'
+                                    ? 'เช่น เสียงเพลงนี้มาจากเกมอะไร?'
+                                    : 'เช่น ฉาก / พื้นหลังนี้มาจากเกมอะไร?'
+                              }
+                            />
 
                             {normalizedFormMode === 'audio' ? (
                               <div className="space-y-2">
@@ -2425,99 +2637,94 @@ export function AdminModal() {
                             {quizUsePool ? (
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                 <div className="sm:col-span-2">
-                                  <AnswerPickerField
-                                    value={quizCorrectAnswer}
-                                    onChange={setQuizCorrectAnswer}
-                                    onSelectMeta={({ gameId: pickedGameId, tier: pickedTier }) => {
-                                      if (pickedGameId) {
-                                        setQuizGameId(pickedGameId);
-                                        const gObj = getGameById(pickedGameId, gamePool);
-                                        if (gObj?.modDownloadUrl && !quizModUrl.trim()) {
-                                          setQuizModUrl(gObj.modDownloadUrl);
+                                    <AnswerPickerField
+                                      value={quizCorrectAnswer}
+                                      onChange={setQuizCorrectAnswer}
+                                      onSelectMeta={({ gameId: pickedGameId, tier: pickedTier }) => {
+                                        if (pickedGameId) {
+                                          setQuizGameId(pickedGameId);
                                         }
-                                      }
-                                      if (pickedTier) {
-                                        setQuizCharTier(pickedTier);
-                                      }
-                                    }}
-                                    answerType={quizAnswerType}
-                                    gameId={quizGameId}
-                                    gamePool={gamePool}
-                                    characterPool={charPool}
-                                    legacyPool={quizSettings.answerPool || []}
-                                  />
+                                        if (pickedTier) {
+                                          setQuizCharTier(pickedTier);
+                                        }
+                                      }}
+                                      answerType={quizAnswerType}
+                                      gameId={quizGameId}
+                                      gamePool={gamePool}
+                                      characterPool={charPool}
+                                      legacyPool={quizSettings.answerPool || []}
+                                      usedCharacterCounts={usedCharacterCounts}
+                                    />
                                 </div>
                                 <div>
-                                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">จำนวนช้อยส์</label>
+                                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">จำนวนช้อยส์สำรอง</label>
                                   <select
                                     value={quizChoiceCount}
                                     onChange={(e) => setQuizChoiceCount(Number(e.target.value) || 4)}
                                     className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs font-num"
                                   >
                                     <option value={2}>2 ตัวเลือก</option>
-                                    <option value={3}>3 ตัวเลือก</option>
-                                    <option value={4}>4 ตัวเลือก</option>
+                                    <option value={3}>3 ตัวเลือก (ง่าย)</option>
+                                    <option value={4}>4 ตัวเลือก (ปานกลาง)</option>
+                                    <option value={5}>5 ตัวเลือก (ยาก)</option>
                                   </select>
                                 </div>
                                 <div className="sm:col-span-3 text-[11px] text-slate-500">
                                   {quizAnswerType === 'character'
-                                    ? `สุ่มตัวละครหลอกจากคลัง (${charPool.length} คน) เน้นเกมเดียวกันอัตโนมัติ`
-                                    : `สุ่มชื่อเกมหลอกจากคลัง (${gamePool.length} เกม) อัตโนมัติทุกครั้งที่เล่น`}
+                                    ? `สุ่มตัวละครหลอกจากคลัง (${charPool.length} คน) • เวลาเล่นจริงปรับจำนวนช้อยส์ตามความยากอัตโนมัติ (ง่าย 3 / กลาง 4 / ยาก 5)`
+                                    : `สุ่มชื่อเกมหลอกจากคลัง (${gamePool.length} เกม) • เวลาเล่นจริงปรับจำนวนช้อยส์ตามความยากอัตโนมัติ (ง่าย 3 / กลาง 4 / ยาก 5)`}
                                 </div>
                               </div>
                             ) : (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {quizChoices.map((ch, idx) => (
-                                  <div key={idx} className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => setQuizCorrectIdx(idx)}
-                                      aria-label={`ตั้งข้อ ${idx + 1} เป็นคำตอบที่ถูกต้อง`}
-                                      className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
-                                        quizCorrectIdx === idx
-                                          ? 'border-emerald-500 bg-emerald-500 text-white text-[10px] font-bold'
-                                          : 'border-slate-300 dark:border-slate-600'
-                                      }`}
-                                    >
-                                      {quizCorrectIdx === idx ? '✓' : ''}
-                                    </button>
-                                    <input
-                                      value={ch}
-                                      onChange={(e) =>
-                                        setQuizChoices((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
-                                      }
-                                      placeholder={`ตัวเลือก ${String.fromCharCode(65 + idx)}${idx < 2 ? ' (จำเป็น)' : ''}`}
-                                      className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs"
-                                    />
-                                  </div>
-                                ))}
+                              <div className="space-y-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  {quizChoices.map((ch, idx) => (
+                                    <div key={idx} className={`flex items-center gap-2 ${idx === 4 ? 'sm:col-span-2' : ''}`}>
+                                      <button
+                                        type="button"
+                                        onClick={() => setQuizCorrectIdx(idx)}
+                                        aria-label={`ตั้งข้อ ${idx + 1} เป็นคำตอบที่ถูกต้อง`}
+                                        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                                          quizCorrectIdx === idx
+                                            ? 'border-emerald-500 bg-emerald-500 text-white text-[10px] font-bold'
+                                            : 'border-slate-300 dark:border-slate-600'
+                                        }`}
+                                      >
+                                        {quizCorrectIdx === idx ? '✓' : ''}
+                                      </button>
+                                      <input
+                                        value={ch}
+                                        onChange={(e) =>
+                                          setQuizChoices((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
+                                        }
+                                        placeholder={`ตัวเลือก ${String.fromCharCode(65 + idx)}${idx < 2 ? ' (จำเป็น)' : idx === 4 ? ' (ไม่บังคับ • สำหรับโหมดยาก)' : ''}`}
+                                        className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs"
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                                <div className="text-[10.5px] text-slate-500">
+                                  เวลาเล่นจริงระบบจะปรับจำนวนช้อยส์ตามระดับที่ผู้เล่นเลือกอัตโนมัติ: ง่าย 3 (A–C) • กลาง 4 (A–D) • ยาก 5 (A–E)
+                                </div>
                               </div>
                             )}
                           </div>
 
-                          {/* SECTION 4: Score & Optional Details */}
+                          {/* SECTION 4: Central Score Info & Optional Details */}
                           <div ref={quizSec4Ref} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 space-y-2.5">
                             <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                               <span className="w-5 h-5 rounded-md bg-purple-500/20 text-purple-600 dark:text-purple-300 flex items-center justify-center font-num text-[11px]">
                                 4
                               </span>
-                              <span>คะแนน &amp; คำอธิบายเฉลย (ไม่บังคับ)</span>
+                              <span>คำอธิบายเฉลย &amp; หมายเหตุ (ไม่บังคับ)</span>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
-                              <div>
-                                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">ฐานคะแนนข้อนี้</label>
-                                <input
-                                  type="number"
-                                  min={10}
-                                  max={10000}
-                                  value={quizBaseScore}
-                                  onChange={(e) => setQuizBaseScore(Math.max(10, Math.min(10000, Number(e.target.value) || 100)))}
-                                  className="w-full mt-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs font-num"
-                                />
+                            <div className="px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900/50 text-[10.5px] text-slate-600 dark:text-slate-300 space-y-1">
+                              <div className="font-semibold text-slate-800 dark:text-slate-100">
+                                คะแนนคำนวณจากฐานกลางอัตโนมัติ ({getCentralBaseScoreForMode(normalizedFormMode)} แต้ม • โหมด{QUIZ_MODE_META[normalizedFormMode].shortLabel})
                               </div>
-                              <div className="px-2.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 text-[10.5px] text-slate-500 dark:text-slate-400">
-                                เวลาตามระดับผู้เล่น: ง่าย {QUIZ_DIFFICULTY_META.easy.defaultTimeSec} วิ • กลาง {QUIZ_DIFFICULTY_META.medium.defaultTimeSec} วิ • ยาก {QUIZ_DIFFICULTY_META.hard.defaultTimeSec} วิ
+                              <div className="text-slate-500 dark:text-slate-400">
+                                ง่าย ×{QUIZ_DIFFICULTY_META.easy.multiplier} ({QUIZ_DIFFICULTY_META.easy.choiceCount} ช้อยส์ • ตัวช่วย {QUIZ_DIFFICULTY_META.easy.maxHints} ครั้ง • {QUIZ_DIFFICULTY_META.easy.defaultTimeSec} วิ) • กลาง ×{QUIZ_DIFFICULTY_META.medium.multiplier} ({QUIZ_DIFFICULTY_META.medium.choiceCount} ช้อยส์ • ตัวช่วย {QUIZ_DIFFICULTY_META.medium.maxHints} ครั้ง • {QUIZ_DIFFICULTY_META.medium.defaultTimeSec} วิ) • ยาก ×{QUIZ_DIFFICULTY_META.hard.multiplier} ({QUIZ_DIFFICULTY_META.hard.choiceCount} ช้อยส์ • ตัวช่วย {QUIZ_DIFFICULTY_META.hard.maxHints} ครั้ง • {QUIZ_DIFFICULTY_META.hard.defaultTimeSec} วิ)
                               </div>
                             </div>
 
