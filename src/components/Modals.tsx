@@ -547,8 +547,8 @@ export function Modals() {
                 onClick={() => slipFileRef.current?.click()}
                 className="w-full h-28 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 flex flex-col items-center justify-center gap-1 text-xs text-slate-500 hover:border-emerald-500 cursor-pointer overflow-hidden"
               >
-                {slipImg ? (
-                  <img src={slipImg} alt="Slip preview" className="h-full object-contain" />
+                {slipImg && sanitizeSafeImageSrc(slipImg, 1_000_000) ? (
+                  <img src={sanitizeSafeImageSrc(slipImg, 1_000_000)} alt="Slip preview" className="h-full object-contain" />
                 ) : (
                   <>
                     <Upload className="w-5 h-5" />

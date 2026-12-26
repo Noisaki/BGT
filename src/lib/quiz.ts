@@ -515,8 +515,27 @@ export function getCutEliminationCount(remainingVisibleCount: number): number {
 }
 
 /**
+ * คำนวณแต้มที่หักเมื่อกดใช้ "เปิดหมด" (Reveal All) ตามความเหมาะสมกับฐานคะแนนและค่าหักคำใบ้:
+ * - ประมาณ 50%–65% ของฐานคะแนน (เช่น ฐาน 100, หักคำใบ้ 15 -> -50; ฐาน 100, หักคำใบ้ 30 -> -60)
+ */
+export function getRevealAllPenaltyPoints(baseScore?: number, hintPenaltyPoints?: number): number {
+  const safeBase =
+    baseScore !== undefined && Number.isFinite(Number(baseScore)) && Number(baseScore) > 0
+      ? Math.min(10000, Math.max(QUIZ_MIN_SCORE, Number(baseScore)))
+      : QUIZ_BASE_SCORE;
+  const safeHint =
+    hintPenaltyPoints !== undefined && Number.isFinite(Number(hintPenaltyPoints))
+      ? Math.max(0, Math.round(Number(hintPenaltyPoints)))
+      : DEFAULT_HINT_PENALTY;
+  return Math.min(
+    Math.round(safeBase * 0.7),
+    Math.max(Math.round(safeBase * 0.5), safeHint * 2, 30)
+  );
+}
+
+/**
  * สูตรคำนวณคะแนนสุทธิ v4 แบบเรียลไทม์ (Dynamic Score + Challenge Bonus + Streak Bonus):
- * rawScore = Math.max(20, (baseScore * (timeLeft / maxTime)) - (hintsUsed * hintPenalty))
+ * rawScore = Math.max(20, (baseScore * (timeLeft / maxTime)) - (hintsUsed * hintPenalty) - extraPenaltyPoints)
  * finalScore = Math.round(rawScore * difficultyMultiplier * challengeModeMultiplier * streakMultiplier)
  */
 export function calculateQuizScore(params: {
@@ -528,6 +547,7 @@ export function calculateQuizScore(params: {
   hintsUsed: number;
   maxHints?: number;
   hintPenaltyPoints?: number;
+  extraPenaltyPoints?: number;
   challengeMode?: QuizChallengeMode;
   streakCount?: number;
 }): {
@@ -573,10 +593,14 @@ export function calculateQuizScore(params: {
     params.hintPenaltyPoints !== undefined && Number.isFinite(Number(params.hintPenaltyPoints))
       ? Math.max(0, Math.round(Number(params.hintPenaltyPoints)))
       : DEFAULT_HINT_PENALTY;
+  const extraPenalty =
+    params.extraPenaltyPoints !== undefined && Number.isFinite(Number(params.extraPenaltyPoints))
+      ? Math.max(0, Math.round(Number(params.extraPenaltyPoints)))
+      : 0;
 
   const timeRatio = safeLeft / safeLimit;
   const scaledBase = safeBase * timeRatio;
-  const hintPenaltyApplied = safeHints * penaltyPerHint;
+  const hintPenaltyApplied = safeHints * penaltyPerHint + extraPenalty;
   const rawScore = Math.max(QUIZ_MIN_SCORE, scaledBase - hintPenaltyApplied);
   const total = Math.round(rawScore * diff.multiplier * challengeMultiplier * streakMultiplier);
 

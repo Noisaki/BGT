@@ -21,6 +21,7 @@ import {
   isDecemberChristmasWindow,
   isDecorationUnlocked,
   isLowEvaluationScore,
+  isSafeDbKey,
   isVerifiedVoteAdmin,
   parsePageFromHash,
   rollGiftQuality,
@@ -256,5 +257,17 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.equal(clean.mobileUrl, '');
     assert.equal(clean.cover, '');
     assert.equal(clean.version, 'v2.0');
+  });
+
+  it('rejects unsafe Firebase Realtime Database key paths', () => {
+    assert.equal(isSafeDbKey('post_1735000000'), true);
+    assert.equal(isSafeDbKey('g_abc123-XYZ'), true);
+    assert.equal(isSafeDbKey('../users/admin'), false);
+    assert.equal(isSafeDbKey('a/b'), false);
+    assert.equal(isSafeDbKey('a.b'), false);
+    assert.equal(isSafeDbKey('a#b$c[d]'), false);
+    assert.equal(isSafeDbKey('__proto__'), false);
+    assert.equal(isSafeDbKey(''), false);
+    assert.equal(isSafeDbKey('a'.repeat(129)), false);
   });
 });

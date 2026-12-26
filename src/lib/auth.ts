@@ -33,9 +33,10 @@ function makeRandomState(): string {
 function mapFirebaseUser(u: User, forcedProvider?: 'google' | 'facebook'): CurrentUser {
   const providerId = u.providerData?.[0]?.providerId || '';
   const isFb = forcedProvider === 'facebook' || (!forcedProvider && providerId.includes('facebook'));
-  const fbId = isFb ? u.providerData?.[0]?.uid : '';
+  const rawFbId = isFb ? u.providerData?.[0]?.uid : '';
+  const safeFbId = rawFbId && /^\d+$/.test(rawFbId) ? rawFbId : '';
   // Never append OAuth access tokens to public avatar URLs stored in Firebase RTDB
-  const avatar = u.photoURL || (fbId ? `https://graph.facebook.com/${fbId}/picture?type=large` : '');
+  const avatar = u.photoURL || (safeFbId ? `https://graph.facebook.com/${safeFbId}/picture?type=large` : '');
   return {
     id: `${isFb ? 'fb' : 'g'}_${u.uid}`,
     provider: isFb ? 'facebook' : 'google',
@@ -192,11 +193,11 @@ function saveCachedDiscordMember(uid: string, data: DiscordMemberCache): void {
 }
 
 function buildDiscordAvatarUrl(user: { id: string; avatar?: string | null; discriminator?: string }): string {
-  if (user.avatar) {
-    const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
-    return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=256`;
-  }
   const safeDigits = /^\d+$/.test(user.id || '') ? user.id : '0';
+  if (user.avatar && /^[a-zA-Z0-9_]+$/.test(user.avatar) && safeDigits !== '0') {
+    const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
+    return `https://cdn.discordapp.com/avatars/${safeDigits}/${user.avatar}.${ext}?size=256`;
+  }
   const idx = (BigInt(safeDigits) >> 22n) % 6n;
   return `https://cdn.discordapp.com/embed/avatars/${idx.toString()}.png`;
 }

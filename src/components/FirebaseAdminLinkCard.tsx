@@ -15,14 +15,15 @@ function buildFirebaseRulesForUid(rawUid: string): string {
   return JSON.stringify(
     {
       rules: {
-        '.read': true,
         bgt_hearts: {
+          '.read': true,
           '.write':
             'newData.isNumber() && (!data.exists() || (newData.val() >= data.val() && newData.val() <= data.val() + 50))',
         },
         itch_stats: { '.read': true, '.write': false },
         event_archives: { '.read': true, '.write': false },
         users: {
+          '.read': true,
           $uid: {
             '.read': true,
             '.write': `auth != null && ($uid === 'g_' + auth.uid || $uid === 'fb_' + auth.uid || ${adminExpr})`,
@@ -36,6 +37,12 @@ function buildFirebaseRulesForUid(rawUid: string): string {
               '.validate': `!newData.exists() || ${adminExpr} || newData.val() === data.val() || (newData.val() === 0 && !data.exists())`,
             },
             profileBanned: {
+              '.validate': `!newData.exists() || ${adminExpr} || newData.val() === data.val()`,
+            },
+            devSupporter: {
+              '.validate': `!newData.exists() || ${adminExpr} || newData.val() === data.val()`,
+            },
+            autoClickTier: {
               '.validate': `!newData.exists() || ${adminExpr} || newData.val() === data.val()`,
             },
             customName: {
@@ -62,16 +69,20 @@ function buildFirebaseRulesForUid(rawUid: string): string {
         donate_slips: {
           '.read': `auth != null && ${adminExpr}`,
           $slipId: {
-            '.write': `(auth != null && !data.exists() && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000) || (auth != null && ${adminExpr})`,
+            '.write': `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid) && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000) || (auth != null && ${adminExpr})`,
           },
         },
         game_requests: {
           '.read': true,
           $wishId: {
-            '.write':
-              "auth != null && (!data.exists() || newData.child('votes').val() >= data.child('votes').val())",
+            '.write': `auth != null && (!data.exists() || ${adminExpr})`,
             title: { '.validate': 'newData.isString() && newData.val().length >= 1 && newData.val().length <= 120' },
-            votes: { '.validate': 'newData.isNumber() && newData.val() >= 0' },
+            note: { '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 400)' },
+            votes: {
+              '.write':
+                'auth != null && data.exists() && newData.isNumber() && newData.val() >= data.val() && newData.val() <= data.val() + 1',
+              '.validate': 'newData.isNumber() && newData.val() >= 0',
+            },
           },
         },
         translation_projects: {
@@ -95,7 +106,7 @@ function buildFirebaseRulesForUid(rawUid: string): string {
             comments: {
               $commentId: {
                 '.write':
-                  "auth != null && !data.exists() && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300",
+                  `auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('ts').isNumber()`,
               },
             },
           },
@@ -138,7 +149,7 @@ function buildFirebaseRulesForUid(rawUid: string): string {
           '.read': true,
           $entryId: {
             '.write':
-              "auth != null && !data.exists() && newData.child('totalScore').isNumber() && newData.child('totalScore').val() >= 0 && newData.child('totalScore').val() <= 500000 && newData.child('totalTimeSec').isNumber() && newData.child('totalTimeSec').val() >= 0 && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 60",
+              "auth != null && !data.exists() && newData.child('uid').isString() && newData.child('uid').val().length >= 1 && newData.child('uid').val().length <= 80 && newData.child('totalScore').isNumber() && newData.child('totalScore').val() >= 0 && newData.child('totalScore').val() <= 500000 && newData.child('totalTimeSec').isNumber() && newData.child('totalTimeSec').val() >= 0 && newData.child('totalTimeSec').val() <= 36000 && newData.child('totalQuestions').isNumber() && newData.child('totalQuestions').val() >= 1 && newData.child('totalQuestions').val() <= 200 && newData.child('correctCount').isNumber() && newData.child('correctCount').val() >= 0 && newData.child('correctCount').val() <= newData.child('totalQuestions').val() && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 60",
           },
         },
         quizReports: {

@@ -522,5 +522,11 @@ export function sanitizeThaiModHubConfig(raw: Partial<{
     cover: sanitizeSafeImageSrc(raw.cover, 400_000),
   };
 }
-
-
+/** Strictly validate a single Firebase Realtime Database key segment */
+export function isSafeDbKey(raw: string | undefined | null): boolean {
+  const s = String(raw ?? '').trim();
+  if (!s || s.length > 128) return false;
+  if (s === '__proto__' || s === 'constructor' || s === 'prototype') return false;
+  // Firebase RTDB forbids ., $, #, [, ], /, and ASCII control chars
+  return /^[a-zA-Z0-9_-]+$/.test(s);
+}

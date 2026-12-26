@@ -378,6 +378,128 @@ class BgtAudioEngine {
     }
   }
 
+  /** Crisp buzzer/thud SFX when player picks a wrong answer */
+  public playQuizWrong(): void {
+    if (!this.soundEnabled) return;
+    const ctx = this.unlock();
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      const freqs = [210, 155];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        const start = now + idx * 0.11;
+        osc.frequency.setValueAtTime(f, start);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.68, start + 0.18);
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, start);
+        gain.gain.setValueAtTime(0.11, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.23);
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Dramatic double alarm/gong drop when question timer expires */
+  public playQuizTimeout(): void {
+    if (!this.soundEnabled) return;
+    const ctx = this.unlock();
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      [0, 0.16].forEach((offset, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        const start = now + offset;
+        const base = idx === 0 ? 520 : 310;
+        osc.frequency.setValueAtTime(base, start);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.52, start + 0.24);
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, start);
+        gain.gain.setValueAtTime(0.09, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.29);
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Crisp slash + lock snap SFX when a wrong choice is eliminated */
+  public playQuizEliminate(): void {
+    if (!this.soundEnabled) return;
+    const ctx = this.unlock();
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 0.11);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+      // subtle lock click
+      const clickOsc = ctx.createOscillator();
+      const clickGain = ctx.createGain();
+      clickOsc.type = 'square';
+      clickOsc.frequency.setValueAtTime(340, now + 0.08);
+      clickOsc.frequency.exponentialRampToValueAtTime(220, now + 0.13);
+      clickGain.gain.setValueAtTime(0.055, now + 0.08);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      clickOsc.connect(clickGain);
+      clickGain.connect(ctx.destination);
+      clickOsc.start(now + 0.08);
+      clickOsc.stop(now + 0.15);
+    } catch {
+      // ignore
+    }
+  }
+
+  /** Bright ascending sweep SFX when player uses Reveal All hint */
+  public playQuizRevealAll(): void {
+    if (!this.soundEnabled) return;
+    const ctx = this.unlock();
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const start = now + i * 0.045;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.075, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.25);
+      });
+    } catch {
+      // ignore
+    }
+  }
+
   public playHorrorScare(): void {
     this.playHorrorJumpscare();
   }

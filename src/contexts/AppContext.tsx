@@ -43,6 +43,7 @@ import {
   hasBannedText,
   isDecemberChristmasWindow,
   isDecorationUnlocked,
+  isSafeDbKey,
   isVerifiedVoteAdmin,
   parsePageFromHash,
   rollGiftQuality,
@@ -904,12 +905,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (prev?.provider === 'discord') return prev;
           const providerId = fbUser.providerData?.[0]?.providerId || '';
           const isFb = providerId.includes('facebook');
-          const fbId = isFb ? fbUser.providerData?.[0]?.uid : '';
+          const rawFbId = isFb ? fbUser.providerData?.[0]?.uid : '';
+          const safeFbId = rawFbId && /^\d+$/.test(rawFbId) ? rawFbId : '';
           const mapped: CurrentUser = {
             id: `${isFb ? 'fb' : 'g'}_${fbUser.uid}`,
             provider: isFb ? 'facebook' : 'google',
             name: fbUser.displayName || (isFb ? 'สมาชิก Facebook' : 'สมาชิก Google'),
-            avatar: fbUser.photoURL || (fbId ? `https://graph.facebook.com/${fbId}/picture?type=large` : ''),
+            avatar: fbUser.photoURL || (safeFbId ? `https://graph.facebook.com/${safeFbId}/picture?type=large` : ''),
             roleTier: 0,
             roleName: '✨ สมาชิกชุมชน BGT',
             roleShort: 'สมาชิกชุมชน BGT',
@@ -1250,14 +1252,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ts: Number(v.ts) || 0,
             }))
             .filter((e) => e.totalScore >= 0);
-          if (list.length > 0) {
-            const sorted = sortQuizLeaderboard(list).slice(0, 100);
-            setQuizLeaderboard(sorted);
-            try {
-              localStorage.setItem(STORAGE_KEYS.quizLeaderboard, JSON.stringify(sorted));
-            } catch {
-              // ignore
-            }
+          const sorted = sortQuizLeaderboard(list).slice(0, 100);
+          setQuizLeaderboard(sorted);
+          try {
+            localStorage.setItem(STORAGE_KEYS.quizLeaderboard, JSON.stringify(sorted));
+          } catch {
+            // ignore
           }
         },
         () => {}
@@ -1269,13 +1269,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ref(db, 'quizReports'),
         (snap) => {
           const raw = snap.val() as Record<string, Partial<QuizReportItem>> | null;
-          if (!raw) return;
           const list: QuizReportItem[] = [];
-          Object.entries(raw).forEach(([id, v]) => {
-            const clean = sanitizeQuizReport({ ...v, id });
-            if (clean) list.push(clean);
-          });
-          list.sort((a, b) => b.ts - a.ts);
+          if (raw && typeof raw === 'object') {
+            Object.entries(raw).forEach(([id, v]) => {
+              const clean = sanitizeQuizReport({ ...v, id });
+              if (clean) list.push(clean);
+            });
+            list.sort((a, b) => b.ts - a.ts);
+          }
           setQuizReports(list);
           try {
             localStorage.setItem(STORAGE_KEYS.quizReports, JSON.stringify(list));
@@ -1299,7 +1300,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               .map(([id, v]) => ({
                 id,
                 name: v?.name || id,
-                avatar: v?.avatar,
+                avatar: sanitizeSafeImageSrc(v?.avatar),
                 score: Number(v?.score ?? v?.lkPoints) || 0,
               }))
               .filter((x) => x.score > 0)
@@ -1588,13 +1589,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนใช้ผลึก BGT นะครับ');
         return false;
       }
-      if (myEco.points < amount) {
-        showToast(`⚠️ ผลึก BGT ไม่พอ (ต้องการ ${amount} ${POINT_UNIT})`);
+      const safeAmount = Math.floor(Number(amount));
+      if (!Number.isFinite(safeAmount) || safeAmount <= 0) {
+        return false;
+      }
+      if (myEco.points < safeAmount) {
+        showToast(`⚠️ ผลึก BGT ไม่พอ (ต้องการ ${safeAmount} ${POINT_UNIT})`);
         return false;
       }
       if (!db) return false;
       const updates: Record<string, unknown> = {
-        [`users/${currentUser.id}/pawPoints`]: increment(-amount),
+        [`users/${currentUser.id}/pawPoints`]: increment(-safeAmount),
         ...(extraUpdates || {}),
       };
       await update(ref(db), updates);
@@ -1606,8 +1611,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addPoints = useCallback(
     async (amount: number, extraUpdates?: Record<string, unknown>) => {
       if (!currentUser || !db) return;
+      const safeAmount = Math.floor(Number(amount));
+      if (!Number.isFinite(safeAmount) || safeAmount <= 0) return;
       const updates: Record<string, unknown> = {
-        [`users/${currentUser.id}/pawPoints`]: increment(amount),
+        [`users/${currentUser.id}/pawPoints`]: increment(safeAmount),
         ...(extraUpdates || {}),
       };
       await update(ref(db), updates);
@@ -1709,6 +1716,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const hypeProject = useCallback(
     (projectId: string) => {
+      if (!isSafeDbKey(projectId)) return;
       audioEngine.playHeartPop(1);
       if (!db) return;
       set(ref(db, `translation_projects/${projectId}/hypeCount`), increment(1)).catch(() => {});
@@ -1840,15 +1848,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const openInboxGift = useCallback(
     async (giftId: string) => {
-      if (!currentUser || !db) return;
+      if (!currentUser || !db || !isSafeDbKey(giftId)) return;
       const gift = myUserRecord.xmasInbox?.[giftId];
       if (!gift || gift.opened) return;
+      const safePts = Math.min(5000, Math.max(0, Math.floor(Number(gift.pts) || 25)));
       await update(ref(db), {
         [`users/${currentUser.id}/xmasInbox/${giftId}/opened`]: true,
-        [`users/${currentUser.id}/pawPoints`]: increment(gift.pts || 25),
+        [`users/${currentUser.id}/pawPoints`]: increment(safePts),
       });
       audioEngine.playCoin();
-      showToast(`🎁 แกะกล่องของขวัญจาก ${gift.fromName} รับ +${gift.pts || 25} ${POINT_UNIT}!`);
+      showToast(`🎁 แกะกล่องของขวัญจาก ${gift.fromName} รับ +${safePts} ${POINT_UNIT}!`);
     },
     [currentUser, myUserRecord.xmasInbox, showToast]
   );
@@ -2088,7 +2097,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Admin & Community mutation helpers — strictly require verified Discord VoteAdmin
   const adminResetProfile = useCallback(
     async (uid: string) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(uid)) return;
       try {
         await update(ref(db), {
           [`users/${uid}/customName`]: '',
@@ -2107,7 +2116,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const adminToggleBanProfile = useCallback(
     async (uid: string) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(uid)) return;
       const next = !usersCache[uid]?.profileBanned;
       try {
         await set(ref(db, `users/${uid}/profileBanned`), next);
@@ -2122,6 +2131,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const adminApproveSlip = useCallback(
     async (slip: DonateSlip) => {
       if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      if (slip.status === 'approved') {
+        showToast('สลิปนี้อนุมัติไปแล้วครับ');
+        return;
+      }
+      if (!isSafeDbKey(slip.id) || !isSafeDbKey(slip.uid)) {
+        showToast('⚠️ รหัสสลิปหรือรหัสผู้ใช้ไม่ถูกต้อง');
+        return;
+      }
       const safeAmt = Math.min(1_000_000, Math.max(1, Math.floor(Number(slip.amount) || 0)));
       try {
         await update(ref(db), {
@@ -2138,7 +2155,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const adminDeleteSlip = useCallback(
     async (slip: DonateSlip) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(slip.id)) return;
       // Backup download strictly for validated raster base64 images
       if (slip.imageData && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(slip.imageData)) {
         try {
@@ -2165,7 +2182,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const adminUpdateDonate = useCallback(
     async (uid: string, amount: number, mode: 'add' | 'set') => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(uid)) return;
       const safeAmt = Math.min(10_000_000, Math.max(0, Math.floor(Number(amount) || 0)));
       try {
         await set(
@@ -2210,6 +2227,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       const targetId = post.id || `post_${Date.now()}`;
+      if (!isSafeDbKey(targetId)) {
+        showToast('⚠️ รหัสโพสต์ไม่ถูกต้อง');
+        return false;
+      }
       const existing = posts.find((p) => p.id === targetId);
       const payload: CommunityPost = stripUndefinedDeep({
         id: targetId,
@@ -2236,7 +2257,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const adminDeletePost = useCallback(
     async (id: string) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return;
       try {
         await remove(ref(db, `posts/${id}`));
         showToast('ลบโพสต์เรียบร้อยแล้ว');
@@ -2516,7 +2537,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const nextUnsynced = readUnsyncedQuizIds().filter((u) => u !== id);
       writeUnsyncedQuizIds(nextUnsynced);
       setQuizLoadDiagnostics((prev) => ({ ...prev, unsyncedIds: nextUnsynced }));
-      if (db) {
+      if (db && isSafeDbKey(id)) {
         try {
           await remove(ref(db, `quizQuestions/${id}`));
         } catch (err) {
@@ -2617,7 +2638,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
-      if (db) {
+      if (db && isSafeDbKey(id)) {
         try {
           await remove(ref(db, `quizReports/${id}`));
         } catch (err) {
@@ -2667,6 +2688,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       const targetId = proj.id || `proj_${Date.now()}`;
+      if (!isSafeDbKey(targetId)) {
+        showToast('⚠️ รหัสโปรเจกต์ไม่ถูกต้อง');
+        return false;
+      }
       const payload = stripUndefinedDeep({
         title: String(proj.title || 'โปรเจกต์ใหม่').trim().slice(0, 120),
         status: proj.status || 'translating',
@@ -2693,7 +2718,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const adminDeleteProject = useCallback(
     async (id: string) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return;
       try {
         await remove(ref(db, `translation_projects/${id}`));
         showToast('ลบโปรเจกต์เรียบร้อยแล้ว');
@@ -2712,6 +2737,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       const targetId = dev.id || `dev_${Date.now()}`;
+      if (!isSafeDbKey(targetId)) {
+        showToast('⚠️ รหัสผู้พัฒนาไม่ถูกต้อง');
+        return false;
+      }
       const payload = stripUndefinedDeep({
         name: String(dev.name || 'ผู้พัฒนาใหม่').trim().slice(0, 80),
         role: String(dev.role || 'Original Creator').trim().slice(0, 60),
@@ -2735,7 +2764,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const adminDeleteDeveloper = useCallback(
     async (id: string) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return;
       try {
         await remove(ref(db, `developers/${id}`));
         showToast('ลบข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
@@ -2794,6 +2823,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนโหวตเกมนะครับ');
         return false;
       }
+      if (!isSafeDbKey(wishId)) return false;
       const nextVotesToday = myEco.votesToday + 1;
       const cost =
         myEco.votesToday < 5 ? 50 : myEco.votesToday < 10 ? 100 : myEco.votesToday < 15 ? 250 : 500;
@@ -2822,6 +2852,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนส่งหัวใจให้ผู้พัฒนานะครับ');
         return false;
       }
+      if (!isSafeDbKey(devId)) return false;
       const ok = await spendPoints(25, {
         [`developers/${devId}/hearts`]: increment(1),
         [`users/${currentUser.id}/devHeartsGiven`]: increment(1),
@@ -2842,6 +2873,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setLoginInfoMsg('🔐 กรุณาเข้าสู่ระบบก่อนคอมเมนต์นะครับ');
         return false;
       }
+      if (!isSafeDbKey(devId)) return false;
       if (hasBannedText(text)) {
         showToast('⚠️ พบคำไม่เหมาะสม กรุณาใช้ถ้อยคำสุภาพนะครับ');
         return false;
@@ -2852,6 +2884,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const cRef = push(ref(db, `developers/${devId}/comments`));
         const today = getBangkokDateStr(0);
+        const isNewDay = myUserRecord.ecoDate !== today;
         const isFirstToday = !myEco.commentBonusToday;
         const updates: Record<string, unknown> = {
           [`developers/${devId}/comments/${cRef.key}`]: {
@@ -2866,6 +2899,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           updates[`users/${currentUser.id}/pawPoints`] = increment(100);
           updates[`users/${currentUser.id}/ecoDate`] = today;
           updates[`users/${currentUser.id}/ecoCommentBonus`] = true;
+          if (isNewDay) {
+            updates[`users/${currentUser.id}/ecoVotesToday`] = 0;
+          }
         }
         await update(ref(db), updates);
         unlockAchievement('dev_supporter');
@@ -2881,7 +2917,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [currentUser, myEco.commentBonusToday, myUserRecord.customAvatar, myUserRecord.customName, showToast, unlockAchievement]
+    [currentUser, myEco.commentBonusToday, myUserRecord.customAvatar, myUserRecord.customName, myUserRecord.ecoDate, showToast, unlockAchievement]
   );
 
   const submitSlip = useCallback(
