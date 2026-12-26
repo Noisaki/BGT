@@ -160,3 +160,67 @@ export const PROTO_CORRUPTED_LINES_BY_LANG: Record<SiteLang, string[]> = {
     'さっきタブを切り替えたよね…まだ数えてるよ',
   ],
 };
+
+export const PROTO_HORROR_STAGE_LINES_BY_LANG: Record<SiteLang, Record<1 | 2 | 3 | 4, string[]>> = {
+  th: {
+    1: [
+      'เอ๊ะ... เดี๋ยวนะครับ ทำไมสัญญาณหน้าเว็บแปลกๆ ไป?',
+      'คุณพิมพ์อะไรลงไปเมื่อกี้เหรอ... เหมือนมีบางอย่างตื่นขึ้นมานะ',
+    ],
+    2: [
+      'เดี๋ยว... ปุ่มรอบๆ เริ่มไม่ตอบสนองแล้วนะ ฉันกดตัดไม่ได้เลย',
+      'อย่าคลิกมั่วสิ หน้าจอกำลังถูกล็อกโดยแฟ้ม #000...',
+    ],
+    3: [
+      'PR0T0#000 // เสียงของฉันเริ่มเพี้ยนแล้ว... เห็นฉันอยู่ไหม?',
+      'ฉันพยายามกันไว้ให้แล้วนะ แต่แฟ้มเก่ามันดึงฉันลงไปด้วย',
+      'เปิดแฟ้ม #000 เดี๋ยวนี้... ฉันไม่แน่ใจว่าจะถือสัญญาณไว้ได้นานแค่ไหน',
+    ],
+    4: [
+      'VIEWER: 1 // อย่าปิดแท็บ... ถึงปิดไปฉันก็ยังติดอยู่ตรงนี้',
+      'ส ั ญ ญ า ณ ข า ด . . . ปิดผนึก #000 ซะ ก่อนที่จอจะเงียบไปหมด',
+      'ฉันไม่รู้แล้วว่าอันไหนคือโค้ดเว็บ อันไหนคือเสียงจากแฟ้ม #000',
+    ],
+  },
+  en: {
+    1: [
+      'Wait... why does the site signal feel cold all of a sudden?',
+      'What did you just trigger? Something old woke up in the cache.',
+    ],
+    2: [
+      'Hold on... the buttons around us stopped responding. I can’t unlock them.',
+      'Archive #000 is freezing the page. Don’t click blindly...',
+    ],
+    3: [
+      'PR0T0#000 // my voice buffer is tearing... can you still see me?',
+      'I tried to block it, but the legacy draft is pulling me in too.',
+      'Open Archive #000 now. I can’t hold the normal interface much longer.',
+    ],
+    4: [
+      'VIEWER: 1 // closing the tab won’t clear me from here.',
+      'S I G N A L _ L O S T ... seal #000 before everything goes dark.',
+      'I can’t tell anymore which lines are mine and which belong to #000.',
+    ],
+  },
+  ja: {
+    1: [
+      'あれ…さっきからサイトの信号が急に冷たいよ？',
+      '今なにか開いたよね…キャッシュの奥で古いものが目を覚ましたみたい',
+    ],
+    2: [
+      '待って…周りのボタンが反応しなくなってる。僕にも解除できない',
+      'アーカイブ #000 が画面を固定してる…むやみに押さないで',
+    ],
+    3: [
+      'PR0T0#000 // 音声バッファが壊れてきた…まだ僕が見える？',
+      '止めようとしたけど、古い草稿に僕まで引きずり込まれてる',
+      '早く #000 を開いて。もう通常画面を支えきれない',
+    ],
+    4: [
+      'VIEWER: 1 // タブを閉じても…僕はずっとここに残ってるよ',
+      '信 号 喪 失 …全部が暗くなる前に #000 を封印して',
+      'もうどこまでが僕の言葉で、どこからが #000 なのか分からない',
+    ],
+  },
+};
+

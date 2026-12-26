@@ -81,7 +81,9 @@ export function HorrorSystem() {
   const [disabledScripts, setDisabledScripts] = useState<string[]>([]);
   const [safeScriptHint, setSafeScriptHint] = useState('');
   const [soundMuted, setSoundMuted] = useState(!audioEngine.soundEnabled);
-  const [whisperKind, setWhisperKind] = useState<'none' | 'reopen' | 'account' | 'tab' | 'breach'>('none');
+  const [whisperKind, setWhisperKind] = useState<'none' | 'reopen' | 'account' | 'tab' | 'breach' | 'locked'>('none');
+  const [blockedClicks, setBlockedClicks] = useState(0);
+  const [lockShaking, setLockShaking] = useState(false);
   const [escCount, setEscCount] = useState(0);
   const [clockTick, setClockTick] = useState(0);
   const [subliminalWord, setSubliminalWord] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export function HorrorSystem() {
   const sealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const escTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stage: ArchiveStage = isHorrorTriggered
     ? (Math.min(4, Math.max(1, archiveState.stage || curseCount || 1)) as ArchiveStage)
@@ -126,6 +129,8 @@ export function HorrorSystem() {
       setSafeScriptHint('');
       setEscCount(0);
       setWhisperKind('none');
+      setBlockedClicks(0);
+      setLockShaking(false);
       setSubliminalWord(null);
       return;
     }
@@ -173,19 +178,23 @@ export function HorrorSystem() {
       'archive-stage-3',
       'archive-stage-4',
       'archive-path-search',
-      'archive-path-reload'
+      'archive-path-reload',
+      'archive-locked'
     );
 
     if (stage > 0 && puzzleStep !== 'sealing') {
       body.classList.add(`archive-stage-${stage}`);
       body.classList.add(activePath === 'reload' ? 'archive-path-reload' : 'archive-path-search');
+      if (stage >= 2) {
+        body.classList.add('archive-locked');
+      }
       if (!soundMuted && audioEngine.soundEnabled) {
         audioEngine.startHorrorDrone(stage, activePath);
       } else {
         audioEngine.stopAllHorrorAudio();
       }
-      // Subtle ambient corruption activates PROTO-AI glitch state at Stage 3+
-      if (stage >= 3) {
+      // Subtle ambient corruption activates PROTO-AI glitch state at Stage 2+
+      if (stage >= 2) {
         setProtoCorrupted(true);
       }
     } else {
@@ -199,7 +208,8 @@ export function HorrorSystem() {
         'archive-stage-3',
         'archive-stage-4',
         'archive-path-search',
-        'archive-path-reload'
+        'archive-path-reload',
+        'archive-locked'
       );
     };
   }, [stage, activePath, soundMuted, puzzleStep, setProtoCorrupted]);
@@ -217,16 +227,16 @@ export function HorrorSystem() {
       if (!soundMuted && Math.random() < 0.36 + stage * 0.12) {
         audioEngine.playHorrorStaticTick(stage);
       }
-      if (stage >= 2 && !puzzleOpen && Math.random() < (stage === 2 ? 0.2 : stage === 3 ? 0.36 : 0.5)) {
+      if (stage >= 2 && !puzzleOpen && Math.random() < (stage === 2 ? 0.24 : stage === 3 ? 0.42 : 0.62)) {
         const pool = meta.flashWords[siteLang] || meta.flashWords.th;
         const word = pool[Math.floor(Math.random() * pool.length)];
         setSubliminalWord(word);
         if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
         flashTimerRef.current = setTimeout(() => {
           setSubliminalWord(null);
-        }, activePath === 'reload' ? 165 : 135);
+        }, activePath === 'reload' ? 190 : 150);
       }
-    }, Math.max(2400, 5600 - stage * 800));
+    }, Math.max(2100, 5200 - stage * 780));
 
     return () => {
       clearInterval(clockTimer);
@@ -338,6 +348,7 @@ export function HorrorSystem() {
     return () => {
       if (sealTimerRef.current) clearTimeout(sealTimerRef.current);
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
       audioEngine.stopAllHorrorAudio();
     };
   }, []);
@@ -469,39 +480,72 @@ export function HorrorSystem() {
 
   const meta = getStageMeta(activePath, stage);
   const isReloadPath = activePath === 'reload';
+  const isSiteLocked = stage >= 2 && puzzleStep !== 'sealing' && puzzleStep !== 'done';
   const vignetteOpacity = isReloadPath
-    ? 0.34 + stage * 0.145
-    : 0.28 + stage * 0.135;
-  const vignetteColor = isReloadPath ? 'rgba(58, 4, 8,' : 'rgba(6, 12, 18,';
+    ? Math.min(0.94, 0.38 + stage * 0.145)
+    : Math.min(0.9, 0.34 + stage * 0.14);
+  const vignetteColor = isReloadPath ? 'rgba(52, 2, 6,' : 'rgba(3, 8, 14,';
   const edgeGhosts = meta.edgeGhosts[siteLang] || meta.edgeGhosts.th;
   const echoQuery = sanitizeEchoQuery(archiveState.lastQuery) || '666';
 
+  const handleBlockedBackgroundClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const nextCount = blockedClicks + 1;
+    setBlockedClicks(nextCount);
+    setWhisperKind('locked');
+    if (!soundMuted && audioEngine.soundEnabled) {
+      audioEngine.playHorrorStaticTick(stage);
+    }
+    setLockShaking(true);
+    if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = setTimeout(() => setLockShaking(false), 260);
+    if (stage >= 3 && nextCount % 3 === 0) {
+      const pool = meta.flashWords[siteLang] || meta.flashWords.th;
+      setSubliminalWord(pool[Math.floor(Math.random() * pool.length)]);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = setTimeout(() => setSubliminalWord(null), 160);
+    }
+  };
+
   const whisperText =
-    whisperKind === 'reopen'
-      ? t(
-          'ปิดแท็บไปแล้วเปิดใหม่เหรอ... มันไม่ได้ถูกล้างหรอกนะ',
-          'Closed the tab and came back? Nothing was cleared.',
-          '閉じてもう一度開いたのか…消えてはいない'
-        )
-      : whisperKind === 'account'
+    whisperKind === 'locked'
+      ? blockedClicks >= 4
         ? t(
-            `เปลี่ยนบัญชี (${archiveState.accountSwitchNote || 'device'}) แล้ว... แฟ้มนี้ไม่ได้ผูกกับบัญชีนะ`,
-            `Switched account (${archiveState.accountSwitchNote || 'device'})... this file is bound to the screen.`,
-            `アカウントを切り替えても (${archiveState.accountSwitchNote || 'device'})…この記録は残っている`
+            `พยายามกดหนีไปแล้ว ${blockedClicks} ครั้ง... ทุกปุ่มถูกตัดสัญญาณหมดแล้ว เปิดแฟ้ม #000 หรือแตะ ✕ เพื่อออก`,
+            `${blockedClicks} blocked clicks... the site is frozen. Open #000 or tap ✕ to exit.`,
+            `${blockedClicks}回遮断…画面は凍結されています。#000 を開くか ✕ で終了`
           )
-        : whisperKind === 'tab'
+        : t(
+            `แฟ้ม #000 ล็อกหน้าเว็บไว้ชั่วคราว (กดไม่ได้ ${blockedClicks} ครั้ง) — แตะดูแฟ้ม #000 เพื่อแก้ปริศนา หรือ ✕ เพื่อออก`,
+            `Archive #000 locked the page (${blockedClicks} blocked) — open #000 to solve or ✕ to exit.`,
+            `アーカイブ #000 が画面をロック中です（${blockedClicks}回）— #000 を開くか ✕ で終了`
+          )
+      : whisperKind === 'reopen'
+        ? t(
+            'ปิดแท็บไปแล้วเปิดใหม่เหรอ... มันไม่ได้ถูกล้างหรอกนะ',
+            'Closed the tab and came back? Nothing was cleared.',
+            '閉じてもう一度開いたのか…消えてはいない'
+          )
+        : whisperKind === 'account'
           ? t(
-              `สลับแท็บหนีไปแล้ว ${Math.max(1, archiveState.tabSwitches)} ครั้ง... กลับมาแล้วสินะ`,
-              `Switched away ${Math.max(1, archiveState.tabSwitches)} time(s)... you came back.`,
-              `タブを ${Math.max(1, archiveState.tabSwitches)} 回切り替えたな…戻ってきたか`
+              `เปลี่ยนบัญชี (${archiveState.accountSwitchNote || 'device'}) แล้ว... แฟ้มนี้ไม่ได้ผูกกับบัญชีนะ`,
+              `Switched account (${archiveState.accountSwitchNote || 'device'})... this file is bound to the screen.`,
+              `アカウントを切り替えても (${archiveState.accountSwitchNote || 'device'})…この記録は残っている`
             )
-          : whisperKind === 'breach'
+          : whisperKind === 'tab'
             ? t(
-                'ถึงระดับ 4 แล้ว... เปิดแฟ้ม #000 เพื่อปิดผนึกมันด้วยตัวเอง',
-                'Stage 4 reached. Open Archive #000 and seal it yourself.',
-                '段階4到達。アーカイブ #000 を開いて封印しろ'
+                `สลับแท็บหนีไปแล้ว ${Math.max(1, archiveState.tabSwitches)} ครั้ง... กลับมาแล้วสินะ`,
+                `Switched away ${Math.max(1, archiveState.tabSwitches)} time(s)... you came back.`,
+                `タブを ${Math.max(1, archiveState.tabSwitches)} 回切り替えたな…戻ってきたか`
               )
-            : '';
+            : whisperKind === 'breach'
+              ? t(
+                  'ถึงระดับ 4 แล้ว... เปิดแฟ้ม #000 เพื่อปิดผนึกมันด้วยตัวเอง',
+                  'Stage 4 reached. Open Archive #000 and seal it yourself.',
+                  '段階4到達。アーカイブ #000 を開いて封印しろ'
+                )
+              : '';
 
   // Sealing phase: 2 full seconds of complete silence & dark screen
   if (puzzleStep === 'sealing') {
@@ -579,9 +623,33 @@ export function HorrorSystem() {
 
   return (
     <>
+      {/* Stage 2–4 interaction lock veil: freezes background header/nav/buttons while dock, PR0T0#000, puzzle & exit remain active */}
+      {isSiteLocked && !puzzleOpen && (
+        <div
+          id="archiveLockVeil"
+          onClick={handleBlockedBackgroundClick}
+          className={`fixed inset-0 z-[68] cursor-not-allowed ${
+            isReloadPath ? 'bg-[#120103]/22' : 'bg-[#02060a]/24'
+          }`}
+          aria-label={t(
+            'หน้าเว็บถูกล็อกชั่วคราวโดยแฟ้ม #000',
+            'Website temporarily locked by Archive #000',
+            'アーカイブ #000 により画面がロックされています'
+          )}
+        />
+      )}
+
       {/* Intense dual-path non-blocking VHS / surveillance atmosphere layer */}
       <div
-        className="pointer-events-none fixed inset-0 z-[70] transition-opacity duration-700 overflow-hidden"
+        className={`pointer-events-none fixed inset-0 z-[70] transition-opacity duration-700 overflow-hidden ${
+          lockShaking ? 'archive-lock-shake' : ''
+        } ${
+          isSiteLocked
+            ? isReloadPath
+              ? 'archive-corrupt-border-red'
+              : 'archive-corrupt-border-cold'
+            : ''
+        }`}
         aria-hidden="true"
       >
         {/* Optional auto-detected custom backdrop image */}
@@ -590,44 +658,58 @@ export function HorrorSystem() {
             src={bgImageSrc}
             alt=""
             className="absolute inset-0 w-full h-full object-cover mix-blend-multiply transition-opacity duration-1000"
-            style={{ opacity: Math.min(0.62, 0.14 + stage * 0.12) }}
+            style={{ opacity: Math.min(0.72, 0.16 + stage * 0.14) }}
           />
         )}
 
         {/* Procedural film grain / analog snow */}
         <div
           className={`absolute -inset-6 archive-noise-grain ${stage >= 2 ? 'archive-grain-shift' : ''}`}
-          style={{ opacity: isReloadPath ? 0.08 + stage * 0.045 : 0.05 + stage * 0.032 }}
+          style={{ opacity: isReloadPath ? 0.1 + stage * 0.055 : 0.07 + stage * 0.04 }}
         />
+
+        {/* Subtle dead-pixel / damaged CRT specks at Stage 3–4 */}
+        {stage >= 3 && (
+          <div
+            className="absolute inset-0 archive-dead-pixels"
+            style={{ opacity: stage >= 4 ? 0.36 : 0.2 }}
+          />
+        )}
 
         {/* CRT scanlines */}
         <div
           className="absolute inset-0 archive-vhs-scanlines"
-          style={{ opacity: isReloadPath ? 0.18 + stage * 0.11 : 0.16 + stage * 0.08 }}
+          style={{ opacity: isReloadPath ? 0.24 + stage * 0.12 : 0.2 + stage * 0.095 }}
         />
 
-        {/* Claustrophobic radial vignette */}
+        {/* Claustrophobic closing-in radial vignette */}
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 transition-all duration-1000"
           style={{
-            background: `radial-gradient(ellipse at center, transparent ${Math.max(14, 62 - stage * 11)}%, ${vignetteColor} ${vignetteOpacity}) 100%)`,
+            background: `radial-gradient(ellipse at center, transparent ${Math.max(8, 56 - stage * 12)}%, ${vignetteColor} ${vignetteOpacity}) 100%)`,
           }}
         />
 
         {/* Moving tracking bar (cold cyan/white for Search, heavy crimson/RGB for Reload) */}
         {stage >= 2 && (
           <div
-            className={`absolute left-0 right-0 h-16 ${
+            className={`absolute left-0 right-0 h-20 ${
               isReloadPath ? 'archive-tracking-drift' : 'archive-tracking-drift-cold'
             }`}
           />
         )}
 
-        {/* Horizontal tape-tear strip on Reload path Stage 3+ */}
+        {/* Horizontal tape-tear strips on Reload path Stage 3+ (double tear on Stage 4) */}
         {isReloadPath && stage >= 3 && (
           <div
-            className="absolute left-0 right-0 h-3 archive-tear-bar"
-            style={{ top: `${26 + (clockTick % 4) * 16}%` }}
+            className="absolute left-0 right-0 h-3.5 archive-tear-bar"
+            style={{ top: `${22 + (clockTick % 4) * 16}%` }}
+          />
+        )}
+        {isReloadPath && stage >= 4 && (
+          <div
+            className="absolute left-0 right-0 h-2 archive-tear-bar"
+            style={{ top: `${68 - (clockTick % 3) * 14}%`, animationDelay: '1.6s' }}
           />
         )}
 
@@ -636,36 +718,38 @@ export function HorrorSystem() {
           <img
             src={frameOverlaySrc}
             alt=""
-            className="absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-screen"
+            className="absolute inset-0 w-full h-full object-cover opacity-42 mix-blend-screen"
           />
         )}
 
-        {/* Top-left eerie HUD stamp (distinct per path, clamped safely for mobile) */}
-        <div className="absolute top-[66px] sm:top-20 left-3 sm:left-5 max-w-[calc(100vw-24px)] px-2.5 py-1 rounded-md bg-black/55 backdrop-blur-xs border border-white/10 font-mono text-[10px] sm:text-[11px] tracking-[0.14em] sm:tracking-[0.18em] flex items-center gap-2 select-none">
+        {/* Top-left eerie HUD stamp (clamped safely on mobile so it never hits PR0T0#000 avatar) */}
+        <div className="absolute top-[66px] sm:top-20 left-3 sm:left-5 max-w-[calc(100vw-88px)] sm:max-w-[calc(100vw-40px)] px-2.5 py-1 rounded-md bg-black/68 backdrop-blur-xs border border-white/12 font-mono text-[10px] sm:text-[11px] tracking-[0.12em] sm:tracking-[0.18em] flex items-center gap-2 select-none">
           <span
             className={`inline-block w-2 h-2 rounded-full shrink-0 ${
               isReloadPath ? 'bg-red-600' : 'bg-cyan-400'
             } ${stage >= 2 ? 'animate-pulse' : ''}`}
           />
-          <span className={`truncate ${isReloadPath ? 'text-red-400/90 archive-rgb-text' : 'text-cyan-200/80'}`}>
-            {isReloadPath
-              ? `NO_SIGNAL // RELOAD #${Math.max(6, archiveState.reloadCount || 6)} // ${formatCorruptClock(stage, clockTick)}`
-              : `REC // QUERY="${echoQuery}" // ${formatCorruptClock(stage, clockTick)}`}
+          <span className={`truncate ${isReloadPath ? 'text-red-400/95 archive-rgb-text' : 'text-cyan-200/85'}`}>
+            {stage >= 4 && clockTick % 4 === 0
+              ? `ERR_CONNECTION // VIEWER: 1 // ${formatCorruptClock(stage, clockTick)}`
+              : isReloadPath
+                ? `NO_SIGNAL // RELOAD #${Math.max(6, archiveState.reloadCount || 6)} // ${formatCorruptClock(stage, clockTick)}`
+                : `REC // QUERY="${echoQuery}" // ${formatCorruptClock(stage, clockTick)}`}
           </span>
         </div>
 
-        {/* Creeping edge ghost text */}
+        {/* Creeping edge ghost text (visible softly on both desktop and mobile!) */}
         {stage >= 2 && (
-          <div className="hidden sm:block">
+          <div>
             {edgeGhosts.slice(0, stage).map((txt, idx) => (
               <div
                 key={`${txt}-${idx}`}
-                className={`absolute font-mono text-[11px] tracking-[0.26em] uppercase select-none ${
-                  isReloadPath ? 'text-red-500/35' : 'text-slate-300/25'
-                } ${idx % 2 === 0 ? 'right-6' : 'left-6'}`}
+                className={`absolute font-mono text-[9.5px] sm:text-[11px] tracking-[0.2em] sm:tracking-[0.28em] uppercase select-none max-w-[46vw] truncate ${
+                  isReloadPath ? 'text-red-500/45 archive-rgb-text' : 'text-cyan-100/32'
+                } ${idx % 2 === 0 ? 'right-3 sm:right-6 text-right' : 'left-3 sm:left-6'} ${idx >= 2 ? 'hidden sm:block' : ''}`}
                 style={{
-                  top: `${24 + idx * 17}%`,
-                  transform: isReloadPath ? `rotate(${idx % 2 === 0 ? -1.5 : 1.5}deg)` : undefined,
+                  top: `${idx < 2 ? 28 + idx * 14 : 24 + idx * 16}%`,
+                  transform: isReloadPath ? `rotate(${idx % 2 === 0 ? -1.8 : 1.8}deg)` : undefined,
                 }}
               >
                 {txt}
@@ -675,15 +759,15 @@ export function HorrorSystem() {
         )}
       </div>
 
-      {/* Brief 135-165ms subliminal ghost-text flash (dark/low-contrast, NOT a seizure strobe) */}
+      {/* Brief 150-190ms subliminal ghost-text flash (dark/low-contrast, NOT a seizure strobe) */}
       {subliminalWord && !puzzleOpen && (
         <div
-          className="pointer-events-none fixed inset-0 z-[78] flex items-center justify-center bg-black/28"
+          className="pointer-events-none fixed inset-0 z-[78] flex items-center justify-center bg-black/38"
           aria-hidden="true"
         >
           <span
             className={`font-mono font-bold text-3xl sm:text-6xl tracking-[0.28em] uppercase select-none archive-rgb-text ${
-              isReloadPath ? 'text-red-600/65' : 'text-zinc-200/45'
+              isReloadPath ? 'text-red-600/75' : 'text-zinc-200/58'
             }`}
           >
             {subliminalWord}
@@ -696,9 +780,11 @@ export function HorrorSystem() {
         <div
           id="archiveAnomalyDock"
           className={`fixed bottom-[max(12px,env(safe-area-inset-bottom))] left-3 right-3 sm:bottom-4 sm:left-4 sm:right-auto sm:w-[372px] max-h-[42dvh] flex flex-col z-[85] rounded-2xl border backdrop-blur-md overflow-hidden shadow-2xl ${
+            lockShaking ? 'archive-lock-shake' : ''
+          } ${
             isReloadPath
-              ? 'border-red-800/90 bg-[#0d0204]/95 text-rose-50 shadow-[0_0_48px_rgba(153,27,27,0.55)]'
-              : 'border-cyan-900/80 bg-[#05080c]/95 text-slate-100 shadow-[0_0_42px_rgba(8,51,68,0.5)]'
+              ? 'border-red-800/90 bg-[#0d0204]/95 text-rose-50 shadow-[0_0_52px_rgba(153,27,27,0.62)]'
+              : 'border-cyan-900/80 bg-[#05080c]/95 text-slate-100 shadow-[0_0_46px_rgba(8,51,68,0.58)]'
           }`}
         >
           <div
@@ -719,6 +805,12 @@ export function HorrorSystem() {
               >
                 {meta.code} // {stage}/4
               </span>
+              {isSiteLocked && (
+                <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-950/90 border border-red-700/70 font-mono text-[9px] font-bold tracking-[0.1em] text-rose-200">
+                  <Lock className="w-2.5 h-2.5" />
+                  LOCKED
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button
