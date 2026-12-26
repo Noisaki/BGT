@@ -80,6 +80,7 @@ import {
   getCentralBaseScoreForMode,
   getCgBlurPx,
   getCutEliminationCount,
+  getEndlessPressureTier,
   getEscalatedTimeLimitSec,
   getProgressiveRevealedTileCount,
   getQuizFanDecorationId,
@@ -113,6 +114,7 @@ import {
 } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
 import { QuizConfettiCanvas } from '../components/QuizConfettiCanvas';
+import { TitleBadge } from '../components/TitleBadge';
 import { QuizReportModal } from '../components/QuizReportModal';
 import { QuizShareCard } from '../components/QuizShareCard';
 import {
@@ -179,7 +181,7 @@ function getDiffRangeText(diff: QuizDifficulty, lang: SiteLang): { choiceRange: 
   const base = QUIZ_DIFFICULTY_META[diff];
   if (lang === 'th') return { choiceRange: base.choiceRangeLabel, hintLevel: base.hintLevelLabel };
   const map: Record<QuizDifficulty, { rangeEn: string; hintEn: string; rangeJa: string; hintJa: string }> = {
-    easy: { rangeEn: 'A–C', hintEn: 'High (2×)', rangeJa: 'A〜C (3択)', hintJa: '多め (2回)' },
+    easy: { rangeEn: 'A–C', hintEn: 'High (3×)', rangeJa: 'A〜C (3択)', hintJa: '多め (3回)' },
     medium: { rangeEn: 'A–D', hintEn: 'Balanced (2×)', rangeJa: 'A〜D (4択)', hintJa: '標準 (2回)' },
     hard: { rangeEn: 'A–E', hintEn: 'Strict (1×)', rangeJa: 'A〜E (5択)', hintJa: '少なめ (1回)' },
   };
@@ -1197,6 +1199,17 @@ export function QuizPage() {
   const quizOpen = quizSettings.enabled && !isMaintenance;
   const todayKey = getBangkokDateKey();
   const isDailyDoneToday = !isTestActive && dailyQuizDoneDate === todayKey;
+
+  const myEndlessBest = useMemo(() => {
+    if (!currentUser?.id) return null;
+    const runs = quizLeaderboard.filter(
+      (e) => e.uid === currentUser.id && e.challengeMode === 'all_mix'
+    );
+    if (runs.length === 0) return null;
+    const bestScore = Math.max(...runs.map((r) => r.totalScore));
+    const bestCorrect = Math.max(...runs.map((r) => r.correctCount));
+    return { bestScore, bestCorrect };
+  }, [currentUser?.id, quizLeaderboard]);
 
   const [view, setView] = useState<ViewMode>('lobby');
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
@@ -2411,69 +2424,116 @@ export function QuizPage() {
                   {isDailyDoneToday
                     ? t(`Daily Quiz วันนี้เล่นแล้ว (${todayKey})`, `Daily Quiz Completed (${todayKey})`, `本日のデイリー完了 (${todayKey})`)
                     : t(
-                        `Daily Quiz ประจำวัน (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} ข้อ)`,
-                        `Daily Quiz (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} Qs)`,
-                        `デイリークイズ (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))}問)`
+                        `Daily Quiz ประจำวัน (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} ข้อ · ปานกลาง)`,
+                        `Daily Quiz (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))} Qs · Medium)`,
+                        `デイリークイズ (${Math.min(DAILY_QUIZ_COUNT, Math.max(0, quizQuestions.length))}問 · 標準)`
                       )}
                 </span>
               </button>
             </div>
 
             {/* Featured Standalone All-Mix Endless Banner */}
-            <button
-              type="button"
-              id="btnModeAllMix"
-              onClick={() => {
-                audioEngine.playClick();
-                setSelectedMode('all');
-              }}
-              className={`w-full text-left p-4 sm:p-5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                selectedMode === 'all'
-                  ? 'border-orange-500 bg-gradient-to-r from-orange-500/15 via-amber-500/10 to-emerald-500/15 ring-2 ring-orange-500/25 shadow-lg shadow-orange-500/10'
-                  : 'border-orange-500/45 bg-gradient-to-r from-orange-500/8 via-amber-500/5 to-emerald-500/8 hover:border-orange-500/80'
-              }`}
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-emerald-600 text-white font-num text-[11px] font-bold shrink-0 shadow-sm">
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                id="btnModeAllMix"
+                onClick={() => {
+                  audioEngine.playClick();
+                  setSelectedMode('all');
+                }}
+                className={`w-full text-left p-4 sm:p-5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  selectedMode === 'all'
+                    ? 'border-orange-500 bg-gradient-to-r from-orange-500/15 via-amber-500/10 to-emerald-500/15 ring-2 ring-orange-500/25 shadow-lg shadow-orange-500/10'
+                    : 'border-orange-500/45 bg-gradient-to-r from-orange-500/8 via-amber-500/5 to-emerald-500/8 hover:border-orange-500/80'
+                }`}
+              >
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-emerald-600 text-white font-num text-[11px] font-bold shrink-0 shadow-sm">
+                      <Flame className="w-3.5 h-3.5" />
+                      <span>×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} • Endless</span>
+                    </span>
+                    <span className="font-num text-[11px] font-bold text-orange-600 dark:text-orange-400">
+                      {t(`${quizQuestions.length} ข้อรวมทุกโหมด`, `${quizQuestions.length} total questions`, `全モード合計 ${quizQuestions.length}問`)}
+                    </span>
+                    {myEndlessBest && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-num text-[10.5px] font-bold">
+                        <Trophy className="w-3 h-3" />
+                        <span>
+                          {t(
+                            `สถิติสูงสุด ${myEndlessBest.bestScore.toLocaleString()} (${myEndlessBest.bestCorrect} ข้อ)`,
+                            `PB ${myEndlessBest.bestScore.toLocaleString()} (${myEndlessBest.bestCorrect} Qs)`,
+                            `自己ベスト ${myEndlessBest.bestScore.toLocaleString()} (${myEndlessBest.bestCorrect}問)`
+                          )}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
+                    {t('🔥 โหมดท้าทายมัดรวม (All-Mix Endless)', '🔥 All-Mix Endless Challenge', '🔥 オールミックス・エンドレス')}
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {t(
+                      `สุ่มไม่จำกัดข้อจากทุกเกมและทุกโหมด (พลาดได้ ${QUIZ_MAX_LIVES} ครั้งต่อรอบ) ทุก ${ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูกเวลาลดลง 1 วิ (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วิ) ไต่ระดับ WARMUP → HEAT → BLAZE → INFERNO!`,
+                      `Endless random mix across all games & modes (${QUIZ_MAX_LIVES} lives per run). Timer drops 1s every ${ENDLESS_ESCALATION_EVERY_CORRECT} right answers (min ${ENDLESS_FLOOR_TIME_SEC}s). Climb WARMUP → HEAT → BLAZE → INFERNO!`,
+                      `全ゲーム・全モードから無限出題（ライフ${QUIZ_MAX_LIVES}つ）。${ENDLESS_ESCALATION_EVERY_CORRECT}問正解ごとに制限時間が1秒短縮（最短${ENDLESS_FLOOR_TIME_SEC}秒）。WARMUP → HEAT → BLAZE → INFERNO に昇格！`
+                    )}
+                  </p>
+                  <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    {t(
+                      `🟢 เปิดภาพ • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา ${POWERUP_FREEZE_SEC} วิ • ไม่สุ่มเกม/ข้อเดิมซ้ำติดกัน`,
+                      `🟢 Extra Reveal • 🟡 Cut Choice • 🟣 Freeze ${POWERUP_FREEZE_SEC}s • No back-to-back repeats`,
+                      `🟢 追加オープン • 🟡 不正解カット • 🟣 時間停止 ${POWERUP_FREEZE_SEC}秒 • 連続重複なし`
+                    )}
+                  </div>
+                </div>
+                <div className="shrink-0 sm:text-right">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                      selectedMode === 'all'
+                        ? 'bg-orange-500 border-orange-500 text-white'
+                        : 'bg-white/80 dark:bg-slate-900/70 border-orange-500/40 text-orange-600 dark:text-orange-300'
+                    }`}
+                  >
                     <Flame className="w-3.5 h-3.5" />
-                    <span>×{CHALLENGE_MULTIPLIER_ALL_MIX.toFixed(1)} • Endless</span>
-                  </span>
-                  <span className="font-num text-[11px] font-bold text-orange-600 dark:text-orange-400">
-                    {t(`${quizQuestions.length} ข้อรวมทุกโหมด`, `${quizQuestions.length} total questions`, `全モード合計 ${quizQuestions.length}問`)}
+                    <span>{selectedMode === 'all' ? t('เลือกโหมดนี้อยู่', 'Selected', '選択中') : t('เลือกเล่นโหมดท้าทาย', 'Choose Endless', 'このモードを選ぶ')}</span>
                   </span>
                 </div>
-                <div className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">
-                  {t('🔥 โหมดท้าทายมัดรวม (All-Mix Endless)', '🔥 All-Mix Endless Challenge', '🔥 オールミックス・エンドレス')}
+              </button>
+
+              {selectedMode === 'all' && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border border-orange-500/30 bg-orange-500/8">
+                  <span className="text-[11.5px] font-bold text-orange-700 dark:text-orange-300 flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('ระดับความยากเริ่มต้นของ Endless:', 'Endless starting difficulty:', 'エンドレス開始難易度：')}</span>
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {DIFF_ORDER.map((diffId) => {
+                      const d = QUIZ_DIFFICULTY_META[diffId];
+                      const active = selectedDiff === diffId;
+                      return (
+                        <button
+                          key={diffId}
+                          type="button"
+                          onClick={() => {
+                            audioEngine.playClick();
+                            setSelectedDiff(diffId);
+                            setRoundCount(d.recommendedQuestions as QuizRoundCountOption);
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold font-num border cursor-pointer transition-all ${
+                            active
+                              ? 'bg-orange-500 border-orange-400 text-white shadow-sm'
+                              : 'bg-white/75 dark:bg-slate-900/70 border-orange-500/30 text-slate-700 dark:text-slate-200 hover:border-orange-500/60'
+                          }`}
+                        >
+                          {getQuizDifficultyLabel(diffId, siteLang)} · ×{(d.multiplier * CHALLENGE_MULTIPLIER_ALL_MIX).toFixed(2).replace(/0$/, '')}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {t(
-                    `สุ่มไม่จำกัดข้อจากทุกเกมและทุกโหมด (จบเมื่อตอบผิด/ข้าม/หมดเวลา) ทุก ${ENDLESS_ESCALATION_EVERY_CORRECT} ข้อถูกเวลาลดลง 1 วิ (ต่ำสุด ${ENDLESS_FLOOR_TIME_SEC} วิ) พร้อมไอเทมตัวช่วยไม่หักแต้ม!`,
-                    `Endless random mix across all games & modes (ends on wrong/skip/timeout). Timer drops 1s every ${ENDLESS_ESCALATION_EVERY_CORRECT} right answers (min ${ENDLESS_FLOOR_TIME_SEC}s). Includes penalty-free power-ups!`,
-                    `全ゲーム・全モードから無限出題（不正解/スキップ/時間切れで終了）。${ENDLESS_ESCALATION_EVERY_CORRECT}問連続正解ごとに制限時間が1秒短縮（最短${ENDLESS_FLOOR_TIME_SEC}秒）。減点なしアイテム付き！`
-                  )}
-                </p>
-                <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  {t(
-                    `🟢 เปิดภาพ • 🟡 ตัดช้อยส์ • 🟣 แช่เวลา ${POWERUP_FREEZE_SEC} วิ • ไม่สุ่มเกม/ข้อเดิมซ้ำติดกัน`,
-                    `🟢 Extra Reveal • 🟡 Cut Choice • 🟣 Freeze ${POWERUP_FREEZE_SEC}s • No back-to-back repeats`,
-                    `🟢 追加オープン • 🟡 不正解カット • 🟣 時間停止 ${POWERUP_FREEZE_SEC}秒 • 連続重複なし`
-                  )}
-                </div>
-              </div>
-              <div className="shrink-0 sm:text-right">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border ${
-                    selectedMode === 'all'
-                      ? 'bg-orange-500 border-orange-500 text-white'
-                      : 'bg-white/80 dark:bg-slate-900/70 border-orange-500/40 text-orange-600 dark:text-orange-300'
-                  }`}
-                >
-                  <Flame className="w-3.5 h-3.5" />
-                  <span>{selectedMode === 'all' ? t('เลือกโหมดนี้อยู่', 'Selected', '選択中') : t('เลือกเล่นโหมดท้าทาย', 'Choose Endless', 'このモードを選ぶ')}</span>
-                </span>
-              </div>
-            </button>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {ACTIVE_QUIZ_MODES.map((modeId) => {
@@ -2637,6 +2697,14 @@ export function QuizPage() {
                 const d = QUIZ_DIFFICULTY_META[diffId];
                 const dRange = getDiffRangeText(diffId, siteLang);
                 const active = selectedDiff === diffId;
+                const roleTag =
+                  diffId === 'easy'
+                    ? t('สายชิล · มือใหม่', 'Casual / Warmup', '初心者向け')
+                    : diffId === 'medium'
+                      ? t('แนะนำ · สมดุล', 'Recommended', 'おすすめ')
+                      : t('สายโหด · คูณ 2', 'Pro · High Risk', '上級者向け');
+                const maxRoundBonus =
+                  diffId === 'easy' ? 150 : diffId === 'medium' ? 400 : 800;
                 return (
                   <button
                     key={diffId}
@@ -2652,11 +2720,16 @@ export function QuizPage() {
                         : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/70 dark:bg-slate-900/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className={`px-2.5 py-0.5 rounded-lg border text-xs font-bold ${d.badgeCls}`}>
-                        {getQuizDifficultyLabel(diffId, siteLang)}
-                      </span>
-                      <span className="font-num font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                        <span className={`px-2.5 py-0.5 rounded-lg border text-xs font-bold ${d.badgeCls}`}>
+                          {getQuizDifficultyLabel(diffId, siteLang)}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                          {roleTag}
+                        </span>
+                      </div>
+                      <span className="font-num font-bold text-sm text-emerald-600 dark:text-emerald-400 shrink-0">
                         ×{d.multiplier.toFixed(1)}
                       </span>
                     </div>
@@ -2670,6 +2743,15 @@ export function QuizPage() {
                         `推奨 ${d.recommendedQuestions}問 • ${d.defaultTimeSec}秒 • グリッド ${d.gridSize}×${d.gridSize} • 音声 ${d.audioSnippetSec}秒`
                       )}
                     </div>
+                    {selectedMode !== 'all' && (
+                      <div className="text-[10.5px] font-semibold font-num text-amber-600 dark:text-amber-400 pt-0.5">
+                        {t(
+                          `🏆 โบนัสจบครบ/เพอร์เฟกต์สูงสุด +${maxRoundBonus} แต้ม`,
+                          `🏆 Max Clear/Perfect bonus +${maxRoundBonus} pts`,
+                          `🏆 完走＆全問正解ボーナス 最大 +${maxRoundBonus} pt`
+                        )}
+                      </div>
+                    )}
                   </button>
                 );
               })}
@@ -2875,6 +2957,20 @@ export function QuizPage() {
                   <span>Daily Quiz</span>
                 </span>
               )}
+              {activeChallengeMode === 'all_mix' && (() => {
+                const pTier = getEndlessPressureTier(streakCount);
+                return (
+                  <span
+                    id="activeEndlessTierBadge"
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-black font-num tracking-wide ${pTier.badgeCls}`}
+                  >
+                    <Zap className="w-3 h-3" />
+                    <span>
+                      {t(pTier.labelTh, pTier.labelEn, pTier.labelJa)}
+                    </span>
+                  </span>
+                );
+              })()}
               {activeChallengeMode === 'all_mix' && streakCount > 0 && (
                 <span
                   id="activeStreakBadge"
@@ -3739,19 +3835,25 @@ export function QuizPage() {
               const isMine = myQuizRank === rank;
               const styleCls =
                 rank === 1
-                  ? 'border-amber-400/55 bg-gradient-to-br from-amber-500/15 via-yellow-500/5 to-transparent'
+                  ? 'border-amber-400/65 bg-gradient-to-br from-amber-500/18 via-yellow-500/8 to-transparent fan-card-glow-1'
                   : rank === 2
-                    ? 'border-sky-300/50 bg-gradient-to-br from-sky-400/12 via-slate-400/5 to-transparent'
-                    : 'border-orange-400/45 bg-gradient-to-br from-orange-500/12 via-amber-800/5 to-transparent';
+                    ? 'border-sky-300/60 bg-gradient-to-br from-sky-400/15 via-slate-400/8 to-transparent fan-card-glow-2'
+                    : 'border-orange-400/55 bg-gradient-to-br from-orange-500/15 via-amber-800/8 to-transparent fan-card-glow-3';
               return (
                 <div
                   key={rank}
-                  className={`rounded-2xl border p-2.5 flex items-center gap-2.5 ${styleCls} ${isMine ? 'ring-2 ring-emerald-500/50' : ''}`}
+                  className={`rounded-2xl border p-2.5 flex items-center gap-3 ${styleCls} ${isMine ? 'ring-2 ring-emerald-500/50' : ''}`}
                 >
-                  <AvatarFrame src={holder?.avatar} name={holder?.name || String(rank)} decorationId={decoId} size="xs" />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
-                      {localizedTitle}
+                  <AvatarFrame src={holder?.avatar} name={holder?.name || String(rank)} decorationId={decoId} size="sm" />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="min-w-0">
+                      <TitleBadge
+                        rawTitle={rawTitle}
+                        rank={rank}
+                        lang={siteLang}
+                        size="xs"
+                        fallback={localizedTitle}
+                      />
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                       {holder
@@ -3907,10 +4009,10 @@ export function QuizPage() {
                     const isGold = rank === 1;
                     const isSilver = rank === 2;
                     const cardCls = isGold
-                      ? 'min-h-[184px] sm:min-h-[200px] border-amber-400/70 bg-gradient-to-b from-amber-500/20 via-amber-500/10 to-slate-900/40 shadow-lg shadow-amber-500/15'
+                      ? 'min-h-[184px] sm:min-h-[200px] border-amber-400/75 bg-gradient-to-b from-amber-500/22 via-amber-500/10 to-slate-900/45 fan-card-glow-1'
                       : isSilver
-                        ? 'min-h-[154px] sm:min-h-[170px] border-sky-300/60 bg-gradient-to-b from-sky-400/18 via-slate-400/10 to-slate-900/35'
-                        : 'min-h-[146px] sm:min-h-[162px] border-orange-400/55 bg-gradient-to-b from-orange-500/18 via-amber-800/10 to-slate-900/35';
+                        ? 'min-h-[154px] sm:min-h-[170px] border-sky-300/65 bg-gradient-to-b from-sky-400/18 via-slate-400/10 to-slate-900/35 fan-card-glow-2'
+                        : 'min-h-[146px] sm:min-h-[162px] border-orange-400/60 bg-gradient-to-b from-orange-500/18 via-amber-800/10 to-slate-900/35 fan-card-glow-3';
                     const badgeCls = isGold
                       ? 'bg-amber-400 text-amber-950'
                       : isSilver

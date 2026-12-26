@@ -434,12 +434,12 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     tileCount: 4,
     multiplier: 1.0,
     defaultTimeSec: 18,
-    audioSnippetSec: 4.5,
+    audioSnippetSec: 5.0,
     maxRevealFraction: 1.0,
     defaultBaseScore: QUIZ_BASE_SCORE,
     recommendedQuestions: 5,
-    maxHints: 2,
-    hintLevelLabel: 'เยอะ (2 ครั้ง)',
+    maxHints: 3,
+    hintLevelLabel: 'เยอะ (3 ครั้ง)',
     charSilhouetteMode: 'silhouette_full',
     charBehaviorLabel: 'เงาดำเต็มตัว เปิดช่องสี 2×2',
     badgeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30',
@@ -453,7 +453,7 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     tileCount: 16,
     multiplier: 1.5,
     defaultTimeSec: 14,
-    audioSnippetSec: 3.0,
+    audioSnippetSec: 3.5,
     maxRevealFraction: 0.75,
     defaultBaseScore: QUIZ_BASE_SCORE,
     recommendedQuestions: 8,
@@ -472,7 +472,7 @@ export const QUIZ_DIFFICULTY_META: Record<QuizDifficulty, QuizDifficultyMeta> = 
     tileCount: 36,
     multiplier: 2.0,
     defaultTimeSec: 12,
-    audioSnippetSec: 2.0,
+    audioSnippetSec: 2.5,
     maxRevealFraction: 0.5,
     defaultBaseScore: QUIZ_BASE_SCORE,
     recommendedQuestions: 10,
@@ -712,6 +712,58 @@ export function calculateRoundBonusScore(params: {
     completionBonus,
     perfectBonus,
     totalBonus: completionBonus + perfectBonus,
+  };
+}
+
+export interface EndlessPressureTier {
+  id: 'warmup' | 'heat' | 'blaze' | 'inferno';
+  tier: 1 | 2 | 3 | 4;
+  labelTh: string;
+  labelEn: string;
+  labelJa: string;
+  badgeCls: string;
+}
+
+/** ระดับความกดดันแบบอาร์เคดสำหรับโหมด Endless ตามจำนวนตอบถูกต่อเนื่อง (Streak) */
+export function getEndlessPressureTier(streakCount: number): EndlessPressureTier {
+  const s = Math.max(0, Math.floor(Number(streakCount) || 0));
+  if (s >= 15) {
+    return {
+      id: 'inferno',
+      tier: 4,
+      labelTh: 'INFERNO',
+      labelEn: 'INFERNO',
+      labelJa: 'INFERNO',
+      badgeCls: 'border-rose-500/65 bg-gradient-to-r from-rose-500/25 via-orange-500/20 to-amber-500/20 text-rose-600 dark:text-rose-200 shadow-sm shadow-rose-500/25',
+    };
+  }
+  if (s >= 10) {
+    return {
+      id: 'blaze',
+      tier: 3,
+      labelTh: 'BLAZE',
+      labelEn: 'BLAZE',
+      labelJa: 'BLAZE',
+      badgeCls: 'border-orange-500/60 bg-orange-500/20 text-orange-600 dark:text-orange-200 shadow-sm shadow-orange-500/20',
+    };
+  }
+  if (s >= 5) {
+    return {
+      id: 'heat',
+      tier: 2,
+      labelTh: 'HEAT',
+      labelEn: 'HEAT',
+      labelJa: 'HEAT',
+      badgeCls: 'border-amber-500/55 bg-amber-500/18 text-amber-700 dark:text-amber-300',
+    };
+  }
+  return {
+    id: 'warmup',
+    tier: 1,
+    labelTh: 'WARMUP',
+    labelEn: 'WARMUP',
+    labelJa: 'WARMUP',
+    badgeCls: 'border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
   };
 }
 

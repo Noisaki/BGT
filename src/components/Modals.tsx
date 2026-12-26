@@ -34,6 +34,7 @@ import {
 import { getQuizFanTitle } from '../lib/quiz';
 import { AvatarFrame } from './AvatarFrame';
 import { SmartImage } from './SmartImage';
+import { TitleBadge } from './TitleBadge';
 
 function compressImageFile(file: File, maxDim = 900, quality = 0.78): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -789,10 +790,17 @@ export function Modals() {
                   {name}
                 </div>
                 {(() => {
-                  const effTitle = resolveEffectiveQuizCosmetics(u?.decoration, u?.equippedTitle, quizTop3Map[hoverUser.uid] ?? null).equippedTitle;
+                  const effRank = quizTop3Map[hoverUser.uid] ?? null;
+                  const effTitle = resolveEffectiveQuizCosmetics(u?.decoration, u?.equippedTitle, effRank).equippedTitle;
                   return effTitle ? (
-                    <div className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/35 text-[10px] font-bold text-amber-300">
-                      {getLocalizedTitleByThai(effTitle, lv.level, siteLang)}
+                    <div className="mt-1">
+                      <TitleBadge
+                        rawTitle={effTitle}
+                        level={lv.level}
+                        lang={siteLang}
+                        size="xs"
+                        fallback={getLocalizedTitleByThai(effTitle, lv.level, siteLang)}
+                      />
                     </div>
                   ) : null;
                 })()}

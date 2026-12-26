@@ -39,6 +39,7 @@ import {
   getCharacterRevealProgress,
   getCutEliminationCount,
   getEffectiveHintText,
+  getEndlessPressureTier,
   getEscalatedTimeLimitSec,
   getProgressiveRevealedTileCount,
   getQuestionHintsList,
@@ -78,9 +79,9 @@ describe('v4 difficulty config & unified pool rules', () => {
     assert.equal(QUIZ_DIFFICULTY_META.easy.defaultTimeSec, 18);
     assert.equal(QUIZ_DIFFICULTY_META.easy.gridSize, 2);
     assert.equal(QUIZ_DIFFICULTY_META.easy.tileCount, 4);
-    assert.equal(QUIZ_DIFFICULTY_META.easy.audioSnippetSec, 4.5);
+    assert.equal(QUIZ_DIFFICULTY_META.easy.audioSnippetSec, 5.0);
     assert.equal(QUIZ_DIFFICULTY_META.easy.recommendedQuestions, 5);
-    assert.equal(QUIZ_DIFFICULTY_META.easy.maxHints, 2);
+    assert.equal(QUIZ_DIFFICULTY_META.easy.maxHints, 3);
     assert.equal(QUIZ_DIFFICULTY_META.easy.charSilhouetteMode, 'silhouette_full');
 
     assert.equal(QUIZ_DIFFICULTY_META.medium.multiplier, 1.5);
@@ -89,7 +90,7 @@ describe('v4 difficulty config & unified pool rules', () => {
     assert.equal(QUIZ_DIFFICULTY_META.medium.defaultTimeSec, 14);
     assert.equal(QUIZ_DIFFICULTY_META.medium.gridSize, 4);
     assert.equal(QUIZ_DIFFICULTY_META.medium.tileCount, 16);
-    assert.equal(QUIZ_DIFFICULTY_META.medium.audioSnippetSec, 3.0);
+    assert.equal(QUIZ_DIFFICULTY_META.medium.audioSnippetSec, 3.5);
     assert.equal(QUIZ_DIFFICULTY_META.medium.recommendedQuestions, 8);
     assert.equal(QUIZ_DIFFICULTY_META.medium.maxHints, 2);
     assert.equal(QUIZ_DIFFICULTY_META.medium.charSilhouetteMode, 'silhouette_partial');
@@ -100,7 +101,7 @@ describe('v4 difficulty config & unified pool rules', () => {
     assert.equal(QUIZ_DIFFICULTY_META.hard.defaultTimeSec, 12);
     assert.equal(QUIZ_DIFFICULTY_META.hard.gridSize, 6);
     assert.equal(QUIZ_DIFFICULTY_META.hard.tileCount, 36);
-    assert.equal(QUIZ_DIFFICULTY_META.hard.audioSnippetSec, 2.0);
+    assert.equal(QUIZ_DIFFICULTY_META.hard.audioSnippetSec, 2.5);
     assert.equal(QUIZ_DIFFICULTY_META.hard.recommendedQuestions, 10);
     assert.equal(QUIZ_DIFFICULTY_META.hard.maxHints, 1);
     assert.equal(QUIZ_DIFFICULTY_META.hard.charSilhouetteMode, 'hidden_box');
@@ -1208,5 +1209,16 @@ describe('v5 Top 3 Superfan deduplication, reveal-all penalty, & BGT crystal rew
       }),
       { completionBonus: 300, perfectBonus: 500, totalBonus: 800 }
     );
+  });
+
+  it('maps Endless streak counts into escalating arcade pressure tiers', () => {
+    assert.equal(getEndlessPressureTier(0).id, 'warmup');
+    assert.equal(getEndlessPressureTier(4).id, 'warmup');
+    assert.equal(getEndlessPressureTier(5).id, 'heat');
+    assert.equal(getEndlessPressureTier(9).id, 'heat');
+    assert.equal(getEndlessPressureTier(10).id, 'blaze');
+    assert.equal(getEndlessPressureTier(14).id, 'blaze');
+    assert.equal(getEndlessPressureTier(15).id, 'inferno');
+    assert.equal(getEndlessPressureTier(25).tier, 4);
   });
 });

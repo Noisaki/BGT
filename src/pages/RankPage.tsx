@@ -5,6 +5,7 @@ import { BGT_ACHIEVEMENTS, POINT_UNIT, PROFILE_BG_PRESETS } from '../lib/constan
 import { getLocalizedTitleByThai, getRoleShortLabel, pickLang } from '../lib/i18n';
 import { formatNum, getEffectiveRoleTier, getLevelData, getRoleTierMeta, isVerifiedVoteAdmin, resolveEffectiveQuizCosmetics } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
+import { TitleBadge } from '../components/TitleBadge';
 
 type RankTab = 'all' | 'donate' | 'hearts' | 'vote' | 'devHearts' | 'lkArchive';
 
@@ -27,6 +28,7 @@ export function RankPage() {
         decoration: 'krathong_supreme',
         cardFrameStyle: 'none',
         equippedTitle: '',
+        rawEquippedTitle: '',
         score: e.score,
         unit: pickLang(siteLang, { th: 'คะแนน', en: 'pts', ja: 'pt' }),
         roleShort: pickLang(siteLang, { th: 'ผู้ร่วมลอยกระทง 2026', en: 'Loy Krathong 2026', ja: 'ロイクラトン2026' }),
@@ -75,6 +77,7 @@ export function RankPage() {
         decoration: resolvedCos.decoration,
         cardFrameStyle: u.cardFrameStyle || 'none',
         equippedTitle: resolvedCos.equippedTitle ? getLocalizedTitleByThai(resolvedCos.equippedTitle, lv, siteLang) : '',
+        rawEquippedTitle: resolvedCos.equippedTitle || '',
         score,
         unit,
         roleShort: getRoleShortLabel(effTier, roleMeta?.short || 'สมาชิก', siteLang),
@@ -230,7 +233,13 @@ export function RankPage() {
                         </span>
                       </div>
                       <div className={`text-[11px] truncate flex items-center gap-1.5 ${framePreset ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
-                        <span>{r.equippedTitle || r.roleShort}</span>
+                        <TitleBadge
+                          rawTitle={r.rawEquippedTitle}
+                          level={r.lv}
+                          lang={siteLang}
+                          size="xs"
+                          fallback={r.equippedTitle || r.roleShort}
+                        />
                         {r.pinned.length > 0 && (
                           <span className="inline-flex items-center gap-0.5 text-amber-400">
                             <Award className="w-3 h-3" />

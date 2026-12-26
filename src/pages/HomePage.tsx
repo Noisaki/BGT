@@ -46,6 +46,7 @@ import {
 } from '../lib/rules';
 import { AvatarFrame } from '../components/AvatarFrame';
 import { SmartImage } from '../components/SmartImage';
+import { TitleBadge } from '../components/TitleBadge';
 
 export function HomePage() {
   const {
@@ -453,8 +454,14 @@ export function HomePage() {
 
                 <div className="mb-4">
                   <div className="flex items-center justify-between text-[11px] mb-1">
-                    <span className={`font-medium ${hasDarkCardBg ? 'text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
-                      {localizedEquippedTitle}
+                    <span className={`font-medium min-w-0 truncate ${hasDarkCardBg ? 'text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
+                      <TitleBadge
+                        rawTitle={myCosmetics.equippedTitle}
+                        level={lvData.level}
+                        lang={siteLang}
+                        size="xs"
+                        fallback={localizedEquippedTitle}
+                      />
                     </span>
                     <span className={`font-num ${hasDarkCardBg ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
                       {formatNum(myHearts)} / {formatNum(lvData.nextMin)} ({lvData.progress}%)
