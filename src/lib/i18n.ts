@@ -264,6 +264,7 @@ export function getProjectStatusLabel(status: ProjectStatus, fallback: string, l
     qc: { en: 'QC / Editing', ja: '校正 / QC' },
     testing: { en: 'Testing', ja: 'テスト中' },
     paused: { en: 'Paused', ja: '一時停止' },
+    completed: { en: 'Completed', ja: '完了' },
     released: { en: 'Released', ja: '公開済み' },
     updated: { en: 'Updated', ja: '更新済み' },
   };

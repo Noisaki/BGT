@@ -10,6 +10,8 @@ export function DevPage() {
     siteLang,
     developers,
     currentUser,
+    dailyQuotaLimit,
+    dailyQuotaRemaining,
     sendDevHeart,
     addDevComment,
     adminDeleteDeveloper,
@@ -45,16 +47,35 @@ export function DevPage() {
               ja: '原作開発者へハートや応援コメントを送ることができます。',
             })}
           </p>
+          <div className="mt-3 inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs font-semibold text-rose-700 dark:text-rose-300">
+            <Heart className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {currentUser
+                ? t({
+                    th: `เหลือสิทธิ์วันนี้ ${dailyQuotaRemaining}/${dailyQuotaLimit} ครั้ง`,
+                    en: `${dailyQuotaRemaining}/${dailyQuotaLimit} votes & hearts left today`,
+                    ja: `本日の残り回数 ${dailyQuotaRemaining}/${dailyQuotaLimit}`,
+                  })
+                : t({
+                    th: `ส่งหัวใจ/โหวตรวมกันได้วันละ ${dailyQuotaLimit} ครั้ง (เข้าสู่ระบบเพื่อใช้งาน)`,
+                    en: `${dailyQuotaLimit} shared votes & hearts per day (sign in to use)`,
+                    ja: `1日${dailyQuotaLimit}回まで送信可能（要ログイン）`,
+                  })}
+            </span>
+            <span className="text-[11px] font-normal opacity-80">
+              • {t({ th: 'รีเซ็ตเที่ยงคืน UTC+7', en: 'Resets midnight UTC+7', ja: 'UTC+7 0時リセット' })}
+            </span>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
+          <div className="relative flex-1 sm:flex-none">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t({ th: 'ค้นหาชื่อผู้พัฒนา...', en: 'Search creators...', ja: '開発者検索...' })}
-              className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-52"
+              className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-full sm:w-52"
             />
           </div>
           {isAdmin && (

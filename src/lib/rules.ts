@@ -738,3 +738,31 @@ export function pruneEvalCooldownMap(
   }
   return next;
 }
+
+/** Shared daily support quota across VoteWishPage (Discord + web) and DevPage (resets midnight UTC+7) */
+export const DAILY_SUPPORT_QUOTA_LIMIT = 5;
+
+export interface DailyQuotaState {
+  dateKey: string;
+  used: number;
+  remaining: number;
+  limit: number;
+}
+
+export function getDailyQuotaState(
+  record: { dailyQuotaDate?: unknown; dailyQuotaCount?: unknown } | null | undefined,
+  nowMs = Date.now(),
+  limit = DAILY_SUPPORT_QUOTA_LIMIT
+): DailyQuotaState {
+  const dateKey = getBangkokDateStr(0, nowMs);
+  const rawDate = typeof record?.dailyQuotaDate === 'string' ? record.dailyQuotaDate : '';
+  const rawCount = Number(record?.dailyQuotaCount);
+  const used = rawDate === dateKey && Number.isFinite(rawCount) && rawCount > 0 ? Math.min(limit, Math.floor(rawCount)) : 0;
+  return {
+    dateKey,
+    used,
+    remaining: Math.max(0, limit - used),
+    limit,
+  };
+}
+

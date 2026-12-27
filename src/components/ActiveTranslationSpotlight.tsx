@@ -21,6 +21,7 @@ export const STATUS_BAR_COLORS: Record<ProjectStatus, string> = {
   testing: 'bg-gradient-to-r from-amber-500 to-yellow-400',
   updating: 'bg-gradient-to-r from-purple-500 to-fuchsia-400',
   paused: 'bg-slate-400 dark:bg-slate-500',
+  completed: 'bg-gradient-to-r from-emerald-500 to-teal-400',
   released: 'bg-gradient-to-r from-emerald-500 to-teal-400',
   updated: 'bg-gradient-to-r from-teal-500 to-emerald-400',
 };
@@ -31,6 +32,7 @@ export const STATUS_DOT_COLORS: Record<ProjectStatus, string> = {
   testing: 'bg-amber-400',
   updating: 'bg-purple-400',
   paused: 'bg-slate-400',
+  completed: 'bg-emerald-400',
   released: 'bg-emerald-400',
   updated: 'bg-teal-400',
 };
@@ -42,11 +44,12 @@ const ACTIVE_STATUS_PRIORITY: Record<ProjectStatus, number> = {
   updating: 3,
   paused: 4,
   updated: 5,
-  released: 6,
+  completed: 6,
+  released: 7,
 };
 
 export function isActiveWipStatus(status: ProjectStatus): boolean {
-  return status !== 'released' && status !== 'updated';
+  return status !== 'released' && status !== 'updated' && status !== 'completed';
 }
 
 export function isActivelyWorkingStatus(status: ProjectStatus): boolean {
@@ -132,7 +135,7 @@ export function ActiveTranslationSpotlight() {
 
   const sortedWip = useMemo(() => {
     return projects
-      .filter((p) => isActiveWipStatus(p.status))
+      .filter((p) => !p.hidden && isActiveWipStatus(p.status))
       .sort((a, b) => {
         if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
         const pa = ACTIVE_STATUS_PRIORITY[a.status] ?? 9;

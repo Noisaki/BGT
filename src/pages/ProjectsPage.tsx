@@ -4,6 +4,8 @@ import {
   Clock,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Flame,
   MessageCircle,
   Pencil,
@@ -45,7 +47,7 @@ import {
   ThaiModHubGameModal,
 } from '../components/ThaiModHubCatalog';
 
-type FilterStatus = 'all' | 'translating' | 'updating' | 'qc' | 'testing' | 'paused';
+type FilterStatus = 'all' | 'translating' | 'updating' | 'qc' | 'testing' | 'paused' | 'completed' | 'hidden';
 
 const ACCORDION_ITEMS: Record<SiteLang, { title: string; body: string }[]> = {
   th: [
@@ -109,6 +111,7 @@ export function ProjectsPage() {
     isInThaiModHubApp,
     hypeProject,
     currentUser,
+    adminToggleHideProject,
     adminDeleteProject,
     openAdminEditor,
     openConfirm,
@@ -189,14 +192,20 @@ export function ProjectsPage() {
   };
 
   const statusCounts = useMemo(() => {
-    const allWip = projects.filter((p) => isActiveWipStatus(p.status));
+    const visibleWip = projects.filter((p) => !p.hidden && isActiveWipStatus(p.status));
+    const visibleCompleted = projects.filter(
+      (p) => !p.hidden && (p.status === 'completed' || p.status === 'released')
+    );
+    const hiddenProjects = projects.filter((p) => Boolean(p.hidden));
     return {
-      all: allWip.length,
-      translating: allWip.filter((p) => p.status === 'translating').length,
-      updating: allWip.filter((p) => p.status === 'updating').length,
-      qc: allWip.filter((p) => p.status === 'qc').length,
-      testing: allWip.filter((p) => p.status === 'testing').length,
-      paused: allWip.filter((p) => p.status === 'paused').length,
+      all: visibleWip.length,
+      translating: visibleWip.filter((p) => p.status === 'translating').length,
+      updating: visibleWip.filter((p) => p.status === 'updating').length,
+      qc: visibleWip.filter((p) => p.status === 'qc').length,
+      testing: visibleWip.filter((p) => p.status === 'testing').length,
+      paused: visibleWip.filter((p) => p.status === 'paused').length,
+      completed: visibleCompleted.length,
+      hidden: hiddenProjects.length,
     };
   }, [projects]);
 
@@ -208,10 +217,17 @@ export function ProjectsPage() {
       qc: 2,
       updating: 3,
       paused: 4,
+      completed: 5,
+      released: 6,
     };
     return projects
-      .filter((p) => isActiveWipStatus(p.status))
-      .filter((p) => (filter === 'all' ? true : p.status === filter))
+      .filter((p) => {
+        if (filter === 'hidden') return Boolean(p.hidden);
+        if (p.hidden) return false;
+        if (filter === 'completed') return p.status === 'completed' || p.status === 'released';
+        if (!isActiveWipStatus(p.status)) return false;
+        return filter === 'all' ? true : p.status === filter;
+      })
       .filter((p) =>
         !q ? true : p.title.toLowerCase().includes(q) || (p.devName || '').toLowerCase().includes(q)
       )
@@ -231,6 +247,10 @@ export function ProjectsPage() {
     ['qc', '🔍 QC', statusCounts.qc],
     ['testing', t({ th: '🧪 ทดสอบ', en: '🧪 Testing', ja: '🧪 テスト' }), statusCounts.testing],
     ['paused', t({ th: '⏸️ พัก', en: '⏸️ Paused', ja: '⏸️ 停止' }), statusCounts.paused],
+    ['completed', t({ th: '🏁 เสร็จแล้ว', en: '🏁 Completed', ja: '🏁 完了' }), statusCounts.completed],
+    ...(isAdmin
+      ? ([['hidden', t({ th: '🙈 ซ่อนไว้', en: '🙈 Hidden', ja: '🙈 非表示' }), statusCounts.hidden]] as [FilterStatus, string, number][])
+      : []),
   ];
 
   return (
@@ -536,6 +556,11 @@ export function ProjectsPage() {
                             <Pin className="w-3 h-3" /> {t({ th: 'ปักหมุด', en: 'Pinned', ja: '固定' })}
                           </span>
                         )}
+                        {p.hidden && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800/90 border border-slate-400/40 text-slate-200 text-[10px] font-bold shadow-sm">
+                            <EyeOff className="w-3 h-3" /> {t({ th: 'ซ่อนอยู่', en: 'Hidden', ja: '非表示' })}
+                          </span>
+                        )}
                       </div>
                       <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-md bg-slate-950/75 shrink-0 ${meta.badgeCls}`}>
                         {isWorking && (
@@ -627,6 +652,23 @@ export function ProjectsPage() {
                           )}
                           {isAdmin && (
                             <>
+                              <button
+                                type="button"
+                                onClick={() => void adminToggleHideProject(p.id)}
+                                title={
+                                  p.hidden
+                                    ? t({ th: 'แสดงโปรเจกต์อีกครั้ง', en: 'Show project', ja: '再表示' })
+                                    : t({ th: 'ซ่อนโปรเจกต์ (เก็บยอดรอเล่นไว้)', en: 'Hide project (keep hype count)', ja: '非表示にする' })
+                                }
+                                aria-label={
+                                  p.hidden
+                                    ? t({ th: 'แสดงโปรเจกต์อีกครั้ง', en: 'Show project', ja: '再表示' })
+                                    : t({ th: 'ซ่อนโปรเจกต์', en: 'Hide project', ja: '非表示にする' })
+                                }
+                                className="p-1.5 rounded-lg border border-white/20 bg-slate-900/60 text-slate-200 hover:bg-slate-800 cursor-pointer backdrop-blur-sm transition-colors"
+                              >
+                                {p.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => openAdminEditor('projects', p.id)}

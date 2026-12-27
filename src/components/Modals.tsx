@@ -233,8 +233,8 @@ export function Modals() {
 
       {/* 2. Edit Profile Modal */}
       {editProfileOpen && currentUser && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-6 shadow-2xl space-y-5 my-8">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-4 sm:p-6 shadow-2xl space-y-5 my-4 sm:my-8">
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-xl">
                 {t('แก้ไขโปรไฟล์ & กรอบรูป', 'Edit Profile & Frame', 'プロフィール・フレーム編集')}
@@ -520,8 +520,8 @@ export function Modals() {
 
       {/* 3. Donate Slip Upload Modal */}
       {slipModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bgt-scroll rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-lg">{t('แนบสลิปเพื่อรับยศหน้าเว็บ', 'Upload Slip for Supporter Role', '明細を添付してランク受取')}</h3>
               <button type="button" onClick={() => setSlipModalOpen(false)} className="p-1 rounded-lg cursor-pointer">
@@ -594,8 +594,8 @@ export function Modals() {
 
       {/* 5. New Game Wish Modal */}
       {wishModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-6 shadow-2xl space-y-3.5">
+        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bgt-scroll rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-5 sm:p-6 shadow-2xl space-y-3.5">
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-lg">{t('✨ ขอเกมใหม่ลง Wish Board', '✨ Request a New Game', '✨ 新しいゲームをリクエスト')}</h3>
               <button type="button" onClick={() => setWishModalOpen(false)} className="p-1 rounded-lg cursor-pointer">

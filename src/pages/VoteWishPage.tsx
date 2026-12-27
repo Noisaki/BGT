@@ -3,6 +3,7 @@ import {
   ExternalLink,
   EyeOff,
   Flame,
+  Heart,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -29,8 +30,22 @@ import {
 import { SmartImage } from '../components/SmartImage';
 
 export function VoteWishPage() {
-  const { siteLang, currentUser, wishes, projects, voteWish, setWishModalOpen, openLoginInfo, setPage } = useApp();
+  const {
+    siteLang,
+    currentUser,
+    wishes,
+    discordRequestVotes,
+    dailyQuotaLimit,
+    dailyQuotaRemaining,
+    projects,
+    voteWish,
+    voteDiscordRequest,
+    setWishModalOpen,
+    openLoginInfo,
+    setPage,
+  } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const [activeTab, setActiveTab] = useState<'discord' | 'web'>('discord');
   const [search, setSearch] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
 
@@ -121,6 +136,25 @@ export function VoteWishPage() {
               ja: 'タイ語翻訳してほしいゲームに無料で投票できます（ログイン必須）。',
             })}
           </p>
+          <div className="mt-3 inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs font-semibold text-rose-700 dark:text-rose-300">
+            <Heart className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {currentUser
+                ? t({
+                    th: `เหลือสิทธิ์วันนี้ ${dailyQuotaRemaining}/${dailyQuotaLimit} ครั้ง`,
+                    en: `${dailyQuotaRemaining}/${dailyQuotaLimit} votes & hearts left today`,
+                    ja: `本日の残り回数 ${dailyQuotaRemaining}/${dailyQuotaLimit}`,
+                  })
+                : t({
+                    th: `โหวตและส่งหัวใจได้วันละ ${dailyQuotaLimit} ครั้ง (เข้าสู่ระบบเพื่อใช้งาน)`,
+                    en: `${dailyQuotaLimit} votes & hearts per day (sign in to use)`,
+                    ja: `1日${dailyQuotaLimit}回まで投票・ハート送信可能（要ログイン）`,
+                  })}
+            </span>
+            <span className="text-[11px] font-normal opacity-80">
+              • {t({ th: 'รีเซ็ตเที่ยงคืน UTC+7', en: 'Resets midnight UTC+7', ja: 'UTC+7 0時リセット' })}
+            </span>
+          </div>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
           <div className="relative flex-1 sm:flex-none">
@@ -147,7 +181,50 @@ export function VoteWishPage() {
         </div>
       </section>
 
+      {/* Top Tab Switcher: Discord vs Web Wish Board */}
+      <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E]">
+        <button
+          type="button"
+          onClick={() => setActiveTab('discord')}
+          className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+            activeTab === 'discord'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <MessageCircle className="w-4 h-4 shrink-0" />
+          <span className="truncate">{t({ th: 'จาก Discord', en: 'From Discord', ja: 'Discordから' })}</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-md text-[10px] font-num shrink-0 ${
+              activeTab === 'discord' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {dcItems.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('web')}
+          className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+            activeTab === 'web'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span className="truncate">{t({ th: 'จากหน้าเว็บ', en: 'From Web', ja: 'Webから' })}</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-md text-[10px] font-num shrink-0 ${
+              activeTab === 'web' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {wishes.length}
+          </span>
+        </button>
+      </div>
+
       {/* Synced Discord Forum: # [request] · เสนอเกม */}
+      {activeTab === 'discord' && (
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -294,6 +371,8 @@ export function VoteWishPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredDcItems.map((item) => {
               const isBlurred = item.isNsfw && !revealedNsfw[item.id];
+              const webVotes = Number(discordRequestVotes[item.id]) || 0;
+              const totalVotes = (Number(item.reactionsCount) || 0) + webVotes;
               return (
                 <article
                   key={item.id}
@@ -323,10 +402,10 @@ export function VoteWishPage() {
                           </span>
                         </button>
                       )}
-                      {item.reactionsCount > 0 && (
+                      {totalVotes > 0 && (
                         <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[11px] font-num font-bold backdrop-blur-sm">
                           <Flame className="w-3 h-3 text-amber-400" />
-                          <span>{formatNum(item.reactionsCount)}</span>
+                          <span>{formatNum(totalVotes)}</span>
                         </span>
                       )}
                     </div>
@@ -374,35 +453,56 @@ export function VoteWishPage() {
                       )}
                     </div>
 
-                    <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                        {item.topReactions.length > 0 ? (
-                          item.topReactions.map((r) => (
-                            <span
-                              key={r.emoji}
-                              className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-num font-semibold text-slate-700 dark:text-slate-200"
-                            >
-                              <span>{r.emoji}</span>
-                              <span>{formatNum(r.count)}</span>
+                    <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {item.topReactions.length > 0 ? (
+                            item.topReactions.map((r) => (
+                              <span
+                                key={r.emoji}
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10.5px] font-num font-semibold text-slate-700 dark:text-slate-200"
+                              >
+                                <span>{r.emoji}</span>
+                                <span>{formatNum(r.count)}</span>
+                              </span>
+                            ))
+                          ) : (
+                            <span className="font-num">
+                              Discord {formatNum(item.reactionsCount)}
                             </span>
-                          ))
-                        ) : (
-                          <span className="text-[11px] text-slate-400 font-num">
-                            {formatNum(item.reactionsCount)} {t({ th: 'รีแอ็กชัน', en: 'reactions', ja: 'リアクション' })}
-                          </span>
+                          )}
+                        </div>
+                        <span className="font-num text-[10.5px] text-slate-400 shrink-0">
+                          {t({
+                            th: `รวม ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + เว็บ ${formatNum(webVotes)})`,
+                            en: `Total ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + Web ${formatNum(webVotes)})`,
+                            ja: `合計 ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + Web ${formatNum(webVotes)})`,
+                          })}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void voteDiscordRequest(item.id, item.title)}
+                          className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer transition-colors"
+                        >
+                          <Heart className="w-3.5 h-3.5" />
+                          <span>{t({ th: 'กดใจโหวต', en: 'Heart Vote', ja: '投票' })}</span>
+                          <span className="font-num font-bold">{formatNum(totalVotes)}</span>
+                        </button>
+                        {item.threadUrl && (
+                          <a
+                            href={item.threadUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold shrink-0"
+                          >
+                            <span>{t({ th: 'เปิดใน Discord', en: 'Open Thread', ja: 'Discordで開く' })}</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
                         )}
                       </div>
-                      {item.threadUrl && (
-                        <a
-                          href={item.threadUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold shrink-0"
-                        >
-                          <span>{t({ th: 'เปิดใน Discord', en: 'Open Thread', ja: 'Discordで開く' })}</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
                     </div>
                   </div>
                 </article>
@@ -411,7 +511,10 @@ export function VoteWishPage() {
           </div>
         )}
       </section>
+      )}
 
+      {activeTab === 'web' && (
+      <>
       {top3.length > 0 && (
         <section className="space-y-4">
           <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white flex items-center gap-2">
@@ -592,6 +695,8 @@ export function VoteWishPage() {
           </div>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

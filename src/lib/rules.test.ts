@@ -4,9 +4,11 @@ import { CAPSULE_POOL } from './constants.ts';
 import {
   buildPageHash,
   checkHorrorEasterEggCondition,
+  DAILY_SUPPORT_QUOTA_LIMIT,
   EVAL_COOLDOWN_MS,
   formatCompact,
   getBangkokDateStr,
+  getDailyQuotaState,
   getDonateDailyPointBonus,
   getDonateTierFromAmount,
   getEffectiveRoleTier,
@@ -449,5 +451,31 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
       'https://discord.com/channels/561512623116386304/1336047052114886808'
     );
     assert.equal(sanitizeDiscordRequestUrl('https://evil.example/channels/1/2'), '');
+  });
+
+  it('enforces shared 5-per-day support quota with midnight UTC+7 reset', () => {
+    assert.equal(DAILY_SUPPORT_QUOTA_LIMIT, 5);
+    // 2026-12-27 16:59:59 UTC == 2026-12-27 23:59:59 UTC+7
+    const beforeMidnightBkk = Date.UTC(2026, 11, 27, 16, 59, 59);
+    // 2026-12-27 17:00:00 UTC == 2026-12-28 00:00:00 UTC+7
+    const afterMidnightBkk = Date.UTC(2026, 11, 27, 17, 0, 0);
+
+    const fresh = getDailyQuotaState(null, beforeMidnightBkk);
+    assert.equal(fresh.used, 0);
+    assert.equal(fresh.remaining, 5);
+    assert.equal(fresh.dateKey, '2026-12-27');
+
+    const partial = getDailyQuotaState({ dailyQuotaDate: '2026-12-27', dailyQuotaCount: 3 }, beforeMidnightBkk);
+    assert.equal(partial.used, 3);
+    assert.equal(partial.remaining, 2);
+
+    const capped = getDailyQuotaState({ dailyQuotaDate: '2026-12-27', dailyQuotaCount: 99 }, beforeMidnightBkk);
+    assert.equal(capped.used, 5);
+    assert.equal(capped.remaining, 0);
+
+    const reset = getDailyQuotaState({ dailyQuotaDate: '2026-12-27', dailyQuotaCount: 5 }, afterMidnightBkk);
+    assert.equal(reset.dateKey, '2026-12-28');
+    assert.equal(reset.used, 0);
+    assert.equal(reset.remaining, 5);
   });
 });

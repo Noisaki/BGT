@@ -135,10 +135,11 @@ export function TopNav() {
               item.id === 'projects'
                 ? projects.filter(
                     (p) =>
-                      p.status === 'translating' ||
-                      p.status === 'qc' ||
-                      p.status === 'testing' ||
-                      p.status === 'updating'
+                      !p.hidden &&
+                      (p.status === 'translating' ||
+                        p.status === 'qc' ||
+                        p.status === 'testing' ||
+                        p.status === 'updating')
                   ).length
                 : 0;
             return (
@@ -379,10 +380,11 @@ export function TopNav() {
                 item.id === 'projects'
                   ? projects.filter(
                       (p) =>
-                        p.status === 'translating' ||
-                        p.status === 'qc' ||
-                        p.status === 'testing' ||
-                        p.status === 'updating'
+                        !p.hidden &&
+                        (p.status === 'translating' ||
+                          p.status === 'qc' ||
+                          p.status === 'testing' ||
+                          p.status === 'updating')
                     ).length
                   : 0;
               return (

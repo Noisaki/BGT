@@ -50,7 +50,9 @@ import {
 } from '../lib/i18n';
 import {
   buildPageHash,
+  DAILY_SUPPORT_QUOTA_LIMIT,
   getBangkokDateStr,
+  getDailyQuotaState,
   getEffectiveRoleTier,
   getCommunityRank,
   getHorrorRoundConfig,
@@ -258,6 +260,10 @@ interface AppContextValue {
   itchStats: ItchStats | null;
   projects: TranslationProject[];
   wishes: GameWishItem[];
+  discordRequestVotes: Record<string, number>;
+  dailyQuotaLimit: number;
+  dailyQuotaUsed: number;
+  dailyQuotaRemaining: number;
   developers: DeveloperItem[];
   donateSlips: DonateSlip[];
   thaiModHub: ThaiModHubConfig;
@@ -438,11 +444,13 @@ interface AppContextValue {
   adminClearQuizReports: () => Promise<void>;
   markDailyQuizCompleted: (dateKey?: string) => void;
   adminSaveProject: (proj: Partial<TranslationProject> & { id?: string }) => Promise<boolean>;
+  adminToggleHideProject: (id: string) => Promise<boolean>;
   adminDeleteProject: (id: string) => Promise<void>;
   adminSaveDeveloper: (dev: Partial<DeveloperItem> & { id?: string }) => Promise<boolean>;
   adminDeleteDeveloper: (id: string) => Promise<void>;
   adminAddWish: (wish: { title: string; url?: string; hostLabel?: string; cover?: string; note?: string; genre?: string }) => Promise<boolean>;
   voteWish: (wishId: string) => Promise<boolean>;
+  voteDiscordRequest: (threadId: string, title: string) => Promise<boolean>;
   sendDevHeart: (devId: string) => Promise<boolean>;
   addDevComment: (devId: string, text: string) => Promise<boolean>;
   submitSlip: (amount: number, note: string, imageData: string) => Promise<boolean>;
@@ -555,6 +563,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [itchStats, setItchStats] = useState<ItchStats | null>(null);
   const [projects, setProjects] = useState<TranslationProject[]>([]);
   const [wishes, setWishes] = useState<GameWishItem[]>([]);
+  const [discordRequestVotes, setDiscordRequestVotes] = useState<Record<string, number>>({});
   const [developers, setDevelopers] = useState<DeveloperItem[]>([]);
   const [donateSlips, setDonateSlips] = useState<DonateSlip[]>([]);
   const [thaiModHub, setThaiModHub] = useState<ThaiModHubConfig>({ ...DEFAULT_THAI_MOD_HUB });
@@ -1125,6 +1134,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             url: v.url || '',
             devName: v.devName || '',
             pinned: Boolean(v.pinned),
+            hidden: Boolean(v.hidden),
             hypeCount: Number(v.hypeCount) || 0,
             note: v.note || '',
             licenseImg: v.licenseImg || '',
@@ -1143,21 +1153,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const snap = await get(ref(database, 'game_requests'));
         if (active) {
           const raw = (snap.val() as Record<string, Partial<GameWishItem>>) || {};
-          const list: GameWishItem[] = Object.entries(raw).map(([id, v]) => ({
-            id,
-            title: v.title || 'เกมไม่ระบุชื่อ',
-            cover: v.cover || '',
-            url: v.url || '',
-            hostLabel: v.hostLabel || '',
-            note: v.note || '',
-            genre: v.genre || 'VN',
-            votes: Number(v.votes) || 0,
-            byUid: v.byUid || '',
-            byName: v.byName || 'สมาชิกชุมชน',
-            createdAt: Number(v.createdAt) || 0,
-          }));
-          list.sort((a, b) => b.votes - a.votes || (b.createdAt || 0) - (a.createdAt || 0));
-          setWishes(list);
+          const webList: GameWishItem[] = [];
+          const dcVotes: Record<string, number> = {};
+          for (const [id, v] of Object.entries(raw)) {
+            if (!v || typeof v !== 'object') continue;
+            if (id.startsWith('dc_') || v.source === 'discord') {
+              const threadId = String(v.threadId || id.replace(/^dc_/, '')).trim();
+              if (threadId) {
+                dcVotes[threadId] = Math.max(0, Number(v.votes) || 0);
+              }
+              continue;
+            }
+            webList.push({
+              id,
+              title: v.title || 'เกมไม่ระบุชื่อ',
+              cover: v.cover || '',
+              url: v.url || '',
+              hostLabel: v.hostLabel || '',
+              note: v.note || '',
+              genre: v.genre || 'VN',
+              votes: Number(v.votes) || 0,
+              byUid: v.byUid || '',
+              byName: v.byName || 'สมาชิกชุมชน',
+              createdAt: Number(v.createdAt) || 0,
+              source: 'web',
+            });
+          }
+          webList.sort((a, b) => b.votes - a.votes || (b.createdAt || 0) - (a.createdAt || 0));
+          setWishes(webList);
+          setDiscordRequestVotes(dcVotes);
         }
       } catch {
         // ignore
@@ -3095,6 +3119,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         url: sanitizeSafeHref(proj.url),
         devName: String(proj.devName || '').trim().slice(0, 80),
         pinned: Boolean(proj.pinned),
+        hidden: proj.hidden !== undefined ? Boolean(proj.hidden) : undefined,
         note: String(proj.note || '').trim().slice(0, 500),
         genre: String(proj.genre || 'VN').trim().slice(0, 20),
         updatedAt: Date.now(),
@@ -3112,6 +3137,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             url: payload.url,
             devName: payload.devName,
             pinned: payload.pinned,
+            hidden: payload.hidden !== undefined ? Boolean(payload.hidden) : Boolean(old?.hidden),
             hypeCount: old?.hypeCount || 0,
             note: payload.note,
             licenseImg: old?.licenseImg || '',
@@ -3131,6 +3157,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [currentUser, showToast]
+  );
+
+  const adminToggleHideProject = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return false;
+      const target = projects.find((p) => p.id === id);
+      if (!target) return false;
+      const nextHidden = !Boolean(target.hidden);
+      try {
+        // Soft-hide only: keeps hypeCount and all metadata intact in Firebase
+        await update(ref(db, `translation_projects/${id}`), {
+          hidden: nextHidden,
+          updatedAt: Date.now(),
+        });
+        setProjects((prev) =>
+          prev.map((p) => (p.id === id ? { ...p, hidden: nextHidden } : p))
+        );
+        showToast(
+          nextHidden
+            ? `🙈 ซ่อน "${target.title}" ออกจากหน้าหลัก/แท็บทั้งหมดแล้ว (ยอดรอเล่นยังอยู่ครบ)`
+            : `👁️ แสดง "${target.title}" กลับขึ้นหน้าหลักแล้ว`
+        );
+        return true;
+      } catch (err) {
+        showToast(`⚠️ เปลี่ยนสถานะการซ่อนไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
+    },
+    [currentUser, projects, showToast]
   );
 
   const adminDeleteProject = useCallback(
@@ -3279,6 +3334,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, myUserRecord.customName, showToast]
   );
 
+  const dailyQuotaState = useMemo(
+    () => getDailyQuotaState(myUserRecord, Date.now(), DAILY_SUPPORT_QUOTA_LIMIT),
+    [myUserRecord]
+  );
+
+  const recordDailyQuotaUse = useCallback(async (): Promise<{ ok: boolean; remaining: number }> => {
+    if (!currentUser || !db) return { ok: false, remaining: 0 };
+    const quota = getDailyQuotaState(myUserRecord, Date.now(), DAILY_SUPPORT_QUOTA_LIMIT);
+    if (quota.remaining <= 0) {
+      showToast(
+        lt(
+          `⏳ ใช้สิทธิ์โหวต/ส่งหัวใจครบ ${quota.limit}/${quota.limit} ครั้งแล้ววันนี้ (รีเซ็ตเที่ยงคืน UTC+7)`,
+          `⏳ You reached the daily limit of ${quota.limit}/${quota.limit} votes & hearts (resets midnight UTC+7).`,
+          `⏳ 本日の上限（${quota.limit}/${quota.limit}回）に達しました（UTC+7 0時にリセット）。`
+        )
+      );
+      return { ok: false, remaining: 0 };
+    }
+    const nextCount = quota.used + 1;
+    try {
+      await update(ref(db, `users/${currentUser.id}`), {
+        dailyQuotaDate: quota.dateKey,
+        dailyQuotaCount: nextCount,
+      });
+      setUsersCache((prev) => ({
+        ...prev,
+        [currentUser.id]: {
+          ...(prev[currentUser.id] || {}),
+          dailyQuotaDate: quota.dateKey,
+          dailyQuotaCount: nextCount,
+        },
+      }));
+      return { ok: true, remaining: Math.max(0, quota.limit - nextCount) };
+    } catch {
+      return { ok: true, remaining: Math.max(0, quota.remaining - 1) };
+    }
+  }, [currentUser, lt, myUserRecord, showToast]);
+
   const voteWish = useCallback(
     async (wishId: string) => {
       if (!currentUser) {
@@ -3292,6 +3385,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       if (!isSafeDbKey(wishId) || !db) return false;
+      const quotaRes = await recordDailyQuotaUse();
+      if (!quotaRes.ok) return false;
       try {
         await set(ref(db, `game_requests/${wishId}/votes`), increment(1));
         setWishes((prev) =>
@@ -3300,14 +3395,78 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             .sort((a, b) => b.votes - a.votes || (b.createdAt || 0) - (a.createdAt || 0))
         );
         audioEngine.playCoin();
-        showToast('🔥 โหวตดันเกมสำเร็จ (+1)!');
+        showToast(
+          lt(
+            `🔥 โหวตดันเกมสำเร็จ (+1)! เหลือสิทธิ์วันนี้ ${quotaRes.remaining}/${DAILY_SUPPORT_QUOTA_LIMIT} ครั้ง`,
+            `🔥 Vote recorded (+1)! ${quotaRes.remaining}/${DAILY_SUPPORT_QUOTA_LIMIT} left today`,
+            `🔥 投票しました (+1)！ 本日の残り ${quotaRes.remaining}/${DAILY_SUPPORT_QUOTA_LIMIT} 回`
+          )
+        );
         return true;
       } catch (err) {
         showToast(`⚠️ โหวตไม่สำเร็จ: ${formatFirebaseError(err)}`);
         return false;
       }
     },
-    [currentUser, lt, showToast]
+    [currentUser, lt, recordDailyQuotaUse, showToast]
+  );
+
+  const voteDiscordRequest = useCallback(
+    async (threadId: string, title: string): Promise<boolean> => {
+      if (!currentUser) {
+        setLoginInfoMsg(
+          lt(
+            '🔐 กรุณาเข้าสู่ระบบ (Google / Facebook / Discord) ก่อนกดใจโหวตโพสต์ Discord ครับ',
+            '🔐 Please sign in before voting on a Discord game request.',
+            '🔐 Discordリクエストに投票するには先にログインしてください。'
+          )
+        );
+        return false;
+      }
+      const cleanId = String(threadId || '').trim();
+      const dbKey = `dc_${cleanId}`;
+      if (!isSafeDbKey(cleanId) || !isSafeDbKey(dbKey) || !db) return false;
+      const quotaRes = await recordDailyQuotaUse();
+      if (!quotaRes.ok) return false;
+      const safeTitle = String(title || 'Discord Game Request').trim().slice(0, 120) || 'Discord Game Request';
+      try {
+        const nodeRef = ref(db, `game_requests/${dbKey}`);
+        const snap = await get(nodeRef);
+        if (snap.exists()) {
+          await set(ref(db, `game_requests/${dbKey}/votes`), increment(1));
+        } else {
+          await set(
+            nodeRef,
+            stripUndefinedDeep({
+              source: 'discord',
+              threadId: cleanId,
+              title: safeTitle,
+              votes: 1,
+              byUid: currentUser.id,
+              byName: (myUserRecord.customName || currentUser.name).slice(0, 40),
+              createdAt: Date.now(),
+            })
+          );
+        }
+        setDiscordRequestVotes((prev) => ({
+          ...prev,
+          [cleanId]: (Number(prev[cleanId]) || 0) + 1,
+        }));
+        audioEngine.playHeartPop(1);
+        showToast(
+          lt(
+            `💖 กดใจโหวตโพสต์ Discord สำเร็จ! เหลือสิทธิ์วันนี้ ${quotaRes.remaining}/${DAILY_SUPPORT_QUOTA_LIMIT} ครั้ง`,
+            `💖 Voted on Discord request! ${quotaRes.remaining}/${DAILY_SUPPORT_QUOTA_LIMIT} left today`,
+            `💖 Discordリクエストに投票しました！ 本日の残り ${quotaRes.remaining}/${DAILY_SUPPORT_QUOTA_LIMIT} 回`
+          )
+        );
+        return true;
+      } catch (err) {
+        showToast(`⚠️ โหวตโพสต์ Discord ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
+    },
+    [currentUser, lt, myUserRecord.customName, recordDailyQuotaUse, showToast]
   );
 
   const sendDevHeart = useCallback(
@@ -3323,6 +3482,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       if (!isSafeDbKey(devId) || !db) return false;
+      const quotaRes = await recordDailyQuotaUse();
+      if (!quotaRes.ok) return false;
       try {
         await set(ref(db, `developers/${devId}/hearts`), increment(1));
         setDevelopers((prev) =>
@@ -3331,14 +3492,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             .sort((a, b) => b.hearts - a.hearts)
         );
         audioEngine.playHeartPop(2);
-        showToast('💖 ส่งกำลังใจให้ผู้พัฒนาสำเร็จ!');
+        showToast(
+          lt(
+            `💖 ส่งกำลังใจให้ผู้พัฒนาสำเร็จ! เหลือสิทธิ์วันนี้ ${quotaRes.remaining}/${DAILY_SUPPORT_QUOTA_LIMIT} ครั้ง`,
+            `💖 Heart sent to creator! ${quotaRes.remaining}/${DAILY_SUPPORT_QUOTA_LIMIT} left today`,
+            `💖 開発者へハートを送りました！ 本日の残り ${quotaRes.remaining}/${DAILY_SUPPORT_QUOTA_LIMIT} 回`
+          )
+        );
         return true;
       } catch (err) {
         showToast(`⚠️ ส่งหัวใจไม่สำเร็จ: ${formatFirebaseError(err)}`);
         return false;
       }
     },
-    [currentUser, lt, showToast]
+    [currentUser, lt, recordDailyQuotaUse, showToast]
   );
 
   const addDevComment = useCallback(
@@ -3497,6 +3664,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     itchStats,
     projects,
     wishes,
+    discordRequestVotes,
+    dailyQuotaLimit: dailyQuotaState.limit,
+    dailyQuotaUsed: dailyQuotaState.used,
+    dailyQuotaRemaining: dailyQuotaState.remaining,
     developers,
     donateSlips,
     thaiModHub,
@@ -3635,11 +3806,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminClearQuizReports,
     markDailyQuizCompleted,
     adminSaveProject,
+    adminToggleHideProject,
     adminDeleteProject,
     adminSaveDeveloper,
     adminDeleteDeveloper,
     adminAddWish,
     voteWish,
+    voteDiscordRequest,
     sendDevHeart,
     addDevComment,
     submitSlip,

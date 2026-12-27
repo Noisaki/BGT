@@ -49,6 +49,8 @@ export interface UserRecord {
   ecoDate?: string;
   ecoFarmToday?: number;
   ecoVotesToday?: number;
+  dailyQuotaDate?: string;
+  dailyQuotaCount?: number;
   ecoCommentBonus?: boolean;
   ecoEvalBonus?: boolean;
   ecoMigrated?: boolean;
@@ -141,6 +143,7 @@ export type ProjectStatus =
   | 'testing'
   | 'updating'
   | 'paused'
+  | 'completed'
   | 'released'
   | 'updated';
 
@@ -153,6 +156,7 @@ export interface TranslationProject {
   url?: string;
   devName?: string;
   pinned?: boolean;
+  hidden?: boolean;
   hypeCount?: number;
   note?: string;
   licenseImg?: string;
@@ -196,6 +200,8 @@ export interface GameWishItem {
   byUid?: string;
   byName?: string;
   createdAt?: number;
+  source?: 'web' | 'discord';
+  threadId?: string;
 }
 
 export interface DeveloperItem {

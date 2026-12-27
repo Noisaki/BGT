@@ -332,15 +332,15 @@ export function EvalPage() {
             <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
               {t({ th: 'ขั้นตอนที่ 1 • เลือกเกมที่ต้องการประเมิน', en: 'Step 1 • Select a Game', ja: 'ステップ1 • 評価するゲームを選択' })}
             </h2>
-            <div className="flex flex-wrap gap-2 items-center">
-              <div className="relative">
+            <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
+              <div className="relative flex-1 sm:flex-none min-w-[140px]">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t({ th: 'ค้นหาชื่อเกม...', en: 'Search games...', ja: 'ゲーム検索...' })}
-                  className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-44"
+                  className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-full sm:w-44"
                 />
               </div>
               {(['all', 'VN', 'RPG'] as const).map((g) => (
