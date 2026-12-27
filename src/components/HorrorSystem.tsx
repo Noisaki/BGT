@@ -13,10 +13,11 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { audioEngine } from '../lib/audio';
-import { CURSED_TITLES } from '../lib/constants';
+import { CURSED_TITLES, STORAGE_KEYS } from '../lib/constants';
 import {
   ARCHIVE_HIDDEN_TAB_TITLES,
   ARCHIVE_SCRIPTS,
+  clearReloadBurst,
   getArchiveLogLines,
   getStageMeta,
   readArchiveState,
@@ -135,6 +136,12 @@ export function HorrorSystem() {
       return;
     }
 
+    if (puzzleStep === 'sealing' || puzzleStep === 'done') {
+      return;
+    }
+
+    setSoundMuted(!audioEngine.soundEnabled);
+
     const latest = readArchiveState();
     const resolvedPath = latest.active ? latest.path : resolveHorrorPath(horrorReason);
     const nextStage = Math.min(4, Math.max(1, latest.stage || curseCount || 1)) as ArchiveStage;
@@ -166,7 +173,7 @@ export function HorrorSystem() {
     } else if (latest.accountSwitched) {
       setWhisperKind('account');
     }
-  }, [isHorrorTriggered, horrorReason, curseCount, currentUser?.id, currentUser?.name]);
+  }, [isHorrorTriggered, horrorReason, curseCount, currentUser?.id, currentUser?.name, puzzleStep]);
 
   // Progressive body classes for dual-path CSS corruption + audio drone/heartbeat
   useEffect(() => {
@@ -182,7 +189,7 @@ export function HorrorSystem() {
       'archive-locked'
     );
 
-    if (stage > 0 && puzzleStep !== 'sealing') {
+    if (stage > 0 && puzzleStep !== 'sealing' && puzzleStep !== 'done') {
       body.classList.add(`archive-stage-${stage}`);
       body.classList.add(activePath === 'reload' ? 'archive-path-reload' : 'archive-path-search');
       if (stage >= 2) {
@@ -216,7 +223,7 @@ export function HorrorSystem() {
 
   // Clock tick + periodic static ticks + brief 140ms subliminal ghost-text flash (non-strobe!)
   useEffect(() => {
-    if (stage === 0 || puzzleStep === 'sealing') return;
+    if (stage === 0 || puzzleStep === 'sealing' || puzzleStep === 'done') return;
     const meta = getStageMeta(activePath, stage);
 
     const clockTimer = setInterval(() => {
@@ -283,7 +290,7 @@ export function HorrorSystem() {
         } else {
           document.title = titles[0];
           const latest = readArchiveState();
-          if (!soundMuted && audioEngine.soundEnabled && puzzleStep !== 'sealing') {
+          if (!soundMuted && audioEngine.soundEnabled && puzzleStep !== 'sealing' && puzzleStep !== 'done') {
             audioEngine.startHorrorDrone(stage, activePath);
           }
           if (latest.tabSwitches > 0) {
@@ -322,6 +329,7 @@ export function HorrorSystem() {
   }, [stage, activePath, siteLang, soundMuted, puzzleStep]);
 
   // Safe emergency exit: press Escape 3 times quickly
+  const handleSafeExitRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (stage === 0) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -331,7 +339,7 @@ export function HorrorSystem() {
         if (escTimerRef.current) clearTimeout(escTimerRef.current);
         escTimerRef.current = setTimeout(() => setEscCount(0), 2200);
         if (next >= 3) {
-          handleSafeExit();
+          handleSafeExitRef.current();
           return 0;
         }
         return next;
@@ -342,7 +350,7 @@ export function HorrorSystem() {
       window.removeEventListener('keydown', onKeyDown);
       if (escTimerRef.current) clearTimeout(escTimerRef.current);
     };
-  });
+  }, [stage]);
 
   useEffect(() => {
     return () => {
@@ -383,6 +391,7 @@ export function HorrorSystem() {
       )
     );
   };
+  handleSafeExitRef.current = handleSafeExit;
 
   const handleDeepenStage = () => {
     const nextStage = Math.min(4, stage + 1) as ArchiveStage;
@@ -456,14 +465,26 @@ export function HorrorSystem() {
     sealTimerRef.current = setTimeout(() => {
       audioEngine.playHorrorRecover();
       setProtoCorrupted(true);
+      clearReloadBurst();
+      try {
+        localStorage.removeItem(STORAGE_KEYS.cursed);
+        localStorage.removeItem(STORAGE_KEYS.curseCount);
+        localStorage.setItem(STORAGE_KEYS.secretHorrorUnlocked, '1');
+        localStorage.setItem(STORAGE_KEYS.curseKingUnlocked, '1');
+        localStorage.setItem(STORAGE_KEYS.horrorTier, '5');
+      } catch {
+        // ignore
+      }
       persistUpdate((p) => ({
         ...p,
         active: false,
+        stage: 0,
         sealed: true,
         reopenedMidAnomaly: false,
         accountSwitched: false,
         accountSwitchNote: null,
         tabSwitches: 0,
+        reloadCount: 0,
         lastSeenTs: Date.now(),
       }));
       setPuzzleStep('done');
@@ -657,7 +678,7 @@ export function HorrorSystem() {
           <img
             src={bgImageSrc}
             alt=""
-            className="absolute inset-0 w-full h-full object-cover mix-blend-multiply transition-opacity duration-1000"
+            className="absolute inset-0 w-full h-full object-cover mix-blend-multiply dark:mix-blend-normal transition-opacity duration-1000"
             style={{ opacity: Math.min(0.72, 0.16 + stage * 0.14) }}
           />
         )}

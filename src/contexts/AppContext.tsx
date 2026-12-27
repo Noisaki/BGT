@@ -8,6 +8,7 @@ import {
   GAMES_LIST,
   POINT_NAME,
   POINT_UNIT,
+  PROFILE_BG_PRESETS,
   ROLE_TIERS,
   STORAGE_KEYS,
   XMAS_END_MS,
@@ -65,6 +66,7 @@ import {
 import { CURSED_TITLES, LEVEL_TITLES, QUIZ_FAN_TITLES } from '../lib/constants';
 import {
   ARCHIVE_REOPEN_GAP_MS,
+  clearReloadBurst,
   pickSessionArchiveCode,
   readArchiveState,
   recordPageReloadBurst,
@@ -1927,6 +1929,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
+      const safeCardFrameStyle = PROFILE_BG_PRESETS.some((p) => p.id === payload.cardFrameStyle)
+        ? String(payload.cardFrameStyle)
+        : 'none';
       if (!db) return false;
       await update(ref(db), {
         [`users/${currentUser.id}/customName`]: cleanName,
@@ -1934,7 +1939,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [`users/${currentUser.id}/customAvatar`]: safeAvatar,
         [`users/${currentUser.id}/banner`]: safeBanner,
         [`users/${currentUser.id}/cardBg`]: safeCardBg,
-        [`users/${currentUser.id}/cardFrameStyle`]: (payload.cardFrameStyle || 'none').slice(0, 32),
+        [`users/${currentUser.id}/cardFrameStyle`]: safeCardFrameStyle,
         [`users/${currentUser.id}/bannerPosX`]: Math.min(100, Math.max(0, Number(payload.bannerPosX) || 50)),
         [`users/${currentUser.id}/bannerPosY`]: Math.min(100, Math.max(0, Number(payload.bannerPosY) || 50)),
         [`users/${currentUser.id}/bannerZoom`]: Math.min(2.5, Math.max(1, Number(payload.bannerZoom) || 1)),
@@ -2563,18 +2568,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const forgiveAndResetHorror = useCallback((silent?: boolean) => {
     setIsHorrorTriggered(false);
+    setCurseCount(0);
     setCurseKingWarningOpen(false);
     setCurseKingStageOpen(false);
     audioEngine.stopHorrorDrone(0.3);
+    clearReloadBurst();
     const prev = readArchiveState();
     writeArchiveState({
       ...prev,
       active: false,
+      stage: 0,
       reopenedMidAnomaly: false,
+      accountSwitched: false,
+      accountSwitchNote: null,
+      tabSwitches: 0,
+      reloadCount: 0,
       lastSeenTs: Date.now(),
     });
     try {
       localStorage.removeItem(STORAGE_KEYS.cursed);
+      localStorage.removeItem(STORAGE_KEYS.curseCount);
     } catch {
       // ignore
     }
@@ -2602,9 +2615,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const finishCurseKingRoute = useCallback(() => {
     setCurseKingStageOpen(false);
     setIsHorrorTriggered(false);
+    setCurseCount(0);
     audioEngine.stopHorrorDrone(0.25);
+    clearReloadBurst();
+    const prev = readArchiveState();
+    writeArchiveState({
+      ...prev,
+      active: false,
+      stage: 0,
+      sealed: true,
+      reopenedMidAnomaly: false,
+      accountSwitched: false,
+      accountSwitchNote: null,
+      tabSwitches: 0,
+      reloadCount: 0,
+      lastSeenTs: Date.now(),
+    });
     try {
       localStorage.removeItem(STORAGE_KEYS.cursed);
+      localStorage.removeItem(STORAGE_KEYS.curseCount);
       localStorage.setItem(STORAGE_KEYS.secretHorrorUnlocked, '1');
       localStorage.setItem(STORAGE_KEYS.curseKingUnlocked, '1');
       localStorage.setItem(STORAGE_KEYS.horrorTier, '5');
@@ -2773,6 +2802,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await update(ref(db), {
           [`donate_slips/${slip.id}/status`]: 'approved',
           [`users/${slip.uid}/donateAmount`]: increment(safeAmt),
+          [`users/${slip.uid}/achievements/unlocked/vip_patron`]: Date.now(),
         });
         showToast(`อนุมัติยอด +${safeAmt.toLocaleString()}฿ ให้ ${slip.name} เรียบร้อย!`);
       } catch (err) {
@@ -3798,7 +3828,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           status: 'pending',
           createdAt: Date.now(),
         });
-        unlockAchievement('vip_patron');
         audioEngine.playCoin();
         showToast('✅ ส่งสลิปสำเร็จ! รอแอดมินตรวจสอบและอัปยศให้นะครับ 🎁');
         return true;
@@ -3807,7 +3836,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [currentUser, myUserRecord.customName, showToast, unlockAchievement]
+    [currentUser, myUserRecord.customName, showToast]
   );
 
   const roundCfg = getHorrorRoundConfig(curseCount || 1);

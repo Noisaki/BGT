@@ -42,34 +42,40 @@
           ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 240)"
         },
         "customAvatar": {
-          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 180000)"
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 180000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/)))"
         },
         "banner": {
-          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 350000)"
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 350000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/)))"
         },
         "cardBg": {
-          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 350000)"
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 350000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/)))"
         },
         "pawPoints": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() ? newData.val() <= 1000 : newData.val() <= data.val() + 10000)"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() ? newData.val() <= 1000 : newData.val() <= data.val() + 3000)"
         }
       }
     },
     "donate_slips": {
       ".read": "auth != null && auth.token.admin === true",
       "$slipId": {
-        ".write": "(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid) && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000) || (auth != null && auth.token.admin === true)"
+        ".write": "(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid) && newData.child('name').isString() && newData.child('name').val().length <= 40 && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 200)) && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000 && newData.child('imageData').val().matches(/^data:image\\/(png|jpeg|jpg|webp|gif);base64,/)) || (auth != null && auth.token.admin === true)"
       }
     },
     "game_requests": {
       ".read": true,
       "$wishId": {
-        ".write": "auth != null && (!data.exists() || auth.token.admin === true)",
+        ".write": "auth != null && ((!data.exists() && (newData.child('byUid').val() === 'g_' + auth.uid || newData.child('byUid').val() === 'fb_' + auth.uid || auth.token.admin === true)) || auth.token.admin === true)",
         "title": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
         },
         "note": {
           ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 400)"
+        },
+        "url": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//)))"
+        },
+        "cover": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 400000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/)))"
         },
         "votes": {
           ".write": "auth != null && data.exists() && newData.isNumber() && newData.val() >= data.val() && newData.val() <= data.val() + 1",
@@ -95,7 +101,7 @@
         },
         "comments": {
           "$commentId": {
-            ".write": "auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || auth.token.admin === true) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('ts').isNumber()"
+            ".write": "auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || auth.token.admin === true) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('ts').isNumber() && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 180000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/))))"
           }
         }
       }
@@ -153,7 +159,7 @@
     "quizLeaderboard": {
       ".read": true,
       "$entryId": {
-        ".write": "auth != null && !data.exists() && newData.child('uid').isString() && newData.child('uid').val().length >= 1 && newData.child('uid').val().length <= 80 && newData.child('totalScore').isNumber() && newData.child('totalScore').val() >= 0 && newData.child('totalScore').val() <= 500000 && newData.child('totalTimeSec').isNumber() && newData.child('totalTimeSec').val() >= 0 && newData.child('totalTimeSec').val() <= 36000 && newData.child('totalQuestions').isNumber() && newData.child('totalQuestions').val() >= 1 && newData.child('totalQuestions').val() <= 200 && newData.child('correctCount').isNumber() && newData.child('correctCount').val() >= 0 && newData.child('correctCount').val() <= newData.child('totalQuestions').val() && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 60"
+        ".write": "auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || auth.token.admin === true) && newData.child('totalScore').isNumber() && newData.child('totalScore').val() >= 0 && newData.child('totalScore').val() <= 500000 && newData.child('totalTimeSec').isNumber() && newData.child('totalTimeSec').val() >= 0 && newData.child('totalTimeSec').val() <= 36000 && newData.child('totalQuestions').isNumber() && newData.child('totalQuestions').val() >= 1 && newData.child('totalQuestions').val() <= 200 && newData.child('correctCount').isNumber() && newData.child('correctCount').val() >= 0 && newData.child('correctCount').val() <= newData.child('totalQuestions').val() && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 60 && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 180000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/))))"
       }
     },
     "quizReports": {
