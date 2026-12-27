@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Flame,
+  Megaphone,
   MessageCircle,
   Pencil,
   Pin,
@@ -46,6 +47,10 @@ import {
   ThaiModHubGameCard,
   ThaiModHubGameModal,
 } from '../components/ThaiModHubCatalog';
+import {
+  DiscordAnnounceModal,
+  type DiscordAnnounceCandidate,
+} from '../components/DiscordAnnounceModal';
 
 type FilterStatus = 'all' | 'translating' | 'updating' | 'qc' | 'testing' | 'paused' | 'completed' | 'hidden';
 
@@ -127,6 +132,7 @@ export function ProjectsPage() {
   const [search, setSearch] = useState('');
   const [openAcc, setOpenAcc] = useState<number | null>(0);
   const [selectedCatalogGame, setSelectedCatalogGame] = useState<ThaiModHubGame | null>(null);
+  const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const localizedHub = getThaiModHubText(thaiModHub, siteLang);
 
@@ -702,6 +708,25 @@ export function ProjectsPage() {
                           )}
                         </div>
                       </div>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAnnounceCandidate({
+                              title: p.title,
+                              status: p.status,
+                              progress: clampedProgress,
+                              note: p.note || '',
+                              coverUrl: p.cover || '',
+                              linkUrl: p.url || '',
+                            })
+                          }
+                          className="mt-2.5 w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-400/40 bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 text-xs font-bold cursor-pointer backdrop-blur-sm transition-colors"
+                        >
+                          <Megaphone className="w-3.5 h-3.5 text-indigo-200" />
+                          <span>{t({ th: 'ประกาศลง Discord', en: 'Announce to Discord', ja: 'Discordへ告知' })}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -743,6 +768,13 @@ export function ProjectsPage() {
         game={selectedCatalogGame}
         onClose={() => setSelectedCatalogGame(null)}
       />
+      {isAdmin && (
+        <DiscordAnnounceModal
+          candidate={announceCandidate}
+          onClose={() => setAnnounceCandidate(null)}
+          onSuccess={(msg) => showToast(msg)}
+        />
+      )}
     </div>
   );
 }

@@ -41,6 +41,10 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { GAMES_LIST, LEGACY_ITCH_EVAL_GAMES, PROJECT_STATUS_META } from '../lib/constants';
 import {
+  DiscordAnnounceModal,
+  type DiscordAnnounceCandidate,
+} from './DiscordAnnounceModal';
+import {
   ACTIVE_QUIZ_MODES,
   DEFAULT_CHARACTER_POOL,
   DEFAULT_GAME_POOL,
@@ -981,6 +985,7 @@ export function AdminModal() {
   const [projNote, setProjNote] = useState('');
   const [projPinned, setProjPinned] = useState(false);
   const [projHidden, setProjHidden] = useState(false);
+  const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
 
   // Dev form
   const [devName, setDevName] = useState('');
@@ -1702,6 +1707,27 @@ export function AdminModal() {
                 >
                   {adminEditProjectId ? 'บันทึกการแก้ไขโปรเจกต์' : 'เพิ่มโปรเจกต์'}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!projTitle.trim()) {
+                      showToast('กรุณากรอกชื่อเกมก่อนเปิดพรีวิวประกาศ');
+                      return;
+                    }
+                    setAnnounceCandidate({
+                      title: projTitle.trim(),
+                      status: projStatus,
+                      progress: Math.max(0, Math.min(100, Math.round(Number(projProgress) || 0))),
+                      note: projNote || '',
+                      coverUrl: projCover || '',
+                      linkUrl: projUrl || '',
+                    });
+                  }}
+                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm font-bold cursor-pointer transition-colors"
+                >
+                  <Megaphone className="w-4 h-4" />
+                  <span>ประกาศลง Discord</span>
+                </button>
               </div>
               <div className="space-y-1.5">
                 {projects.map((p) => (
@@ -1725,6 +1751,24 @@ export function AdminModal() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAnnounceCandidate({
+                            title: p.title,
+                            status: p.status,
+                            progress: Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0))),
+                            note: p.note || '',
+                            coverUrl: p.cover || '',
+                            linkUrl: p.url || '',
+                          })
+                        }
+                        title="ประกาศลง Discord"
+                        aria-label="ประกาศลง Discord"
+                        className="p-1.5 rounded-lg hover:bg-indigo-500/15 text-indigo-500 cursor-pointer"
+                      >
+                        <Megaphone className="w-3.5 h-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => void adminToggleHideProject(p.id)}
@@ -3973,6 +4017,11 @@ export function AdminModal() {
           )}
         </div>
       </div>
+      <DiscordAnnounceModal
+        candidate={announceCandidate}
+        onClose={() => setAnnounceCandidate(null)}
+        onSuccess={(msg) => showToast(msg)}
+      />
     </div>
   );
 }
