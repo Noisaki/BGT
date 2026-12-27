@@ -12,7 +12,7 @@ jobs:
       - name: Fetch itch.io & Push to Firebase
         env:
           ITCH_API_KEY: ${{ secrets.ITCH_API_KEY }}
-          FIREBASE_URL: "https://benzie-e1cee-default-rtdb.asia-southeast1.firebasedatabase.app/itch_stats.json"
+          FIREBASE_URL: "https://bgt-temp-default-rtdb.asia-southeast1.firebasedatabase.app/itch_stats.json"
         run: |
           node -e '
             (async () => {
