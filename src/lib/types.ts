@@ -6,7 +6,7 @@ export type PageId =
   | 'eval'
   | 'donate'
   | 'dev'
-  | 'gacha';
+  | 'quiz';
 
 export type AuthProviderType = 'discord' | 'google' | 'facebook';
 

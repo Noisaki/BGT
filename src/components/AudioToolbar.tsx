@@ -48,7 +48,7 @@ export function AudioToolbar() {
   return (
     <div
       className={`fixed bottom-4 left-3 sm:left-5 z-30 flex-col items-start gap-2 ${
-        page === 'gacha' ? 'hidden sm:flex' : 'flex'
+        page === 'quiz' ? 'hidden sm:flex' : 'flex'
       }`}
     >
       {expanded && (
@@ -184,7 +184,7 @@ export function AudioToolbar() {
           </div>
 
           {/* Honest audio status if file isn't present in this preview or blocked by browser */}
-          {bgmEnabled && page === 'gacha' && (
+          {bgmEnabled && page === 'quiz' && (
             <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-2 text-[10.5px] leading-relaxed text-emerald-700 dark:text-emerald-200">
               {t(
                 'พักเพลงพื้นหลังเว็บอัตโนมัติขณะอยู่หน้ามินิเกม (จะกลับมาเล่นต่อเมื่อออกจากหน้านี้ครับ)',
@@ -193,7 +193,7 @@ export function AudioToolbar() {
               )}
             </div>
           )}
-          {bgmEnabled && page !== 'gacha' && bgmStatus === 'missing' && (
+          {bgmEnabled && page !== 'quiz' && bgmStatus === 'missing' && (
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-2 text-[10.5px] leading-relaxed text-amber-700 dark:text-amber-200">
               {t(
                 'ยังไม่พบไฟล์เสียงนี้ในหน้าทดสอบปัจจุบัน — บนเว็บจริงที่มีไฟล์ในโฟลเดอร์ images/ เพลงจะเล่นอัตโนมัติ (ไม่มีเสียงสังเคราะห์ซ้อนครับ)',
@@ -202,7 +202,7 @@ export function AudioToolbar() {
               )}
             </div>
           )}
-          {bgmEnabled && page !== 'gacha' && bgmStatus === 'blocked' && (
+          {bgmEnabled && page !== 'quiz' && bgmStatus === 'blocked' && (
             <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-2 text-[10.5px] leading-relaxed text-sky-700 dark:text-sky-200">
               {t(
                 'เบราว์เซอร์รอบนี้บล็อกการเล่นอัตโนมัติ — กดปุ่มหยุดแล้วกดเปิดเพลงอีกครั้งได้เลยครับ',

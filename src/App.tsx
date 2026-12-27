@@ -46,7 +46,7 @@ function AppShell() {
       case 'eval': return <EvalPage />;
       case 'donate': return <DonatePage />;
       case 'dev': return <DevPage />;
-      case 'gacha': return <QuizPage />;
+      case 'quiz': return <QuizPage />;
       case 'home':
       default:
         return <HomePage />;

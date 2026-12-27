@@ -61,7 +61,7 @@ export function ProtoAssistant() {
 
   // Auto-minimize PROTO-AI on Quiz page so it never obscures choices, power-ups, or start bar
   useEffect(() => {
-    if (page === 'gacha' && !isHorrorTriggered) setMinimized(true);
+    if (page === 'quiz' && !isHorrorTriggered) setMinimized(true);
   }, [page, isHorrorTriggered]);
 
   // On desktop, auto-expand when entering Stage 2+ so players immediately see PROTO-AI corrupting
@@ -325,7 +325,7 @@ export function ProtoAssistant() {
             : t('เปิดผู้ช่วย PROTO-AI', 'Open PROTO-AI assistant', 'PROTO-AIアシスタントを開く')
         }
         className={`fixed ${fabPosClass} w-14 h-14 sm:w-16 sm:h-16 rounded-full shadow-xl border-2 items-center justify-center transition-transform hover:scale-105 cursor-pointer p-1 ${
-          page === 'gacha' && !isHorrorTriggered ? 'hidden sm:flex' : 'flex'
+          page === 'quiz' && !isHorrorTriggered ? 'hidden sm:flex' : 'flex'
         } ${
           effectiveCorrupted
             ? 'bg-[#1a0408] border-rose-500 shadow-rose-900/70 proto-glitch'
@@ -360,7 +360,7 @@ export function ProtoAssistant() {
       id="bgtProtoWidget"
       aria-label="PROTO-AI Assistant"
       className={`fixed ${widgetPosClass} pointer-events-auto proto-panel-enter ${
-        page === 'gacha' && !isHorrorTriggered ? 'hidden sm:block' : 'block'
+        page === 'quiz' && !isHorrorTriggered ? 'hidden sm:block' : 'block'
       }`}
     >
       <div

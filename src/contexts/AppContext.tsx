@@ -33,6 +33,7 @@ import { audioEngine, type BgmStatus } from '../lib/audio';
 import { auth, db } from '../lib/firebase';
 import {
   getDocumentTitle,
+  getNavLabel,
   isValidSiteLang,
   nextSiteLang,
   pickLang,
@@ -833,13 +834,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [xmasThemeEnabled, isHorrorTriggered]);
 
-  // Listen for browser back/forward or pasted hash deep links
+  // Normalize legacy/alias hashes (e.g. #/gacha -> #/quiz) and listen for browser back/forward
   useEffect(() => {
+    const syncCanonicalHash = (target: PageId) => {
+      const canonical = buildPageHash(target);
+      if (window.location.hash && window.location.hash !== canonical) {
+        try {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search + canonical);
+        } catch {
+          // ignore
+        }
+      }
+    };
+    if (!window.location.hash.includes('access_token=')) {
+      const initialTarget = parsePageFromHash(window.location.hash);
+      if (initialTarget) syncCanonicalHash(initialTarget);
+    }
     const onHashChange = () => {
       if (window.location.hash.includes('access_token=')) return;
       const target = parsePageFromHash(window.location.hash);
       if (target) {
         setPageState(target);
+        syncCanonicalHash(target);
         if (target !== 'home') setLoginGateOpen(false);
       }
     };
@@ -866,7 +882,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    if (bgmEnabled && !isHorrorTriggered && page !== 'gacha') {
+    if (bgmEnabled && !isHorrorTriggered && page !== 'quiz') {
       audioEngine.playBgm(bgmTrackId);
     } else {
       audioEngine.stopBgm();
@@ -1588,15 +1604,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const p = targetPage || page;
       const url = `${window.location.origin}${window.location.pathname}${buildPageHash(p)}`;
       if (navigator.clipboard && navigator.clipboard.writeText) {
+        const label = getNavLabel(p, siteLang);
         navigator.clipboard
           .writeText(url)
-          .then(() => showToast(`🔗 คัดลอกลิงก์หน้า "${p}" แล้ว!`))
+          .then(() => showToast(`🔗 คัดลอกลิงก์หน้า "${label}" แล้ว!`))
           .catch(() => showToast(`🔗 ลิงก์หน้านี้: ${url}`));
       } else {
         showToast(`🔗 ลิงก์หน้านี้: ${url}`);
       }
     },
-    [page, showToast]
+    [page, showToast, siteLang]
   );
 
   const toggleBgm = useCallback(() => {
@@ -1604,7 +1621,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next = !prev;
       if (next) {
         audioEngine.unlock();
-        if (page === 'gacha') {
+        if (page === 'quiz') {
           showToast('🔇 ปิดเพลงพื้นหลังเว็บอัตโนมัติขณะอยู่หน้ามินิเกม (จะเล่นต่อเมื่อออกครับ)');
         } else {
           showToast('🎵 เปิดเพลงประกอบเรียบร้อยแล้ว');

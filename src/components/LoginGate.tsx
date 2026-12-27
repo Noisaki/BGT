@@ -288,9 +288,9 @@ export function LoginGate() {
 
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed">
             {t({
-              th: 'ติดตามสถานะงานแปลแบบเรียลไทม์ โหวตขอเกมที่อยากเล่น ประเมินคุณภาพงานแปล หมุนกาชาปองผลึก BGT และพูดคุยกับผู้ช่วย PROTO-AI ประจำเว็บ',
-              en: 'Track translation progress live, vote on requested games, review translations, play BGT quizzes & crystal gacha, and chat with PROTO-AI.',
-              ja: '翻訳の進捗確認、ゲームのリクエスト投票、翻訳レビュー、クイズやガチャ、PROTO-AIとの交流がすべてここで楽しめます。',
+              th: 'ติดตามสถานะงานแปลแบบเรียลไทม์ โหวตขอเกมที่อยากเล่น ประเมินคุณภาพงานแปล เล่นมินิเกมทายปริศนา และพูดคุยกับผู้ช่วย PROTO-AI ประจำเว็บ',
+              en: 'Track translation progress live, vote on requested games, review translations, play BGT quiz minigames, and chat with PROTO-AI.',
+              ja: '翻訳の進捗確認、ゲームのリクエスト投票、翻訳レビュー、クイズミニゲーム、PROTO-AIとの交流がすべてここで楽しめます。',
             })}
           </p>
 

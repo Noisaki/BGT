@@ -33,7 +33,7 @@ export function Footer() {
             <button type="button" onClick={() => setPage('vote')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('vote', siteLang)}</button>
             <button type="button" onClick={() => setPage('eval')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('eval', siteLang)}</button>
             <button type="button" onClick={() => setPage('donate')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('donate', siteLang)}</button>
-            <button type="button" onClick={() => setPage('gacha')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('gacha', siteLang)}</button>
+            <button type="button" onClick={() => setPage('quiz')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('quiz', siteLang)}</button>
           </div>
         </div>
 

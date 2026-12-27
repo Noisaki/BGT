@@ -2017,7 +2017,7 @@ export function AdminModal() {
                     onClick={() => {
                       setQuizTestMode(true);
                       setAdminModalOpen(false);
-                      setPage('gacha');
+                      setPage('quiz');
                       showToast('🧪 เข้าสู่โหมดทดสอบมินิเกม (ไม่บันทึกลงตารางคะแนนจริง)');
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer shrink-0"

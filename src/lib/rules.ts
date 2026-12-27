@@ -493,7 +493,7 @@ export const VALID_PAGE_IDS = [
   'eval',
   'donate',
   'dev',
-  'gacha',
+  'quiz',
 ] as const;
 
 export type ValidPageId = (typeof VALID_PAGE_IDS)[number];
@@ -505,7 +505,7 @@ export function parsePageFromHash(hash: string): ValidPageId | null {
   if ((VALID_PAGE_IDS as readonly string[]).includes(clean)) {
     return clean as ValidPageId;
   }
-  // Friendly Thai/English aliases
+  // Friendly Thai/English aliases (plus legacy #/gacha link support)
   const aliasMap: Record<string, ValidPageId> = {
     review: 'eval',
     rate: 'eval',
@@ -516,9 +516,9 @@ export function parsePageFromHash(hash: string): ValidPageId | null {
     ranking: 'rank',
     support: 'donate',
     creators: 'dev',
-    quiz: 'gacha',
-    minigame: 'gacha',
-    'game-quiz': 'gacha',
+    gacha: 'quiz',
+    minigame: 'quiz',
+    'game-quiz': 'quiz',
   };
   return aliasMap[clean] || null;
 }

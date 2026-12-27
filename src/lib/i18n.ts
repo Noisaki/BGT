@@ -66,7 +66,7 @@ export function getNavLabel(pageId: PageId, lang: SiteLang): string {
     eval: { th: 'ประเมิน', en: 'Review', ja: '評価' },
     donate: { th: 'สนับสนุน', en: 'Support', ja: '支援' },
     dev: { th: 'ผู้พัฒนา', en: 'Creators', ja: '開発者' },
-    gacha: { th: 'มินิเกม', en: 'Quiz', ja: 'ミニゲーム' },
+    quiz: { th: 'มินิเกม', en: 'Quiz', ja: 'ミニゲーム' },
   };
   return pickLang(lang, map[pageId]);
 }
@@ -542,7 +542,7 @@ export function getProtoScriptLocalized(
         'ハートを送ってインディー開発者へ直接応援を届けよう。✨',
       ],
     },
-    gacha: {
+    quiz: {
       roleEn: 'Quiz Game Host',
       linesEn: [
         'Welcome to the BGT Quiz Minigame! Test yourself on Characters, Audio, and Scenes 🎮',

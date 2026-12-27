@@ -74,7 +74,7 @@ describe('i18n helpers', () => {
     assert.notEqual(tEn, tTh);
     assert.notEqual(tJa, tEn);
 
-    const pages = ['home', 'projects', 'vote', 'rank', 'eval', 'donate', 'dev', 'gacha'] as const;
+    const pages = ['home', 'projects', 'vote', 'rank', 'eval', 'donate', 'dev', 'quiz'] as const;
     for (const p of pages) {
       assert.ok(getNavLabel(p, 'th').length > 0);
       assert.ok(getNavLabel(p, 'en').length > 0);
