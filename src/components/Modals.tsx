@@ -32,6 +32,11 @@ import {
   validateImageUploadFile,
 } from '../lib/rules';
 import { getQuizFanTitle } from '../lib/quiz';
+import {
+  isExternalImageUploadConfigured,
+  sanitizeExternalImageUrl,
+  uploadExternalImage,
+} from '../lib/imageUpload';
 import { AvatarFrame } from './AvatarFrame';
 import { SmartImage } from './SmartImage';
 import { TitleBadge } from './TitleBadge';
@@ -175,6 +180,22 @@ export function Modals() {
   const hasCurseKingTitle = Boolean(myUserRecord.unlockedCurseKing || localOpts.localCurseKingUnlocked);
   const activeFanTitle = getQuizFanTitle(myQuizRank);
   const activePreset = PROFILE_BG_PRESETS.find((p) => p.id === epFrameStyle) || PROFILE_BG_PRESETS[0];
+
+  const externalUploadReady = isExternalImageUploadConfigured();
+
+  const handleExternalImageUpload = async (
+    file: File | undefined,
+    setter: (url: string) => void
+  ) => {
+    if (!file) return;
+    const res = await uploadExternalImage(file);
+    if (!res.ok || !res.url) {
+      showToast(`⚠️ ${res.reason || 'อัปโหลดรูปไม่สำเร็จ'}`);
+      return;
+    }
+    setter(res.url);
+    showToast(t('✅ อัปโหลดรูปเรียบร้อยแล้ว', '✅ Image uploaded', '✅ 画像をアップロードしました'));
+  };
 
   const handleSecureImageUpload = async (
     file: File | undefined,
@@ -328,46 +349,60 @@ export function Modals() {
                 />
               </label>
 
-              {/* Avatar URL + Upload */}
+              {/* Avatar URL (no Base64 stored in Firebase RTDB) */}
               <div className="space-y-1.5 text-xs">
-                <span className="font-semibold block">{t('รูปโปรไฟล์ (อัปโหลดหรือวางลิงก์)', 'Avatar (Upload or URL)', 'アイコン (アップロード / URL)')}</span>
+                <span className="font-semibold block">{t('รูปโปรไฟล์ (ลิงก์ https://)', 'Avatar (https:// URL)', 'アイコン (https:// URL)')}</span>
                 <input
                   value={epAvatar.startsWith('data:') ? '' : epAvatar}
                   onChange={(e) => setEpAvatar(e.target.value)}
-                  placeholder={t('https://... (ลิงก์รูป)', 'https://... (image URL)', 'https://... (画像URL)')}
+                  placeholder={t('https://... (เช่น ImgBB / R2)', 'https://... (ImgBB / R2)', 'https://... (ImgBB / R2)')}
                   className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px]"
                 />
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  onChange={(e) => handleSecureImageUpload(e.target.files?.[0], 320, 0.8, setEpAvatar)}
-                  className="block w-full text-[11px]"
-                />
+                {epAvatar.startsWith('data:') && (
+                  <p className="text-[10px] text-amber-600 dark:text-amber-300">
+                    {t('รูปเดิมเป็น Base64 — กรุณาวางลิงก์ https:// ใหม่หรือกดล้าง', 'Legacy Base64 avatar — please replace with an https:// URL', '旧Base64画像です。https:// URLに置き換えてください')}
+                  </p>
+                )}
+                {externalUploadReady && (
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={(e) => handleExternalImageUpload(e.target.files?.[0], setEpAvatar)}
+                    className="block w-full text-[11px]"
+                  />
+                )}
               </div>
 
-              {/* Banner URL + Upload */}
+              {/* Banner URL (no Base64 stored in Firebase RTDB) */}
               <div className="space-y-1.5 text-xs">
-                <span className="font-semibold block">{t('แบนเนอร์ด้านบน (อัปโหลดหรือวางลิงก์)', 'Banner Image (Upload or URL)', 'バナー画像 (アップロード / URL)')}</span>
+                <span className="font-semibold block">{t('แบนเนอร์ด้านบน (ลิงก์ https://)', 'Banner Image (https:// URL)', 'バナー画像 (https:// URL)')}</span>
                 <input
                   value={epBanner.startsWith('data:') ? '' : epBanner}
                   onChange={(e) => setEpBanner(e.target.value)}
-                  placeholder={t('https://... (ลิงก์รูป)', 'https://... (image URL)', 'https://... (画像URL)')}
+                  placeholder={t('https://... (เช่น ImgBB / R2)', 'https://... (ImgBB / R2)', 'https://... (ImgBB / R2)')}
                   className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px]"
                 />
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  onChange={(e) => handleSecureImageUpload(e.target.files?.[0], 820, 0.72, setEpBanner)}
-                  className="block w-full text-[11px]"
-                />
+                {epBanner.startsWith('data:') && (
+                  <p className="text-[10px] text-amber-600 dark:text-amber-300">
+                    {t('รูปเดิมเป็น Base64 — กรุณาวางลิงก์ https:// ใหม่หรือกดล้าง', 'Legacy Base64 banner — please replace with an https:// URL', '旧Base64画像です。https:// URLに置き換えてください')}
+                  </p>
+                )}
+                {externalUploadReady && (
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={(e) => handleExternalImageUpload(e.target.files?.[0], setEpBanner)}
+                    className="block w-full text-[11px]"
+                  />
+                )}
               </div>
 
-              {/* Custom Card Background Frame (URL + Upload + Presets) */}
+              {/* Custom Card Background Frame (URL + Presets; no Base64 stored in Firebase RTDB) */}
               <div className="sm:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold flex items-center gap-1.5">
                     <Link2 className="w-3.5 h-3.5 text-sky-500" />
-                    {t('พื้นหลัง & กรอบการ์ดโปรไฟล์ (วางลิงก์ภาพ หรืออัปโหลด)', 'Card Background & Theme (URL or Upload)', 'カード背景・テーマ (URL / アップロード)')}
+                    {t('พื้นหลัง & กรอบการ์ดโปรไฟล์ (ลิงก์ภาพ https://)', 'Card Background & Theme (https:// URL)', 'カード背景・テーマ (https:// URL)')}
                   </span>
                   {epCardBg && (
                     <button
@@ -401,16 +436,27 @@ export function Modals() {
                   <input
                     value={epCardBg.startsWith('data:') ? '' : epCardBg}
                     onChange={(e) => setEpCardBg(e.target.value)}
-                    placeholder={t('วางลิงก์ภาพพื้นหลัง https://...', 'Background image URL https://...', '背景画像URL https://...')}
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px]"
+                    placeholder={t('วางลิงก์ภาพพื้นหลัง https://... (ImgBB / R2)', 'Background URL https://... (ImgBB / R2)', '背景画像URL https://... (ImgBB / R2)')}
+                    className={`w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] ${externalUploadReady ? '' : 'sm:col-span-2'}`}
                   />
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
-                    onChange={(e) => handleSecureImageUpload(e.target.files?.[0], 820, 0.7, setEpCardBg)}
-                    className="block w-full text-[11px]"
-                  />
+                  {externalUploadReady && (
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      onChange={(e) => handleExternalImageUpload(e.target.files?.[0], setEpCardBg)}
+                      className="block w-full text-[11px]"
+                    />
+                  )}
                 </div>
+                {!externalUploadReady && (
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    {t(
+                      'ไม่เก็บรูป Base64 ลงฐานข้อมูลแล้ว — นำลิงก์ภาพจาก ImgBB, Cloudflare R2 หรือ Discord/CDN มาวางได้เลย',
+                      'Base64 storage is disabled — paste an external https:// image URL from ImgBB, Cloudflare R2, or a CDN.',
+                      'Base64保存は無効化されています。ImgBB / Cloudflare R2等のhttps:// URLを貼り付けてください。'
+                    )}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -706,15 +752,32 @@ export function Modals() {
               placeholder={t('เหตุผลที่อยากให้แปล (ไม่บังคับ)', 'Why you want it translated (optional)', '翻訳してほしい理由 (任意)')}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
             />
-            <label className="block text-xs space-y-1">
-              <span className="text-slate-500">{t('รูปปกเกม (ไม่บังคับ)', 'Game cover (optional)', 'カバー画像 (任意)')}</span>
+            <div className="space-y-1.5 text-xs">
+              <span className="text-slate-500 block">
+                {t('ลิงก์รูปปกเกม https:// (ไม่บังคับ — ImgBB / R2)', 'Game cover image URL https:// (optional)', 'カバー画像URL https:// (任意)')}
+              </span>
               <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                onChange={(e) => handleSecureImageUpload(e.target.files?.[0], 520, 0.72, setWCover)}
-                className="block w-full text-[11px]"
+                value={wCover.startsWith('data:') ? '' : wCover}
+                onChange={(e) => setWCover(e.target.value)}
+                placeholder="https://... (ImgBB / Cloudflare R2)"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs"
               />
-            </label>
+              {externalUploadReady && (
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={(e) => handleExternalImageUpload(e.target.files?.[0], setWCover)}
+                  className="block w-full text-[11px]"
+                />
+              )}
+              {sanitizeExternalImageUrl(wCover) && (
+                <img
+                  src={sanitizeExternalImageUrl(wCover)}
+                  alt="Cover preview"
+                  className="h-20 rounded-xl border border-slate-200 dark:border-slate-700 object-cover"
+                />
+              )}
+            </div>
             <button
               type="button"
               onClick={async () => {

@@ -77,6 +77,11 @@ import {
   sanitizeSafeImageSrc,
   validateImageUploadFile,
 } from '../lib/rules';
+import {
+  isExternalImageUploadConfigured,
+  sanitizeExternalImageUrl,
+  uploadExternalImage,
+} from '../lib/imageUpload';
 import type { ProjectStatus } from '../lib/types';
 import { FirebaseAdminLinkCard } from './FirebaseAdminLinkCard';
 import { SmartImage } from './SmartImage';
@@ -117,16 +122,29 @@ function ImageField({
   value,
   onChange,
   showToast,
+  externalOnly = false,
 }: {
   label: string;
   value: string;
   onChange: (val: string) => void;
   showToast: (msg: string) => void;
+  externalOnly?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const externalReady = isExternalImageUploadConfigured();
 
   const handleUpload = async (file?: File | null) => {
     if (!file) return;
+    if (externalOnly) {
+      const res = await uploadExternalImage(file);
+      if (!res.ok || !res.url) {
+        showToast(`⚠️ ${res.reason || 'อัปโหลดรูปไม่สำเร็จ'}`);
+        return;
+      }
+      onChange(res.url);
+      showToast('✅ อัปโหลดรูปขึ้นโฮสต์ภายนอกเรียบร้อย กดบันทึกได้เลย');
+      return;
+    }
     const check = validateImageUploadFile(file);
     if (!check.ok) {
       showToast(`⚠️ ${check.reason}`);
@@ -141,6 +159,9 @@ function ImageField({
     }
   };
 
+  const showUploadButton = !externalOnly || externalReady;
+  const previewSrc = externalOnly ? sanitizeExternalImageUrl(value) : sanitizeSafeImageSrc(value);
+
   return (
     <div className="space-y-1.5">
       <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{label}</label>
@@ -148,28 +169,45 @@ function ImageField({
         <input
           value={value.startsWith('data:image/') ? '' : value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={value.startsWith('data:image/') ? 'อัปโหลดรูปภาพแล้ว (วางลิงก์ใหม่เพื่อเปลี่ยน)' : 'https://... หรือ images/...'}
+          placeholder={
+            value.startsWith('data:image/')
+              ? externalOnly
+                ? 'รูปเดิมเป็น Base64 — วางลิงก์ https:// ใหม่เพื่อเปลี่ยน'
+                : 'อัปโหลดรูปภาพแล้ว (วางลิงก์ใหม่เพื่อเปลี่ยน)'
+              : externalOnly
+                ? 'https://... (ImgBB / Cloudflare R2)'
+                : 'https://... หรือ images/...'
+          }
           className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
         />
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          className="hidden"
-          onChange={(e) => handleUpload(e.target.files?.[0])}
-        />
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
-        >
-          <Upload className="w-3.5 h-3.5" />
-          <span>อัปโหลด</span>
-        </button>
+        {showUploadButton && (
+          <>
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              className="hidden"
+              onChange={(e) => handleUpload(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{externalOnly ? 'อัปโหลด R2/ImgBB' : 'อัปโหลด'}</span>
+            </button>
+          </>
+        )}
       </div>
-      {sanitizeSafeImageSrc(value) && (
+      {externalOnly && !externalReady && (
+        <p className="text-[10px] text-slate-400">
+          โหมดไม่เก็บ Base64 — วางลิงก์รูป https:// จาก ImgBB หรือ Cloudflare R2 (ตั้งค่า VITE_IMAGE_UPLOAD_ENDPOINT เพื่อเปิดปุ่มอัปโหลด)
+        </p>
+      )}
+      {previewSrc && (
         <div className="relative w-32 h-20 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-          <SmartImage src={value} alt={label} className="w-full h-full object-cover" />
+          <SmartImage src={previewSrc} alt={label} className="w-full h-full object-cover" />
           <button
             type="button"
             onClick={() => onChange('')}
@@ -1636,8 +1674,8 @@ export function AdminModal() {
                   <input value={devUrl} onChange={(e) => setDevUrl(e.target.value)} placeholder="ลิงก์เว็บไซต์ / itch.io" className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
                   <input value={devXUrl} onChange={(e) => setDevXUrl(e.target.value)} placeholder="ลิงก์ X / Twitter" className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
                 </div>
-                <ImageField label="รูปโปรไฟล์ (Avatar)" value={devAvatar} onChange={setDevAvatar} showToast={showToast} />
-                <ImageField label="รูปแบนเนอร์ (Banner)" value={devBanner} onChange={setDevBanner} showToast={showToast} />
+                <ImageField label="รูปโปรไฟล์ (Avatar)" value={devAvatar} onChange={setDevAvatar} showToast={showToast} externalOnly />
+                <ImageField label="รูปแบนเนอร์ (Banner)" value={devBanner} onChange={setDevBanner} showToast={showToast} externalOnly />
                 <button
                   type="button"
                   onClick={async () => {

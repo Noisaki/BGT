@@ -52,13 +52,13 @@ function buildFirebaseRulesForUid(rawUid: string): string {
               '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 240)',
             },
             customAvatar: {
-              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 180000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/)))",
+              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/)/)))",
             },
             banner: {
-              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 350000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/)))",
+              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/)/)))",
             },
             cardBg: {
-              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 350000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/)))",
+              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/)/)))",
             },
             pawPoints: {
               '.validate':
@@ -87,7 +87,7 @@ function buildFirebaseRulesForUid(rawUid: string): string {
               '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//)))",
             },
             cover: {
-              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 400000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/)))",
+              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/)/)))",
             },
             votes: {
               '.write':
@@ -110,6 +110,12 @@ function buildFirebaseRulesForUid(rawUid: string): string {
           '.read': true,
           $devId: {
             '.write': `auth != null && ${adminExpr}`,
+            avatar: {
+              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/)/)))",
+            },
+            banner: {
+              '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/)/)))",
+            },
             hearts: {
               '.write':
                 'auth != null && newData.isNumber() && (!data.exists() || (newData.val() >= data.val() && newData.val() <= data.val() + 5))',
@@ -117,7 +123,7 @@ function buildFirebaseRulesForUid(rawUid: string): string {
             comments: {
               $commentId: {
                 '.write':
-                  `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('ts').isNumber() && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 180000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/))))) || (auth != null && ${adminExpr} && !newData.exists())`,
+                  `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('ts').isNumber() && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 2000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/)/))))) || (auth != null && ${adminExpr} && !newData.exists())`,
               },
             },
           },

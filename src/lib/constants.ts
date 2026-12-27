@@ -9,13 +9,14 @@ import type {
 } from './types';
 
 export const FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyCROagwknWFSWuQen0zva0WEa_gb3vPlNU',
-  authDomain: 'benzie-e1cee.firebaseapp.com',
-  databaseURL: 'https://benzie-e1cee-default-rtdb.asia-southeast1.firebasedatabase.app',
-  projectId: 'benzie-e1cee',
-  storageBucket: 'benzie-e1cee.firebasestorage.app',
-  messagingSenderId: '571478413749',
-  appId: '1:571478413749:web:cf4d53483669cd81f7c9fc',
+  apiKey: 'AIzaSyC_GwObfNO_j2IlhQQh6oFBRMR1Gx4lSNI',
+  authDomain: 'bgt-temp.firebaseapp.com',
+  databaseURL: 'https://bgt-temp-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'bgt-temp',
+  storageBucket: 'bgt-temp.firebasestorage.app',
+  messagingSenderId: '1066764262020',
+  appId: '1:1066764262020:web:f5c3341f087ba0ff7480d1',
+  measurementId: 'G-QKF6J2T8T5',
 };
 
 export const SITE_HOST = 'bgt-duz.pages.dev';

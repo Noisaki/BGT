@@ -31,6 +31,7 @@ import {
 } from '../lib/auth';
 import { audioEngine, type BgmStatus } from '../lib/audio';
 import { auth, db } from '../lib/firebase';
+import { sanitizeExternalImageUrl } from '../lib/imageUpload';
 import {
   getDocumentTitle,
   getNavLabel,
@@ -944,7 +945,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const updates: Record<string, unknown> = {
         [`users/${u.id}/name`]: u.name,
-        [`users/${u.id}/avatar`]: u.avatar,
+        [`users/${u.id}/avatar`]: sanitizeExternalImageUrl(u.avatar),
         [`users/${u.id}/provider`]: u.provider,
         [`users/${u.id}/lastSeen`]: Date.now(),
       };
@@ -1067,21 +1068,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
-    // Tiny single-integer live counter (~8 bytes)
-    unsubs.push(
-      onValue(
-        ref(db, 'bgt_hearts'),
-        (snap) => {
-          if (!active) return;
-          const val = snap.val();
-          setGlobalHearts(typeof val === 'number' ? val : Number(val?.count) || 0);
-        },
-        () => {}
-      )
-    );
-
     const database = db;
     const fetchOneShot = async () => {
+      try {
+        const snap = await get(ref(database, 'bgt_hearts'));
+        if (active && snap.exists()) {
+          const val = snap.val();
+          setGlobalHearts(typeof val === 'number' ? val : Number(val?.count) || 0);
+        }
+      } catch {
+        // ignore
+      }
       try {
         const snap = await get(ref(database, 'itch_stats'));
         if (active && snap.exists()) {
@@ -1240,37 +1237,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Load ONLY the signed-in user's own record (never download all users' base64 images)
+  // One-time load of ONLY the signed-in user's own record (no persistent onValue stream)
   useEffect(() => {
     if (!db || !currentUser || !isSafeDbKey(currentUser.id)) return;
     let active = true;
     const uid = currentUser.id;
-    const unsub = onValue(
-      ref(db, `users/${uid}`),
-      (snap) => {
+    const database = db;
+    get(ref(database, `users/${uid}`))
+      .then((snap) => {
         if (!active) return;
         const val = snap.val() as UserRecord | null;
         if (val && typeof val === 'object') {
           setUsersCache((prev) => ({ ...prev, [uid]: val }));
         }
-      },
-      () => {}
-    );
+      })
+      .catch(() => {});
     return () => {
       active = false;
-      unsub();
     };
   }, [currentUser]);
 
-  // Admin-only RTDB subscription (donation slips only — quizReports separated with minigame)
+  // Admin-only one-time load of donation slips (no persistent onValue stream)
   useEffect(() => {
     if (!db || !firebaseAdminAuth || !isVerifiedVoteAdmin(currentUser)) {
       setDonateSlips([]);
       return;
     }
-    const unsub = onValue(
-      ref(db, 'donate_slips'),
-      (snap) => {
+    let active = true;
+    const database = db;
+    get(ref(database, 'donate_slips'))
+      .then((snap) => {
+        if (!active) return;
         const raw = (snap.val() as Record<string, Partial<DonateSlip>>) || {};
         const list: DonateSlip[] = Object.entries(raw).map(([id, v]) => ({
           id,
@@ -1284,11 +1281,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }));
         list.sort((a, b) => b.createdAt - a.createdAt);
         setDonateSlips(list);
-      },
-      () => {}
-    );
+      })
+      .catch(() => {});
     return () => {
-      unsub();
+      active = false;
     };
   }, [currentUser, firebaseAdminAuth]);
 
@@ -1475,10 +1471,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (existing) return;
       const meta = BGT_ACHIEVEMENTS.find((a) => a.id === achId);
       if (!meta) return;
+      const unlockedTs = Date.now();
       update(ref(db), {
-        [`users/${currentUser.id}/achievements/unlocked/${achId}`]: Date.now(),
+        [`users/${currentUser.id}/achievements/unlocked/${achId}`]: unlockedTs,
       })
         .then(() => {
+          setUsersCache((prev) => {
+            const cur = prev[currentUser.id] || {};
+            return {
+              ...prev,
+              [currentUser.id]: {
+                ...cur,
+                achievements: {
+                  ...cur.achievements,
+                  unlocked: { ...(cur.achievements?.unlocked || {}), [achId]: unlockedTs },
+                },
+              },
+            };
+          });
           audioEngine.playCoin();
           showToast(`🏆 ปลดล็อกอชีฟเม้น: ${meta.title}!`);
         })
@@ -1494,11 +1504,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!u?.achievements?.unlocked?.[achId] || u?.achievements?.claimed?.[achId]) return;
       const meta = BGT_ACHIEVEMENTS.find((a) => a.id === achId);
       if (!meta) return;
+      const claimedTs = Date.now();
       update(ref(db), {
-        [`users/${currentUser.id}/achievements/claimed/${achId}`]: Date.now(),
+        [`users/${currentUser.id}/achievements/claimed/${achId}`]: claimedTs,
         [`users/${currentUser.id}/pawPoints`]: increment(meta.reward),
       })
         .then(() => {
+          setUsersCache((prev) => {
+            const cur = prev[currentUser.id] || {};
+            return {
+              ...prev,
+              [currentUser.id]: {
+                ...cur,
+                pawPoints: (Number(cur.pawPoints) || 0) + meta.reward,
+                achievements: {
+                  ...cur.achievements,
+                  claimed: { ...(cur.achievements?.claimed || {}), [achId]: claimedTs },
+                },
+              },
+            };
+          });
           audioEngine.playCoin();
           showToast(`${POINT_UNIT} รับรางวัลอชีฟเม้น +${meta.reward} ${POINT_NAME}!`);
         })
@@ -1528,7 +1553,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         currentPinned.push(achId);
       }
-      set(ref(db, `users/${currentUser.id}/achievements/pinned`), currentPinned).catch(() => {});
+      set(ref(db, `users/${currentUser.id}/achievements/pinned`), currentPinned)
+        .then(() => {
+          setUsersCache((prev) => {
+            const cur = prev[currentUser.id] || {};
+            return {
+              ...prev,
+              [currentUser.id]: {
+                ...cur,
+                achievements: { ...cur.achievements, pinned: currentPinned },
+              },
+            };
+          });
+        })
+        .catch(() => {});
     },
     [currentUser, myEco.achPinned, showToast]
   );
@@ -1552,10 +1590,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updates[`users/${uid}/ecoCommentBonus`] = false;
       updates[`users/${uid}/ecoEvalBonus`] = false;
     }
-    update(ref(db), updates).catch(() => {
-      pendingFarmPtsRef.current += batch;
-      setPendingFarmPts(pendingFarmPtsRef.current);
-    });
+    update(ref(db), updates)
+      .then(() => {
+        setUsersCache((prev) => {
+          const cur = prev[uid] || {};
+          return {
+            ...prev,
+            [uid]: {
+              ...cur,
+              pawPoints: (Number(cur.pawPoints) || 0) + batch,
+              ecoDate: today,
+              ecoFarmToday: isNewDay ? batch : (Number(cur.ecoFarmToday) || 0) + batch,
+              ...(isNewDay
+                ? { ecoVotesToday: 0, ecoCommentBonus: false, ecoEvalBonus: false }
+                : {}),
+            },
+          };
+        });
+      })
+      .catch(() => {
+        pendingFarmPtsRef.current += batch;
+        setPendingFarmPts(pendingFarmPtsRef.current);
+      });
   }, [currentUser, usersCache]);
 
   const clickCheerHeart = useCallback(() => {
@@ -1577,6 +1633,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!currentUser) return;
 
     const uid = currentUser.id;
+    setUsersCache((prev) => {
+      const cur = prev[uid] || {};
+      return { ...prev, [uid]: { ...cur, heartsClicked: (Number(cur.heartsClicked) || 0) + 1 } };
+    });
     if (db) {
       set(ref(db, `users/${uid}/heartsClicked`), increment(1)).catch(() => {});
     }
@@ -1634,6 +1694,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       [`users/${currentUser.id}/pawPoints`]: increment(totalPts),
     })
       .then(() => {
+        setUsersCache((prev) => {
+          const cur = prev[currentUser.id] || {};
+          return {
+            ...prev,
+            [currentUser.id]: {
+              ...cur,
+              lastCheckinDate: today,
+              checkinStreak: nextStreak,
+              totalCheckins: nextTotal,
+              pawPoints: (Number(cur.pawPoints) || 0) + totalPts,
+            },
+          };
+        });
         audioEngine.playCoin();
         const extra = donateBonus > 0 ? ` (รวมโบนัสยศ +${donateBonus})` : '';
         showToast(`${POINT_UNIT} เช็กอินวันที่ ${nextTotal}! รับ +${totalPts} ${POINT_NAME}${extra}`);
@@ -1678,6 +1751,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
       try {
         await update(ref(db), updates);
+        setUsersCache((prev) => {
+          const cur = prev[currentUser.id] || {};
+          return {
+            ...prev,
+            [currentUser.id]: { ...cur, pawPoints: Math.max(0, (Number(cur.pawPoints) || 0) - safeAmount) },
+          };
+        });
         return true;
       } catch (err) {
         const raw = err instanceof Error ? err.message : String(err || '');
@@ -1708,6 +1788,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...(extraUpdates || {}),
       };
       await update(ref(db), updates);
+      setUsersCache((prev) => {
+        const cur = prev[currentUser.id] || {};
+        return {
+          ...prev,
+          [currentUser.id]: { ...cur, pawPoints: (Number(cur.pawPoints) || 0) + safeAmount },
+        };
+      });
     },
     [currentUser]
   );
@@ -1737,19 +1824,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('⚠️ พบคำไม่เหมาะสมในชื่อหรือข้อความแนะนำตัว กรุณาแก้ไขก่อนบันทึกครับ');
         return false;
       }
-      const safeAvatar = payload.customAvatar ? sanitizeSafeImageSrc(payload.customAvatar, 180_000) : '';
+      const safeAvatar = payload.customAvatar ? sanitizeExternalImageUrl(payload.customAvatar) : '';
       if (payload.customAvatar && !safeAvatar) {
-        showToast('⚠️ ลิงก์หรือไฟล์รูปโปรไฟล์ไม่ปลอดภัย กรุณาใช้ลิงก์ https:// หรือไฟล์ JPG/PNG/WebP');
+        showToast('⚠️ รูปโปรไฟล์ต้องเป็นลิงก์ https:// เท่านั้น (ไม่รองรับการเก็บ Base64 ลงฐานข้อมูล)');
         return false;
       }
-      const safeBanner = payload.banner ? sanitizeSafeImageSrc(payload.banner, 350_000) : '';
+      const safeBanner = payload.banner ? sanitizeExternalImageUrl(payload.banner) : '';
       if (payload.banner && !safeBanner) {
-        showToast('⚠️ ลิงก์หรือไฟล์แบนเนอร์ไม่ปลอดภัย กรุณาใช้ลิงก์ https:// หรือไฟล์ JPG/PNG/WebP');
+        showToast('⚠️ รูปแบนเนอร์ต้องเป็นลิงก์ https:// เท่านั้น (ไม่รองรับการเก็บ Base64 ลงฐานข้อมูล)');
         return false;
       }
-      const safeCardBg = payload.cardBg ? sanitizeSafeImageSrc(payload.cardBg, 350_000) : '';
+      const safeCardBg = payload.cardBg ? sanitizeExternalImageUrl(payload.cardBg) : '';
       if (payload.cardBg && !safeCardBg) {
-        showToast('⚠️ ลิงก์หรือไฟล์พื้นหลังการ์ดไม่ปลอดภัย กรุณาใช้ลิงก์ https:// หรือไฟล์ JPG/PNG/WebP');
+        showToast('⚠️ พื้นหลังการ์ดต้องเป็นลิงก์ https:// เท่านั้น (ไม่รองรับการเก็บ Base64 ลงฐานข้อมูล)');
         return false;
       }
 
@@ -1806,6 +1893,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         : 'none';
       if (!db) return false;
       try {
+        const clampedPosX = Math.min(100, Math.max(0, Number(payload.bannerPosX) || 50));
+        const clampedPosY = Math.min(100, Math.max(0, Number(payload.bannerPosY) || 50));
+        const clampedZoom = Math.min(2.5, Math.max(1, Number(payload.bannerZoom) || 1));
         await update(ref(db), {
           [`users/${currentUser.id}/customName`]: cleanName,
           [`users/${currentUser.id}/bio`]: cleanBio,
@@ -1813,12 +1903,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           [`users/${currentUser.id}/banner`]: safeBanner,
           [`users/${currentUser.id}/cardBg`]: safeCardBg,
           [`users/${currentUser.id}/cardFrameStyle`]: safeCardFrameStyle,
-          [`users/${currentUser.id}/bannerPosX`]: Math.min(100, Math.max(0, Number(payload.bannerPosX) || 50)),
-          [`users/${currentUser.id}/bannerPosY`]: Math.min(100, Math.max(0, Number(payload.bannerPosY) || 50)),
-          [`users/${currentUser.id}/bannerZoom`]: Math.min(2.5, Math.max(1, Number(payload.bannerZoom) || 1)),
+          [`users/${currentUser.id}/bannerPosX`]: clampedPosX,
+          [`users/${currentUser.id}/bannerPosY`]: clampedPosY,
+          [`users/${currentUser.id}/bannerZoom`]: clampedZoom,
           [`users/${currentUser.id}/decoration`]: safeDeco,
           [`users/${currentUser.id}/equippedTitle`]: safeTitle,
         });
+        setUsersCache((prev) => ({
+          ...prev,
+          [currentUser.id]: {
+            ...(prev[currentUser.id] || {}),
+            customName: cleanName,
+            bio: cleanBio,
+            customAvatar: safeAvatar,
+            banner: safeBanner,
+            cardBg: safeCardBg,
+            cardFrameStyle: safeCardFrameStyle,
+            bannerPosX: clampedPosX,
+            bannerPosY: clampedPosY,
+            bannerZoom: clampedZoom,
+            decoration: safeDeco,
+            equippedTitle: safeTitle,
+          },
+        }));
         audioEngine.playCoin();
         showToast('✨ บันทึกโปรไฟล์และกรอบพื้นหลังเรียบร้อยแล้ว!');
         return true;
@@ -2681,6 +2788,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           [`users/${uid}/cardBg`]: '',
           [`users/${uid}/bio`]: '',
         });
+        setUsersCache((prev) => ({
+          ...prev,
+          [uid]: {
+            ...(prev[uid] || {}),
+            customName: '',
+            customAvatar: '',
+            banner: '',
+            cardBg: '',
+            bio: '',
+          },
+        }));
         showToast('ล้างชื่อ รูป และประวัติของผู้ใช้เรียบร้อย');
       } catch (err) {
         showToast(`⚠️ ล้างข้อมูลโปรไฟล์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
@@ -2695,6 +2813,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next = !usersCache[uid]?.profileBanned;
       try {
         await set(ref(db, `users/${uid}/profileBanned`), next);
+        setUsersCache((prev) => ({ ...prev, [uid]: { ...(prev[uid] || {}), profileBanned: next } }));
         showToast(next ? 'แบนการแก้ไขโปรไฟล์ผู้ใช้แล้ว' : 'ปลดแบนการแก้ไขโปรไฟล์แล้ว');
       } catch (err) {
         showToast(`⚠️ อัปเดตสถานะแบนไม่สำเร็จ: ${formatFirebaseError(err)}`);
@@ -2720,6 +2839,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           [`donate_slips/${slip.id}/status`]: 'approved',
           [`users/${slip.uid}/donateAmount`]: increment(safeAmt),
           [`users/${slip.uid}/achievements/unlocked/vip_patron`]: Date.now(),
+        });
+        setDonateSlips((prev) =>
+          prev.map((s) => (s.id === slip.id ? { ...s, status: 'approved' } : s))
+        );
+        setUsersCache((prev) => {
+          const cur = prev[slip.uid];
+          if (!cur) return prev;
+          return {
+            ...prev,
+            [slip.uid]: { ...cur, donateAmount: (Number(cur.donateAmount) || 0) + safeAmt },
+          };
         });
         showToast(`อนุมัติยอด +${safeAmt.toLocaleString()}฿ ให้ ${slip.name} เรียบร้อย!`);
       } catch (err) {
@@ -2748,6 +2878,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       try {
         await remove(ref(db, `donate_slips/${slip.id}`));
+        setDonateSlips((prev) => prev.filter((s) => s.id !== slip.id));
         showToast('สำรองไฟล์และลบสลิปเรียบร้อย');
       } catch (err) {
         showToast(`⚠️ ลบสลิปไม่สำเร็จ: ${formatFirebaseError(err)}`);
@@ -2765,6 +2896,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ref(db, `users/${uid}/donateAmount`),
           mode === 'add' ? increment(safeAmt) : safeAmt
         );
+        setUsersCache((prev) => {
+          const cur = prev[uid];
+          if (!cur) return prev;
+          return {
+            ...prev,
+            [uid]: {
+              ...cur,
+              donateAmount: mode === 'add' ? (Number(cur.donateAmount) || 0) + safeAmt : safeAmt,
+            },
+          };
+        });
         showToast('อัปเดตยอดสนับสนุนเรียบร้อยแล้ว');
       } catch (err) {
         showToast(`⚠️ อัปเดตยอดสนับสนุนไม่สำเร็จ: ${formatFirebaseError(err)}`);
@@ -2918,6 +3060,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, showToast]
   );
 
+  // Legacy minigame quiz nodes have been completely decoupled from Firebase RTDB.
+  // Kept as local-only state helpers so archived quiz files remain buildable for separate extraction.
   const adminSaveQuizQuestion = useCallback(
     async (q: Partial<QuizQuestion> & { id?: string }): Promise<boolean> => {
       if (!isVerifiedVoteAdmin(currentUser)) return false;
@@ -2937,40 +3081,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
-      if (!db) {
-        const nextUnsynced = Array.from(new Set([...readUnsyncedQuizIds(), clean.id]));
-        writeUnsyncedQuizIds(nextUnsynced);
-        setQuizLoadDiagnostics((prev) => ({
-          ...prev,
-          unsyncedIds: nextUnsynced,
-          syncError: 'ยังไม่ได้เชื่อมต่อ Firebase — บันทึกไว้เฉพาะในเครื่องนี้',
-        }));
-        showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase (บันทึกไว้ในเครื่องนี้เท่านั้น)');
-        return true;
-      }
-      try {
-        await set(ref(db, `quizQuestions/${clean.id}`), clean);
-        const nextUnsynced = readUnsyncedQuizIds().filter((id) => id !== clean.id);
-        writeUnsyncedQuizIds(nextUnsynced);
-        setQuizLoadDiagnostics((prev) => ({
-          ...prev,
-          unsyncedIds: nextUnsynced,
-          syncError: nextUnsynced.length === 0 ? '' : prev.syncError,
-        }));
-        showToast('✅ บันทึกโจทย์ขึ้น Firebase เรียบร้อยแล้ว');
-        return true;
-      } catch (err) {
-        const reason = formatFirebaseError(err);
-        const nextUnsynced = Array.from(new Set([...readUnsyncedQuizIds(), clean.id]));
-        writeUnsyncedQuizIds(nextUnsynced);
-        setQuizLoadDiagnostics((prev) => ({
-          ...prev,
-          unsyncedIds: nextUnsynced,
-          syncError: `บันทึกขึ้น Firebase ไม่สำเร็จ: ${reason}`,
-        }));
-        showToast(`⚠️ บันทึกไว้ในเครื่องชั่วคราวเท่านั้น — Firebase ปฏิเสธ: ${reason}`);
-        return true;
-      }
+      showToast('โหมดมินิเกมแยกออกจาก Firebase แล้ว (บันทึกเฉพาะในเครื่อง)');
+      return true;
     },
     [currentUser, showToast]
   );
@@ -3005,76 +3117,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return merged;
       });
-      let synced = 0;
-      let syncError = '';
-      const unsyncedSet = new Set(readUnsyncedQuizIds());
-      if (!db) {
-        for (const q of sanitized) unsyncedSet.add(q.id);
-        syncError = 'ยังไม่ได้เชื่อมต่อ Firebase — บันทึกไว้เฉพาะในเครื่องนี้';
-      } else {
-        for (const q of sanitized) {
-          try {
-            await set(ref(db, `quizQuestions/${q.id}`), stripUndefinedDeep(q));
-            unsyncedSet.delete(q.id);
-            synced += 1;
-          } catch (err) {
-            unsyncedSet.add(q.id);
-            if (!syncError) syncError = formatFirebaseError(err);
-          }
-        }
-      }
-      const nextUnsynced = Array.from(unsyncedSet);
-      writeUnsyncedQuizIds(nextUnsynced);
-      setQuizLoadDiagnostics((prev) => ({
-        ...prev,
-        unsyncedIds: nextUnsynced,
-        syncError: syncError ? `ซิงก์ขึ้น Firebase ไม่สำเร็จ: ${syncError}` : nextUnsynced.length === 0 ? '' : prev.syncError,
-      }));
-      return { imported: sanitized.length, failed, synced, ...(syncError ? { syncError } : {}) };
+      return {
+        imported: sanitized.length,
+        failed,
+        synced: 0,
+        syncError: 'โหมดมินิเกมแยกออกจาก Firebase RTDB แล้ว',
+      };
     },
     [currentUser]
   );
 
   const adminSyncPendingQuizQuestions = useCallback(async () => {
     if (!isVerifiedVoteAdmin(currentUser)) return;
-    if (!db) {
-      showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
-      return;
-    }
-    const pendingIds = readUnsyncedQuizIds();
-    if (pendingIds.length === 0) {
-      showToast('✅ ไม่มีโจทย์ที่รอซิงก์แล้ว');
-      return;
-    }
-    const byId = new Map<string, QuizQuestion>(quizQuestions.map((q) => [q.id, q]));
-    const stillPending: string[] = [];
-    let okCount = 0;
-    let firstErr = '';
-    for (const id of pendingIds) {
-      const item = byId.get(id);
-      if (!item) continue;
-      const rawClean = sanitizeQuizQuestion(item);
-      if (!rawClean) continue;
-      try {
-        await set(ref(db, `quizQuestions/${rawClean.id}`), stripUndefinedDeep(rawClean));
-        okCount += 1;
-      } catch (err) {
-        stillPending.push(id);
-        if (!firstErr) firstErr = formatFirebaseError(err);
-      }
-    }
-    writeUnsyncedQuizIds(stillPending);
+    writeUnsyncedQuizIds([]);
     setQuizLoadDiagnostics((prev) => ({
       ...prev,
-      unsyncedIds: stillPending,
-      syncError: firstErr ? `ซิงก์ขึ้น Firebase ไม่สำเร็จ: ${firstErr}` : '',
+      unsyncedIds: [],
+      syncError: 'โหมดมินิเกมแยกออกจาก Firebase RTDB แล้ว',
     }));
-    if (stillPending.length === 0) {
-      showToast(`✅ ซิงก์โจทย์ขึ้น Firebase สำเร็จครบ ${okCount} ข้อแล้ว`);
-    } else {
-      showToast(`⚠️ ซิงก์ได้ ${okCount} ข้อ • เหลือ ${stillPending.length} ข้อ: ${firstErr}`);
-    }
-  }, [currentUser, quizQuestions, showToast]);
+    showToast('ℹ️ โหนดมินิเกมถูกแยกออกจากเว็บหลักแล้ว จึงไม่ซิงก์ขึ้น Firebase');
+  }, [currentUser, showToast]);
 
   const adminSaveQuizSettings = useCallback(
     async (patch: Partial<QuizSettings>) => {
@@ -3092,39 +3154,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // ignore
       }
-      if (db) {
-        try {
-          await set(ref(db, 'quizSettings'), next);
-        } catch (err) {
-          showToast(`⚠️ บันทึกการตั้งค่าขึ้น Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`);
-          return;
-        }
-      }
-      const maintChanged =
-        patch.maintenanceMode !== undefined && patch.maintenanceMode !== quizSettings.maintenanceMode;
-      const enabledChanged =
-        patch.enabled !== undefined && patch.enabled !== quizSettings.enabled;
-      if (maintChanged) {
-        showToast(
-          next.maintenanceMode
-            ? '🛠️ เปิดโหมดปิดปรับปรุง (Maintenance Mode) แล้ว'
-            : '✅ ปิดโหมดปิดปรับปรุงแล้ว ผู้เล่นเข้าใช้งานได้ตามปกติ'
-        );
-      } else if (enabledChanged) {
-        showToast(
-          next.enabled
-            ? '✅ เปิดให้ผู้เล่นเข้าเล่นมินิเกมทายปริศนาแล้ว'
-            : '🔒 ปิดมินิเกมชั่วคราวแล้ว ผู้เล่นจะยังไม่สามารถเริ่มเล่นได้'
-        );
-      } else if (patch.gamePool !== undefined) {
-        showToast(`✅ บันทึกคลังรายชื่อเกมแล้ว (${next.gamePool.length} เกม)`);
-      } else if (patch.characterPool !== undefined) {
-        showToast(`✅ บันทึกคลังตัวละครแล้ว (${next.characterPool.length} ตัวละคร)`);
-      } else if (patch.answerPool !== undefined) {
-        showToast(`✅ บันทึกคลังคำตอบรวมแล้ว (${next.answerPool.length} รายการ)`);
-      } else {
-        showToast('✅ บันทึกการตั้งค่ามินิเกมเรียบร้อยแล้ว');
-      }
+      showToast('ℹ️ บันทึกการตั้งค่ามินิเกมเฉพาะในเครื่อง (แยกออกจาก Firebase แล้ว)');
     },
     [currentUser, quizSettings, showToast]
   );
@@ -3143,31 +3173,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
       setAdminEditQuizId(cloned.id);
-      if (!db) {
-        const nextUnsynced = Array.from(new Set([...readUnsyncedQuizIds(), cloned.id]));
-        writeUnsyncedQuizIds(nextUnsynced);
-        setQuizLoadDiagnostics((prev) => ({
-          ...prev,
-          unsyncedIds: nextUnsynced,
-          syncError: 'ยังไม่ได้เชื่อมต่อ Firebase — บันทึกสำเนาไว้เฉพาะในเครื่องนี้',
-        }));
-        showToast('⚠️ โคลนไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมต่อ Firebase)');
-        return;
-      }
-      try {
-        await set(ref(db, `quizQuestions/${cloned.id}`), cloned);
-        showToast('📋 โคลนและบันทึกขึ้น Firebase เรียบร้อยแล้ว!');
-      } catch (err) {
-        const reason = formatFirebaseError(err);
-        const nextUnsynced = Array.from(new Set([...readUnsyncedQuizIds(), cloned.id]));
-        writeUnsyncedQuizIds(nextUnsynced);
-        setQuizLoadDiagnostics((prev) => ({
-          ...prev,
-          unsyncedIds: nextUnsynced,
-          syncError: `บันทึกสำเนาขึ้น Firebase ไม่สำเร็จ: ${reason}`,
-        }));
-        showToast(`⚠️ โคลนไว้ในเครื่องชั่วคราว — Firebase ปฏิเสธ: ${reason}`);
-      }
+      showToast('📋 โคลนโจทย์ไว้ในเครื่องแล้ว (แยกออกจาก Firebase แล้ว)');
     },
     [currentUser, showToast]
   );
@@ -3184,18 +3190,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
-      const nextUnsynced = readUnsyncedQuizIds().filter((u) => u !== id);
-      writeUnsyncedQuizIds(nextUnsynced);
-      setQuizLoadDiagnostics((prev) => ({ ...prev, unsyncedIds: nextUnsynced }));
-      if (db && isSafeDbKey(id)) {
-        try {
-          await remove(ref(db, `quizQuestions/${id}`));
-        } catch (err) {
-          showToast(`⚠️ ลบออกจาก Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`);
-          return;
-        }
-      }
-      showToast('ลบโจทย์เรียบร้อยแล้ว');
+      showToast('ลบโจทย์ในเครื่องเรียบร้อยแล้ว');
     },
     [currentUser, showToast]
   );
@@ -3264,9 +3259,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (safeScore <= 0 || safeCorrect <= 0) {
         showToast(
           lt(
-            'ต้องตอบถูกอย่างน้อย 1 ข้อเพื่อบันทึกสถิติลงตารางคะแนนครับ',
-            'Answer at least 1 question correctly to post to the leaderboard.',
-            'ランキング登録には1問以上の正解が必要です。'
+            'ต้องตอบถูกอย่างน้อย 1 ข้อเพื่อบันทึกสถิติครับ',
+            'Answer at least 1 question correctly to save your score.',
+            '保存には1問以上の正解が必要です。'
           )
         );
         return;
@@ -3276,7 +3271,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         id: `qlb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         uid: safeUid,
         name: String(entry.name || currentUser?.name || 'ผู้เล่น BGT').trim().slice(0, 60) || 'ผู้เล่น BGT',
-        avatar: sanitizeSafeImageSrc(entry.avatar),
+        avatar: sanitizeExternalImageUrl(entry.avatar),
         difficulty: entry.difficulty,
         ...(entry.challengeMode ? { challengeMode: entry.challengeMode } : {}),
         totalScore: safeScore,
@@ -3295,76 +3290,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
-      let syncedRemote = false;
-      let syncErrMsg = '';
-      if (db && currentUser && auth?.currentUser) {
-        try {
-          await set(ref(db, `quizLeaderboard/${safeEntry.id}`), stripUndefinedDeep(safeEntry));
-          syncedRemote = true;
-        } catch (err) {
-          syncErrMsg = formatFirebaseError(err);
-        }
-      }
-      if (syncedRemote || !db) {
-        showToast(
-          lt(
-            `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มลงตารางอันดับแล้ว!`,
-            `🏆 Saved ${safeEntry.totalScore.toLocaleString()} pts to the leaderboard!`,
-            `🏆 ${safeEntry.totalScore.toLocaleString()} 点をランキングに保存しました！`
-          )
-        );
-      } else if (!currentUser) {
-        showToast(
-          lt(
-            `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มในเครื่องนี้แล้ว (เข้าสู่ระบบเพื่อขึ้นตารางอันดับออนไลน์)`,
-            `🏆 Saved ${safeEntry.totalScore.toLocaleString()} pts locally (sign in to join the online leaderboard).`,
-            `🏆 ${safeEntry.totalScore.toLocaleString()} 点をこの端末に保存しました（オンライン登録はログインが必要）。`
-          )
-        );
-      } else if (!auth?.currentUser) {
-        showToast(
-          lt(
-            `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มในเครื่องแล้ว (บัญชีนี้ยังไม่เชื่อมต่อ Firebase Auth)`,
-            `🏆 Saved ${safeEntry.totalScore.toLocaleString()} pts locally (Firebase Auth is not linked for online sync).`,
-            `🏆 ${safeEntry.totalScore.toLocaleString()} 点を端末に保存しました（オンライン同期にはFirebase認証連携が必要）。`
-          )
-        );
-      } else {
-        showToast(
-          lt(
-            `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มในเครื่องแล้ว (ซิงก์ Firebase ไม่สำเร็จ: ${syncErrMsg})`,
-            `🏆 Saved ${safeEntry.totalScore.toLocaleString()} pts locally (cloud sync failed: ${syncErrMsg}).`,
-            `🏆 ${safeEntry.totalScore.toLocaleString()} 点を端末に保存しました（同期失敗: ${syncErrMsg}）。`
-          )
-        );
-      }
+      showToast(
+        lt(
+          `🏆 บันทึกคะแนน ${safeEntry.totalScore.toLocaleString()} แต้มในเครื่องแล้ว (แยกออกจาก Firebase แล้ว)`,
+          `🏆 Saved ${safeEntry.totalScore.toLocaleString()} pts locally.`,
+          `🏆 ${safeEntry.totalScore.toLocaleString()} 点を端末に保存しました。`
+        )
+      );
     },
     [currentUser, lt, showToast]
   );
 
   const submitQuizReport = useCallback(
     async (report: Omit<QuizReportItem, 'id' | 'ts'>) => {
-      if (!currentUser) {
-        setLoginInfoMsg(
-          lt(
-            '🔐 กรุณาเข้าสู่ระบบก่อนส่งรายงานปัญหาโจทย์ให้แอดมินครับ',
-            '🔐 Please sign in before reporting a question issue to admins.',
-            '🔐 問題の報告を送信するには先にログインしてください。'
-          )
-        );
-        return false;
-      }
+      if (!currentUser) return false;
       const clean = sanitizeQuizReport(report);
-      if (!clean) {
-        showToast(
-          lt(
-            '⚠️ ไม่สามารถส่งรายงานปัญหาได้ ข้อมูลโจทย์ไม่ครบ',
-            '⚠️ Could not submit report: missing question details.',
-            '⚠️ 問題情報が不足しているため報告を送信できませんでした。'
-          )
-        );
-        return false;
-      }
+      if (!clean) return false;
       setQuizReports((prev) => {
         const next = [clean, ...prev].slice(0, 100);
         try {
@@ -3374,39 +3315,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
-      if (db && auth?.currentUser) {
-        try {
-          await set(ref(db, `quizReports/${clean.id}`), stripUndefinedDeep(clean));
-        } catch (err) {
-          showToast(
-            lt(
-              `📨 บันทึกรายงานไว้ในเครื่องแล้ว (ส่งขึ้น Firebase ไม่สำเร็จ: ${formatFirebaseError(err)})`,
-              `📨 Report saved locally (cloud send failed: ${formatFirebaseError(err)}).`,
-              `📨 報告を端末に保存しました（送信失敗: ${formatFirebaseError(err)}）。`
-            )
-          );
-          return true;
-        }
-      } else if (db && !auth?.currentUser) {
-        showToast(
-          lt(
-            '📨 บันทึกรายงานไว้ในเครื่องแล้ว (กรุณาเชื่อมต่อ Firebase Auth เพื่อให้ส่งถึงแอดมินออนไลน์)',
-            '📨 Report saved locally (link Firebase Auth to forward it to admins online).',
-            '📨 報告を端末に保存しました（管理者へオンライン送信するにはFirebase認証連携が必要です）。'
-          )
-        );
-        return true;
-      }
-      showToast(
-        lt(
-          '📨 ส่งรายงานปัญหาโจทย์ให้แอดมินเรียบร้อยแล้ว ขอบคุณครับ!',
-          '📨 Issue report sent to admins. Thank you!',
-          '📨 管理者へ問題の報告を送信しました。ありがとうございます！'
-        )
-      );
+      showToast('📨 บันทึกรายงานไว้ในเครื่องแล้ว (แยกออกจาก Firebase แล้ว)');
       return true;
     },
-    [currentUser, lt, showToast]
+    [currentUser, showToast]
   );
 
   const adminDismissQuizReport = useCallback(
@@ -3421,15 +3333,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         return next;
       });
-      if (db && isSafeDbKey(id)) {
-        try {
-          await remove(ref(db, `quizReports/${id}`));
-        } catch (err) {
-          showToast(`⚠️ ลบรายงานในเครื่องแล้ว แต่ลบจาก Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`);
-          return;
-        }
-      }
-      showToast('✅ จัดการลบรายงานปัญหาเรียบร้อยแล้ว');
+      showToast('✅ ลบรายงานในเครื่องเรียบร้อยแล้ว');
     },
     [currentUser, showToast]
   );
@@ -3442,15 +3346,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    if (db) {
-      try {
-        await remove(ref(db, 'quizReports'));
-      } catch (err) {
-        showToast(`⚠️ ล้างในเครื่องแล้ว แต่ล้างบน Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`);
-        return;
-      }
-    }
-    showToast('✅ ล้างกล่องรายงานปัญหาทั้งหมดแล้ว');
+    showToast('✅ ล้างกล่องรายงานปัญหาในเครื่องแล้ว');
   }, [currentUser, showToast]);
 
   const markDailyQuizCompleted = useCallback((dateKey?: string) => {
@@ -3547,12 +3443,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('⚠️ รหัสผู้พัฒนาไม่ถูกต้อง');
         return false;
       }
+      const safeDevAvatar = dev.avatar ? sanitizeExternalImageUrl(dev.avatar) : '';
+      if (dev.avatar && !safeDevAvatar) {
+        showToast('⚠️ รูปโปรไฟล์ผู้พัฒนาต้องเป็นลิงก์ https:// เท่านั้น (ไม่รองรับ Base64)');
+        return false;
+      }
+      const safeDevBanner = dev.banner ? sanitizeExternalImageUrl(dev.banner) : '';
+      if (dev.banner && !safeDevBanner) {
+        showToast('⚠️ รูปแบนเนอร์ผู้พัฒนาต้องเป็นลิงก์ https:// เท่านั้น (ไม่รองรับ Base64)');
+        return false;
+      }
       const payload = stripUndefinedDeep({
         name: String(dev.name || 'ผู้พัฒนาใหม่').trim().slice(0, 80),
         role: String(dev.role || 'Original Creator').trim().slice(0, 60),
         bio: String(dev.bio || '').trim().slice(0, 300),
-        avatar: sanitizeSafeImageSrc(dev.avatar),
-        banner: sanitizeSafeImageSrc(dev.banner),
+        avatar: safeDevAvatar,
+        banner: safeDevBanner,
         url: sanitizeSafeHref(dev.url),
         xUrl: sanitizeSafeHref(dev.xUrl),
       });
@@ -3619,11 +3525,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('⚠️ กรุณากรอกชื่อเกมก่อนครับ');
         return false;
       }
+      const safeCover = wish.cover ? sanitizeExternalImageUrl(wish.cover) : '';
+      if (wish.cover && !safeCover) {
+        showToast('⚠️ รูปปกเกมต้องเป็นลิงก์ https:// เท่านั้น (ไม่รองรับการเก็บ Base64 ลงฐานข้อมูล)');
+        return false;
+      }
       const payload = stripUndefinedDeep({
         title: safeTitle,
         url: sanitizeSafeHref(wish.url),
         hostLabel: String(wish.hostLabel || '').trim().slice(0, 40),
-        cover: sanitizeSafeImageSrc(wish.cover, 400_000),
+        cover: safeCover,
         note: String(wish.note || '').trim().slice(0, 400),
         genre: String(wish.genre || 'VN').trim().slice(0, 20),
         votes: 1,
@@ -3750,11 +3661,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const today = getBangkokDateStr(0);
         const isNewDay = myUserRecord.ecoDate !== today;
         const isFirstToday = !myEco.commentBonusToday;
+        const safeCommentAvatar = sanitizeExternalImageUrl(myUserRecord.customAvatar || currentUser.avatar);
         const updates: Record<string, unknown> = {
           [`developers/${devId}/comments/${cRef.key}`]: {
             uid: currentUser.id,
             name: (myUserRecord.customName || currentUser.name).slice(0, 40),
-            avatar: sanitizeSafeImageSrc(myUserRecord.customAvatar || currentUser.avatar),
+            avatar: safeCommentAvatar,
             text: cleanText,
             ts: Date.now(),
           },
@@ -3768,11 +3680,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
         }
         await update(ref(db), updates);
+        if (isFirstToday) {
+          setUsersCache((prev) => {
+            const cur = prev[currentUser.id] || {};
+            return {
+              ...prev,
+              [currentUser.id]: {
+                ...cur,
+                pawPoints: (Number(cur.pawPoints) || 0) + 100,
+                ecoDate: today,
+                ecoCommentBonus: true,
+                ...(isNewDay ? { ecoVotesToday: 0 } : {}),
+              },
+            };
+          });
+        }
         if (cRef.key) {
           const newComment = {
             uid: currentUser.id,
             name: (myUserRecord.customName || currentUser.name).slice(0, 40),
-            avatar: sanitizeSafeImageSrc(myUserRecord.customAvatar || currentUser.avatar),
+            avatar: safeCommentAvatar,
             text: cleanText,
             ts: Date.now(),
           };
