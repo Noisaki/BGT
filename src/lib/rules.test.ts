@@ -4,11 +4,13 @@ import { CAPSULE_POOL } from './constants.ts';
 import {
   buildPageHash,
   checkHorrorEasterEggCondition,
+  EVAL_COOLDOWN_MS,
   formatCompact,
   getBangkokDateStr,
   getDonateDailyPointBonus,
   getDonateTierFromAmount,
   getEffectiveRoleTier,
+  getEvalCooldownRemainingMs,
   getEvalScoreTier,
   getFarmStepInfo,
   getHeartsForLevel,
@@ -20,12 +22,14 @@ import {
   getXmasCommunityMilestone,
   getXmasLegacyPerk,
   hasBannedText,
+  hasRepeatedSpamChars,
   isDecemberChristmasWindow,
   isDecorationUnlocked,
   isLowEvaluationScore,
   isSafeDbKey,
   isVerifiedVoteAdmin,
   parsePageFromHash,
+  pruneEvalCooldownMap,
   resolveEffectiveQuizCosmetics,
   resolveSafeCommunityCosmetics,
   rollGiftQuality,
@@ -394,5 +398,30 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.equal(getXmasCommunityMilestone(375).tier, 3);
     assert.equal(getXmasCommunityMilestone(600).tier, 4);
     assert.equal(getXmasCommunityMilestone(600).pct, 100);
+  });
+
+  it('blocks repeated spam characters and enforces 30-minute per-game eval cooldown', () => {
+    assert.equal(hasRepeatedSpamChars(''), false);
+    assert.equal(hasRepeatedSpamChars('   '), false);
+    assert.equal(hasRepeatedSpamChars('แปลดีมากครับ สนุกสุดๆ'), false);
+    assert.equal(hasRepeatedSpamChars('55555'), false);
+    assert.equal(hasRepeatedSpamChars('      '), false);
+    assert.equal(hasRepeatedSpamChars('111111'), true);
+    assert.equal(hasRepeatedSpamChars('666666'), true);
+    assert.equal(hasRepeatedSpamChars('แปลดี aaaaaa จริงๆ'), true);
+    assert.equal(hasRepeatedSpamChars('กๆๆๆๆๆๆ'), true);
+
+    const now = 1_700_000_000_000;
+    const map = {
+      'Game A': now - 5 * 60 * 1000,
+      'Game B': now - 35 * 60 * 1000,
+      'Bad Entry': Number.NaN,
+    };
+    assert.equal(getEvalCooldownRemainingMs(map, 'Game A', now), 25 * 60 * 1000);
+    assert.equal(getEvalCooldownRemainingMs(map, 'Game B', now), 0);
+    assert.equal(getEvalCooldownRemainingMs(map, 'Game C', now), 0);
+
+    const pruned = pruneEvalCooldownMap(map, now, EVAL_COOLDOWN_MS);
+    assert.deepEqual(pruned, { 'Game A': now - 5 * 60 * 1000 });
   });
 });

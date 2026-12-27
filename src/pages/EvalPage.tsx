@@ -1,17 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Link2, Plus, Search, Send, Star } from 'lucide-react';
+import { AlertTriangle, Check, Clock, Link2, Plus, Search, Send, Star } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
   GAMES_LIST,
   GOOGLE_FORM_ACTION,
   GOOGLE_FORM_ENTRIES,
+  STORAGE_KEYS,
 } from '../lib/constants';
 import { getEvalTierLocalized, pickLang, type SiteLang } from '../lib/i18n';
 import {
+  EVAL_COOLDOWN_MS,
+  getEvalCooldownRemainingMs,
   getEvalScoreTier,
+  hasRepeatedSpamChars,
   isVerifiedVoteAdmin,
+  pruneEvalCooldownMap,
 } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
+
+type RatingValue = number | null;
+type RatingState = { q1: RatingValue; q2: RatingValue; q3: RatingValue; q4: RatingValue };
+
+const EMPTY_RATINGS: RatingState = { q1: null, q2: null, q3: null, q4: null };
+
+function readEvalCooldowns(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.evalCooldowns);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    return pruneEvalCooldownMap(parsed as Record<string, number>);
+  } catch {
+    return {};
+  }
+}
+
+function writeEvalCooldowns(map: Record<string, number>) {
+  try {
+    const clean = pruneEvalCooldownMap(map);
+    localStorage.setItem(STORAGE_KEYS.evalCooldowns, JSON.stringify(clean));
+  } catch {
+    // ignore storage quota/privacy mode errors
+  }
+}
 
 const RATING_QUESTIONS: {
   key: 'q1' | 'q2' | 'q3' | 'q4';
@@ -73,15 +104,12 @@ export function EvalPage() {
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState<'all' | 'VN' | 'RPG'>('all');
   const [selectedGame, setSelectedGame] = useState(evalGames[0]?.name || GAMES_LIST[0].name);
-  const [ratings, setRatings] = useState<{ q1: number; q2: number; q3: number; q4: number }>({
-    q1: 5,
-    q2: 5,
-    q3: 5,
-    q4: 5,
-  });
+  const [ratings, setRatings] = useState<RatingState>(EMPTY_RATINGS);
   const [praise, setPraise] = useState('');
   const [fix, setFix] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [cooldowns, setCooldowns] = useState<Record<string, number>>(() => readEvalCooldowns());
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -90,6 +118,11 @@ export function EvalPage() {
       setSelectedGame(evalGames[0].name);
     }
   }, [evalGames, selectedGame]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const filteredGames = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -105,12 +138,80 @@ export function EvalPage() {
       .filter((g) => (!q ? true : g.name.toLowerCase().includes(q)));
   }, [evalGames, genre, itchStats?.games, search]);
 
-  const totalScore = ratings.q1 + ratings.q2 + ratings.q3 + ratings.q4;
-  const tier = getEvalScoreTier(totalScore);
+  const ratedCount = [ratings.q1, ratings.q2, ratings.q3, ratings.q4].filter(
+    (v): v is number => v !== null
+  ).length;
+  const allRated = ratedCount === 4;
+  const totalScore =
+    (ratings.q1 ?? 0) + (ratings.q2 ?? 0) + (ratings.q3 ?? 0) + (ratings.q4 ?? 0);
+  const tier = getEvalScoreTier(allRated ? totalScore : 20);
   const localizedTier = getEvalTierLocalized(totalScore, tier, siteLang);
+
+  const cooldownRemainingMs = getEvalCooldownRemainingMs(
+    cooldowns,
+    selectedGame,
+    nowMs,
+    EVAL_COOLDOWN_MS
+  );
+  const cooldownMinutesLeft = Math.max(1, Math.ceil(cooldownRemainingMs / 60_000));
+  const isOnCooldown = cooldownRemainingMs > 0;
+
+  const praiseHasSpam = hasRepeatedSpamChars(praise, 6);
+  const fixHasSpam = hasRepeatedSpamChars(fix, 6);
+  const hasSpamText = praiseHasSpam || fixHasSpam;
+
+  const canSubmit = !submitting && allRated && !isOnCooldown && !hasSpamText;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    const freshNow = Date.now();
+    setNowMs(freshNow);
+    const freshCooldowns = readEvalCooldowns();
+    setCooldowns(freshCooldowns);
+    const remMs = getEvalCooldownRemainingMs(
+      freshCooldowns,
+      selectedGame,
+      freshNow,
+      EVAL_COOLDOWN_MS
+    );
+
+    if (remMs > 0) {
+      const mins = Math.max(1, Math.ceil(remMs / 60_000));
+      showToast(
+        t({
+          th: `⏳ คุณส่งแบบประเมินเกมนี้ไปแล้ว กรุณารออีกประมาณ ${mins} นาทีครับ`,
+          en: `⏳ You already reviewed this game. Please wait about ${mins} min.`,
+          ja: `⏳ このゲームは送信済みです。あと約${mins}分お待ちください。`,
+        })
+      );
+      return;
+    }
+
+    if (!allRated) {
+      showToast(
+        t({
+          th: '⭐ กรุณากดให้คะแนนให้ครบทั้ง 4 หัวข้อก่อนส่งครับ',
+          en: '⭐ Please rate all 4 criteria before submitting.',
+          ja: '⭐ 送信前に4項目すべてに評価を付けてください。',
+        })
+      );
+      return;
+    }
+
+    if (hasSpamText) {
+      showToast(
+        t({
+          th: '⚠️ พบตัวอักษรหรือตัวเลขซ้ำติดกันเกินกำหนด กรุณาพิมพ์ข้อความที่เหมาะสมหรือเว้นว่างไว้ครับ',
+          en: '⚠️ Repeated spam characters detected. Please write meaningful feedback or leave it blank.',
+          ja: '⚠️ 同じ文字・数字の連続が検出されました。適切な内容を入力するか空欄にしてください。',
+        })
+      );
+      return;
+    }
+
+    const submittedGame = selectedGame;
+    const submittedScore = totalScore;
 
     setSubmitting(true);
     try {
@@ -119,14 +220,22 @@ export function EvalPage() {
       // ignore cross-origin submit restrictions
     }
 
+    const updatedCooldowns = pruneEvalCooldownMap({
+      ...freshCooldowns,
+      [submittedGame]: freshNow,
+    });
+    writeEvalCooldowns(updatedCooldowns);
+    setCooldowns(updatedCooldowns);
+
     setTimeout(() => {
       setSubmitting(false);
       setThankYouModal({
         open: true,
-        gameName: selectedGame,
-        totalScore,
+        gameName: submittedGame,
+        totalScore: submittedScore,
         bonus: 0,
       });
+      setRatings(EMPTY_RATINGS);
       setPraise('');
       setFix('');
       showToast(
@@ -201,10 +310,10 @@ export function EvalPage() {
       >
         <input type="hidden" name="pageHistory" value="0,1,2,3" />
         <input type="hidden" name={GOOGLE_FORM_ENTRIES.game} value={selectedGame} />
-        <input type="hidden" name={GOOGLE_FORM_ENTRIES.q1} value={ratings.q1} />
-        <input type="hidden" name={GOOGLE_FORM_ENTRIES.q2} value={ratings.q2} />
-        <input type="hidden" name={GOOGLE_FORM_ENTRIES.q3} value={ratings.q3} />
-        <input type="hidden" name={GOOGLE_FORM_ENTRIES.q4} value={ratings.q4} />
+        <input type="hidden" name={GOOGLE_FORM_ENTRIES.q1} value={ratings.q1 ?? ''} />
+        <input type="hidden" name={GOOGLE_FORM_ENTRIES.q2} value={ratings.q2 ?? ''} />
+        <input type="hidden" name={GOOGLE_FORM_ENTRIES.q3} value={ratings.q3 ?? ''} />
+        <input type="hidden" name={GOOGLE_FORM_ENTRIES.q4} value={ratings.q4 ?? ''} />
 
         <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -323,16 +432,41 @@ export function EvalPage() {
             <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               {t({ th: 'คะแนนประเมินรวม', en: 'Total Score', ja: '総合スコア' })}
             </div>
-            <div className={`font-num font-bold text-5xl mt-2 ${tier.colorClass}`}>
-              {totalScore}
+            <div
+              className={`font-num font-bold text-5xl mt-2 ${
+                allRated ? tier.colorClass : 'text-slate-400 dark:text-slate-500'
+              }`}
+            >
+              {allRated ? totalScore : '—'}
               <span className="text-lg text-slate-400">/20</span>
             </div>
-            <div className={`inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 ${tier.colorClass}`}>
-              {t({ th: 'เกรด', en: 'Grade', ja: '評価' })} {tier.badge} • {localizedTier.label}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
-              {localizedTier.message}
-            </p>
+            {allRated ? (
+              <>
+                <div className={`inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 ${tier.colorClass}`}>
+                  {t({ th: 'เกรด', en: 'Grade', ja: '評価' })} {tier.badge} • {localizedTier.label}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+                  {localizedTier.message}
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                  {t({
+                    th: `เลือกแล้ว ${ratedCount}/4 หัวข้อ`,
+                    en: `Rated ${ratedCount}/4 criteria`,
+                    ja: `${ratedCount}/4 項目を選択済み`,
+                  })}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+                  {t({
+                    th: 'กรุณากดให้คะแนนครบทั้ง 4 หัวข้อก่อนส่งแบบประเมินเพื่อให้ผลคะแนนแม่นยำครับ',
+                    en: 'Please select a score for all 4 criteria so the review stays accurate.',
+                    ja: '正確な評価のため、4項目すべてを選択してから送信してください。',
+                  })}
+                </p>
+              </>
+            )}
           </div>
         </section>
 
@@ -355,8 +489,24 @@ export function EvalPage() {
                   en: 'Share your favorite moments or lines with the translation team...',
                   ja: '印象に残った場面や翻訳の感想をご記入ください...',
                 })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                className={`w-full rounded-xl border bg-slate-50 dark:bg-slate-900 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 ${
+                  praiseHasSpam
+                    ? 'border-rose-500 focus:ring-rose-500/40'
+                    : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500/40'
+                }`}
               />
+              {praiseHasSpam && (
+                <p className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t({
+                      th: 'พบตัวอักษรหรือตัวเลขซ้ำติดกันเกินกำหนด กรุณาพิมพ์ข้อความที่เหมาะสมหรือเว้นว่างไว้',
+                      en: 'Repeated characters detected. Please write proper feedback or leave it blank.',
+                      ja: '同じ文字・数字の連続が検出されました。適切な内容を入力するか空欄にしてください。',
+                    })}
+                  </span>
+                </p>
+              )}
             </label>
             <label className="block space-y-1.5">
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -372,27 +522,70 @@ export function EvalPage() {
                   en: 'Report any typos, character name errors, or UI bugs...',
                   ja: '誤字やキャラクター名、表示の問題などをお知らせください...',
                 })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                className={`w-full rounded-xl border bg-slate-50 dark:bg-slate-900 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 ${
+                  fixHasSpam
+                    ? 'border-rose-500 focus:ring-rose-500/40'
+                    : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500/40'
+                }`}
               />
+              {fixHasSpam && (
+                <p className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t({
+                      th: 'พบตัวอักษรหรือตัวเลขซ้ำติดกันเกินกำหนด กรุณาพิมพ์ข้อความที่เหมาะสมหรือเว้นว่างไว้',
+                      en: 'Repeated characters detected. Please write proper feedback or leave it blank.',
+                      ja: '同じ文字・数字の連続が検出されました。適切な内容を入力するか空欄にしてください。',
+                    })}
+                  </span>
+                </p>
+              )}
             </label>
           </div>
+          {isOnCooldown && (
+            <div className="rounded-xl border border-amber-400/45 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2">
+              <Clock className="w-4 h-4 shrink-0" />
+              <span>
+                {t({
+                  th: `คุณส่งแบบประเมินเกมนี้ไปแล้ว สามารถส่งซ้ำได้อีกครั้งในอีกประมาณ ${cooldownMinutesLeft} นาทีครับ`,
+                  en: `You have already submitted a review for this game. You can submit again in about ${cooldownMinutesLeft} min.`,
+                  ja: `このゲームのレビューは送信済みです。あと約${cooldownMinutesLeft}分後に再送信できます。`,
+                })}
+              </span>
+            </div>
+          )}
           <div className="flex items-center justify-between flex-wrap gap-3 pt-2">
             <div className="text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
               <div>
                 {t({ th: 'เกมที่เลือก:', en: 'Selected game:', ja: '選択中のゲーム:' })}{' '}
                 <strong className="text-slate-900 dark:text-white">{selectedGame}</strong>
               </div>
+              {!allRated && !isOnCooldown && (
+                <div className="text-[11px] text-amber-600 dark:text-amber-400">
+                  {t({
+                    th: `ยังให้คะแนนไม่ครบ (${ratedCount}/4 หัวข้อ)`,
+                    en: `Please finish rating all 4 criteria (${ratedCount}/4)`,
+                    ja: `4項目すべてを選択してください (${ratedCount}/4)`,
+                  })}
+                </div>
+              )}
             </div>
             <button
               type="submit"
-              disabled={submitting}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+              disabled={!canSubmit}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-55 disabled:cursor-not-allowed text-white text-sm font-semibold cursor-pointer"
             >
-              <Send className="w-4 h-4" />
+              {isOnCooldown ? <Clock className="w-4 h-4" /> : <Send className="w-4 h-4" />}
               <span>
                 {submitting
                   ? t({ th: 'กำลังส่ง...', en: 'Submitting...', ja: '送信中...' })
-                  : t({ th: 'ส่งแบบประเมิน', en: 'Submit Review', ja: 'レビューを送信' })}
+                  : isOnCooldown
+                    ? t({
+                        th: `ส่งได้อีกครั้งใน ${cooldownMinutesLeft} นาที`,
+                        en: `Retry in ${cooldownMinutesLeft} min`,
+                        ja: `あと${cooldownMinutesLeft}分で送信可能`,
+                      })
+                    : t({ th: 'ส่งแบบประเมิน', en: 'Submit Review', ja: 'レビューを送信' })}
               </span>
             </button>
           </div>

@@ -692,3 +692,49 @@ export function isSafeDbKey(raw: string | undefined | null): boolean {
   // Firebase RTDB forbids ., $, #, [, ], /, and ASCII control chars
   return /^[a-zA-Z0-9_-]+$/.test(s);
 }
+
+/** Lightweight frontend anti-spam cooldown (30 minutes per game) for evaluations */
+export const EVAL_COOLDOWN_MS = 30 * 60 * 1000;
+
+/**
+ * Detect spam text containing 6 or more identical consecutive non-whitespace characters
+ * (e.g. "111111", "666666", "aaaaaa"). Empty text returns false.
+ */
+export function hasRepeatedSpamChars(text: string | undefined | null, minRepeat = 6): boolean {
+  const s = String(text ?? '');
+  if (!s.trim()) return false;
+  const repeatTail = Math.max(1, Math.floor(minRepeat) - 1);
+  const pattern = new RegExp(`(\\S)\\1{${repeatTail},}`, 'u');
+  return pattern.test(s);
+}
+
+/** Return remaining cooldown milliseconds (>= 0) for a given game evaluation */
+export function getEvalCooldownRemainingMs(
+  cooldownMap: Record<string, number> | null | undefined,
+  gameName: string,
+  nowMs = Date.now(),
+  cooldownMs = EVAL_COOLDOWN_MS
+): number {
+  if (!cooldownMap || !gameName) return 0;
+  const lastMs = Number(cooldownMap[gameName]);
+  if (!Number.isFinite(lastMs) || lastMs <= 0) return 0;
+  const remaining = cooldownMs - (nowMs - lastMs);
+  return remaining > 0 ? remaining : 0;
+}
+
+/** Prune expired or invalid entries from the evaluation cooldown map */
+export function pruneEvalCooldownMap(
+  cooldownMap: Record<string, number> | null | undefined,
+  nowMs = Date.now(),
+  cooldownMs = EVAL_COOLDOWN_MS
+): Record<string, number> {
+  const next: Record<string, number> = {};
+  if (!cooldownMap || typeof cooldownMap !== 'object') return next;
+  for (const [key, value] of Object.entries(cooldownMap)) {
+    const ts = Number(value);
+    if (key && Number.isFinite(ts) && ts > 0 && nowMs - ts < cooldownMs && nowMs >= ts - 60_000) {
+      next[key] = ts;
+    }
+  }
+  return next;
+}
