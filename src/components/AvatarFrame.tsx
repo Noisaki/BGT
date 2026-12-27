@@ -32,8 +32,10 @@ export function AvatarFrame({
 }: AvatarFrameProps) {
   const deco = AVATAR_DECORATIONS.find((d) => d.id === decorationId);
   const hasSvg = Boolean(deco && deco.svg);
+  const hasImage = Boolean(deco && deco.image);
   const fanRank = FAN_RANK_MAP[decorationId] || null;
   const showParticles = Boolean(fanRank && size !== 'xs');
+  const isFoxCyber = decorationId === 'admin_fox_cyber';
 
   return (
     <div className={`relative inline-flex items-center justify-center shrink-0 ${SIZE_MAP[size]} ${className}`}>
@@ -63,10 +65,31 @@ export function AvatarFrame({
               ? 'ring-sky-200/90'
               : fanRank === 3
                 ? 'ring-orange-300/90'
-                : 'ring-white/80 dark:ring-slate-800'
+                : isFoxCyber
+                  ? 'ring-sky-400/80'
+                  : 'ring-white/80 dark:ring-slate-800'
         }`}
       />
-      {hasSvg && deco && (
+      {hasImage && deco && (
+        <img
+          src={deco.image}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className={`pointer-events-none select-none absolute z-10 max-w-none w-[152.5%] h-[152.5%] left-[-26.25%] top-[-35.6%] object-contain ${
+            deco.imageClassName || ''
+          }`}
+        />
+      )}
+      {isFoxCyber && size !== 'xs' && (
+        <span aria-hidden="true" className="pointer-events-none absolute -inset-[24%] z-20">
+          <span className="fan-sparkle absolute top-[4%] left-[8%] w-1.5 h-1.5 rounded-full bg-orange-200 shadow-[0_0_6px_#fb923c]" style={{ animationDelay: '0s' }} />
+          <span className="fan-sparkle absolute top-[6%] right-[8%] w-1.5 h-1.5 rounded-full bg-cyan-200 shadow-[0_0_6px_#22d3ee]" style={{ animationDelay: '0.6s' }} />
+          <span className="fan-sparkle absolute bottom-[12%] left-[2%] w-1 h-1 rounded-full bg-orange-300 shadow-[0_0_5px_#ff7b00]" style={{ animationDelay: '1.1s' }} />
+          <span className="fan-sparkle absolute bottom-[14%] right-[2%] w-1 h-1 rounded-full bg-sky-200 shadow-[0_0_5px_#00d4ff]" style={{ animationDelay: '1.4s' }} />
+        </span>
+      )}
+      {!hasImage && hasSvg && deco && (
         <div
           className="pointer-events-none absolute -inset-[18%] z-10"
           // Safe: SVG strings come exclusively from static trusted constants in AVATAR_DECORATIONS

@@ -196,6 +196,8 @@ describe('Horror Easter Egg, Formatting & Unlocks', () => {
     assert.equal(isDecorationUnlocked('cyber', { totalCheckins: 7 }), true);
     assert.equal(isDecorationUnlocked('admin_cosmic', {}, { isVoteAdmin: true }), true);
     assert.equal(isDecorationUnlocked('admin_cosmic', { roleTier: 4 }, { isVoteAdmin: false }), false);
+    assert.equal(isDecorationUnlocked('admin_fox_cyber', {}, { isVoteAdmin: true }), true);
+    assert.equal(isDecorationUnlocked('admin_fox_cyber', { roleTier: 4 }, { isVoteAdmin: false }), false);
   });
 });
 

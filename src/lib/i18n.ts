@@ -219,6 +219,7 @@ const DECO_MAP: Record<string, { nameEn: string; reqEn: string; nameJa: string; 
   celestial: { nameEn: '👑 VIP Guardian Crown', reqEn: 'Supporter / VIP', nameJa: '👑 VIP守護の王冠', reqJa: 'サポーター / VIP限定' },
   krathong_supreme: { nameEn: '🪷✨ Golden Lotus 2026', reqEn: 'Top 3 Loy Krathong 2026', nameJa: '🪷✨ 黄金の蓮2026', reqJa: 'ロイクラトン2026 Top3' },
   admin_cosmic: { nameEn: '🌌👑 Cosmic Emperor BGT', reqEn: 'Admin exclusive', nameJa: '🌌👑 BGT宇宙皇帝', reqJa: '管理者専用' },
+  admin_fox_cyber: { nameEn: '🦊🔥 BGT Cyber Fox Ears', reqEn: 'Admin only (test)', nameJa: '🦊🔥 BGTサイバー狐耳', reqJa: '管理者限定（テスト）' },
   quiz_fan_1: { nameEn: '🏆 #1 Superfan Crown', reqEn: 'Hold #1 on Quiz Leaderboard (auto-revoked if overtaken)', nameJa: '🏆 ガチ勢王冠 #1', reqJa: 'クイズ1位限定（抜かれると自動回収）' },
   quiz_fan_2: { nameEn: '🥈 #2 Superfan Wings', reqEn: 'Hold #2 on Quiz Leaderboard (auto-revoked if overtaken)', nameJa: '🥈 ガチ勢の銀翼 #2', reqJa: 'クイズ2位限定（抜かれると自動回収）' },
   quiz_fan_3: { nameEn: '🥉 #3 Superfan Crest', reqEn: 'Hold #3 on Quiz Leaderboard (auto-revoked if overtaken)', nameJa: '🥉 ガチ勢の銅炎 #3', reqJa: 'クイズ3位限定（抜かれると自動回収）' },

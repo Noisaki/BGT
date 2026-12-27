@@ -239,6 +239,8 @@ export interface AvatarDecoration {
   reqText: string;
   isSecret?: boolean;
   svg: string;
+  image?: string;
+  imageClassName?: string;
 }
 
 export interface AchievementItem {

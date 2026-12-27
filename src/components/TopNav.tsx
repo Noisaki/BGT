@@ -58,6 +58,7 @@ export function TopNav() {
     siteLang,
     genkiFx,
     toggleGenkiFx,
+    projects,
     bgmEnabled,
     toggleBgm,
     currentUser,
@@ -141,12 +142,31 @@ export function TopNav() {
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
+            const activeWipCount =
+              item.id === 'projects'
+                ? projects.filter(
+                    (p) =>
+                      p.status === 'translating' ||
+                      p.status === 'qc' ||
+                      p.status === 'testing' ||
+                      p.status === 'updating'
+                  ).length
+                : 0;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setPage(item.id)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                title={
+                  activeWipCount > 0
+                    ? t({
+                        th: `กำลังแปล/อัปเดต ${activeWipCount} โปรเจกต์`,
+                        en: `${activeWipCount} active translation project(s)`,
+                        ja: `${activeWipCount}件の翻訳・更新プロジェクト進行中`,
+                      })
+                    : undefined
+                }
+                className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
@@ -154,6 +174,12 @@ export function TopNav() {
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{getNavLabel(item.id, siteLang)}</span>
+                {activeWipCount > 0 && (
+                  <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  </span>
+                )}
               </button>
             );
           })}
@@ -368,6 +394,16 @@ export function TopNav() {
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = page === item.id;
+              const activeWipCount =
+                item.id === 'projects'
+                  ? projects.filter(
+                      (p) =>
+                        p.status === 'translating' ||
+                        p.status === 'qc' ||
+                        p.status === 'testing' ||
+                        p.status === 'updating'
+                    ).length
+                  : 0;
               return (
                 <button
                   key={item.id}
@@ -376,14 +412,22 @@ export function TopNav() {
                     setPage(item.id);
                     setMobileDrawer(false);
                   }}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
                     active
                       ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                       : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{getNavLabel(item.id, siteLang)}</span>
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{getNavLabel(item.id, siteLang)}</span>
+                  </span>
+                  {activeWipCount > 0 && (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-num font-bold shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      {activeWipCount}
+                    </span>
+                  )}
                 </button>
               );
             })}

@@ -43,6 +43,7 @@ import {
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
 } from '../lib/rules';
+import { ActiveTranslationSpotlight } from '../components/ActiveTranslationSpotlight';
 import { AvatarFrame } from '../components/AvatarFrame';
 import { SmartImage } from '../components/SmartImage';
 import { TitleBadge } from '../components/TitleBadge';
@@ -336,6 +337,9 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* 1.5 Live Active Translation Spotlight */}
+      <ActiveTranslationSpotlight />
 
       {/* 2. Profile Card + Heart Cheer Spotlight */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">

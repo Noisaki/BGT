@@ -308,6 +308,17 @@ export const AVATAR_DECORATIONS: AvatarDecoration[] = [
     svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="admGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="33%" stop-color="#a855f7"/><stop offset="66%" stop-color="#ec4899"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs><g class="deco-cosmic"><circle cx="50" cy="50" r="42" fill="none" stroke="url(#admGrad)" stroke-width="4.5"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="16 8 4 8"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="38" fill="none" stroke="#f472b6" stroke-width="1.6" stroke-dasharray="6 10"/></g><g class="deco-float"><polygon points="29,16 36,2 44,11 50,0 56,11 64,2 71,16" fill="url(#admGrad)" stroke="#fef08a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="50" cy="10" r="3" fill="#ffffff" stroke="#38bdf8" stroke-width="1"/></g></g></svg>`,
   },
   {
+    id: 'admin_fox_cyber',
+    name: '🦊🔥 หูจิ้งจอกไซเบอร์ BGT',
+    rarity: 'mythic',
+    rarityLabel: 'ADMIN TEST',
+    reqText: 'เฉพาะแอดมิน (โหมดทดสอบ)',
+    isSecret: true,
+    image: './frames/bgt_fox_cyber.png',
+    imageClassName: 'bgt-fox-cyber-frame',
+    svg: '',
+  },
+  {
     id: 'quiz_fan_1',
     name: '🏆 จักรพรรดิแฟนตัวยง #1',
     rarity: 'mythic',

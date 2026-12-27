@@ -431,7 +431,9 @@ export function isDecorationUnlocked(
     case 'cursed_4': return hTier >= 4;
     case 'curse_king': return hTier >= 5 || !!(u.unlockedCurseKing || opts?.localCurseKingUnlocked);
     case 'celestial': return isVip || !!opts?.isVoteAdmin;
-    case 'admin_cosmic': return Boolean(opts?.isVoteAdmin || Number(u.roleTier) === 99);
+    case 'admin_cosmic':
+    case 'admin_fox_cyber':
+      return Boolean(opts?.isVoteAdmin || Number(u.roleTier) === 99);
     case 'krathong_supreme': return !!opts?.hasLkFrame;
     case 'quiz_fan_1': return opts?.quizTopRank === 1;
     case 'quiz_fan_2': return opts?.quizTopRank === 2;

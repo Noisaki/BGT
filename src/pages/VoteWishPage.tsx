@@ -1,13 +1,18 @@
 import { useMemo, useState } from 'react';
 import { ExternalLink, Flame, Plus, Search, Sparkles, Trophy } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { POINT_UNIT } from '../lib/constants';
-import { getVoteTierLocalized, pickLang } from '../lib/i18n';
+import { POINT_UNIT, PROJECT_STATUS_META } from '../lib/constants';
+import { getProjectStatusLabel, getVoteTierLocalized, pickLang } from '../lib/i18n';
 import { formatNum, getNextVoteCost, sanitizeSafeHref } from '../lib/rules';
+import {
+  STATUS_DOT_COLORS,
+  findMatchingProject,
+  isActivelyWorkingStatus,
+} from '../components/ActiveTranslationSpotlight';
 import { SmartImage } from '../components/SmartImage';
 
 export function VoteWishPage() {
-  const { siteLang, currentUser, wishes, myEco, voteWish, setWishModalOpen, openLoginInfo } = useApp();
+  const { siteLang, currentUser, wishes, projects, myEco, voteWish, setWishModalOpen, openLoginInfo, setPage } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [search, setSearch] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
@@ -58,8 +63,8 @@ export function VoteWishPage() {
             </strong>
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
+          <div className="relative flex-1 sm:flex-none">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -69,13 +74,13 @@ export function VoteWishPage() {
                 setPageIdx(0);
               }}
               placeholder={t({ th: 'ค้นหาชื่อเกม...', en: 'Search games...', ja: 'ゲームを検索...' })}
-              className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-full sm:w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             />
           </div>
           <button
             type="button"
             onClick={handleOpenWishModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>{t({ th: 'ขอเกมใหม่', en: 'Request Game', ja: '新規リクエスト' })}</span>
@@ -90,7 +95,10 @@ export function VoteWishPage() {
             <span>{t({ th: 'Top 3 เกมคะแนนสูงสุด', en: 'Top 3 Most Requested', ja: 'Top 3 人気リクエスト' })}</span>
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {top3.map((w, i) => (
+            {top3.map((w, i) => {
+              const matched = findMatchingProject(w.title, projects);
+              const mMeta = matched ? PROJECT_STATUS_META[matched.status] || PROJECT_STATUS_META.translating : null;
+              return (
               <div
                 key={w.id}
                 className="rounded-2xl border border-amber-500/35 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col"
@@ -100,6 +108,21 @@ export function VoteWishPage() {
                   <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-num font-bold text-xs">
                     #{i + 1}
                   </span>
+                  {matched && mMeta && (
+                    <button
+                      type="button"
+                      onClick={() => setPage('projects')}
+                      className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-sm bg-white/90 dark:bg-slate-950/85 cursor-pointer hover:opacity-90 ${mMeta.badgeCls}`}
+                    >
+                      {isActivelyWorkingStatus(matched.status) && (
+                        <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${STATUS_DOT_COLORS[matched.status]}`} />
+                      )}
+                      <span>
+                        {getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
+                        {matched.status !== 'released' && matched.status !== 'updated' ? ` ${matched.progress}%` : ''}
+                      </span>
+                    </button>
+                  )}
                 </div>
                 <div className="p-4 flex-1 flex flex-col">
                   <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">{w.title}</h3>
@@ -132,7 +155,8 @@ export function VoteWishPage() {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
@@ -172,34 +196,54 @@ export function VoteWishPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {pagedRest.map((w, i) => (
-              <div
-                key={w.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-3.5 flex gap-3 items-center"
-              >
-                <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
-                  <SmartImage src={w.cover} alt={w.title} className="w-full h-full object-cover" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[11px] font-num text-slate-400">#{pageIdx * PER_PAGE + i + 4}</div>
-                  <div className="font-display font-semibold text-sm text-slate-900 dark:text-white truncate">
-                    {w.title}
+            {pagedRest.map((w, i) => {
+              const matched = findMatchingProject(w.title, projects);
+              const mMeta = matched ? PROJECT_STATUS_META[matched.status] || PROJECT_STATUS_META.translating : null;
+              return (
+                <div
+                  key={w.id}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-3.5 flex gap-3 items-center min-w-0"
+                >
+                  <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
+                    <SmartImage src={w.cover} alt={w.title} className="w-full h-full object-cover" />
                   </div>
-                  <div className="flex items-center justify-between gap-2 mt-1.5">
-                    <span className="font-num text-xs font-bold text-amber-600 dark:text-amber-400">
-                      {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => voteWish(w.id)}
-                      className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer"
-                    >
-                      {t({ th: 'โหวต', en: 'Vote', ja: '投票' })} ({nextVote.cost})
-                    </button>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[11px] font-num text-slate-400 shrink-0">#{pageIdx * PER_PAGE + i + 4}</span>
+                      {matched && mMeta && (
+                        <button
+                          type="button"
+                          onClick={() => setPage('projects')}
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9.5px] font-bold truncate cursor-pointer ${mMeta.badgeCls}`}
+                        >
+                          {isActivelyWorkingStatus(matched.status) && (
+                            <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${STATUS_DOT_COLORS[matched.status]}`} />
+                          )}
+                          <span className="truncate">
+                            {getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                    <div className="font-display font-semibold text-sm text-slate-900 dark:text-white truncate">
+                      {w.title}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 mt-1.5">
+                      <span className="font-num text-xs font-bold text-amber-600 dark:text-amber-400">
+                        {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => voteWish(w.id)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer shrink-0"
+                      >
+                        {t({ th: 'โหวต', en: 'Vote', ja: '投票' })} ({nextVote.cost})
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
