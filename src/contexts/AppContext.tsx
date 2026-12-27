@@ -52,8 +52,8 @@ import {
   buildPageHash,
   getBangkokDateStr,
   getEffectiveRoleTier,
+  getCommunityRank,
   getHorrorRoundConfig,
-  getLevelFromHearts,
   XMAS_EVENT_CONFIG,
   getTopApologyRequirement,
   getWorkshopStats,
@@ -62,6 +62,7 @@ import {
   isDecemberChristmasWindow,
   isDecorationUnlocked,
   isSafeDbKey,
+  isTitleUnlockedForRank,
   isVerifiedVoteAdmin,
   parsePageFromHash,
   rollGiftQuality,
@@ -69,7 +70,7 @@ import {
   sanitizeSafeImageSrc,
   sanitizeThaiModHubConfig,
 } from '../lib/rules';
-import { CURSED_TITLES, LEVEL_TITLES } from '../lib/constants';
+import { CURSED_TITLES } from '../lib/constants';
 import {
   ARCHIVE_REOPEN_GAP_MS,
   clearReloadBurst,
@@ -406,6 +407,7 @@ interface AppContextValue {
   // Admin helpers
   adminResetProfile: (uid: string) => Promise<void>;
   adminToggleBanProfile: (uid: string) => Promise<void>;
+  adminSetUserRoleTier: (uid: string, tier: 0 | 1 | 99) => Promise<boolean>;
   adminApproveSlip: (slip: DonateSlip) => Promise<void>;
   adminDeleteSlip: (slip: DonateSlip) => Promise<void>;
   adminUpdateDonate: (uid: string, amount: number, mode: 'add' | 'set') => Promise<void>;
@@ -1317,8 +1319,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const effectiveTier = useMemo(() => {
     if (!currentUser) return 0;
-    return getEffectiveRoleTier(currentUser.roleTier, myUserRecord.donateAmount);
-  }, [currentUser, myUserRecord.donateAmount]);
+    const mergedTier = Math.max(Number(currentUser.roleTier) || 0, Number(myUserRecord.roleTier) || 0);
+    return getEffectiveRoleTier(mergedTier, myUserRecord.donateAmount);
+  }, [currentUser, myUserRecord.donateAmount, myUserRecord.roleTier]);
 
   const quizCrystalToday = useMemo(() => {
     const today = getBangkokDateStr(0);
@@ -1546,37 +1549,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      // Security: verify entitlement before equipping frame decoration (blocks DevTools spoofing)
+      // Security: verify entitlement strictly against 3-tier community rank (member / vip / admin)
       const adminVerified = isVerifiedVoteAdmin(currentUser);
+      const myRank = getCommunityRank(effectiveTier, {
+        isVoteAdmin: adminVerified,
+        donateAmount: myUserRecord.donateAmount,
+        devSupporter: myUserRecord.devSupporter,
+      });
       const safeCandidateDeco =
         payload.decoration && !payload.decoration.startsWith('quiz_fan_') ? payload.decoration : 'none';
-      const canEquip = isDecorationUnlocked(safeCandidateDeco, myUserRecord, {
-        isVoteAdmin: adminVerified,
-        localHorrorUnlocked: (() => {
-          try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; }
-        })(),
-        localHorrorTier: (() => {
-          try { return Number(localStorage.getItem(STORAGE_KEYS.horrorTier) || 0); } catch { return 0; }
-        })(),
-        localCurseKingUnlocked: (() => {
-          try { return localStorage.getItem(STORAGE_KEYS.curseKingUnlocked) === '1'; } catch { return false; }
-        })(),
-      });
+      const canEquip = isDecorationUnlocked(
+        safeCandidateDeco,
+        { ...myUserRecord, roleTier: effectiveTier },
+        { isVoteAdmin: adminVerified }
+      );
       const safeDeco = canEquip ? safeCandidateDeco : 'none';
 
-      // Security: verify equipped title is unlocked (level title or cursed title)
-      const myLv = getLevelFromHearts(Number(myUserRecord.heartsClicked) || 0);
-      const allowedTitles = new Set<string>(['']);
-      LEVEL_TITLES.forEach((t) => {
-        if (myLv >= t.minLv) allowedTitles.add(t.title);
-      });
-      if (myUserRecord.unlockedHorrorRole || (() => { try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; } })()) {
-        allowedTitles.add(CURSED_TITLES[0]);
-      }
-      if (myUserRecord.unlockedCurseKing || (() => { try { return localStorage.getItem(STORAGE_KEYS.curseKingUnlocked) === '1'; } catch { return false; } })()) {
-        allowedTitles.add(CURSED_TITLES[1]);
-      }
-      const safeTitle = allowedTitles.has(payload.equippedTitle) ? payload.equippedTitle : '';
+      // Security: verify equipped title against COMMUNITY_TITLES for the user's rank
+      const safeTitle =
+        payload.equippedTitle && isTitleUnlockedForRank(payload.equippedTitle, myRank)
+          ? payload.equippedTitle
+          : '';
 
       const safeCardFrameStyle = PROFILE_BG_PRESETS.some((p) => p.id === payload.cardFrameStyle)
         ? String(payload.cardFrameStyle)
@@ -2499,6 +2492,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [currentUser, showToast, usersCache]
+  );
+
+  const adminSetUserRoleTier = useCallback(
+    async (rawUid: string, tier: 0 | 1 | 99): Promise<boolean> => {
+      const uid = rawUid.trim();
+      if (!isVerifiedVoteAdmin(currentUser) || !db) return false;
+      if (!isSafeDbKey(uid)) {
+        showToast('⚠️ รหัส UID ไม่ถูกต้อง (ต้องเป็นคีย์ Firebase ที่ปลอดภัย เช่น g_..., fb_... หรือ Discord UID)');
+        return false;
+      }
+      if (tier !== 0 && tier !== 1 && tier !== 99) {
+        showToast('⚠️ ระดับยศไม่ถูกต้อง');
+        return false;
+      }
+      try {
+        await set(ref(db, `users/${uid}/roleTier`), tier);
+        setUsersCache((prev) => ({ ...prev, [uid]: { ...(prev[uid] || {}), roleTier: tier } }));
+        const label =
+          tier === 99 ? 'แอดมิน / ผู้แปล' : tier === 1 ? 'ผู้สนับสนุน VIP' : 'สมาชิก BGT';
+        showToast(`✅ อัปเดตยศของ ${uid} เป็น "${label}" เรียบร้อย`);
+        return true;
+      } catch (err) {
+        showToast(`⚠️ อัปเดตยศไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
+    },
+    [currentUser, showToast]
   );
 
   const adminApproveSlip = useCallback(
@@ -3598,6 +3618,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     adminResetProfile,
     adminToggleBanProfile,
+    adminSetUserRoleTier,
     adminApproveSlip,
     adminDeleteSlip,
     adminUpdateDonate,

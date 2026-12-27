@@ -57,13 +57,13 @@ export const COOKIE_SESSION = 'bgt_dc_session';
 export const COOKIE_PATH = '/api/auth/discord';
 
 const ROLE_TIERS: { tier: number; id: string; name: string; short: string }[] = [
-  { tier: 99, id: VOTE_ADMIN_ROLE_ID, name: '🌌👑 『 ผู้สร้างจักรวาล BGT 』 ✨', short: 'ผู้สร้างจักรวาล BGT (Admin)' },
-  { tier: 4, id: '1548678245992628315', name: '👑 『 ภาคีผู้พิทักษ์นิรันดร์ 』', short: 'ภาคีผู้พิทักษ์นิรันดร์' },
-  { tier: 3, id: '1418677630202286253', name: '💖 『 ผู้พิทักษ์หัวใจ 』', short: 'ผู้พิทักษ์หัวใจ' },
-  { tier: 2, id: '1484865657467043941', name: '📜 『 ผู้ร่วมจารึก 』', short: 'ผู้ร่วมจารึก' },
-  { tier: 1, id: '1388418421959561220', name: '🦴 『 ผู้สนับสนุนทั่วไป 』', short: 'ผู้สนับสนุนทั่วไป' },
-  { tier: -1, id: '1388418227524079841', name: '『🦊』สมาชิก', short: 'สมาชิก' },
-  { tier: 0, id: '', name: '✨ สมาชิกชุมชน BGT', short: 'สมาชิกชุมชน BGT' },
+  { tier: 99, id: VOTE_ADMIN_ROLE_ID, name: '🌌👑 แอดมิน / ผู้แปล BGT', short: 'แอดมิน / ผู้แปล' },
+  { tier: 4, id: '1548678245992628315', name: '👑 ผู้สนับสนุน VIP', short: 'ผู้สนับสนุน VIP' },
+  { tier: 3, id: '1418677630202286253', name: '💖 ผู้สนับสนุน VIP', short: 'ผู้สนับสนุน VIP' },
+  { tier: 2, id: '1484865657467043941', name: '📜 ผู้สนับสนุน VIP', short: 'ผู้สนับสนุน VIP' },
+  { tier: 1, id: '1388418421959561220', name: '🦴 ผู้สนับสนุน VIP', short: 'ผู้สนับสนุน VIP' },
+  { tier: -1, id: '1388418227524079841', name: '✨ สมาชิก BGT', short: 'สมาชิก BGT' },
+  { tier: 0, id: '', name: '✨ สมาชิก BGT', short: 'สมาชิก BGT' },
 ];
 
 const textEncoder = new TextEncoder();
@@ -380,8 +380,8 @@ function resolveRoleFromDiscordRoles(roles: string[]): {
   }
   return {
     roleTier: 0,
-    roleName: '✨ สมาชิกชุมชน BGT',
-    roleShort: 'สมาชิกชุมชน BGT',
+    roleName: '✨ สมาชิก BGT',
+    roleShort: 'สมาชิก BGT',
     isVoteAdmin,
   };
 }

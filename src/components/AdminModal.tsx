@@ -840,6 +840,65 @@ const TABS = [
   { id: 'system', label: 'ทดสอบระบบ', icon: Wrench },
 ] as const;
 
+function UserRoleTierAdminCard() {
+  const { adminSetUserRoleTier, usersCache } = useApp();
+  const [targetUid, setTargetUid] = useState('');
+  const [selectedTier, setSelectedTier] = useState<0 | 1 | 99>(1);
+  const [saving, setSaving] = useState(false);
+
+  const matchedUser = targetUid.trim() ? usersCache[targetUid.trim()] : undefined;
+
+  return (
+    <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/5 p-4 space-y-3">
+      <div className="font-semibold text-sm flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+        <ShieldCheck className="w-4 h-4" />
+        <span>กำหนดยศสมาชิก (Google / Facebook / Discord)</span>
+      </div>
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        สำหรับอัปเกรดยศให้ผู้ใช้ที่ไม่ได้ล็อกอินด้วย Discord หรือกำหนดสิทธิ์รายบุคคลลง Firebase RTDB (users/$uid/roleTier) โดยตรง
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <input
+          value={targetUid}
+          onChange={(e) => setTargetUid(e.target.value)}
+          placeholder="กรอก UID (เช่น g_..., fb_... หรือ Discord ID)"
+          className="sm:col-span-6 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono"
+        />
+        <select
+          value={selectedTier}
+          onChange={(e) => setSelectedTier(Number(e.target.value) as 0 | 1 | 99)}
+          className="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold"
+        >
+          <option value={0}>✨ สมาชิก BGT (Tier 0)</option>
+          <option value={1}>💎 ผู้สนับสนุน VIP (Tier 1)</option>
+          <option value={99}>👑 แอดมิน / ผู้แปล (Tier 99)</option>
+        </select>
+        <button
+          type="button"
+          disabled={saving || !targetUid.trim()}
+          onClick={async () => {
+            setSaving(true);
+            try {
+              await adminSetUserRoleTier(targetUid, selectedTier);
+            } finally {
+              setSaving(false);
+            }
+          }}
+          className="sm:col-span-2 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+        >
+          <Save className="w-3.5 h-3.5" />
+          <span>{saving ? '...' : 'บันทึก'}</span>
+        </button>
+      </div>
+      {matchedUser && (
+        <div className="text-[11px] text-slate-600 dark:text-slate-300">
+          พบข้อมูลในแคช: <strong>{matchedUser.customName || matchedUser.name || targetUid.trim()}</strong> • ยศปัจจุบัน Tier {matchedUser.roleTier ?? 0}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AdminModal() {
   const {
     currentUser,
@@ -3723,6 +3782,7 @@ export function AdminModal() {
           {adminModalTab === 'system' && (
             <div className="space-y-3">
               <FirebaseAdminLinkCard />
+              <UserRoleTierAdminCard />
               <div className="rounded-2xl border border-rose-500/35 bg-rose-500/5 p-4 space-y-3">
                 <div className="font-semibold text-sm flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
                   <Skull className="w-4 h-4" />

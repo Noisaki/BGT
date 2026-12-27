@@ -27,6 +27,7 @@ import {
   isVerifiedVoteAdmin,
   parsePageFromHash,
   resolveEffectiveQuizCosmetics,
+  resolveSafeCommunityCosmetics,
   rollGiftQuality,
   rollOneCapsule,
   sanitizeSafeHref,
@@ -189,15 +190,77 @@ describe('Horror Easter Egg, Formatting & Unlocks', () => {
     assert.equal(getBangkokDateStr(0, Date.UTC(2026, 11, 24, 20, 0, 0)), '2026-12-25');
   });
 
-  it('checks avatar decoration unlock rules', () => {
-    assert.equal(isDecorationUnlocked('none', {}), true);
-    assert.equal(isDecorationUnlocked('fox_ears', { totalCheckins: 1 }), true);
-    assert.equal(isDecorationUnlocked('cyber', { totalCheckins: 6 }), false);
-    assert.equal(isDecorationUnlocked('cyber', { totalCheckins: 7 }), true);
-    assert.equal(isDecorationUnlocked('admin_cosmic', {}, { isVoteAdmin: true }), true);
-    assert.equal(isDecorationUnlocked('admin_cosmic', { roleTier: 4 }, { isVoteAdmin: false }), false);
-    assert.equal(isDecorationUnlocked('admin_fox_cyber', {}, { isVoteAdmin: true }), true);
-    assert.equal(isDecorationUnlocked('admin_fox_cyber', { roleTier: 4 }, { isVoteAdmin: false }), false);
+  it('checks avatar decoration unlock rules under the 3-tier community rank system', () => {
+    // Member free frames
+    for (const id of ['none', 'fox_ears', 'sakura', 'xmas', 'cyber', 'fire']) {
+      assert.equal(isDecorationUnlocked(id, {}), true, `${id} should be free for members`);
+    }
+    // VIP frames
+    for (const id of ['celestial', 'ac_frame_3', 'krathong_supreme']) {
+      assert.equal(isDecorationUnlocked(id, {}), false, `${id} should be locked for members`);
+      assert.equal(isDecorationUnlocked(id, { roleTier: 1 }), true, `${id} should unlock for VIP tier 1`);
+      assert.equal(isDecorationUnlocked(id, { donateAmount: 50 }), true, `${id} should unlock for donators`);
+      assert.equal(isDecorationUnlocked(id, { devSupporter: true }), true, `${id} should unlock for devSupporter`);
+    }
+    // Admin frames
+    for (const id of ['admin_cosmic', 'admin_fox_cyber']) {
+      assert.equal(isDecorationUnlocked(id, { roleTier: 4 }, { isVoteAdmin: false }), false);
+      assert.equal(isDecorationUnlocked(id, { roleTier: 99 }, { isVoteAdmin: false }), true);
+      assert.equal(isDecorationUnlocked(id, {}, { isVoteAdmin: true }), true);
+    }
+    // Retired minigame / quiz / cursed frames are locked
+    assert.equal(isDecorationUnlocked('cursed_4', { roleTier: 99 }, { isVoteAdmin: true }), false);
+    assert.equal(isDecorationUnlocked('quiz_fan_1', { roleTier: 99 }, { quizTopRank: 1 }), false);
+  });
+
+  it('falls back retired or unearned legacy titles and frames non-destructively', () => {
+    const legacy = resolveSafeCommunityCosmetics({
+      decoration: 'cursed_4',
+      equippedTitle: '▓▒░ ARCHIVE #000 • ผู้เฝ้าดูรอยร้าว',
+      roleTier: 0,
+    });
+    assert.equal(legacy.decoration, 'none');
+    assert.equal(legacy.equippedTitle, '✨ สมาชิก BGT');
+    assert.equal(legacy.rank, 'member');
+    assert.equal(legacy.usedFallback, true);
+
+    const legacyQuiz = resolveSafeCommunityCosmetics({
+      decoration: 'quiz_fan_1',
+      equippedTitle: '🏆 แฟนตัวยงอันดับ 1 BGT',
+      roleTier: 0,
+    });
+    assert.equal(legacyQuiz.decoration, 'none');
+    assert.equal(legacyQuiz.equippedTitle, '✨ สมาชิก BGT');
+    assert.equal(legacyQuiz.usedFallback, true);
+
+    const vip = resolveSafeCommunityCosmetics({
+      decoration: 'krathong_supreme',
+      equippedTitle: '👑 ผู้พิทักษ์ VIP',
+      roleTier: 1,
+    });
+    assert.equal(vip.decoration, 'krathong_supreme');
+    assert.equal(vip.equippedTitle, '👑 ผู้พิทักษ์ VIP');
+    assert.equal(vip.rank, 'vip');
+    assert.equal(vip.usedFallback, false);
+
+    const admin = resolveSafeCommunityCosmetics(
+      { decoration: 'admin_fox_cyber', equippedTitle: '✍️ นักแปล BGT', roleTier: 0 },
+      { isVoteAdmin: true }
+    );
+    assert.equal(admin.decoration, 'admin_fox_cyber');
+    assert.equal(admin.equippedTitle, '✍️ นักแปล BGT');
+    assert.equal(admin.rank, 'admin');
+    assert.equal(admin.usedFallback, false);
+
+    // Non-VIP user with saved VIP frame/title falls back safely
+    const demoted = resolveSafeCommunityCosmetics({
+      decoration: 'celestial',
+      equippedTitle: '👑 ผู้พิทักษ์ VIP',
+      roleTier: 0,
+    });
+    assert.equal(demoted.decoration, 'none');
+    assert.equal(demoted.equippedTitle, '✨ สมาชิก BGT');
+    assert.equal(demoted.usedFallback, true);
   });
 });
 
@@ -280,11 +343,10 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.equal(isSafeDbKey('a'.repeat(129)), false);
   });
 
-  it('unlocks Top 3 Superfan frames strictly by exact rank and auto-revokes when overtaken', () => {
-    assert.equal(isDecorationUnlocked('quiz_fan_1', {}, { quizTopRank: 1 }), true);
-    assert.equal(isDecorationUnlocked('quiz_fan_1', {}, { quizTopRank: 2 }), false);
-    assert.equal(isDecorationUnlocked('quiz_fan_2', {}, { quizTopRank: 2 }), true);
-    assert.equal(isDecorationUnlocked('quiz_fan_3', {}, { quizTopRank: 3 }), true);
+  it('auto-revokes legacy Top 3 Superfan quiz cosmetics via helper', () => {
+    assert.equal(isDecorationUnlocked('quiz_fan_1', {}, { quizTopRank: 1 }), false);
+    assert.equal(isDecorationUnlocked('quiz_fan_2', {}, { quizTopRank: 2 }), false);
+    assert.equal(isDecorationUnlocked('quiz_fan_3', {}, { quizTopRank: 3 }), false);
     assert.equal(isDecorationUnlocked('quiz_fan_3', {}, { quizTopRank: null }), false);
 
     // Still #1 -> kept

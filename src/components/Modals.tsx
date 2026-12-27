@@ -3,27 +3,27 @@ import { Ban, Check, Link2, RotateCcw, Shield, Upload, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
   AVATAR_DECORATIONS,
-  CURSED_TITLES,
-  LEVEL_TITLES,
+  COMMUNITY_TITLES,
   PROFILE_BG_PRESETS,
-  QUIZ_FAN_TITLES,
-  STORAGE_KEYS,
 } from '../lib/constants';
 import {
   getDecorationText,
-  getLocalizedLevelTitle,
   getLocalizedTitleByThai,
   getProfileBgLabel,
   getRoleTierLabel,
   pickLang,
 } from '../lib/i18n';
 import {
-  formatNum,
+  ADMIN_DECORATIONS,
+  MEMBER_FREE_DECORATIONS,
+  VIP_DECORATIONS,
+  getCommunityRank,
   getEffectiveRoleTier,
-  getLevelData,
   getRoleTierMeta,
   isDecorationUnlocked,
+  isRankSufficient,
   isVerifiedVoteAdmin,
+  resolveSafeCommunityCosmetics,
   sanitizeSafeImageSrc,
   sanitizeTrustedGameUrl,
   validateImageUploadFile,
@@ -37,8 +37,12 @@ import { AvatarFrame } from './AvatarFrame';
 import { SmartImage } from './SmartImage';
 import { TitleBadge } from './TitleBadge';
 
-const LEGACY_QUIZ_TITLES = new Set<string>(Object.values(QUIZ_FAN_TITLES));
-const VISIBLE_DECORATIONS = AVATAR_DECORATIONS.filter((d) => !d.id.startsWith('quiz_fan_'));
+const VISIBLE_DECORATIONS = AVATAR_DECORATIONS.filter(
+  (d) =>
+    MEMBER_FREE_DECORATIONS.has(d.id) ||
+    VIP_DECORATIONS.has(d.id) ||
+    ADMIN_DECORATIONS.has(d.id)
+);
 
 function compressImageFile(file: File, maxDim = 900, quality = 0.78): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -110,6 +114,15 @@ export function Modals() {
   const [epZoom, setEpZoom] = useState(1);
   const [epSaving, setEpSaving] = useState(false);
 
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
+  const myMergedTier = Math.max(Number(currentUser?.roleTier) || 0, Number(myUserRecord.roleTier) || 0);
+  const myEffectiveTier = getEffectiveRoleTier(myMergedTier, myUserRecord.donateAmount);
+  const myRank = getCommunityRank(myEffectiveTier, {
+    isVoteAdmin: isAdmin,
+    donateAmount: myUserRecord.donateAmount,
+    devSupporter: myUserRecord.devSupporter,
+  });
+
   useEffect(() => {
     if (editProfileOpen) {
       setEpName(myUserRecord.customName || currentUser?.name || '');
@@ -118,19 +131,15 @@ export function Modals() {
       setEpBanner(myUserRecord.banner || '');
       setEpCardBg(myUserRecord.cardBg || '');
       setEpFrameStyle(myUserRecord.cardFrameStyle || 'none');
-      const initDeco =
-        myUserRecord.decoration && !myUserRecord.decoration.startsWith('quiz_fan_')
-          ? myUserRecord.decoration
-          : 'none';
-      const initTitle =
-        myUserRecord.equippedTitle && !LEGACY_QUIZ_TITLES.has(myUserRecord.equippedTitle)
-          ? myUserRecord.equippedTitle
-          : '';
-      setEpDeco(initDeco);
-      setEpTitle(initTitle);
+      const resolved = resolveSafeCommunityCosmetics(myUserRecord, {
+        isVoteAdmin: isAdmin,
+        roleTierOverride: currentUser?.roleTier,
+      });
+      setEpDeco(resolved.decoration);
+      setEpTitle(resolved.equippedTitle);
       setEpZoom(myUserRecord.bannerZoom || 1);
     }
-  }, [currentUser, editProfileOpen, myUserRecord]);
+  }, [currentUser, editProfileOpen, isAdmin, myUserRecord]);
 
   // Slip Upload State
   const [slipAmt, setSlipAmt] = useState(100);
@@ -153,24 +162,6 @@ export function Modals() {
     }
   }, [confirmDialog]);
 
-  const isAdmin = isVerifiedVoteAdmin(currentUser);
-  const localOpts = {
-    isVoteAdmin: isAdmin,
-    localHorrorUnlocked: (() => {
-      try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; }
-    })(),
-    localHorrorTier: (() => {
-      try { return Number(localStorage.getItem(STORAGE_KEYS.horrorTier) || 0); } catch { return 0; }
-    })(),
-    localCurseKingUnlocked: (() => {
-      try { return localStorage.getItem(STORAGE_KEYS.curseKingUnlocked) === '1'; } catch { return false; }
-    })(),
-  };
-
-  const myLv = getLevelData(Number(myUserRecord.heartsClicked) || 0).level;
-  const unlockedTitles = LEVEL_TITLES.filter((t) => myLv >= t.minLv);
-  const hasHorrorTitle = Boolean(myUserRecord.unlockedHorrorRole || localOpts.localHorrorUnlocked);
-  const hasCurseKingTitle = Boolean(myUserRecord.unlockedCurseKing || localOpts.localCurseKingUnlocked);
   const activePreset = PROFILE_BG_PRESETS.find((p) => p.id === epFrameStyle) || PROFILE_BG_PRESETS[0];
 
   const externalUploadReady = isExternalImageUploadConfigured();
@@ -308,21 +299,21 @@ export function Modals() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
                 >
                   <option value="">{t('ไม่แสดงฉายา', 'No title', '称号なし')}</option>
-                  {unlockedTitles.map((ti) => (
-                    <option key={ti.minLv} value={ti.title}>
-                      {getLocalizedLevelTitle(ti.minLv, ti.title, siteLang)}
-                    </option>
-                  ))}
-                  {hasHorrorTitle && (
-                    <option value={CURSED_TITLES[0]}>
-                      {getLocalizedTitleByThai(CURSED_TITLES[0], myLv, siteLang)}
-                    </option>
-                  )}
-                  {hasCurseKingTitle && (
-                    <option value={CURSED_TITLES[1]}>
-                      {getLocalizedTitleByThai(CURSED_TITLES[1], myLv, siteLang)}
-                    </option>
-                  )}
+                  {COMMUNITY_TITLES.map((item) => {
+                    const allowed = isRankSufficient(myRank, item.minRank);
+                    const tierTag =
+                      item.minRank === 'admin'
+                        ? t(' [แอดมิน/ผู้แปล]', ' [Admin]', ' [管理者]')
+                        : item.minRank === 'vip'
+                          ? t(' [VIP]', ' [VIP]', ' [VIP]')
+                          : '';
+                    return (
+                      <option key={item.id} value={item.title} disabled={!allowed}>
+                        {getLocalizedTitleByThai(item.title, 1, siteLang)}
+                        {!allowed ? `${tierTag} 🔒` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
               <label className="sm:col-span-2 space-y-1 text-xs">
@@ -452,7 +443,11 @@ export function Modals() {
               <div className="text-xs font-semibold">{t('เลือกกรอบรูปโปรไฟล์ (CSS/SVG)', 'Choose Avatar Frame (CSS/SVG)', 'アバターフレーム選択 (CSS/SVG)')}</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto bgt-scroll pr-1">
                 {VISIBLE_DECORATIONS.map((d) => {
-                  const unlocked = isDecorationUnlocked(d.id, myUserRecord, localOpts);
+                  const unlocked = isDecorationUnlocked(
+                    d.id,
+                    { ...myUserRecord, roleTier: myEffectiveTier },
+                    { isVoteAdmin: isAdmin }
+                  );
                   if (d.isSecret && !unlocked) return null;
                   const active = epDeco === d.id;
                   const decoTxt = getDecorationText(d.id, d.name, d.reqText, siteLang);
@@ -707,8 +702,8 @@ export function Modals() {
         const u = usersCache[hoverUser.uid];
         const name = u?.customName || u?.name || t('สมาชิก BGT', 'BGT Member', 'BGTメンバー');
         const avatar = u?.customAvatar || u?.avatar || '';
-        const lv = getLevelData(Number(u?.heartsClicked) || 0);
-        const effTier = getEffectiveRoleTier(u?.roleTier, u?.donateAmount);
+        const safeCosmetics = resolveSafeCommunityCosmetics(u, { isVoteAdmin: false });
+        const effTier = safeCosmetics.effectiveTier;
         const roleMeta = getRoleTierMeta(effTier);
         const preset = PROFILE_BG_PRESETS.find((p) => p.id === (u?.cardFrameStyle || 'none'));
         const safeBg = sanitizeSafeImageSrc(u?.cardBg);
@@ -751,28 +746,25 @@ export function Modals() {
                   <AvatarFrame
                     src={avatar}
                     name={name}
-                    decorationId={u?.decoration && !u.decoration.startsWith('quiz_fan_') ? u.decoration : 'none'}
+                    decorationId={safeCosmetics.decoration}
                     size="lg"
                   />
                 </div>
                 <div className={`font-display font-bold text-lg ${hasDarkCard ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
                   {name}
                 </div>
-                {(() => {
-                  const effTitle = u?.equippedTitle && !LEGACY_QUIZ_TITLES.has(u.equippedTitle) ? u.equippedTitle : '';
-                  return effTitle ? (
-                    <div className="mt-1">
-                      <TitleBadge
-                        rawTitle={effTitle}
-                        level={lv.level}
-                        roleTier={effTier}
-                        lang={siteLang}
-                        size="xs"
-                        fallback={getLocalizedTitleByThai(effTitle, lv.level, siteLang)}
-                      />
-                    </div>
-                  ) : null;
-                })()}
+                {safeCosmetics.equippedTitle && (
+                  <div className="mt-1">
+                    <TitleBadge
+                      rawTitle={safeCosmetics.equippedTitle}
+                      level={1}
+                      roleTier={effTier}
+                      lang={siteLang}
+                      size="xs"
+                      fallback={getLocalizedTitleByThai(safeCosmetics.equippedTitle, 1, siteLang)}
+                    />
+                  </div>
+                )}
                 <div className={`text-xs mt-0.5 ${hasDarkCard ? 'text-slate-200/85' : 'text-slate-500'}`}>
                   {getRoleTierLabel(effTier, roleMeta?.name || 'สมาชิกชุมชน BGT', siteLang)}
                 </div>

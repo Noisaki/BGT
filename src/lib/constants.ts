@@ -125,14 +125,38 @@ export const LOY_KRATHONG_END_MS = new Date('2026-12-01T23:59:59+07:00').getTime
 export const XMAS_START_MS = LOY_KRATHONG_END_MS + 1;
 export const XMAS_END_MS = new Date('2027-01-05T23:59:59+07:00').getTime();
 
+export type CommunityRankKey = 'member' | 'vip' | 'admin';
+
+export interface CommunityTitleOption {
+  id: string;
+  title: string;
+  minRank: CommunityRankKey;
+  en: string;
+  ja: string;
+}
+
+export const COMMUNITY_TITLES: CommunityTitleOption[] = [
+  // สมาชิก BGT (ใช้ได้ฟรีทุกคน)
+  { id: 'member_bgt', title: '✨ สมาชิก BGT', minRank: 'member', en: '✨ BGT Member', ja: '✨ BGTメンバー' },
+  { id: 'member_reader', title: '📖 นักอ่านเกมแปลไทย', minRank: 'member', en: '📖 Thai Game Reader', ja: '📖 タイ語ゲーム読者' },
+  { id: 'member_fox', title: '🦊 ลูกจิ้งจอก BGT', minRank: 'member', en: '🦊 BGT Fox Cub', ja: '🦊 BGT子狐' },
+  // ผู้สนับสนุน (VIP / Donator)
+  { id: 'vip_supporter', title: '💖 ผู้สนับสนุน BGT', minRank: 'vip', en: '💖 BGT Supporter', ja: '💖 BGTサポーター' },
+  { id: 'vip_guardian', title: '👑 ผู้พิทักษ์ VIP', minRank: 'vip', en: '👑 VIP Guardian', ja: '👑 VIPガーディアン' },
+  { id: 'vip_gold', title: '🌟 ผู้ร่วมจารึกทองคำ', minRank: 'vip', en: '🌟 Golden Patron', ja: '🌟 ゴールド支援者' },
+  // แอดมิน / ผู้แปล (Admin / Translator)
+  { id: 'admin_translator', title: '✍️ นักแปล BGT', minRank: 'admin', en: '✍️ BGT Translator', ja: '✍️ BGT翻訳者' },
+  { id: 'admin_creator', title: '🌌👑 ผู้สร้างจักรวาล BGT', minRank: 'admin', en: '🌌👑 BGT Creator', ja: '🌌👑 BGTクリエイター' },
+];
+
 export const ROLE_TIERS: RoleTier[] = [
-  { tier: 99, id: VOTE_ADMIN_ROLE_ID, name: '🌌👑 『 ผู้สร้างจักรวาล BGT 』 ✨', short: 'ผู้สร้างจักรวาล BGT (Admin)', need: 'ผู้ดูแลสูงสุด' },
-  { tier: 4, id: '1548678245992628315', name: '👑 『 ภาคีผู้พิทักษ์นิรันดร์ 』', short: 'ภาคีผู้พิทักษ์นิรันดร์', need: '1,000 บาท' },
-  { tier: 3, id: '1418677630202286253', name: '💖 『 ผู้พิทักษ์หัวใจ 』', short: 'ผู้พิทักษ์หัวใจ', need: '500 บาท' },
-  { tier: 2, id: '1484865657467043941', name: '📜 『 ผู้ร่วมจารึก 』', short: 'ผู้ร่วมจารึก', need: '300 บาท' },
-  { tier: 1, id: '1388418421959561220', name: '🦴 『 ผู้สนับสนุนทั่วไป 』', short: 'ผู้สนับสนุนทั่วไป', need: 'ไม่มีขั้นต่ำ' },
-  { tier: -1, id: '1388418227524079841', name: '『🦊』สมาชิก', short: 'สมาชิก', need: 'สมาชิกทั่วไป' },
-  { tier: 0, id: '', name: '✨ สมาชิกชุมชน BGT', short: 'สมาชิกชุมชน BGT', need: 'ล็อกอินผ่าน Google / Facebook' },
+  { tier: 99, id: VOTE_ADMIN_ROLE_ID, name: '🌌👑 แอดมิน / ผู้แปล BGT', short: 'แอดมิน / ผู้แปล', need: 'ทีมแปลและผู้ดูแล' },
+  { tier: 4, id: '1548678245992628315', name: '👑 ผู้สนับสนุน VIP', short: 'ผู้สนับสนุน VIP', need: '1,000 บาท' },
+  { tier: 3, id: '1418677630202286253', name: '💖 ผู้สนับสนุน VIP', short: 'ผู้สนับสนุน VIP', need: '500 บาท' },
+  { tier: 2, id: '1484865657467043941', name: '📜 ผู้สนับสนุน VIP', short: 'ผู้สนับสนุน VIP', need: '300 บาท' },
+  { tier: 1, id: '1388418421959561220', name: '🦴 ผู้สนับสนุน VIP', short: 'ผู้สนับสนุน VIP', need: 'ผู้สนับสนุน / VIP' },
+  { tier: -1, id: '1388418227524079841', name: '✨ สมาชิก BGT', short: 'สมาชิก BGT', need: 'สมาชิกชุมชน' },
+  { tier: 0, id: '', name: '✨ สมาชิก BGT', short: 'สมาชิก BGT', need: 'ล็อกอินผ่าน Discord / Google / Facebook' },
 ];
 
 export const GAMES_LIST: EvalGame[] = [
@@ -199,53 +223,54 @@ export const LEVEL_TITLES: { minLv: number; title: string }[] = [
 ];
 
 export const AVATAR_DECORATIONS: AvatarDecoration[] = [
-  { id: 'none', name: 'ไม่ใส่กรอบ', rarity: 'common', rarityLabel: 'BASIC', reqText: 'ปลดล็อกเริ่มต้น', svg: '' },
+  { id: 'none', name: 'ไม่ใส่กรอบ', rarity: 'common', rarityLabel: 'MEMBER', reqText: 'สมาชิก BGT (ใช้ได้ฟรี)', svg: '' },
   {
     id: 'fox_ears',
     name: '🦊 หูจิ้งจอก BGT',
     rarity: 'common',
-    rarityLabel: 'COMMON',
-    reqText: 'เช็กอินครบ 1 วัน',
+    rarityLabel: 'MEMBER',
+    reqText: 'สมาชิก BGT (ใช้ได้ฟรี)',
     svg: `<svg viewBox="0 0 100 100"><g class="deco-wiggle"><polygon points="15,35 20,6 39,23" fill="#fb923c" stroke="#9a3412" stroke-width="2.2" stroke-linejoin="round"/><polygon points="20,30 22,12 34,23" fill="#ffedd5"/><polygon points="85,35 80,6 61,23" fill="#fb923c" stroke="#9a3412" stroke-width="2.2" stroke-linejoin="round"/><polygon points="80,30 78,12 66,23" fill="#ffedd5"/></g><circle cx="50" cy="50" r="41" fill="none" stroke="#fdba74" stroke-width="2.5"/></svg>`,
   },
   {
     id: 'sakura',
     name: '🌸 กลีบซากุระ',
     rarity: 'common',
-    rarityLabel: 'COMMON',
-    reqText: 'เช็กอินสะสม 3 วัน',
+    rarityLabel: 'MEMBER',
+    reqText: 'สมาชิก BGT (ใช้ได้ฟรี)',
     svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41" fill="none" stroke="#f9a8d4" stroke-width="2.6"/><g class="deco-spin"><path d="M50,4 Q55,9 50,14 Q45,9 50,4 Z" fill="#fbcfe8" stroke="#ec4899" stroke-width="1"/><path d="M96,50 Q91,55 86,50 Q91,45 96,50 Z" fill="#fbcfe8" stroke="#ec4899" stroke-width="1"/><path d="M50,96 Q45,91 50,86 Q55,91 50,96 Z" fill="#fbcfe8" stroke="#ec4899" stroke-width="1"/><path d="M4,50 Q9,45 14,50 Q9,55 4,50 Z" fill="#fbcfe8" stroke="#ec4899" stroke-width="1"/></g></svg>`,
   },
   {
     id: 'xmas',
     name: '🎄 พวงมาลัยคริสต์มาส',
     rarity: 'rare',
-    rarityLabel: 'RARE',
-    reqText: 'เช็กอินสะสม 5 วัน',
+    rarityLabel: 'MEMBER',
+    reqText: 'สมาชิก BGT (ใช้ได้ฟรี)',
     svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#15803d" stroke-width="4.5" stroke-dasharray="10 3"/><circle cx="50" cy="50" r="41.5" fill="none" stroke="#22c55e" stroke-width="2" stroke-dasharray="4 9"/><polygon class="deco-float" points="50,1 53.5,9.5 62,9.5 55,14.5 57.5,23 50,18 42.5,23 45,14.5 38,9.5 46.5,9.5" fill="#fde047" stroke="#b45309" stroke-width="1.2"/><circle cx="21" cy="79" r="3.8" fill="#ef4444" stroke="#fef08a" stroke-width="1"/><circle cx="79" cy="79" r="3.8" fill="#ef4444" stroke="#fef08a" stroke-width="1"/><circle cx="50" cy="91.5" r="4.2" fill="#dc2626" stroke="#fde047" stroke-width="1.2"/></svg>`,
   },
   {
     id: 'cyber',
     name: '⚡ ไซเบอร์นีออน',
     rarity: 'epic',
-    rarityLabel: 'EPIC',
-    reqText: 'เช็กอินสะสม 7 วัน',
+    rarityLabel: 'MEMBER',
+    reqText: 'สมาชิก BGT (ใช้ได้ฟรี)',
     svg: `<svg viewBox="0 0 100 100"><g class="deco-cosmic"><circle cx="50" cy="50" r="41" fill="none" stroke="#38bdf8" stroke-width="2.6"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="45.5" fill="none" stroke="#a855f7" stroke-width="2.8" stroke-dasharray="22 10 6 10"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="38" fill="none" stroke="#22d3ee" stroke-width="1.4" stroke-dasharray="8 16"/></g></g></svg>`,
   },
   {
     id: 'fire',
-    name: '🔥 เพลิงโลกันตร์',
+    name: '🔥 เพลิงคริมสัน',
     rarity: 'epic',
-    rarityLabel: 'EPIC',
-    reqText: 'ถึง Lv.20 ขึ้นไป',
+    rarityLabel: 'MEMBER',
+    reqText: 'สมาชิก BGT (ใช้ได้ฟรี)',
     svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="fireGrad" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#dc2626"/><stop offset="55%" stop-color="#f97316"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs><g class="deco-fire"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#fireGrad)" stroke-width="4"/><path d="M12,64 Q4,46 17,32 Q14,48 23,55 Z" fill="#ef4444"/><path d="M88,64 Q96,46 83,32 Q86,48 77,55 Z" fill="#ef4444"/><path d="M38,93 Q50,76 62,93 Q50,87 38,93 Z" fill="#facc15"/><g class="deco-spin"><circle cx="22" cy="18" r="2.2" fill="#fde047"/><circle cx="78" cy="20" r="2" fill="#fb923c"/><circle cx="84" cy="74" r="2.2" fill="#fde047"/></g></g></svg>`,
   },
   {
     id: 'cursed',
     name: '▓ [666] สัญญาณขาด I',
     rarity: 'epic',
-    rarityLabel: 'SIGNAL 666',
-    reqText: 'ค้นพบแฟ้มต้องห้าม #000',
+    rarityLabel: 'LEGACY',
+    reqText: 'กรอบเก่า (ยกเลิกเงื่อนไขแล้ว)',
+    isSecret: true,
     svg: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41.5" fill="none" stroke="#991b1b" stroke-width="2.4" stroke-dasharray="18 4 6 4"/><circle cx="50" cy="50" r="44.5" fill="none" stroke="#27272a" stroke-width="1.2" stroke-dasharray="2 5"/><path d="M10,20 L10,10 L20,10 M80,10 L90,10 L90,20 M90,80 L90,90 L80,90 M20,90 L10,90 L10,80" fill="none" stroke="#dc2626" stroke-width="1.8"/><rect x="34" y="85" width="32" height="10" rx="1.5" fill="#09090b" stroke="#991b1b" stroke-width="1"/><text x="50" y="92.8" text-anchor="middle" fill="#f87171" font-size="6.8" font-weight="700" font-family="monospace" letter-spacing="1.2">666</text></svg>`,
   },
   {
@@ -288,33 +313,33 @@ export const AVATAR_DECORATIONS: AvatarDecoration[] = [
     id: 'celestial',
     name: '👑 มงกุฎผู้พิทักษ์ VIP',
     rarity: 'legendary',
-    rarityLabel: 'VIP LEGEND',
+    rarityLabel: 'VIP',
     reqText: 'ผู้สนับสนุน / VIP',
     svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="vipGold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffbeb"/><stop offset="35%" stop-color="#fde047"/><stop offset="70%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><g class="deco-divine"><path d="M12,56 Q-2,44 6,28 Q12,38 18,40 Q8,30 16,20 Q18,32 24,36" fill="url(#vipGold)" stroke="#92400e" stroke-width="1.1"/><path d="M88,56 Q102,44 94,28 Q88,38 82,40 Q92,30 84,20 Q82,32 76,36" fill="url(#vipGold)" stroke="#92400e" stroke-width="1.1"/><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#vipGold)" stroke-width="3.8"/><g class="deco-spin"><circle cx="50" cy="50" r="46" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-dasharray="5 7"/><polygon points="50,1 53,5 50,9 47,5" fill="#fffbeb"/><polygon points="50,91 53,95 50,99 47,95" fill="#fde047"/></g><g class="deco-float"><polygon points="31,17 37,4 45,12 50,2 55,12 63,4 69,17" fill="url(#vipGold)" stroke="#92400e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="50" cy="11" r="2.6" fill="#38bdf8" stroke="#fff" stroke-width="0.8"/><circle cx="39" cy="13" r="1.8" fill="#f43f5e"/><circle cx="61" cy="13" r="1.8" fill="#f43f5e"/></g></g></svg>`,
   },
   {
     id: 'krathong_supreme',
-    name: '🪷✨ มหาบัวกระทงทอง 2026',
-    rarity: 'limited',
-    rarityLabel: 'LIMITED 2026',
-    reqText: 'Top 3 ลอยกระทง 2026 (จำกัดเวลา)',
+    name: '🪷✨ กรอบบัวทอง VIP',
+    rarity: 'legendary',
+    rarityLabel: 'VIP',
+    reqText: 'ผู้สนับสนุน / VIP',
     svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="lkSuperGold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffbeb"/><stop offset="30%" stop-color="#fde047"/><stop offset="65%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ec4899"/></linearGradient></defs><g class="deco-divine"><circle cx="50" cy="50" r="42" fill="none" stroke="url(#lkSuperGold)" stroke-width="4.2"/><g class="deco-spin"><circle cx="50" cy="50" r="47" fill="none" stroke="#fde047" stroke-width="1.6" stroke-dasharray="4 6"/><path d="M50,0 Q56,9 50,15 Q44,9 50,0 Z" fill="#f472b6" stroke="#fef08a" stroke-width="1"/><path d="M50,100 Q56,91 50,85 Q44,91 50,100 Z" fill="#f472b6" stroke="#fef08a" stroke-width="1"/><path d="M0,50 Q9,44 15,50 Q9,56 0,50 Z" fill="#f472b6" stroke="#fef08a" stroke-width="1"/><path d="M100,50 Q91,44 85,50 Q91,56 100,50 Z" fill="#f472b6" stroke="#fef08a" stroke-width="1"/></g><g class="deco-float"><path d="M33,17 L41,8 L50,14 L59,8 L67,17 Q50,22 33,17 Z" fill="#16a34a" stroke="#fef08a" stroke-width="1.2"/><path d="M39,16 L45,6 L50,13 L55,6 L61,16 Z" fill="#ec4899" stroke="#fbcfe8" stroke-width="0.9"/><rect x="48.2" y="4" width="3.6" height="10" rx="1.2" fill="#fffbeb"/><path class="lk-flame" d="M50,-4 Q55,2 50,7 Q45,2 50,-4 Z" fill="#fde047"/></g></g></svg>`,
   },
   {
     id: 'admin_cosmic',
     name: '🌌👑 จักรพรรดิจักรวาล BGT',
     rarity: 'mythic',
-    rarityLabel: 'ADMIN ONLY',
-    reqText: 'เฉพาะแอดมินผู้ดูแลสูงสุด',
+    rarityLabel: 'ADMIN',
+    reqText: 'เฉพาะแอดมิน / ผู้แปล',
     svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="admGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="33%" stop-color="#a855f7"/><stop offset="66%" stop-color="#ec4899"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs><g class="deco-cosmic"><circle cx="50" cy="50" r="42" fill="none" stroke="url(#admGrad)" stroke-width="4.5"/><g class="deco-spin-fast"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="16 8 4 8"/></g><g class="deco-spin-rev"><circle cx="50" cy="50" r="38" fill="none" stroke="#f472b6" stroke-width="1.6" stroke-dasharray="6 10"/></g><g class="deco-float"><polygon points="29,16 36,2 44,11 50,0 56,11 64,2 71,16" fill="url(#admGrad)" stroke="#fef08a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="50" cy="10" r="3" fill="#ffffff" stroke="#38bdf8" stroke-width="1"/></g></g></svg>`,
   },
   {
     id: 'admin_fox_cyber',
     name: '🦊🔥 หูจิ้งจอกไซเบอร์ BGT',
     rarity: 'mythic',
-    rarityLabel: 'ADMIN TEST',
-    reqText: 'เฉพาะแอดมิน (โหมดทดสอบ)',
-    isSecret: true,
+    rarityLabel: 'ADMIN',
+    reqText: 'เฉพาะแอดมิน / ผู้แปล',
+    isSecret: false,
     image: './frames/bgt_fox_cyber.png',
     imageClassName: 'bgt-fox-cyber-frame',
     svg: '',
@@ -363,11 +388,11 @@ export const AVATAR_DECORATIONS: AvatarDecoration[] = [
   },
   {
     id: 'ac_frame_3',
-    name: '💸 วงแหวนทองออบซิเดียน',
+    name: '💎 วงแหวนทองออบซิเดียน',
     rarity: 'legendary',
-    rarityLabel: 'SECRET',
-    reqText: '???',
-    isSecret: true,
+    rarityLabel: 'VIP',
+    reqText: 'ผู้สนับสนุน / VIP',
+    isSecret: false,
     svg: `<svg viewBox="0 0 100 100"><defs><linearGradient id="acGoldObs" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#78350f"/></linearGradient></defs><circle cx="50" cy="50" r="41.5" fill="none" stroke="#18181b" stroke-width="5"/><g class="deco-pulse"><circle cx="50" cy="50" r="41.5" fill="none" stroke="url(#acGoldObs)" stroke-width="2.6"/></g><g class="deco-spin"><circle cx="50" cy="50" r="46" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3 7"/></g></svg>`,
   },
   {

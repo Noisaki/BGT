@@ -5,6 +5,7 @@ import {
   Download,
   ExternalLink,
   Flame,
+  MessageCircle,
   Pencil,
   Pin,
   Plus,
@@ -13,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { PROJECT_STATUS_META } from '../lib/constants';
+import { OFFICIAL_LINKS, PROJECT_STATUS_META } from '../lib/constants';
 import {
   formatCompactLang,
   getProjectStatusLabel,
@@ -591,16 +592,27 @@ export function ProjectsPage() {
                       </div>
 
                       <div className="pt-3 border-t border-white/15 flex items-center justify-between gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => hypeProject(p.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/30 text-rose-100 text-xs font-semibold cursor-pointer backdrop-blur-sm transition-colors"
-                        >
-                          <Flame className="w-3.5 h-3.5 text-rose-300" />
-                          <span>
-                            {t({ th: 'รอเล่น!', en: 'Hype!', ja: '楽しみ!' })} ({formatCompactLang(p.hypeCount || 0, siteLang)})
-                          </span>
-                        </button>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => hypeProject(p.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/30 text-rose-100 text-xs font-semibold cursor-pointer backdrop-blur-sm transition-colors"
+                          >
+                            <Flame className="w-3.5 h-3.5 text-rose-300" />
+                            <span>
+                              {t({ th: 'รอเล่น!', en: 'Hype!', ja: '楽しみ!' })} ({formatCompactLang(p.hypeCount || 0, siteLang)})
+                            </span>
+                          </button>
+                          <a
+                            href={OFFICIAL_LINKS.discord}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/35 text-indigo-100 text-xs font-semibold backdrop-blur-sm transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 text-indigo-300" />
+                            <span>{t({ th: 'คุยใน Discord', en: 'Discord', ja: 'Discord' })}</span>
+                          </a>
+                        </div>
                         <div className="flex items-center gap-1">
                           {sanitizeSafeHref(p.url) && (
                             <a

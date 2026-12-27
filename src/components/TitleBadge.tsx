@@ -1,4 +1,4 @@
-import { CURSED_TITLES, LEVEL_TITLES, QUIZ_FAN_TITLES } from '../lib/constants';
+import { COMMUNITY_TITLES, CURSED_TITLES, LEVEL_TITLES, QUIZ_FAN_TITLES } from '../lib/constants';
 import { getLocalizedTitleByThai, type SiteLang } from '../lib/i18n';
 
 export type TitleRarityTier =
@@ -47,6 +47,12 @@ export function resolveTitleRarityTier(params: {
   if (fanRank === 3) return 'fan3';
 
   const raw = params.rawTitle || '';
+  const communityMatch = COMMUNITY_TITLES.find((t) => t.title === raw);
+  if (communityMatch) {
+    if (communityMatch.minRank === 'admin') return 'mythic';
+    if (communityMatch.minRank === 'vip') return 'legendary';
+    return 'common';
+  }
   if (
     CURSED_TITLES.some((t) => raw === t) ||
     raw.includes('บัญชีที่ถูกลบ') ||
@@ -62,6 +68,7 @@ export function resolveTitleRarityTier(params: {
   if (
     (params.roleTier ?? 0) >= 99 ||
     raw.includes('ผู้สร้างจักรวาล') ||
+    raw.includes('นักแปล BGT') ||
     raw.includes('จักรพรรดิ') ||
     raw.includes('Creator') ||
     raw.includes('Emperor')
@@ -70,6 +77,7 @@ export function resolveTitleRarityTier(params: {
   }
   if (
     params.roleTier === 4 ||
+    raw.includes('ผู้พิทักษ์ VIP') ||
     raw.includes('ภาคีผู้พิทักษ์นิรันดร์') ||
     raw.includes('Eternal') ||
     raw.includes('เจ้าสัว')
@@ -78,6 +86,7 @@ export function resolveTitleRarityTier(params: {
   }
   if (
     params.roleTier === 3 ||
+    raw.includes('ผู้สนับสนุน BGT') ||
     raw.includes('ผู้พิทักษ์หัวใจ') ||
     raw.includes('ปรมาจารย์')
   ) {

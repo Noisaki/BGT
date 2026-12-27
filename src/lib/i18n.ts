@@ -74,13 +74,13 @@ export function getNavLabel(pageId: PageId, lang: SiteLang): string {
 export function getRoleTierLabel(tier: number, fallback: string, lang: SiteLang): string {
   if (lang === 'th') return fallback;
   const map: Record<number, { en: string; ja: string }> = {
-    99: { en: '🌌👑 『 BGT Universe Creator 』 ✨', ja: '🌌👑 『 BGTユニバース創造者 』 ✨' },
-    4: { en: '👑 『 Order of Eternal Guardians 』', ja: '👑 『 永遠の守護騎士団 』' },
-    3: { en: '💖 『 Heart Guardian 』', ja: '💖 『 ハートガーディアン 』' },
-    2: { en: '📜 『 Chronicle Supporter 』', ja: '📜 『 記録支援者 』' },
-    1: { en: '🦴 『 Community Supporter 』', ja: '🦴 『 サポーター 』' },
-    [-1]: { en: '『🦊』 Member', ja: '『🦊』 メンバー' },
-    0: { en: '✨ BGT Community Member', ja: '✨ BGTコミュニティメンバー' },
+    99: { en: '🌌👑 Admin / BGT Translator', ja: '🌌👑 管理者 / BGT翻訳者' },
+    4: { en: '👑 VIP Supporter', ja: '👑 VIPサポーター' },
+    3: { en: '💖 VIP Supporter', ja: '💖 VIPサポーター' },
+    2: { en: '📜 VIP Supporter', ja: '📜 VIPサポーター' },
+    1: { en: '🦴 VIP Supporter', ja: '🦴 VIPサポーター' },
+    [-1]: { en: '✨ BGT Member', ja: '✨ BGTメンバー' },
+    0: { en: '✨ BGT Member', ja: '✨ BGTメンバー' },
   };
   return map[tier]?.[lang] ?? fallback;
 }
@@ -88,12 +88,12 @@ export function getRoleTierLabel(tier: number, fallback: string, lang: SiteLang)
 export function getRoleShortLabel(tier: number, fallback: string, lang: SiteLang): string {
   if (lang === 'th') return fallback;
   const map: Record<number, { en: string; ja: string }> = {
-    99: { en: 'BGT Creator (Admin)', ja: 'BGT創造者 (管理者)' },
-    4: { en: 'Eternal Guardian', ja: '永遠の守護者' },
-    3: { en: 'Heart Guardian', ja: 'ハートガーディアン' },
-    2: { en: 'Chronicle Supporter', ja: '記録支援者' },
-    1: { en: 'Supporter', ja: 'サポーター' },
-    [-1]: { en: 'Member', ja: 'メンバー' },
+    99: { en: 'Admin / Translator', ja: '管理者 / 翻訳者' },
+    4: { en: 'VIP Supporter', ja: 'VIPサポーター' },
+    3: { en: 'VIP Supporter', ja: 'VIPサポーター' },
+    2: { en: 'VIP Supporter', ja: 'VIPサポーター' },
+    1: { en: 'VIP Supporter', ja: 'VIPサポーター' },
+    [-1]: { en: 'BGT Member', ja: 'BGTメンバー' },
     0: { en: 'BGT Member', ja: 'BGTメンバー' },
   };
   return map[tier]?.[lang] ?? fallback;
@@ -155,6 +155,17 @@ export function getLocalizedLevelTitle(minLv: number, fallback: string, lang: Si
 export function getLocalizedTitleByThai(thTitle: string, minLv: number, lang: SiteLang): string {
   if (lang === 'th') return thTitle;
   if (!thTitle) return getLocalizedLevelTitle(minLv, thTitle, lang);
+  const communityMap: Record<string, { en: string; ja: string }> = {
+    '✨ สมาชิก BGT': { en: '✨ BGT Member', ja: '✨ BGTメンバー' },
+    '📖 นักอ่านเกมแปลไทย': { en: '📖 Thai Game Reader', ja: '📖 タイ語ゲーム読者' },
+    '🦊 ลูกจิ้งจอก BGT': { en: '🦊 BGT Fox Cub', ja: '🦊 BGT子狐' },
+    '💖 ผู้สนับสนุน BGT': { en: '💖 BGT Supporter', ja: '💖 BGTサポーター' },
+    '👑 ผู้พิทักษ์ VIP': { en: '👑 VIP Guardian', ja: '👑 VIPガーディアン' },
+    '🌟 ผู้ร่วมจารึกทองคำ': { en: '🌟 Golden Patron', ja: '🌟 ゴールド支援者' },
+    '✍️ นักแปล BGT': { en: '✍️ BGT Translator', ja: '✍️ BGT翻訳者' },
+    '🌌👑 ผู้สร้างจักรวาล BGT': { en: '🌌👑 BGT Creator', ja: '🌌👑 BGTクリエイター' },
+  };
+  if (communityMap[thTitle]) return communityMap[thTitle][lang];
   if (thTitle.includes('บัญชีที่ถูกลบ') || thTitle.includes('[666]') || thTitle.includes('ผู้ต้องคำสาป')) return pickLang(lang, { th: thTitle, en: '∅ [666] Deleted Account', ja: '∅ [666] 削除されたアカウント' });
   if (thTitle.includes('ARCHIVE #000') || thTitle.includes('ผู้เฝ้าดูรอยร้าว') || thTitle.includes('ราชาคำสาป')) return pickLang(lang, { th: thTitle, en: '▓▒░ ARCHIVE #000 • Rift Watcher', ja: '▓▒░ ARCHIVE #000 • 亀裂の観測者' });
   if (thTitle.includes('แฟนตัวยงอันดับ 1')) return pickLang(lang, { th: thTitle, en: '🏆 #1 BGT Superfan', ja: '🏆 BGTガチ勢 #1' });
@@ -205,28 +216,17 @@ export function getAchievementText(
 }
 
 const DECO_MAP: Record<string, { nameEn: string; reqEn: string; nameJa: string; reqJa: string }> = {
-  none: { nameEn: 'No Frame', reqEn: 'Default unlocked', nameJa: 'フレームなし', reqJa: '初期解放' },
-  fox_ears: { nameEn: '🦊 BGT Fox Ears', reqEn: 'Check in 1 day', nameJa: '🦊 BGTキツネ耳', reqJa: '1日チェックイン' },
-  sakura: { nameEn: '🌸 Sakura Petals', reqEn: '3 total check-ins', nameJa: '🌸 桜の花びら', reqJa: '累計3日チェックイン' },
-  xmas: { nameEn: '🎄 Xmas Wreath', reqEn: '5 total check-ins', nameJa: '🎄 クリスマスリース', reqJa: '累計5日チェックイン' },
-  cyber: { nameEn: '⚡ Cyber Neon', reqEn: '7 total check-ins', nameJa: '⚡ サイバーネオン', reqJa: '累計7日チェックイン' },
-  fire: { nameEn: '🔥 Hellfire', reqEn: 'Reach Lv.20+', nameJa: '🔥 煉獄の炎', reqJa: 'Lv.20以上に到達' },
-  cursed: { nameEn: '▓ [666] Broken Signal I', reqEn: 'Discover Archive #000', nameJa: '▓ [666] 信号断絶 I', reqJa: 'アーカイブ#000を発見' },
-  cursed_2: { nameEn: '∅ Lost Log II', reqEn: 'Reach Archive #000 Stage 2', nameJa: '∅ 喪失ログ II', reqJa: 'アーカイブ#000 段階2' },
-  cursed_3: { nameEn: '▒░ Signal Rift III', reqEn: 'Reach Archive #000 Stage 3', nameJa: '▒░ 信号の亀裂 III', reqJa: 'アーカイブ#000 段階3' },
-  cursed_4: { nameEn: '█ USER_666 // NO_SIGNAL', reqEn: 'Survive all 4 Archive #000 stages', nameJa: '█ USER_666 // NO_SIGNAL', reqJa: '全4段階の異常を突破' },
-  curse_king: { nameEn: '▓▒░ ARCHIVE #000', reqEn: 'Seal Archive #000', nameJa: '▓▒░ ARCHIVE #000', reqJa: 'アーカイブ#000を封印' },
-  celestial: { nameEn: '👑 VIP Guardian Crown', reqEn: 'Supporter / VIP', nameJa: '👑 VIP守護の王冠', reqJa: 'サポーター / VIP限定' },
-  krathong_supreme: { nameEn: '🪷✨ Golden Lotus 2026', reqEn: 'Top 3 Loy Krathong 2026', nameJa: '🪷✨ 黄金の蓮2026', reqJa: 'ロイクラトン2026 Top3' },
-  admin_cosmic: { nameEn: '🌌👑 Cosmic Emperor BGT', reqEn: 'Admin exclusive', nameJa: '🌌👑 BGT宇宙皇帝', reqJa: '管理者専用' },
-  admin_fox_cyber: { nameEn: '🦊🔥 BGT Cyber Fox Ears', reqEn: 'Admin only (test)', nameJa: '🦊🔥 BGTサイバー狐耳', reqJa: '管理者限定（テスト）' },
-  quiz_fan_1: { nameEn: '🏆 #1 Superfan Crown', reqEn: 'Hold #1 on Quiz Leaderboard (auto-revoked if overtaken)', nameJa: '🏆 ガチ勢王冠 #1', reqJa: 'クイズ1位限定（抜かれると自動回収）' },
-  quiz_fan_2: { nameEn: '🥈 #2 Superfan Wings', reqEn: 'Hold #2 on Quiz Leaderboard (auto-revoked if overtaken)', nameJa: '🥈 ガチ勢の銀翼 #2', reqJa: 'クイズ2位限定（抜かれると自動回収）' },
-  quiz_fan_3: { nameEn: '🥉 #3 Superfan Crest', reqEn: 'Hold #3 on Quiz Leaderboard (auto-revoked if overtaken)', nameJa: '🥉 ガチ勢の銅炎 #3', reqJa: 'クイズ3位限定（抜かれると自動回収）' },
-  ac_frame_1: { nameEn: '🖱️ Neon Clicker', reqEn: '???', nameJa: '🖱️ ネオンクリッカー', reqJa: '???' },
-  ac_frame_2: { nameEn: '🦾 Holo Plasma', reqEn: '???', nameJa: '🦾 ホロプラズマ', reqJa: '???' },
-  ac_frame_3: { nameEn: '💸 Obsidian Gold Ring', reqEn: '???', nameJa: '💸 黒曜金リング', reqJa: '???' },
-  ac_frame_4: { nameEn: '💎👑 Diamond Finger', reqEn: '???', nameJa: '💎👑 ダイヤの皇帝指', reqJa: '???' },
+  none: { nameEn: 'No Frame', reqEn: 'BGT Member (Free)', nameJa: 'フレームなし', reqJa: 'BGTメンバー（無料）' },
+  fox_ears: { nameEn: '🦊 BGT Fox Ears', reqEn: 'BGT Member (Free)', nameJa: '🦊 BGTキツネ耳', reqJa: 'BGTメンバー（無料）' },
+  sakura: { nameEn: '🌸 Sakura Petals', reqEn: 'BGT Member (Free)', nameJa: '🌸 桜の花びら', reqJa: 'BGTメンバー（無料）' },
+  xmas: { nameEn: '🎄 Xmas Wreath', reqEn: 'BGT Member (Free)', nameJa: '🎄 クリスマスリース', reqJa: 'BGTメンバー（無料）' },
+  cyber: { nameEn: '⚡ Cyber Neon', reqEn: 'BGT Member (Free)', nameJa: '⚡ サイバーネオン', reqJa: 'BGTメンバー（無料）' },
+  fire: { nameEn: '🔥 Crimson Flame', reqEn: 'BGT Member (Free)', nameJa: '🔥 紅蓮の炎', reqJa: 'BGTメンバー（無料）' },
+  celestial: { nameEn: '👑 VIP Guardian Crown', reqEn: 'Supporter / VIP', nameJa: '👑 VIP守護の王冠', reqJa: 'サポーター / VIP' },
+  ac_frame_3: { nameEn: '💎 Obsidian Gold Ring', reqEn: 'Supporter / VIP', nameJa: '💎 黒曜金リング', reqJa: 'サポーター / VIP' },
+  krathong_supreme: { nameEn: '🪷✨ VIP Golden Lotus', reqEn: 'Supporter / VIP', nameJa: '🪷✨ VIP黄金の蓮', reqJa: 'サポーター / VIP' },
+  admin_cosmic: { nameEn: '🌌👑 Cosmic Emperor BGT', reqEn: 'Admin / Translator', nameJa: '🌌👑 BGT宇宙皇帝', reqJa: '管理者 / 翻訳者' },
+  admin_fox_cyber: { nameEn: '🦊🔥 BGT Cyber Fox Ears', reqEn: 'Admin / Translator', nameJa: '🦊🔥 BGTサイバー狐耳', reqJa: '管理者 / 翻訳者' },
 };
 
 export function getDecorationText(

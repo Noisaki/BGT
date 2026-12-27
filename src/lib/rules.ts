@@ -1,10 +1,12 @@
 import {
   BANNED_WORDS,
   CAPSULE_POOL,
+  COMMUNITY_TITLES,
   HORROR_ROUNDS_CONFIG,
   LEVEL_TITLES,
   ROLE_TIERS,
   WORKSHOP_CONSTANTS,
+  type CommunityRankKey,
 } from './constants';
 import type { CapsuleItem, RoleTier, UserRecord, WorkshopStats } from './types';
 
@@ -392,6 +394,57 @@ export function getEvalScoreTier(total: number) {
   };
 }
 
+export const MEMBER_FREE_DECORATIONS = new Set([
+  'none',
+  'fox_ears',
+  'sakura',
+  'xmas',
+  'cyber',
+  'fire',
+]);
+
+export const VIP_DECORATIONS = new Set([
+  'celestial',
+  'ac_frame_3',
+  'krathong_supreme',
+]);
+
+export const ADMIN_DECORATIONS = new Set([
+  'admin_cosmic',
+  'admin_fox_cyber',
+]);
+
+const RANK_ORDER: Record<CommunityRankKey, number> = {
+  member: 0,
+  vip: 1,
+  admin: 2,
+};
+
+export function getCommunityRank(
+  effectiveTier: number,
+  opts?: { isVoteAdmin?: boolean; donateAmount?: number; devSupporter?: boolean }
+): CommunityRankKey {
+  if (opts?.isVoteAdmin || effectiveTier === 99) return 'admin';
+  if (effectiveTier >= 1 || Number(opts?.donateAmount) > 0 || Boolean(opts?.devSupporter)) {
+    return 'vip';
+  }
+  return 'member';
+}
+
+export function isRankSufficient(userRank: CommunityRankKey, minRank: CommunityRankKey): boolean {
+  return RANK_ORDER[userRank] >= RANK_ORDER[minRank];
+}
+
+export function isTitleUnlockedForRank(
+  title: string | undefined | null,
+  rank: CommunityRankKey
+): boolean {
+  if (!title) return true;
+  const matched = COMMUNITY_TITLES.find((t) => t.title === title);
+  if (!matched) return false;
+  return isRankSufficient(rank, matched.minRank);
+}
+
 export function isDecorationUnlocked(
   decoId: string,
   uData: UserRecord | null | undefined,
@@ -408,44 +461,62 @@ export function isDecorationUnlocked(
 ): boolean {
   if (!decoId || decoId === 'none') return true;
   const u = uData || {};
-  const totalDays = Number(u.totalCheckins) || 0;
-  const clicks = Number(u.heartsClicked) || 0;
-  const lv = getLevelFromHearts(clicks);
-  const hasHorror = !!(u.unlockedHorrorRole || opts?.localHorrorUnlocked);
-  const isVip = !!(Number(u.donateAmount) > 0 || u.devSupporter || Number(u.roleTier) > 0);
-  const hTier = Math.max(
-    Number(u.horrorTier) || (u.unlockedHorrorRole ? 1 : 0),
-    opts?.localHorrorTier || 0,
-    hasHorror ? 1 : 0
-  );
+  const effTier = getEffectiveRoleTier(u.roleTier, u.donateAmount);
+  const rank = getCommunityRank(effTier, {
+    isVoteAdmin: opts?.isVoteAdmin,
+    donateAmount: u.donateAmount,
+    devSupporter: u.devSupporter,
+  });
 
-  switch (decoId) {
-    case 'fox_ears': return totalDays >= 1;
-    case 'sakura': return totalDays >= 3;
-    case 'xmas': return totalDays >= 5;
-    case 'cyber': return totalDays >= 7;
-    case 'fire': return lv >= 20;
-    case 'cursed': return hasHorror;
-    case 'cursed_2': return hTier >= 2;
-    case 'cursed_3': return hTier >= 3;
-    case 'cursed_4': return hTier >= 4;
-    case 'curse_king': return hTier >= 5 || !!(u.unlockedCurseKing || opts?.localCurseKingUnlocked);
-    case 'celestial': return isVip || !!opts?.isVoteAdmin;
-    case 'admin_cosmic':
-    case 'admin_fox_cyber':
-      return Boolean(opts?.isVoteAdmin || Number(u.roleTier) === 99);
-    case 'krathong_supreme': return !!opts?.hasLkFrame;
-    case 'quiz_fan_1': return opts?.quizTopRank === 1;
-    case 'quiz_fan_2': return opts?.quizTopRank === 2;
-    case 'quiz_fan_3': return opts?.quizTopRank === 3;
-    default:
-      if (decoId.startsWith('ac_frame_')) {
-        const needTier = Number(decoId.replace('ac_frame_', '')) || 1;
-        const acTier = Math.max(Number(u.autoClickTier) || 0, opts?.localAcTier || 0);
-        return acTier >= needTier;
-      }
-      return false;
-  }
+  if (MEMBER_FREE_DECORATIONS.has(decoId)) return true;
+  if (VIP_DECORATIONS.has(decoId)) return isRankSufficient(rank, 'vip');
+  if (ADMIN_DECORATIONS.has(decoId)) return isRankSufficient(rank, 'admin');
+  return false;
+}
+
+/**
+ * Non-destructive fallback for legacy profiles stored in Firebase.
+ * Never throws and never deletes user data — maps retired/unearned titles & frames
+ * back to standard BGT Member defaults automatically on render.
+ */
+export function resolveSafeCommunityCosmetics(
+  userRecord: UserRecord | null | undefined,
+  opts?: { isVoteAdmin?: boolean; roleTierOverride?: number }
+): {
+  effectiveTier: number;
+  rank: CommunityRankKey;
+  decoration: string;
+  equippedTitle: string;
+  usedFallback: boolean;
+} {
+  const u = userRecord || {};
+  const mergedTier = Math.max(Number(u.roleTier) || 0, Number(opts?.roleTierOverride) || 0);
+  const effectiveTier = getEffectiveRoleTier(mergedTier, u.donateAmount);
+  const rank = getCommunityRank(effectiveTier, {
+    isVoteAdmin: opts?.isVoteAdmin,
+    donateAmount: u.donateAmount,
+    devSupporter: u.devSupporter,
+  });
+
+  const rawDeco = typeof u.decoration === 'string' && u.decoration.trim() ? u.decoration.trim() : 'none';
+  const decoOk = isDecorationUnlocked(
+    rawDeco,
+    { ...u, roleTier: mergedTier },
+    { isVoteAdmin: opts?.isVoteAdmin }
+  );
+  const decoration = decoOk ? rawDeco : 'none';
+
+  const rawTitle = typeof u.equippedTitle === 'string' ? u.equippedTitle.trim() : '';
+  const titleOk = !rawTitle || isTitleUnlockedForRank(rawTitle, rank);
+  const equippedTitle = titleOk ? rawTitle : '✨ สมาชิก BGT';
+
+  return {
+    effectiveTier,
+    rank,
+    decoration,
+    equippedTitle,
+    usedFallback: (!decoOk && rawDeco !== 'none') || (!titleOk && rawTitle !== ''),
+  };
 }
 
 const QUIZ_FAN_DECO_TO_RANK: Record<string, 1 | 2 | 3> = {

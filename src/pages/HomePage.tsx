@@ -14,7 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { OFFICIAL_LINKS, PROFILE_BG_PRESETS, QUIZ_FAN_TITLES } from '../lib/constants';
+import { OFFICIAL_LINKS, PROFILE_BG_PRESETS } from '../lib/constants';
 import {
   formatCompactLang,
   getLocalizedTitleByThai,
@@ -26,6 +26,7 @@ import {
   formatNum,
   getRoleTierMeta,
   isVerifiedVoteAdmin,
+  resolveSafeCommunityCosmetics,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
 } from '../lib/rules';
@@ -41,8 +42,6 @@ import {
   ThaiModHubGameModal,
 } from '../components/ThaiModHubCatalog';
 import { TitleBadge } from '../components/TitleBadge';
-
-const LEGACY_QUIZ_TITLES = new Set<string>(Object.values(QUIZ_FAN_TITLES));
 
 export function HomePage() {
   const {
@@ -86,14 +85,12 @@ export function HomePage() {
     currentUser?.name ||
     t({ th: 'ผู้เยี่ยมชม BGT', en: 'BGT Guest', ja: 'BGTゲスト' });
   const displayAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
-  const safeDecoration =
-    myUserRecord.decoration && !myUserRecord.decoration.startsWith('quiz_fan_')
-      ? myUserRecord.decoration
-      : 'none';
-  const safeEquippedTitle =
-    myUserRecord.equippedTitle && !LEGACY_QUIZ_TITLES.has(myUserRecord.equippedTitle)
-      ? myUserRecord.equippedTitle
-      : '';
+  const safeCosmetics = resolveSafeCommunityCosmetics(myUserRecord, {
+    isVoteAdmin: isAdmin,
+    roleTierOverride: currentUser?.roleTier,
+  });
+  const safeDecoration = safeCosmetics.decoration;
+  const safeEquippedTitle = safeCosmetics.equippedTitle;
   const localizedHub = getThaiModHubText(thaiModHub, siteLang);
 
   const handleHeartPress = () => {
