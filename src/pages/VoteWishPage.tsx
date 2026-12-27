@@ -6,7 +6,9 @@ import {
   ExternalLink,
   EyeOff,
   Flame,
+  Globe,
   Heart,
+  LayoutGrid,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -25,6 +27,7 @@ import {
 } from '../lib/discordRequests';
 import { getProjectStatusLabel, pickLang } from '../lib/i18n';
 import { formatNum, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
+import type { GameWishItem } from '../lib/types';
 import {
   STATUS_DOT_COLORS,
   findMatchingProject,
@@ -37,6 +40,25 @@ import {
 import { SmartImage } from '../components/SmartImage';
 
 type TopRank = 1 | 2 | 3;
+type ActiveTab = 'all' | 'discord' | 'web';
+
+type UnifiedRequestEntry =
+  | {
+      key: string;
+      source: 'discord';
+      item: DiscordRequestItem;
+      totalVotes: number;
+      excluded: boolean;
+      createdAtMs: number;
+    }
+  | {
+      key: string;
+      source: 'web';
+      wish: GameWishItem;
+      totalVotes: number;
+      excluded: boolean;
+      createdAtMs: number;
+    };
 
 const TOP3_FRAME_STYLES: Record<
   TopRank,
@@ -75,6 +97,12 @@ function isProjectDoneStatus(status: string): boolean {
   return status === 'released' || status === 'completed' || status === 'updated';
 }
 
+function parseIsoToMs(raw: string | undefined): number {
+  if (!raw) return 0;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 function RankBadge({ rank }: { rank: TopRank }) {
   const style = TOP3_FRAME_STYLES[rank];
   return (
@@ -87,6 +115,29 @@ function RankBadge({ rank }: { rank: TopRank }) {
         <Trophy className="w-3 h-3 shrink-0" />
       )}
       <span>{style.label}</span>
+    </span>
+  );
+}
+
+function SourceBadge({
+  source,
+  siteLang,
+}: {
+  source: 'discord' | 'web';
+  siteLang: 'th' | 'en' | 'ja';
+}) {
+  if (source === 'discord') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-indigo-400/35 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold shrink-0">
+        <MessageCircle className="w-3 h-3 shrink-0" />
+        <span>Discord</span>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+      <Globe className="w-3 h-3 shrink-0" />
+      <span>{pickLang(siteLang, { th: 'หน้าเว็บ', en: 'Web', ja: 'Web' })}</span>
     </span>
   );
 }
@@ -109,7 +160,7 @@ export function VoteWishPage() {
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
-  const [activeTab, setActiveTab] = useState<'discord' | 'web'>('discord');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('all');
   const [search, setSearch] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
   const [promoteCandidate, setPromoteCandidate] = useState<PromoteCandidate | null>(null);
@@ -231,6 +282,471 @@ export function VoteWishPage() {
   const totalPages = Math.max(1, Math.ceil(rest.length / PER_PAGE));
   const pagedRest = rest.slice(pageIdx * PER_PAGE, pageIdx * PER_PAGE + PER_PAGE);
 
+  // Unified list combining Discord + Web requests
+  const allUnifiedEntries = useMemo<UnifiedRequestEntry[]>(() => {
+    const dcEntries: UnifiedRequestEntry[] = dcItems.map((item) => {
+      const matched = findMatchingProject(item.title, projects);
+      const excluded = isDcExcludedFromTop3(item) || Boolean(matched && isProjectDoneStatus(matched.status));
+      return {
+        key: `dc_${item.id}`,
+        source: 'discord',
+        item,
+        totalVotes: getDcTotalVotes(item),
+        excluded,
+        createdAtMs: parseIsoToMs(item.createdAt),
+      };
+    });
+
+    const webEntries: UnifiedRequestEntry[] = wishes.map((wish) => {
+      const matched = findMatchingProject(wish.title, projects);
+      const excluded = Boolean(matched && isProjectDoneStatus(matched.status));
+      return {
+        key: `web_${wish.id}`,
+        source: 'web',
+        wish,
+        totalVotes: Number(wish.votes) || 0,
+        excluded,
+        createdAtMs: Number(wish.createdAt) || 0,
+      };
+    });
+
+    return [...dcEntries, ...webEntries];
+  }, [dcItems, getDcTotalVotes, projects, wishes]);
+
+  const combinedTop3RankMap = useMemo(() => {
+    const map = new Map<string, TopRank>();
+    const eligible = allUnifiedEntries
+      .filter((entry) => !entry.excluded && entry.totalVotes > 0)
+      .sort((a, b) => {
+        const diff = b.totalVotes - a.totalVotes;
+        if (diff !== 0) return diff;
+        return b.createdAtMs - a.createdAtMs;
+      })
+      .slice(0, 3);
+    eligible.forEach((entry, idx) => {
+      map.set(entry.key, (idx + 1) as TopRank);
+    });
+    return map;
+  }, [allUnifiedEntries]);
+
+  const filteredUnifiedEntries = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = q
+      ? allUnifiedEntries.filter((entry) => {
+          if (entry.source === 'discord') {
+            const it = entry.item;
+            return (
+              it.title.toLowerCase().includes(q) ||
+              it.authorName.toLowerCase().includes(q) ||
+              it.excerpt.toLowerCase().includes(q) ||
+              it.tags.some((tag) => tag.name.toLowerCase().includes(q))
+            );
+          }
+          const w = entry.wish;
+          return w.title.toLowerCase().includes(q) || (w.note || '').toLowerCase().includes(q);
+        })
+      : [...allUnifiedEntries];
+
+    return list.sort((a, b) => {
+      const aEx = a.excluded ? 1 : 0;
+      const bEx = b.excluded ? 1 : 0;
+      if (aEx !== bEx) return aEx - bEx;
+      const voteDiff = b.totalVotes - a.totalVotes;
+      if (voteDiff !== 0) return voteDiff;
+      return b.createdAtMs - a.createdAtMs;
+    });
+  }, [allUnifiedEntries, search]);
+
+  const renderDiscordCard = (
+    item: DiscordRequestItem,
+    topRank: TopRank | null,
+    showSourceBadge: boolean
+  ) => {
+    const isBlurred = item.isNsfw && !revealedNsfw[item.id];
+    const webVotes = Number(discordRequestVotes[item.id]) || 0;
+    const totalVotes = (Number(item.reactionsCount) || 0) + webVotes;
+    const rankStyle = topRank ? TOP3_FRAME_STYLES[topRank] : null;
+    const matched = findMatchingProject(item.title, projects);
+    const mMeta = matched ? PROJECT_STATUS_META[matched.status] || PROJECT_STATUS_META.translating : null;
+    const isInProgress = Boolean(matched && !isProjectDoneStatus(matched.status));
+
+    return (
+      <article
+        key={`dc_${item.id}`}
+        className={`rounded-2xl bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col min-w-0 transition-shadow ${
+          rankStyle ? rankStyle.card : 'border border-slate-200 dark:border-slate-800'
+        }`}
+      >
+        {item.imageUrl ? (
+          <div className="aspect-[16/9] relative overflow-hidden bg-slate-900">
+            <SmartImage
+              src={item.imageUrl}
+              alt={item.title}
+              className={`w-full h-full object-cover transition-all duration-300 ${
+                isBlurred ? 'blur-xl scale-110 brightness-50' : ''
+              }`}
+            />
+            {topRank && (
+              <div className="absolute top-2.5 left-2.5 z-10">
+                <RankBadge rank={topRank} />
+              </div>
+            )}
+            {isBlurred && (
+              <button
+                type="button"
+                onClick={() => setRevealedNsfw((prev) => ({ ...prev, [item.id]: true }))}
+                className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/45 text-white cursor-pointer"
+              >
+                <EyeOff className="w-5 h-5 text-red-400" />
+                <span className="px-2.5 py-0.5 rounded-full bg-red-600 text-[10px] font-bold">
+                  NSFW 18+
+                </span>
+                <span className="text-[11px] font-medium opacity-90">
+                  {t({ th: 'แตะเพื่อแสดงภาพ', en: 'Tap to reveal', ja: 'タップして表示' })}
+                </span>
+              </button>
+            )}
+            {totalVotes > 0 && (
+              <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[11px] font-num font-bold backdrop-blur-sm">
+                <Flame className="w-3 h-3 text-amber-400" />
+                <span>{formatNum(totalVotes)}</span>
+              </span>
+            )}
+          </div>
+        ) : null}
+
+        <div className="p-4 flex-1 flex flex-col gap-2.5 min-w-0">
+          {(showSourceBadge || (!item.imageUrl && topRank) || matched) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!item.imageUrl && topRank && <RankBadge rank={topRank} />}
+              {showSourceBadge && <SourceBadge source="discord" siteLang={siteLang} />}
+              {matched && mMeta && (
+                <button
+                  type="button"
+                  onClick={() => setPage('projects')}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer hover:opacity-90 max-w-full ${mMeta.badgeCls}`}
+                >
+                  {isActivelyWorkingStatus(matched.status) && (
+                    <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${STATUS_DOT_COLORS[matched.status]}`} />
+                  )}
+                  <span className="truncate">
+                    {isInProgress
+                      ? t({
+                          th: `กำลังดำเนินการอยู่ • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                          en: `In Progress • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                          ja: `進行中 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                        })
+                      : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {item.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {item.tags.map((tag) => (
+                <span
+                  key={tag.id}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${getDiscordTagBadgeClass(tag.category)}`}
+                >
+                  {tag.emoji && <span>{tag.emoji}</span>}
+                  <span>{tag.name}</span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-1 min-w-0">
+            <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white line-clamp-2 break-words">
+              {item.title}
+            </h3>
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              {item.authorAvatar ? (
+                <img
+                  src={item.authorAvatar}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className="w-4 h-4 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <User className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="truncate">
+                {t({ th: 'เสนอโดย', en: 'By', ja: '投稿:' })} {item.authorName}
+              </span>
+            </div>
+            {item.excerpt && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                {item.excerpt}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap">
+              <div className="flex items-center gap-1 flex-wrap">
+                {item.topReactions.length > 0 ? (
+                  item.topReactions.map((r) => (
+                    <span
+                      key={r.emoji}
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10.5px] font-num font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      <span>{r.emoji}</span>
+                      <span>{formatNum(r.count)}</span>
+                    </span>
+                  ))
+                ) : (
+                  <span className="font-num">
+                    Discord {formatNum(item.reactionsCount)}
+                  </span>
+                )}
+              </div>
+              <span className={`font-num text-[10.5px] shrink-0 ${rankStyle ? `font-bold ${rankStyle.voteText}` : 'text-slate-400'}`}>
+                {t({
+                  th: `รวม ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + เว็บ ${formatNum(webVotes)})`,
+                  en: `Total ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + Web ${formatNum(webVotes)})`,
+                  ja: `合計 ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + Web ${formatNum(webVotes)})`,
+                })}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => void voteDiscordRequest(item.id, item.title)}
+                className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <Heart className="w-3.5 h-3.5 shrink-0" />
+                <span>{t({ th: 'กดใจโหวต', en: 'Heart Vote', ja: '投票' })}</span>
+                <span className="font-num font-bold">{formatNum(totalVotes)}</span>
+              </button>
+              {item.threadUrl && (
+                <a
+                  href={item.threadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold shrink-0"
+                >
+                  <span>{t({ th: 'เปิดใน Discord', en: 'Open Thread', ja: 'Discordで開く' })}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+
+            {isAdmin && (
+              matched ? (
+                <button
+                  type="button"
+                  onClick={() => setPage('projects')}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {t({
+                      th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                      en: 'Already in Tracker (View)',
+                      ja: 'トラッカー登録済み（表示）',
+                    })}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPromoteCandidate({
+                      source: 'discord',
+                      title: item.title,
+                      cover: item.imageUrl || '',
+                      url: item.threadUrl || '',
+                      genre: detectGenreFromDiscordTags(item.tags),
+                      note: item.excerpt
+                        ? `ย้ายจาก Discord: ${item.excerpt}`.slice(0, 500)
+                        : `ย้ายจากโพสต์เสนอเกมใน Discord โดย ${item.authorName}`.slice(0, 500),
+                    })
+                  }
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {t({
+                      th: '+ ย้ายไปกำลังแปล',
+                      en: '+ Move to Tracker',
+                      ja: '+ 翻訳中へ追加',
+                    })}
+                  </span>
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  const renderWebFullCard = (
+    w: GameWishItem,
+    topRank: TopRank | null,
+    showSourceBadge: boolean
+  ) => {
+    const rankStyle = topRank ? TOP3_FRAME_STYLES[topRank] : null;
+    const matched = findMatchingProject(w.title, projects);
+    const mMeta = matched ? PROJECT_STATUS_META[matched.status] || PROJECT_STATUS_META.translating : null;
+    const isInProgress = Boolean(matched && !isProjectDoneStatus(matched.status));
+    const safeUrl = sanitizeSafeHref(w.url);
+
+    return (
+      <article
+        key={`web_${w.id}`}
+        className={`rounded-2xl bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col min-w-0 transition-shadow ${
+          rankStyle ? rankStyle.card : 'border border-slate-200 dark:border-slate-800'
+        }`}
+      >
+        <div className="aspect-[16/9] relative overflow-hidden bg-slate-900">
+          <SmartImage src={w.cover} alt={w.title} className="w-full h-full object-cover" />
+          {topRank && (
+            <div className="absolute top-2.5 left-2.5 z-10">
+              <RankBadge rank={topRank} />
+            </div>
+          )}
+          {w.votes > 0 && (
+            <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[11px] font-num font-bold backdrop-blur-sm">
+              <Flame className="w-3 h-3 text-amber-400" />
+              <span>{formatNum(w.votes)}</span>
+            </span>
+          )}
+        </div>
+
+        <div className="p-4 flex-1 flex flex-col gap-2.5 min-w-0">
+          {(showSourceBadge || matched || w.genre) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {showSourceBadge && <SourceBadge source="web" siteLang={siteLang} />}
+              {w.genre && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                  {w.genre}
+                </span>
+              )}
+              {matched && mMeta && (
+                <button
+                  type="button"
+                  onClick={() => setPage('projects')}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer hover:opacity-90 max-w-full ${mMeta.badgeCls}`}
+                >
+                  {isActivelyWorkingStatus(matched.status) && (
+                    <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${STATUS_DOT_COLORS[matched.status]}`} />
+                  )}
+                  <span className="truncate">
+                    {isInProgress
+                      ? t({
+                          th: `กำลังดำเนินการอยู่ • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                          en: `In Progress • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                          ja: `進行中 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                        })
+                      : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-1 min-w-0">
+            <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white line-clamp-2 break-words">
+              {w.title}
+            </h3>
+            {w.byName && (
+              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <User className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  {t({ th: 'เสนอโดย', en: 'By', ja: '投稿:' })} {w.byName}
+                </span>
+              </div>
+            )}
+            {w.note && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                {w.note}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={`font-num font-bold text-xs sm:text-sm ${rankStyle ? rankStyle.voteText : 'text-amber-600 dark:text-amber-400'}`}>
+                {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {safeUrl && (
+                  <a
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-1.5 sm:p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    title={w.hostLabel || t({ th: 'เปิดลิงก์', en: 'Open link', ja: 'リンクを開く' })}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => voteWish(w.id)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}</span>
+                </button>
+              </div>
+            </div>
+
+            {isAdmin && (
+              matched ? (
+                <button
+                  type="button"
+                  onClick={() => setPage('projects')}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {t({
+                      th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                      en: 'Already in Tracker (View)',
+                      ja: 'トラッカー登録済み（表示）',
+                    })}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPromoteCandidate({
+                      source: 'web',
+                      title: w.title,
+                      cover: w.cover || '',
+                      url: w.url || '',
+                      genre: w.genre || 'VN',
+                      note: w.note
+                        ? `ย้ายจากกระดานขอเกมบนเว็บ: ${w.note}`.slice(0, 500)
+                        : 'ย้ายจากกระดานขอเกมบนเว็บ',
+                    })
+                  }
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {t({
+                      th: '+ ย้ายไปกำลังแปล',
+                      en: '+ Move to Tracker',
+                      ja: '+ 翻訳中へ追加',
+                    })}
+                  </span>
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   return (
     <div className="space-y-8">
       <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -294,18 +810,39 @@ export function VoteWishPage() {
         </div>
       </section>
 
-      {/* Top Tab Switcher: Discord vs Web Wish Board */}
-      <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E]">
+      {/* Top Tab Switcher: All / Discord / Web */}
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E]">
+        <button
+          type="button"
+          onClick={() => setActiveTab('all')}
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition-colors cursor-pointer min-w-0 ${
+            activeTab === 'all'
+              ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">{t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' })}</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-md text-[10px] font-num shrink-0 ${
+              activeTab === 'all'
+                ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {allUnifiedEntries.length}
+          </span>
+        </button>
         <button
           type="button"
           onClick={() => setActiveTab('discord')}
-          className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition-colors cursor-pointer min-w-0 ${
             activeTab === 'discord'
               ? 'bg-indigo-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
-          <MessageCircle className="w-4 h-4 shrink-0" />
+          <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span className="truncate">{t({ th: 'จาก Discord', en: 'From Discord', ja: 'Discordから' })}</span>
           <span
             className={`px-1.5 py-0.5 rounded-md text-[10px] font-num shrink-0 ${
@@ -318,13 +855,13 @@ export function VoteWishPage() {
         <button
           type="button"
           onClick={() => setActiveTab('web')}
-          className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition-colors cursor-pointer min-w-0 ${
             activeTab === 'web'
               ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
-          <Sparkles className="w-4 h-4 shrink-0" />
+          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span className="truncate">{t({ th: 'จากหน้าเว็บ', en: 'From Web', ja: 'Webから' })}</span>
           <span
             className={`px-1.5 py-0.5 rounded-md text-[10px] font-num shrink-0 ${
@@ -335,6 +872,99 @@ export function VoteWishPage() {
           </span>
         </button>
       </div>
+
+      {/* Unified Tab: Combined Discord + Web Requests */}
+      {activeTab === 'all' && (
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-amber-600 dark:text-amber-400">
+                <Trophy className="w-3.5 h-3.5" />
+                <span>{t({ th: 'รวมอันดับทั้งหมด • DISCORD + หน้าเว็บ', en: 'COMBINED RANKING • DISCORD + WEB', ja: '総合ランキング • DISCORD + WEB' })}</span>
+              </div>
+              <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
+                {t({
+                  th: `คำขอเกมทั้งหมด (${filteredUnifiedEntries.length})`,
+                  en: `All Game Requests (${filteredUnifiedEntries.length})`,
+                  ja: `すべてのゲームリクエスト (${filteredUnifiedEntries.length})`,
+                })}
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={dcLoading}
+                onClick={() => void loadDiscordRequests(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${dcLoading ? 'animate-spin' : ''}`} />
+                <span>{t({ th: 'อัปเดตล่าสุด', en: 'Refresh', ja: '更新' })}</span>
+              </button>
+              <a
+                href={OFFICIAL_LINKS.discord}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>{t({ th: 'ไปห้องเสนอเกม', en: 'Open Discord Forum', ja: 'Discordで開く' })}</span>
+              </a>
+            </div>
+          </div>
+
+          {dcLoading && dcItems.length === 0 && wishes.length === 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden animate-pulse"
+                >
+                  <div className="aspect-[16/9] bg-slate-200 dark:bg-slate-800" />
+                  <div className="p-4 space-y-2">
+                    <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-3 w-1/2 rounded bg-slate-200 dark:bg-slate-800" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredUnifiedEntries.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {search.trim()
+                  ? t({
+                      th: 'ไม่พบคำขอเกมที่ตรงกับคำค้นหา',
+                      en: 'No game requests match your search.',
+                      ja: '検索に一致するリクエストは見つかりませんでした。',
+                    })
+                  : t({
+                      th: 'ยังไม่มีคำขอเกมในขณะนี้ กดปุ่มด้านล่างเพื่อเสนอเกมแรกเลย!',
+                      en: 'No game requests yet. Click below to suggest the first one!',
+                      ja: 'まだリクエストはありません。下のボタンから最初の作品を投稿しよう！',
+                    })}
+              </p>
+              {!search.trim() && (
+                <button
+                  type="button"
+                  onClick={handleOpenWishModal}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {t({ th: '+ ขอเกมแรก', en: '+ Request First Game', ja: '+ 最初の作品を投稿' })}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredUnifiedEntries.map((entry) => {
+                const topRank = combinedTop3RankMap.get(entry.key) || null;
+                if (entry.source === 'discord') {
+                  return renderDiscordCard(entry.item, topRank, true);
+                }
+                return renderWebFullCard(entry.wish, topRank, true);
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Synced Discord Forum: # [request] · เสนอเกม */}
       {activeTab === 'discord' && (
@@ -482,228 +1112,9 @@ export function VoteWishPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredDcItems.map((item) => {
-              const isBlurred = item.isNsfw && !revealedNsfw[item.id];
-              const webVotes = Number(discordRequestVotes[item.id]) || 0;
-              const totalVotes = (Number(item.reactionsCount) || 0) + webVotes;
-              const topRank = dcTop3RankMap.get(item.id) || null;
-              const rankStyle = topRank ? TOP3_FRAME_STYLES[topRank] : null;
-              const matched = findMatchingProject(item.title, projects);
-              const mMeta = matched ? PROJECT_STATUS_META[matched.status] || PROJECT_STATUS_META.translating : null;
-              const isInProgress = Boolean(matched && !isProjectDoneStatus(matched.status));
-              return (
-                <article
-                  key={item.id}
-                  className={`rounded-2xl bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col min-w-0 transition-shadow ${
-                    rankStyle ? rankStyle.card : 'border border-slate-200 dark:border-slate-800'
-                  }`}
-                >
-                  {item.imageUrl ? (
-                    <div className="aspect-[16/9] relative overflow-hidden bg-slate-900">
-                      <SmartImage
-                        src={item.imageUrl}
-                        alt={item.title}
-                        className={`w-full h-full object-cover transition-all duration-300 ${
-                          isBlurred ? 'blur-xl scale-110 brightness-50' : ''
-                        }`}
-                      />
-                      {topRank && (
-                        <div className="absolute top-2.5 left-2.5 z-10">
-                          <RankBadge rank={topRank} />
-                        </div>
-                      )}
-                      {isBlurred && (
-                        <button
-                          type="button"
-                          onClick={() => setRevealedNsfw((prev) => ({ ...prev, [item.id]: true }))}
-                          className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/45 text-white cursor-pointer"
-                        >
-                          <EyeOff className="w-5 h-5 text-red-400" />
-                          <span className="px-2.5 py-0.5 rounded-full bg-red-600 text-[10px] font-bold">
-                            NSFW 18+
-                          </span>
-                          <span className="text-[11px] font-medium opacity-90">
-                            {t({ th: 'แตะเพื่อแสดงภาพ', en: 'Tap to reveal', ja: 'タップして表示' })}
-                          </span>
-                        </button>
-                      )}
-                      {totalVotes > 0 && (
-                        <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[11px] font-num font-bold backdrop-blur-sm">
-                          <Flame className="w-3 h-3 text-amber-400" />
-                          <span>{formatNum(totalVotes)}</span>
-                        </span>
-                      )}
-                    </div>
-                  ) : null}
-
-                  <div className="p-4 flex-1 flex flex-col gap-2.5 min-w-0">
-                    {(!item.imageUrl && topRank) || matched ? (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {!item.imageUrl && topRank && <RankBadge rank={topRank} />}
-                        {matched && mMeta && (
-                          <button
-                            type="button"
-                            onClick={() => setPage('projects')}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer hover:opacity-90 max-w-full ${mMeta.badgeCls}`}
-                          >
-                            {isActivelyWorkingStatus(matched.status) && (
-                              <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${STATUS_DOT_COLORS[matched.status]}`} />
-                            )}
-                            <span className="truncate">
-                              {isInProgress
-                                ? t({
-                                    th: `กำลังดำเนินการอยู่ • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
-                                    en: `In Progress • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
-                                    ja: `進行中 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
-                                  })
-                                : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                    ) : null}
-
-                    {item.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {item.tags.map((tag) => (
-                          <span
-                            key={tag.id}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${getDiscordTagBadgeClass(tag.category)}`}
-                          >
-                            {tag.emoji && <span>{tag.emoji}</span>}
-                            <span>{tag.name}</span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="space-y-1 min-w-0">
-                      <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white line-clamp-2 break-words">
-                        {item.title}
-                      </h3>
-                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        {item.authorAvatar ? (
-                          <img
-                            src={item.authorAvatar}
-                            alt=""
-                            aria-hidden="true"
-                            referrerPolicy="no-referrer"
-                            className="w-4 h-4 rounded-full object-cover shrink-0"
-                          />
-                        ) : (
-                          <User className="w-3.5 h-3.5 shrink-0" />
-                        )}
-                        <span className="truncate">
-                          {t({ th: 'เสนอโดย', en: 'By', ja: '投稿:' })} {item.authorName}
-                        </span>
-                      </div>
-                      {item.excerpt && (
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                          {item.excerpt}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap">
-                        <div className="flex items-center gap-1 flex-wrap">
-                          {item.topReactions.length > 0 ? (
-                            item.topReactions.map((r) => (
-                              <span
-                                key={r.emoji}
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10.5px] font-num font-semibold text-slate-700 dark:text-slate-200"
-                              >
-                                <span>{r.emoji}</span>
-                                <span>{formatNum(r.count)}</span>
-                              </span>
-                            ))
-                          ) : (
-                            <span className="font-num">
-                              Discord {formatNum(item.reactionsCount)}
-                            </span>
-                          )}
-                        </div>
-                        <span className={`font-num text-[10.5px] shrink-0 ${rankStyle ? `font-bold ${rankStyle.voteText}` : 'text-slate-400'}`}>
-                          {t({
-                            th: `รวม ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + เว็บ ${formatNum(webVotes)})`,
-                            en: `Total ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + Web ${formatNum(webVotes)})`,
-                            ja: `合計 ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + Web ${formatNum(webVotes)})`,
-                          })}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void voteDiscordRequest(item.id, item.title)}
-                          className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer transition-colors"
-                        >
-                          <Heart className="w-3.5 h-3.5 shrink-0" />
-                          <span>{t({ th: 'กดใจโหวต', en: 'Heart Vote', ja: '投票' })}</span>
-                          <span className="font-num font-bold">{formatNum(totalVotes)}</span>
-                        </button>
-                        {item.threadUrl && (
-                          <a
-                            href={item.threadUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold shrink-0"
-                          >
-                            <span>{t({ th: 'เปิดใน Discord', en: 'Open Thread', ja: 'Discordで開く' })}</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
-                      </div>
-
-                      {isAdmin && (
-                        matched ? (
-                          <button
-                            type="button"
-                            onClick={() => setPage('projects')}
-                            className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">
-                              {t({
-                                th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
-                                en: 'Already in Tracker (View)',
-                                ja: 'トラッカー登録済み（表示）',
-                              })}
-                            </span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPromoteCandidate({
-                                source: 'discord',
-                                title: item.title,
-                                cover: item.imageUrl || '',
-                                url: item.threadUrl || '',
-                                genre: detectGenreFromDiscordTags(item.tags),
-                                note: item.excerpt
-                                  ? `ย้ายจาก Discord: ${item.excerpt}`.slice(0, 500)
-                                  : `ย้ายจากโพสต์เสนอเกมใน Discord โดย ${item.authorName}`.slice(0, 500),
-                              })
-                            }
-                            className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
-                          >
-                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">
-                              {t({
-                                th: '+ ย้ายไปกำลังแปล',
-                                en: '+ Move to Tracker',
-                                ja: '+ 翻訳中へ追加',
-                              })}
-                            </span>
-                          </button>
-                        )
-                      )}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+            {filteredDcItems.map((item) =>
+              renderDiscordCard(item, dcTop3RankMap.get(item.id) || null, false)
+            )}
           </div>
         )}
       </section>
