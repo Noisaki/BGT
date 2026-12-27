@@ -1,6 +1,6 @@
 import { CheckCircle2, ExternalLink, Heart, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { OFFICIAL_LINKS, POINT_UNIT } from '../lib/constants';
+import { OFFICIAL_LINKS } from '../lib/constants';
 import { pickLang, type SiteLang } from '../lib/i18n';
 import { formatNum, isVerifiedVoteAdmin, sanitizeSafeImageSrc } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
@@ -9,7 +9,6 @@ const VIP_TIERS: {
   key: string;
   name: Record<SiteLang, string>;
   amount: Record<SiteLang, string>;
-  bonus: string;
   desc: Record<SiteLang, string>;
   accent: string;
 }[] = [
@@ -17,7 +16,6 @@ const VIP_TIERS: {
     key: 't1',
     name: { th: '🦴 ผู้สนับสนุนทั่วไป', en: '🦴 Community Supporter', ja: '🦴 サポーター' },
     amount: { th: 'ไม่มีขั้นต่ำ', en: 'Any amount', ja: '金額自由' },
-    bonus: `+100 ${POINT_UNIT}`,
     desc: {
       th: 'รับยศถาวรและกรอบโปรไฟล์ VIP เพื่อเป็นกำลังใจให้ทีมแปล',
       en: 'Permanent rank and VIP profile frame for supporting the team.',
@@ -29,11 +27,10 @@ const VIP_TIERS: {
     key: 't2',
     name: { th: '📜 ผู้ร่วมจารึก', en: '📜 Chronicle Supporter', ja: '📜 記録支援者' },
     amount: { th: 'สะสม 300 ฿', en: '300 THB total', ja: '累計 300 ฿' },
-    bonus: `+200 ${POINT_UNIT}`,
     desc: {
-      th: 'จารึกชื่อในทำเนียบผู้สนับสนุนและรับโบนัสเช็กอินเพิ่มทุกวัน',
-      en: 'Honor roll listing plus higher daily check-in crystal rewards.',
-      ja: '支援者名簿への掲載と毎日のチェックインボーナス増量。',
+      th: 'รับป้ายยศพิเศษและกรอบโปรไฟล์สำหรับผู้สนับสนุนระยะยาว',
+      en: 'Special supporter rank badge and profile frame for ongoing support.',
+      ja: '継続支援者向けの特別ランクバッジとフレーム。',
     },
     accent: 'border-sky-500/40',
   },
@@ -41,11 +38,10 @@ const VIP_TIERS: {
     key: 't3',
     name: { th: '💖 ผู้พิทักษ์หัวใจ', en: '💖 Heart Guardian', ja: '💖 ハートガーディアン' },
     amount: { th: 'สะสม 500 ฿', en: '500 THB total', ja: '累計 500 ฿' },
-    bonus: `+350 ${POINT_UNIT}`,
     desc: {
-      th: 'รับโบนัสผลึก BGT รายวันสูงขึ้น พร้อมป้ายยศโดดเด่นบนอันดับ',
-      en: 'Increased daily crystals and a standout badge on the leaderboards.',
-      ja: '毎日ボーナス大幅アップ＆ランキングで際立つ特別バッジ。',
+      th: 'รับยศผู้พิทักษ์หัวใจพร้อมกรอบโปรไฟล์เฉพาะระดับ',
+      en: 'Heart Guardian permanent rank with a dedicated profile frame.',
+      ja: 'ハートガーディアンの永久ランクと専用フレーム。',
     },
     accent: 'border-pink-500/40',
   },
@@ -53,11 +49,10 @@ const VIP_TIERS: {
     key: 't4',
     name: { th: '👑 ภาคีผู้พิทักษ์นิรันดร์', en: '👑 Eternal Guardian', ja: '👑 永遠の守護者' },
     amount: { th: 'สะสม 1,000 ฿+', en: '1,000+ THB total', ja: '累計 1,000 ฿+' },
-    bonus: `+500 ${POINT_UNIT}`,
     desc: {
-      th: 'ยศผู้สนับสนุนสูงสุดตลอดกาล พร้อมโบนัสผลึกสูงสุดทุกวัน',
-      en: 'Highest lifetime supporter rank with maximum daily crystal bonus.',
-      ja: '生涯最高位の支援者ランクと最大量の毎日ボーナス。',
+      th: 'ยศผู้สนับสนุนสูงสุดตลอดกาล พร้อมกรอบโปรไฟล์ระดับสูงสุด',
+      en: 'Highest lifetime supporter rank with our top-tier profile frame.',
+      ja: '生涯最高位の支援者ランクと最上位フレーム。',
     },
     accent: 'border-amber-500/50',
   },
@@ -80,9 +75,9 @@ export function DonatePage() {
     if (!currentUser) {
       openLoginInfo(
         t({
-          th: '🔐 กรุณาเข้าสู่ระบบก่อนแนบสลิปเพื่อรับยศและโบนัสผลึก BGT ครับ',
-          en: '🔐 Please sign in before uploading a receipt to claim your supporter role and crystal bonus.',
-          ja: '🔐 サポーターランクとボーナス受け取りのため、先にログインしてから明細を添付してください。',
+          th: '🔐 กรุณาเข้าสู่ระบบก่อนแนบสลิปเพื่อรับยศผู้สนับสนุนครับ',
+          en: '🔐 Please sign in before uploading a receipt to claim your supporter rank.',
+          ja: '🔐 サポーターランク受け取りのため、先にログインしてから明細を添付してください。',
         })
       );
       return;
@@ -122,9 +117,9 @@ export function DonatePage() {
             </div>
             <div>
               {t({
-                th: '3. แอดมินตรวจสอบและอัปยศพร้อมโบนัสผลึก BGT รายวันให้อัตโนมัติ',
-                en: '3. Admins verify and automatically grant your rank & daily bonus.',
-                ja: '3. 管理者が確認後、ランクと毎日ボーナスを自動付与します。',
+                th: '3. แอดมินตรวจสอบและอัปยศถาวรพร้อมกรอบโปรไฟล์ VIP ให้ครับ',
+                en: '3. Admins verify and grant your permanent rank & VIP profile frame.',
+                ja: '3. 管理者が確認後、永久ランクとVIPフレームを付与します。',
               })}
             </div>
           </div>
@@ -176,9 +171,6 @@ export function DonatePage() {
               </div>
               <div className="font-num font-bold text-xl text-emerald-600 dark:text-emerald-400 mt-2">
                 {tier.amount[siteLang]}
-              </div>
-              <div className="text-xs font-semibold text-sky-600 dark:text-sky-400 mt-1">
-                {t({ th: 'โบนัสเช็กอิน', en: 'Daily bonus', ja: '毎日ボーナス' })} {tier.bonus}{t({ th: '/วัน', en: '/day', ja: '/日' })}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
                 {tier.desc[siteLang]}

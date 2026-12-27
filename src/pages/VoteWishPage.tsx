@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ExternalLink, Flame, Plus, Search, Sparkles, Trophy } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { POINT_UNIT, PROJECT_STATUS_META } from '../lib/constants';
-import { getProjectStatusLabel, getVoteTierLocalized, pickLang } from '../lib/i18n';
-import { formatNum, getNextVoteCost, sanitizeSafeHref } from '../lib/rules';
+import { PROJECT_STATUS_META } from '../lib/constants';
+import { getProjectStatusLabel, pickLang } from '../lib/i18n';
+import { formatNum, sanitizeSafeHref } from '../lib/rules';
 import {
   STATUS_DOT_COLORS,
   findMatchingProject,
@@ -12,7 +12,7 @@ import {
 import { SmartImage } from '../components/SmartImage';
 
 export function VoteWishPage() {
-  const { siteLang, currentUser, wishes, projects, myEco, voteWish, setWishModalOpen, openLoginInfo, setPage } = useApp();
+  const { siteLang, currentUser, wishes, projects, voteWish, setWishModalOpen, openLoginInfo, setPage } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [search, setSearch] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
@@ -30,9 +30,6 @@ export function VoteWishPage() {
     }
     setWishModalOpen(true);
   };
-
-  const nextVote = getNextVoteCost(myEco.votesToday);
-  const tierLabel = getVoteTierLocalized(myEco.votesToday, nextVote.tierLabel, siteLang);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -57,10 +54,11 @@ export function VoteWishPage() {
             {t({ th: 'กระดานขอเกม & โหวตเกมอยากเล่น', en: 'Game Request & Vote Board', ja: 'ゲームリクエスト・投票ボード' })}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {t({ th: 'ใช้ผลึก BGT โหวตดันเกมที่อยากให้แปลไทย! ค่าโหวตครั้งถัดไปวันนี้:', en: 'Spend BGT Crystals to boost games you want translated! Next vote cost:', ja: 'BGTクリスタルで翻訳してほしい作品を応援！次回の投票コスト:' })}{' '}
-            <strong className="text-sky-600 dark:text-sky-400 font-num">
-              {nextVote.cost} {POINT_UNIT} ({tierLabel})
-            </strong>
+            {t({
+              th: 'ร่วมโหวตดันเกมที่อยากให้ทีมแปลภาษาไทยได้ฟรี (ต้องเข้าสู่ระบบก่อนโหวต)',
+              en: 'Vote for games you want translated into Thai for free (sign-in required).',
+              ja: 'タイ語翻訳してほしいゲームに無料で投票できます（ログイン必須）。',
+            })}
           </p>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
@@ -149,7 +147,7 @@ export function VoteWishPage() {
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                       >
                         <Flame className="w-3.5 h-3.5" />
-                        <span>{t({ th: 'โหวต', en: 'Vote', ja: '投票' })} ({nextVote.cost} {POINT_UNIT})</span>
+                        <span>{t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}</span>
                       </button>
                     </div>
                   </div>
@@ -237,7 +235,7 @@ export function VoteWishPage() {
                         onClick={() => voteWish(w.id)}
                         className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer shrink-0"
                       >
-                        {t({ th: 'โหวต', en: 'Vote', ja: '投票' })} ({nextVote.cost})
+                        {t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}
                       </button>
                     </div>
                   </div>

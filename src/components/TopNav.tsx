@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Award,
   BookOpen,
-  CalendarCheck,
   ChevronDown,
-  Dices,
   Flame,
-  Gift,
   Heart,
   Home,
   Link2,
@@ -18,18 +14,15 @@ import {
   RefreshCw,
   ShieldCheck,
   Snowflake,
-  Sparkles,
   Sun,
-  Trophy,
   UserCog,
   Users,
   Vote,
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { POINT_UNIT } from '../lib/constants';
 import { getNavLabel, getRoleShortLabel, pickLang } from '../lib/i18n';
-import { formatNum, getBangkokDateStr, isVerifiedVoteAdmin, resolveEffectiveQuizCosmetics } from '../lib/rules';
+import { isVerifiedVoteAdmin } from '../lib/rules';
 import type { PageId } from '../lib/types';
 import { AvatarFrame } from './AvatarFrame';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -54,23 +47,17 @@ export function TopNav() {
     xmasThemeEnabled,
     toggleXmasTheme,
     siteLang,
-    genkiFx,
-    toggleGenkiFx,
     projects,
     bgmEnabled,
     toggleBgm,
     currentUser,
     firebaseAdminAuth,
     myUserRecord,
-    myQuizRank,
-    myEco,
     effectiveTier,
     openLoginGate,
     logout,
     refreshRoles,
-    claimDailyCheckin,
     setEditProfileOpen,
-    setAchievementsOpen,
     openAdminEditor,
     triggerHorrorMode,
   } = useApp();
@@ -93,7 +80,10 @@ export function TopNav() {
 
   const displayName = myUserRecord.customName || currentUser?.name || '';
   const displayAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
-  const checkedInToday = myUserRecord.lastCheckinDate === getBangkokDateStr(0);
+  const safeDecoration =
+    myUserRecord.decoration && !myUserRecord.decoration.startsWith('quiz_fan_')
+      ? myUserRecord.decoration
+      : 'none';
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
 
@@ -258,11 +248,11 @@ export function TopNav() {
                 <AvatarFrame
                   src={displayAvatar}
                   name={displayName}
-                  decorationId={resolveEffectiveQuizCosmetics(myUserRecord.decoration, myUserRecord.equippedTitle, myQuizRank).decoration}
+                  decorationId={safeDecoration}
                   size="xs"
                 />
-                <span className="font-num text-xs font-bold text-sky-600 dark:text-sky-400 hidden sm:inline">
-                  {POINT_UNIT} {formatNum(myEco.points)}
+                <span className="font-semibold text-xs text-slate-700 dark:text-slate-200 max-w-[110px] truncate hidden sm:inline">
+                  {displayName}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
               </button>
@@ -275,10 +265,6 @@ export function TopNav() {
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       {getRoleShortLabel(effectiveTier, currentUser.roleShort, siteLang)}
-                    </div>
-                    <div className="mt-1 font-num text-xs font-bold text-sky-600 dark:text-sky-400">
-                      {POINT_UNIT} {formatNum(myEco.points)}{' '}
-                      {t({ th: 'ผลึก BGT', en: 'BGT Crystals', ja: 'BGTクリスタル' })}
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
                       <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold uppercase">
@@ -320,40 +306,12 @@ export function TopNav() {
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
-                      claimDailyCheckin();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 cursor-pointer"
-                  >
-                    <CalendarCheck className="w-4 h-4 text-emerald-500" />
-                    <span>
-                      {checkedInToday
-                        ? t({ th: 'เช็กอินวันนี้แล้ว ✓', en: 'Checked in today ✓', ja: '本日チェックイン済 ✓' })
-                        : t({ th: 'เช็กอินรายวัน (+ผลึก)', en: 'Daily Check-in (+Crystals)', ja: '毎日チェックイン (+結晶)' })}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
                       setEditProfileOpen(true);
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <UserCog className="w-4 h-4 text-sky-500" />
                     <span>{t({ th: 'แก้ไขโปรไฟล์ & กรอบรูป', en: 'Edit Profile & Frames', ja: 'プロフィール・フレーム編集' })}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setAchievementsOpen(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    <Award className="w-4 h-4 text-amber-500" />
-                    <span>{t({ th: 'ตู้โชว์อชีฟเม้น', en: 'Achievements Showcase', ja: '実績ショーケース' })}</span>
                   </button>
 
                   <button
@@ -369,20 +327,6 @@ export function TopNav() {
                       {currentUser.provider === 'discord'
                         ? t({ th: 'รีเฟรชยศ Discord', en: 'Refresh Discord Roles', ja: 'Discordロール更新' })
                         : t({ th: 'เช็กยศปัจจุบัน', en: 'Check Current Role', ja: '現在のロール確認' })}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={toggleGenkiFx}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Sparkles className="w-4 h-4 text-purple-400" />
-                      {t({ th: 'เอฟเฟกต์บอลพลัง', en: 'Energy FX', ja: 'エネルギーFX' })}
-                    </span>
-                    <span className={genkiFx ? 'text-emerald-500 font-bold' : 'text-slate-400'}>
-                      {genkiFx ? 'ON' : 'OFF'}
                     </span>
                   </button>
 
@@ -499,17 +443,6 @@ export function TopNav() {
                   ? t({ th: 'หิมะ: เปิด', en: 'Snow: ON', ja: '雪: ON' })
                   : t({ th: 'หิมะ: ปิด', en: 'Snow: OFF', ja: '雪: OFF' })}
               </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPage('home');
-                setMobileDrawer(false);
-              }}
-              className="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer"
-            >
-              <Gift className="w-3.5 h-3.5" />
-              <span>{t({ th: 'เช็กอินรับผลึก', en: 'Daily Reward', ja: '毎日ボーナス' })}</span>
             </button>
             {isAdmin && (
               <button

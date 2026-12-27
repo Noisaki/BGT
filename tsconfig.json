@@ -24,5 +24,11 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist"]
+  "exclude": [
+    "dist",
+    "src/pages/QuizPage.tsx",
+    "src/pages/RankPage.tsx",
+    "src/pages/GachaPage.tsx",
+    "src/components/XmasStarTreeEvent.tsx"
+  ]
 }

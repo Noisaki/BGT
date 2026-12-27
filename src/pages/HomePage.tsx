@@ -1,7 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
-  Award,
-  CalendarCheck,
   Download,
   ExternalLink,
   Eye,
@@ -15,14 +13,11 @@ import {
   Sparkles,
   UserCog,
   Users,
-  Zap,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { BGT_ACHIEVEMENTS, OFFICIAL_LINKS, POINT_UNIT, PROFILE_BG_PRESETS } from '../lib/constants';
+import { OFFICIAL_LINKS, PROFILE_BG_PRESETS, QUIZ_FAN_TITLES } from '../lib/constants';
 import {
   formatCompactLang,
-  getAchievementText,
-  getLocalizedLevelTitle,
   getLocalizedTitleByThai,
   getRoleTierLabel,
   getThaiModHubText,
@@ -30,11 +25,8 @@ import {
 } from '../lib/i18n';
 import {
   formatNum,
-  getBangkokDateStr,
-  getLevelData,
   getRoleTierMeta,
   isVerifiedVoteAdmin,
-  resolveEffectiveQuizCosmetics,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
 } from '../lib/rules';
@@ -43,25 +35,20 @@ import { AvatarFrame } from '../components/AvatarFrame';
 import { SmartImage } from '../components/SmartImage';
 import { TitleBadge } from '../components/TitleBadge';
 
+const LEGACY_QUIZ_TITLES = new Set<string>(Object.values(QUIZ_FAN_TITLES));
+
 export function HomePage() {
   const {
     siteLang,
     currentUser,
     myUserRecord,
-    myQuizRank,
-    myEco,
     effectiveTier,
     globalHearts,
-    usersCache,
     itchStats,
     thaiModHub,
     posts,
-    genkiCharge,
-    genkiStage,
     clickCheerHeart,
-    claimDailyCheckin,
     setEditProfileOpen,
-    setAchievementsOpen,
     openAdminEditor,
     openLoginGate,
     setPage,
@@ -74,29 +61,20 @@ export function HomePage() {
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
 
-  const myHearts = Number(myUserRecord.heartsClicked) || 0;
-  const lvData = useMemo(() => getLevelData(myHearts), [myHearts]);
   const roleMeta = getRoleTierMeta(effectiveTier);
-  const checkedInToday = myUserRecord.lastCheckinDate === getBangkokDateStr(0);
   const displayName =
     myUserRecord.customName ||
     currentUser?.name ||
     t({ th: 'ผู้เยี่ยมชม BGT', en: 'BGT Guest', ja: 'BGTゲスト' });
   const displayAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
-  const pinnedAchs = myEco.achPinned
-    .map((id) => BGT_ACHIEVEMENTS.find((a) => a.id === id))
-    .filter(Boolean);
-
-  const myCosmetics = resolveEffectiveQuizCosmetics(
-    myUserRecord.decoration,
-    myUserRecord.equippedTitle,
-    myQuizRank
-  );
-  const localizedLevelTitle = getLocalizedLevelTitle(lvData.level, lvData.title, siteLang);
-  const localizedEquippedTitle = myCosmetics.equippedTitle
-    ? getLocalizedTitleByThai(myCosmetics.equippedTitle, lvData.level, siteLang)
-    : localizedLevelTitle;
-  const localizedBadge = myUserRecord.bio || `Lv.${lvData.level} ${localizedLevelTitle}`;
+  const safeDecoration =
+    myUserRecord.decoration && !myUserRecord.decoration.startsWith('quiz_fan_')
+      ? myUserRecord.decoration
+      : 'none';
+  const safeEquippedTitle =
+    myUserRecord.equippedTitle && !LEGACY_QUIZ_TITLES.has(myUserRecord.equippedTitle)
+      ? myUserRecord.equippedTitle
+      : '';
   const localizedHub = getThaiModHubText(thaiModHub, siteLang);
 
   const handleHeartPress = () => {
@@ -105,12 +83,11 @@ export function HomePage() {
     setTimeout(() => setHeartPulse(false), 180);
     const id = Date.now() + Math.random();
     const x = 35 + Math.random() * 30;
-    const text = genkiStage.stage >= 3 ? `+1 ⚡${genkiStage.label}` : '+1 ❤️';
-    setFloaters((prev) => [...prev.slice(-6), { id, text, x }]);
+    setFloaters((prev) => [...prev.slice(-6), { id, text: '+1 ❤️', x }]);
     setTimeout(() => setFloaters((prev) => prev.filter((f) => f.id !== id)), 900);
   };
 
-  const memberCount = itchStats?.memberCount || Object.keys(usersCache).length;
+  const memberCount = itchStats?.memberCount || 0;
   const totalGames = itchStats?.totalGames || 0;
 
   const activeBgPreset =
@@ -134,9 +111,9 @@ export function HomePage() {
             </h1>
             <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
               {t({
-                th: 'ศูนย์รวมเกมแปลไทยคุณภาพจากนักแปลอิสระ เปิดให้เล่นฟรี 100% พร้อมระบบติดตามงานแปล กระดานโหวตขอเกม และผลึก BGT ประจำชุมชน',
-                en: 'A community hub for quality indie Thai game translations—100% free to play, with live progress tracking, a game request board, and BGT Crystals.',
-                ja: '独立系タイ語ゲーム翻訳のコミュニティ拠点。すべて100%無料で、翻訳進捗トラッカー・リクエスト投票・BGTクリスタルを楽しめます。',
+                th: 'ศูนย์รวมเกมแปลไทยคุณภาพจากนักแปลอิสระ เปิดให้เล่นฟรี 100% พร้อมระบบติดตามงานแปล กระดานโหวตขอเกม และอัปเดตโปรแกรมติดตั้ง',
+                en: 'A community hub for quality indie Thai game translations—100% free to play, with translation progress tracking, a game request board, and installer updates.',
+                ja: '独立系タイ語ゲーム翻訳のコミュニティ拠点。すべて100%無料で、翻訳進捗・リクエスト投票・インストーラー更新を確認できます。',
               })}
             </p>
             <div className="flex flex-wrap gap-2.5 mt-5">
@@ -263,7 +240,7 @@ export function HomePage() {
                   <AvatarFrame
                     src={displayAvatar}
                     name={displayName}
-                    decorationId={myCosmetics.decoration}
+                    decorationId={safeDecoration}
                     size="lg"
                   />
                 </div>
@@ -275,118 +252,64 @@ export function HomePage() {
                     {currentUser
                       ? getRoleTierLabel(effectiveTier, roleMeta?.name || currentUser.roleName, siteLang)
                       : t({
-                          th: 'เข้าสู่ระบบเพื่อบันทึกเลเวลและรับผลึก BGT',
-                          en: 'Sign in to save your level and earn BGT Crystals',
-                          ja: 'ログインしてレベルを保存しBGTクリスタルを受け取ろう',
+                          th: 'เข้าสู่ระบบเพื่อตั้งค่าการ์ดโปรไฟล์และกรอบรูปของคุณ',
+                          en: 'Sign in to customize your profile card and avatar frame',
+                          ja: 'ログインしてプロフィールカードやフレームを設定しよう',
                         })}
                   </p>
                 </div>
               </div>
-
-              <div className="flex flex-col items-center shrink-0">
-                <div className={`w-12 h-12 rounded-full border-2 border-emerald-500 flex flex-col items-center justify-center leading-none ${hasDarkCardBg ? 'bg-slate-950/60' : 'bg-emerald-500/10'}`}>
-                  <span className="text-[9px] font-bold text-emerald-400">LV</span>
-                  <span className={`font-num font-bold text-base ${hasDarkCardBg ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
-                    {lvData.level}
-                  </span>
-                </div>
-                <span className={`mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${lvData.rarity.cls}`}>
-                  {lvData.rarity.name}
-                </span>
-              </div>
             </div>
 
             {currentUser ? (
-              <>
-                <div className={`text-xs mb-3 ${hasDarkCardBg ? 'text-slate-100/90' : 'text-slate-600 dark:text-slate-300'}`}>
-                  {localizedBadge}
-                </div>
-
-                <div className="mb-4">
-                  <div className="flex items-center justify-between text-[11px] mb-1">
-                    <span className={`font-medium min-w-0 truncate ${hasDarkCardBg ? 'text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
-                      <TitleBadge
-                        rawTitle={myCosmetics.equippedTitle}
-                        level={lvData.level}
-                        roleTier={effectiveTier}
-                        lang={siteLang}
-                        size="xs"
-                        fallback={localizedEquippedTitle}
-                      />
-                    </span>
-                    <span className={`font-num ${hasDarkCardBg ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
-                      {formatNum(myHearts)} / {formatNum(lvData.nextMin)} ({lvData.progress}%)
-                    </span>
-                  </div>
-                  <div className={`h-2 rounded-full overflow-hidden ${hasDarkCardBg ? 'bg-white/15' : 'bg-slate-100 dark:bg-slate-800'}`}>
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-500 transition-all duration-300"
-                      style={{ width: `${lvData.progress}%` }}
+              <div className="space-y-3 flex-1 flex flex-col">
+                {safeEquippedTitle && (
+                  <div>
+                    <TitleBadge
+                      rawTitle={safeEquippedTitle}
+                      level={1}
+                      roleTier={effectiveTier}
+                      lang={siteLang}
+                      size="xs"
+                      fallback={getLocalizedTitleByThai(safeEquippedTitle, 1, siteLang)}
                     />
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-auto">
-                  <div className="rounded-xl border border-sky-500/25 bg-sky-500/8 px-3.5 py-2.5 flex items-center justify-between">
-                    <span className="text-xs text-sky-700 dark:text-sky-300 font-medium">
-                      {t({ th: 'ผลึก BGT', en: 'Crystals', ja: 'クリスタル' })}
-                    </span>
-                    <span className="font-num font-bold text-base text-sky-700 dark:text-sky-300">
-                      {POINT_UNIT} {formatNum(myEco.points)}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={claimDailyCheckin}
-                    className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                      checkedInToday
-                        ? 'border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50'
-                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                    }`}
-                  >
-                    <CalendarCheck className="w-4 h-4" />
-                    <span>
-                      {checkedInToday
-                        ? t({ th: 'เช็กอินแล้ว ✓', en: 'Checked In ✓', ja: 'チェックイン済 ✓' })
-                        : t({ th: 'เช็กอินรายวัน', en: 'Daily Check-in', ja: '毎日チェックイン' })}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAchievementsOpen(true)}
-                    className="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 px-3.5 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Award className="w-4 h-4" />
-                    <span>
-                      {t({ th: 'อชีฟเม้น', en: 'Badges', ja: '実績' })} ({Object.keys(myEco.achUnlocked).length}/{BGT_ACHIEVEMENTS.length})
-                    </span>
-                  </button>
-                </div>
-
-                {pinnedAchs.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-slate-100/25 dark:border-slate-800 flex flex-wrap gap-2">
-                    {pinnedAchs.map((ach) => {
-                      const info = getAchievementText(ach!.id, ach!.title, ach!.desc, siteLang);
-                      return (
-                        <span
-                          key={ach!.id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200"
-                        >
-                          <span>{ach!.icon}</span>
-                          <span>{info.title}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
                 )}
-              </>
+
+                <p className={`text-xs sm:text-sm leading-relaxed ${hasDarkCardBg ? 'text-slate-100/90' : 'text-slate-600 dark:text-slate-300'}`}>
+                  {myUserRecord.bio ||
+                    t({
+                      th: 'ยังไม่มีคำแนะนำตัว — กด "แก้ไขโปรไฟล์" เพื่อเพิ่มฉายา Bio และลิงก์รูปภาพ https://',
+                      en: 'No bio yet — click "Edit Profile" to add your title, bio, and https:// image links.',
+                      ja: '自己紹介が未設定です。「プロフィール編集」から称号・自己紹介・https://画像リンクを設定できます。',
+                    })}
+                </p>
+
+                <div className="mt-auto pt-3 border-t border-slate-200/40 dark:border-slate-800/80 flex items-center justify-between gap-2">
+                  <span className={`text-[11px] ${hasDarkCardBg ? 'text-slate-200/80' : 'text-slate-500 dark:text-slate-400'}`}>
+                    {t({
+                      th: 'การ์ดโปรไฟล์แบบเบา (CSS/SVG + ลิงก์ https://)',
+                      en: 'Lightweight profile card (CSS/SVG + https:// URLs)',
+                      ja: '軽量プロフィールカード (CSS/SVG + https:// URL)',
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditProfileOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 cursor-pointer"
+                  >
+                    <UserCog className="w-3.5 h-3.5" />
+                    <span>{t({ th: 'ปรับแต่งการ์ด', en: 'Customize', ja: '編集' })}</span>
+                  </button>
+                </div>
+              </div>
             ) : (
               <div className="mt-auto pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {t({
-                    th: 'ล็อกอินด้วย Discord, Google หรือ Facebook เพื่อรับโบนัสเช็กอินรายวันและเก็บสะสมกรอบรูปสุดเท่',
-                    en: 'Sign in with Discord, Google, or Facebook to claim daily bonuses and unlock profile frames.',
-                    ja: 'Discord / Google / Facebook でログインして毎日ボーナスや限定フレームを獲得しよう。',
+                    th: 'ล็อกอินด้วย Discord, Google หรือ Facebook เพื่อตั้งชื่อ ฉายา Bio และเลือกกรอบรูปสุดเท่',
+                    en: 'Sign in with Discord, Google, or Facebook to customize your name, title, bio, and profile frame.',
+                    ja: 'Discord / Google / Facebook でログインして名前・称号・自己紹介・フレームを設定しよう。',
                   })}
                 </p>
                 <button
@@ -441,11 +364,6 @@ export function HomePage() {
               className={`w-28 h-28 rounded-full bg-gradient-to-br from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white shadow-xl shadow-rose-500/30 flex flex-col items-center justify-center gap-1 transition-transform active:scale-90 cursor-pointer ${
                 heartPulse ? 'animate-heart-pop' : ''
               }`}
-              style={
-                genkiCharge > 20
-                  ? { boxShadow: `0 0 ${Math.min(48, 16 + genkiCharge / 8)}px ${genkiStage.hex}` }
-                  : undefined
-              }
             >
               <Heart className="w-10 h-10 fill-current" />
               <span className="font-display text-xs font-bold">
@@ -454,33 +372,13 @@ export function HomePage() {
             </button>
           </div>
 
-          <div className="w-full max-w-xs mt-5">
-            <div className="flex items-center justify-between text-[11px] font-semibold mb-1">
-              <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
-                <Zap className="w-3.5 h-3.5" style={{ color: genkiStage.hex }} />
-                {t({ th: 'พลังคอมโบ', en: 'Combo Power', ja: 'コンボパワー' })}
-              </span>
-              <span className="font-num" style={{ color: genkiStage.hex }}>
-                {genkiStage.label}
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-150"
-                style={{
-                  width: `${Math.min(100, (genkiCharge / 300) * 100)}%`,
-                  backgroundColor: genkiStage.hex,
-                }}
-              />
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
-              {t({
-                th: 'กดรัวๆ เพื่อชาร์จตัวคูณผลึก BGT สูงสุด x2.0 และกระตุ้น PROTO-AI เชียร์!',
-                en: 'Tap rapidly to boost your BGT Crystal multiplier up to x2.0 and cheer up PROTO-AI!',
-                ja: '連打してクリスタル倍率を最大x2.0までチャージし、PROTO-AIを応援させよう！',
-              })}
-            </p>
-          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-5 max-w-xs">
+            {t({
+              th: 'กดรัวๆ ได้เลยครับ ระบบจะรวมยอดฝั่งหน้าเว็บก่อนแล้วค่อยส่งขึ้น Firebase อัตโนมัติเพื่อประหยัดโควตา',
+              en: 'Tap as many times as you like — clicks are batched locally before syncing to Firebase.',
+              ja: '連打OKです。クリック数はブラウザ側でまとめてからFirebaseへ送信されます。',
+            })}
+          </p>
         </div>
       </section>
 

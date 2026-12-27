@@ -2,6 +2,7 @@ import {
   FacebookAuthProvider,
   GoogleAuthProvider,
   getRedirectResult,
+  signInWithCustomToken,
   signInWithPopup,
   signInWithRedirect,
   signOut as fbSignOut,
@@ -84,22 +85,149 @@ export function formatFirebaseAuthErrorTH(err: unknown, providerLabel: string): 
   }
 }
 
-export function startDiscordOAuth(): void {
-  const state = makeRandomState();
+const DISCORD_AUTH_API_BASE = '/api/auth/discord';
+
+function stripQueryParams(keys: string[]): void {
   try {
-    sessionStorage.setItem(STORAGE_KEYS.discordState, state);
+    const url = new URL(window.location.href);
+    let changed = false;
+    for (const k of keys) {
+      if (url.searchParams.has(k)) {
+        url.searchParams.delete(k);
+        changed = true;
+      }
+    }
+    if (changed) {
+      const next = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : '') + url.hash;
+      window.history.replaceState(null, '', next);
+    }
   } catch {
-    // ignore storage errors
+    // ignore
   }
-  const params = new URLSearchParams({
-    client_id: DISCORD_CLIENT_ID,
-    redirect_uri: DISCORD_REDIRECT_URI,
-    response_type: 'token',
-    scope: DISCORD_SCOPE,
-    state,
-    prompt: 'none',
+}
+
+export function startDiscordOAuth(): void {
+  // Always use server-side Cloudflare Pages Function Authorization Code flow
+  // so Discord tokens are verified server-side and exchanged for a Firebase Custom Token.
+  window.location.href = `${DISCORD_AUTH_API_BASE}/login`;
+}
+
+export function formatDiscordServerErrorTH(code: string): string {
+  switch (code) {
+    case 'access_denied':
+      return 'ยกเลิกการเข้าสู่ระบบด้วย Discord แล้ว';
+    case 'server_not_configured':
+      return 'ยังไม่ได้ตั้งค่า Secret (DISCORD_CLIENT_SECRET หรือ FIREBASE_SERVICE_ACCOUNT) บน Cloudflare Pages';
+    case 'invalid_state':
+      return 'คำขอล็อกอิน Discord หมดอายุหรือไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง';
+    case 'token_exchange_failed':
+      return 'เชื่อมต่อกับ Discord OAuth2 ไม่สำเร็จ กรุณาตรวจสอบ Redirect URI และ Secret บน Discord Developer Portal';
+    case 'custom_token_failed':
+      return 'สร้างบัตรผ่าน Firebase Custom Token ไม่สำเร็จ กรุณาตรวจสอบไฟล์ FIREBASE_SERVICE_ACCOUNT ของโปรเจกต์ bgt-temp';
+    case 'profile_fetch_failed':
+    case 'missing_access_token':
+      return 'ดึงข้อมูลโปรไฟล์ Discord ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+    default:
+      return `เข้าสู่ระบบด้วย Discord ไม่สำเร็จ (${code})`;
+  }
+}
+
+export function extractDiscordErrorFromQuery(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const url = new URL(window.location.href);
+    const err = url.searchParams.get('discord_error');
+    if (err) {
+      stripQueryParams(['discord_error']);
+      return err;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function hasDiscordAuthCallbackFlag(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('discord_auth') === '1') {
+      stripQueryParams(['discord_auth']);
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+interface DiscordServerAuthResponse {
+  customToken?: string;
+  profile?: CurrentUser;
+  error?: string;
+}
+
+async function signInWithServerCustomToken(data: DiscordServerAuthResponse): Promise<CurrentUser | null> {
+  if (!data?.profile?.id || !data?.customToken) return null;
+  if (!auth) throw new Error('ยังไม่ได้เชื่อมต่อระบบ Firebase Auth ครับ');
+  await signInWithCustomToken(auth, data.customToken);
+  clearDiscordToken();
+  return {
+    ...data.profile,
+    provider: 'discord',
+  };
+}
+
+export async function consumeDiscordAuthCallback(): Promise<CurrentUser | null> {
+  const res = await fetch(`${DISCORD_AUTH_API_BASE}/session`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
   });
-  window.location.href = `https://discord.com/oauth2/authorize?${params.toString()}`;
+  if (!res.ok) {
+    return null;
+  }
+  const data = (await res.json()) as DiscordServerAuthResponse;
+  return signInWithServerCustomToken(data);
+}
+
+export async function refreshDiscordSessionFromServer(): Promise<{
+  user: CurrentUser | null;
+  expired: boolean;
+}> {
+  try {
+    const res = await fetch(`${DISCORD_AUTH_API_BASE}/refresh`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    if (res.status === 401 || res.status === 404 || res.status === 405) {
+      return { user: null, expired: res.status === 401 };
+    }
+    if (!res.ok) {
+      return { user: null, expired: false };
+    }
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return { user: null, expired: false };
+    }
+    const data = (await res.json()) as DiscordServerAuthResponse;
+    const user = await signInWithServerCustomToken(data);
+    return { user, expired: !user };
+  } catch {
+    return { user: null, expired: false };
+  }
+}
+
+export async function logoutDiscordServerSession(): Promise<void> {
+  try {
+    await fetch(`${DISCORD_AUTH_API_BASE}/logout`, {
+      method: 'POST',
+      credentials: 'same-origin',
+    });
+  } catch {
+    // ignore on static dev previews without Cloudflare Pages Functions
+  }
 }
 
 export function extractDiscordTokenFromHash(): string | null {
@@ -356,5 +484,5 @@ export async function unlinkFirebaseAuthOnly(): Promise<void> {
 
 export async function signOutAll(): Promise<void> {
   clearDiscordToken();
-  await unlinkFirebaseAuthOnly();
+  await Promise.all([logoutDiscordServerSession(), unlinkFirebaseAuthOnly()]);
 }

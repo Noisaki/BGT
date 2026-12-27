@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Award, Ban, Check, Link2, Pin, RotateCcw, Shield, Upload, X } from 'lucide-react';
+import { Ban, Check, Link2, RotateCcw, Shield, Upload, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
   AVATAR_DECORATIONS,
-  BGT_ACHIEVEMENTS,
   CURSED_TITLES,
   LEVEL_TITLES,
-  POINT_UNIT,
   PROFILE_BG_PRESETS,
+  QUIZ_FAN_TITLES,
   STORAGE_KEYS,
 } from '../lib/constants';
 import {
-  getAchievementText,
   getDecorationText,
   getLocalizedLevelTitle,
   getLocalizedTitleByThai,
@@ -26,12 +24,10 @@ import {
   getRoleTierMeta,
   isDecorationUnlocked,
   isVerifiedVoteAdmin,
-  resolveEffectiveQuizCosmetics,
   sanitizeSafeImageSrc,
   sanitizeTrustedGameUrl,
   validateImageUploadFile,
 } from '../lib/rules';
-import { getQuizFanTitle } from '../lib/quiz';
 import {
   isExternalImageUploadConfigured,
   sanitizeExternalImageUrl,
@@ -40,6 +36,9 @@ import {
 import { AvatarFrame } from './AvatarFrame';
 import { SmartImage } from './SmartImage';
 import { TitleBadge } from './TitleBadge';
+
+const LEGACY_QUIZ_TITLES = new Set<string>(Object.values(QUIZ_FAN_TITLES));
+const VISIBLE_DECORATIONS = AVATAR_DECORATIONS.filter((d) => !d.id.startsWith('quiz_fan_'));
 
 function compressImageFile(file: File, maxDim = 900, quality = 0.78): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -75,17 +74,10 @@ export function Modals() {
     currentUser,
     firebaseAdminAuth,
     myUserRecord,
-    myQuizRank,
-    quizTop3Map,
-    myEco,
     usersCache,
     editProfileOpen,
     setEditProfileOpen,
     saveProfileChanges,
-    achievementsOpen,
-    setAchievementsOpen,
-    claimAchievement,
-    togglePinAchievement,
     slipModalOpen,
     setSlipModalOpen,
     submitSlip,
@@ -105,7 +97,6 @@ export function Modals() {
   } = useApp();
 
   const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
-  const unitLabel = t(POINT_UNIT, 'BGT Crystals', 'BGTクリスタル');
 
   // Edit Profile State
   const [epName, setEpName] = useState('');
@@ -127,16 +118,19 @@ export function Modals() {
       setEpBanner(myUserRecord.banner || '');
       setEpCardBg(myUserRecord.cardBg || '');
       setEpFrameStyle(myUserRecord.cardFrameStyle || 'none');
-      const resolvedInit = resolveEffectiveQuizCosmetics(
-        myUserRecord.decoration,
-        myUserRecord.equippedTitle,
-        myQuizRank
-      );
-      setEpDeco(resolvedInit.decoration);
-      setEpTitle(resolvedInit.equippedTitle);
+      const initDeco =
+        myUserRecord.decoration && !myUserRecord.decoration.startsWith('quiz_fan_')
+          ? myUserRecord.decoration
+          : 'none';
+      const initTitle =
+        myUserRecord.equippedTitle && !LEGACY_QUIZ_TITLES.has(myUserRecord.equippedTitle)
+          ? myUserRecord.equippedTitle
+          : '';
+      setEpDeco(initDeco);
+      setEpTitle(initTitle);
       setEpZoom(myUserRecord.bannerZoom || 1);
     }
-  }, [currentUser, editProfileOpen, myQuizRank, myUserRecord]);
+  }, [currentUser, editProfileOpen, myUserRecord]);
 
   // Slip Upload State
   const [slipAmt, setSlipAmt] = useState(100);
@@ -162,7 +156,6 @@ export function Modals() {
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const localOpts = {
     isVoteAdmin: isAdmin,
-    quizTopRank: myQuizRank,
     localHorrorUnlocked: (() => {
       try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; }
     })(),
@@ -178,7 +171,6 @@ export function Modals() {
   const unlockedTitles = LEVEL_TITLES.filter((t) => myLv >= t.minLv);
   const hasHorrorTitle = Boolean(myUserRecord.unlockedHorrorRole || localOpts.localHorrorUnlocked);
   const hasCurseKingTitle = Boolean(myUserRecord.unlockedCurseKing || localOpts.localCurseKingUnlocked);
-  const activeFanTitle = getQuizFanTitle(myQuizRank);
   const activePreset = PROFILE_BG_PRESETS.find((p) => p.id === epFrameStyle) || PROFILE_BG_PRESETS[0];
 
   const externalUploadReady = isExternalImageUploadConfigured();
@@ -264,9 +256,9 @@ export function Modals() {
             {currentUser.provider === 'discord' && !firebaseAdminAuth && (
               <div className="rounded-2xl border border-amber-400/50 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
                 {t(
-                  '⚠️ บัญชีที่เข้าด้วย Discord อาจบันทึกโปรไฟล์ไม่ได้ภายใต้กฎความปลอดภัย Firebase ปัจจุบัน แนะนำให้เข้าด้วย Google / Facebook (หรือหากเป็นแอดมิน ให้เชื่อมสิทธิ์ Google และกด Publish กฎใหม่ในศูนย์จัดการแอดมิน)',
-                  '⚠️ Discord-signed-in accounts cannot save profile edits under the current Firebase security rules. Please sign in with Google/Facebook (or link Google & publish updated rules in the Admin panel).',
-                  '⚠️ 現在のFirebaseセキュリティルールではDiscordログインのままプロフィールを保存できません。Google/Facebookでログインしてください。'
+                  '⚠️ บัญชี Discord ยังไม่ได้รับบัตรผ่าน Firebase อัตโนมัติ กรุณากดออกจากระบบแล้วล็อกอินด้วย Discord ใหม่อีกครั้ง (หรือตรวจสอบว่า Publish กฎ database.rules.json ล่าสุดบน bgt-temp แล้ว)',
+                  '⚠️ Your Discord session is not yet verified with Firebase. Please sign out and sign in with Discord again (and make sure the latest database.rules.json is published on bgt-temp).',
+                  '⚠️ DiscordセッションがFirebaseでまだ認証されていません。一度ログアウトしてDiscordで再ログインしてください。'
                 )}
               </div>
             )}
@@ -315,17 +307,12 @@ export function Modals() {
                   onChange={(e) => setEpTitle(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
                 >
-                  <option value="">{t('ใช้ฉายาตามเลเวลอัตโนมัติ', 'Auto title based on level', 'レベルに応じて自動設定')}</option>
+                  <option value="">{t('ไม่แสดงฉายา', 'No title', '称号なし')}</option>
                   {unlockedTitles.map((ti) => (
                     <option key={ti.minLv} value={ti.title}>
                       {getLocalizedLevelTitle(ti.minLv, ti.title, siteLang)}
                     </option>
                   ))}
-                  {activeFanTitle && (
-                    <option value={activeFanTitle}>
-                      {getLocalizedTitleByThai(activeFanTitle, myLv, siteLang)}
-                    </option>
-                  )}
                   {hasHorrorTitle && (
                     <option value={CURSED_TITLES[0]}>
                       {getLocalizedTitleByThai(CURSED_TITLES[0], myLv, siteLang)}
@@ -462,18 +449,9 @@ export function Modals() {
 
             {/* Avatar Decorations Picker */}
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <div className="text-xs font-semibold">{t('เลือกกรอบรูปโปรไฟล์', 'Choose Avatar Frame', 'アバターフレーム選択')}</div>
-                <div className="text-[10px] text-amber-600 dark:text-amber-300">
-                  {t(
-                    'กรอบแฟนตัวยง Top 3 Quiz จะถูกริบคืนอัตโนมัติหากโดนแซง',
-                    'Top 3 Quiz Superfan frames auto-revoke if overtaken',
-                    'クイズTop3ガチ勢フレームは抜かれると自動回収されます'
-                  )}
-                </div>
-              </div>
+              <div className="text-xs font-semibold">{t('เลือกกรอบรูปโปรไฟล์ (CSS/SVG)', 'Choose Avatar Frame (CSS/SVG)', 'アバターフレーム選択 (CSS/SVG)')}</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto bgt-scroll pr-1">
-                {AVATAR_DECORATIONS.map((d) => {
+                {VISIBLE_DECORATIONS.map((d) => {
                   const unlocked = isDecorationUnlocked(d.id, myUserRecord, localOpts);
                   if (d.isSecret && !unlocked) return null;
                   const active = epDeco === d.id;
@@ -545,101 +523,7 @@ export function Modals() {
         </div>
       )}
 
-      {/* 3. Achievements Hall Modal */}
-      {achievementsOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl max-h-[85vh] rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] flex flex-col shadow-2xl overflow-hidden">
-            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <h3 className="font-display font-bold text-xl flex items-center gap-2">
-                  <Award className="w-5 h-5 text-amber-500" />
-                  <span>{t('ตู้โชว์อชีฟเม้น BGT', 'BGT Achievements', 'BGTアチーブメント')}</span>
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {t(
-                    `ปลดล็อกแล้ว ${Object.keys(myEco.achUnlocked).length} / ${BGT_ACHIEVEMENTS.length} • ปักหมุดโชว์ได้สูงสุด 3 เหรียญ`,
-                    `Unlocked ${Object.keys(myEco.achUnlocked).length} / ${BGT_ACHIEVEMENTS.length} • Pin up to 3 badges`,
-                    `解放済み ${Object.keys(myEco.achUnlocked).length} / ${BGT_ACHIEVEMENTS.length} • 最大3つまでピン留め可能`
-                  )}
-                </p>
-              </div>
-              <button type="button" onClick={() => setAchievementsOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-5 overflow-y-auto bgt-scroll grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {BGT_ACHIEVEMENTS.map((a) => {
-                const unlocked = Boolean(myEco.achUnlocked[a.id]);
-                const claimed = Boolean(myEco.achClaimed[a.id]);
-                const pinned = myEco.achPinned.includes(a.id);
-                const hidden = a.secret && !unlocked;
-                const achTxt = getAchievementText(a.id, a.title, a.desc, siteLang);
-                return (
-                  <div
-                    key={a.id}
-                    className={`rounded-2xl border p-3.5 flex flex-col gap-2 ${
-                      unlocked
-                        ? 'border-emerald-500/35 bg-emerald-500/5'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 opacity-75'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-2xl">{hidden ? '❓' : a.icon}</span>
-                        <div>
-                          <div className="font-display font-bold text-sm">
-                            {hidden ? t('??? (ความลับ)', '??? (Secret)', '??? (シークレット)') : achTxt.title}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {hidden
-                              ? t('ค้นพบเงื่อนไขลับเพื่อปลดล็อก', 'Discover the secret condition to unlock', '隠し条件を見つけて解放しよう')
-                              : achTxt.desc}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="font-num text-[11px] font-bold text-sky-600 dark:text-sky-400 shrink-0">
-                        +{a.reward} {unitLabel}
-                      </span>
-                    </div>
-
-                    {unlocked && (
-                      <div className="flex items-center gap-2 pt-1">
-                        {!claimed ? (
-                          <button
-                            type="button"
-                            onClick={() => claimAchievement(a.id)}
-                            className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
-                          >
-                            {t('รับรางวัล', 'Claim', '受け取る')}
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                            <Check className="w-3.5 h-3.5" /> {t('รับแล้ว', 'Claimed', '受取済')}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => togglePinAchievement(a.id)}
-                          className={`ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                            pinned
-                              ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                              : 'border border-slate-200 dark:border-slate-700 text-slate-500'
-                          }`}
-                        >
-                          <Pin className="w-3 h-3" /> {pinned ? t('ปักแล้ว', 'Pinned', 'ピン留め中') : t('ปักหมุด', 'Pin', 'ピン留め')}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 4. Donate Slip Upload Modal */}
+      {/* 3. Donate Slip Upload Modal */}
       {slipModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] p-6 shadow-2xl space-y-4">
@@ -867,19 +751,15 @@ export function Modals() {
                   <AvatarFrame
                     src={avatar}
                     name={name}
-                    decorationId={resolveEffectiveQuizCosmetics(u?.decoration, u?.equippedTitle, quizTop3Map[hoverUser.uid] ?? null).decoration}
+                    decorationId={u?.decoration && !u.decoration.startsWith('quiz_fan_') ? u.decoration : 'none'}
                     size="lg"
                   />
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${lv.rarity.cls}`}>
-                    Lv.{lv.level}
-                  </span>
                 </div>
                 <div className={`font-display font-bold text-lg ${hasDarkCard ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
                   {name}
                 </div>
                 {(() => {
-                  const effRank = quizTop3Map[hoverUser.uid] ?? null;
-                  const effTitle = resolveEffectiveQuizCosmetics(u?.decoration, u?.equippedTitle, effRank).equippedTitle;
+                  const effTitle = u?.equippedTitle && !LEGACY_QUIZ_TITLES.has(u.equippedTitle) ? u.equippedTitle : '';
                   return effTitle ? (
                     <div className="mt-1">
                       <TitleBadge
@@ -901,21 +781,6 @@ export function Modals() {
                     {u.bio}
                   </p>
                 )}
-
-                <div className="grid grid-cols-3 gap-2 mt-4 text-center">
-                  <div className={`rounded-xl p-2 ${hasDarkCard ? 'bg-black/40 border border-white/10' : 'bg-slate-50 dark:bg-slate-900'}`}>
-                    <div className={`font-num font-bold text-xs ${hasDarkCard ? 'text-white' : ''}`}>{formatNum(u?.heartsClicked)}</div>
-                    <div className="text-[10px] text-slate-400">{t('หัวใจ', 'Hearts', 'ハート')}</div>
-                  </div>
-                  <div className={`rounded-xl p-2 ${hasDarkCard ? 'bg-black/40 border border-white/10' : 'bg-slate-50 dark:bg-slate-900'}`}>
-                    <div className={`font-num font-bold text-xs ${hasDarkCard ? 'text-white' : ''}`}>{formatNum(u?.donateAmount)}฿</div>
-                    <div className="text-[10px] text-slate-400">{t('สนับสนุน', 'Support', '支援額')}</div>
-                  </div>
-                  <div className={`rounded-xl p-2 ${hasDarkCard ? 'bg-black/40 border border-white/10' : 'bg-slate-50 dark:bg-slate-900'}`}>
-                    <div className={`font-num font-bold text-xs ${hasDarkCard ? 'text-white' : ''}`}>{formatNum(u?.pawPoints)}</div>
-                    <div className="text-[10px] text-slate-400">{t(POINT_UNIT, 'Crystals', 'クリスタル')}</div>
-                  </div>
-                </div>
 
                 {isAdmin && hoverUser.uid !== currentUser?.id && (
                   <div className="mt-4 pt-3 border-t border-slate-100/20 dark:border-slate-800 space-y-2">
@@ -956,11 +821,6 @@ export function Modals() {
               {thankYouModal.gameName} • {t('คะแนนรวม', 'Total Score', '合計スコア')}{' '}
               <strong className="font-num text-emerald-500">{thankYouModal.totalScore}/20</strong>
             </p>
-            {thankYouModal.bonus > 0 && (
-              <div className="inline-block px-3 py-1 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300 font-num text-xs font-bold">
-                {t(`รับโบนัส +${thankYouModal.bonus} ${POINT_UNIT}`, `Bonus +${thankYouModal.bonus} ${unitLabel}`, `ボーナス +${thankYouModal.bonus} ${unitLabel}`)}
-              </div>
-            )}
             <button
               type="button"
               onClick={() => setThankYouModal(null)}

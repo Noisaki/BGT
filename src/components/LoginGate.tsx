@@ -8,17 +8,17 @@ import { SmartImage } from './SmartImage';
 
 const MASCOT_LINES: Record<SiteLang, string[]> = {
   th: [
-    'ยินดีต้อนรับสู่บ้านเกมแปลไทย BGT ฮะ! เข้าสู่ระบบเพื่อสะสมผลึกและรับยศสมาชิกได้เลย 🦊',
+    'ยินดีต้อนรับสู่บ้านเกมแปลไทย BGT ฮะ! เข้าสู่ระบบเพื่อตั้งโปรไฟล์และรับยศสมาชิกได้เลย 🦊',
     'เกมแปลไทยทุกเกมฟรี 100% ได้รับอนุญาตจากผู้พัฒนาต้นฉบับอย่างถูกต้องครับ ✨',
     'ล็อกอินด้วย Discord จะซิงค์ยศ VIP และยศแอดมินให้อัตโนมัติทันทีเลยนะ!',
   ],
   en: [
-    'Welcome to the BGT Thai Game Hub! Sign in to collect crystals and earn member ranks 🦊',
+    'Welcome to the BGT Thai Game Hub! Sign in to customize your profile and earn member ranks 🦊',
     'Every Thai-translated game is 100% free and licensed from the original creators ✨',
     'Sign in with Discord to automatically sync your VIP and Admin roles right away!',
   ],
   ja: [
-    'BGTタイ語ゲームコミュニティへようこそ！ログインしてクリスタルとランクを集めよう 🦊',
+    'BGTタイ語ゲームコミュニティへようこそ！ログインしてプロフィール設定やランク表示を楽しもう 🦊',
     'すべての翻訳ゲームは原作開発者の許可を得た100%無料作品です ✨',
     'DiscordでログインするとVIPや管理者ロールが自動で同期されます！',
   ],
@@ -288,9 +288,9 @@ export function LoginGate() {
 
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed">
             {t({
-              th: 'ติดตามสถานะงานแปลแบบเรียลไทม์ โหวตขอเกมที่อยากเล่น ประเมินคุณภาพงานแปล เล่นมินิเกมทายปริศนา และพูดคุยกับผู้ช่วย PROTO-AI ประจำเว็บ',
-              en: 'Track translation progress live, vote on requested games, review translations, play BGT quiz minigames, and chat with PROTO-AI.',
-              ja: '翻訳の進捗確認、ゲームのリクエスト投票、翻訳レビュー、クイズミニゲーム、PROTO-AIとの交流がすべてここで楽しめます。',
+              th: 'ติดตามสถานะงานแปลเกม โหวตขอเกมที่อยากเล่น ประเมินคุณภาพงานแปล สนับสนุนทีมแปล และพูดคุยกับผู้ช่วย PROTO-AI ประจำเว็บ',
+              en: 'Track translation progress, vote on requested games, review translations, support the team, and chat with PROTO-AI.',
+              ja: '翻訳の進捗確認、ゲームのリクエスト投票、翻訳レビュー、チーム支援、PROTO-AIとの交流がここで楽しめます。',
             })}
           </p>
 
@@ -341,9 +341,9 @@ export function LoginGate() {
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 mb-5">
               {t({
-                th: 'เลือกช่องทางเข้าสู่ระบบเพื่อบันทึกผลึก BGT, ยศ VIP, กรอบรูป และตู้โชว์อชีฟเม้นของคุณ',
-                en: 'Choose a sign-in method to save your BGT Crystals, VIP rank, frames, and achievements.',
-                ja: 'ログイン方法を選択して、BGTクリスタル・VIPランク・フレーム・実績を保存しましょう。',
+                th: 'เลือกช่องทางเข้าสู่ระบบเพื่อตั้งค่าการ์ดโปรไฟล์ กรอบรูป และแสดงยศสมาชิก/VIP ของคุณ',
+                en: 'Choose a sign-in method to customize your profile card, avatar frame, and member/VIP rank.',
+                ja: 'ログイン方法を選択して、プロフィールカード・フレーム・メンバー/VIPランクを設定しましょう。',
               })}
             </p>
 

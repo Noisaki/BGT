@@ -26,9 +26,9 @@ function buildFirebaseRulesForUid(rawUid: string): string {
           '.read': `auth != null && ${adminExpr}`,
           $uid: {
             '.read': true,
-            '.write': `auth != null && ($uid === 'g_' + auth.uid || $uid === 'fb_' + auth.uid || ${adminExpr})`,
+            '.write': `auth != null && ($uid === 'g_' + auth.uid || $uid === 'fb_' + auth.uid || auth.uid === 'd_' + $uid || ${adminExpr})`,
             roleTier: {
-              '.validate': `!newData.exists() || ${adminExpr} || newData.val() === data.val() || (newData.val() === 0 && !data.exists())`,
+              '.validate': `!newData.exists() || ${adminExpr} || newData.val() === data.val() || (newData.val() === 0 && !data.exists()) || (auth.token.provider === 'discord' && newData.val() === auth.token.roleTier)`,
             },
             roles: {
               '.validate': `!newData.exists() || ${adminExpr} || newData.val() === data.val()`,
@@ -66,7 +66,7 @@ function buildFirebaseRulesForUid(rawUid: string): string {
             },
             xmasInbox: {
               $giftId: {
-                '.write': `auth != null && !data.exists() && (newData.child('fromUid').val() === 'g_' + auth.uid || newData.child('fromUid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('fromName').isString() && newData.child('fromName').val().length <= 40 && newData.child('pts').isNumber() && newData.child('pts').val() >= 1 && newData.child('pts').val() <= 200 && newData.child('opened').val() === false && (!newData.child('wishMsg').exists() || (newData.child('wishMsg').isString() && newData.child('wishMsg').val().length <= 120))`,
+                '.write': `auth != null && !data.exists() && (newData.child('fromUid').val() === 'g_' + auth.uid || newData.child('fromUid').val() === 'fb_' + auth.uid || auth.uid === 'd_' + newData.child('fromUid').val() || ${adminExpr}) && newData.child('fromName').isString() && newData.child('fromName').val().length <= 40 && newData.child('pts').isNumber() && newData.child('pts').val() >= 1 && newData.child('pts').val() <= 200 && newData.child('opened').val() === false && (!newData.child('wishMsg').exists() || (newData.child('wishMsg').isString() && newData.child('wishMsg').val().length <= 120))`,
               },
             },
           },
@@ -74,13 +74,13 @@ function buildFirebaseRulesForUid(rawUid: string): string {
         donate_slips: {
           '.read': `auth != null && ${adminExpr}`,
           $slipId: {
-            '.write': `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid) && newData.child('name').isString() && newData.child('name').val().length <= 40 && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 200)) && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000 && newData.child('imageData').val().matches(/^data:image\\/(png|jpeg|jpg|webp|gif);base64,/)) || (auth != null && ${adminExpr})`,
+            '.write': `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || auth.uid === 'd_' + newData.child('uid').val()) && newData.child('name').isString() && newData.child('name').val().length <= 40 && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 200)) && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000 && newData.child('imageData').val().matches(/^data:image\\/(png|jpeg|jpg|webp|gif);base64,/)) || (auth != null && ${adminExpr})`,
           },
         },
         game_requests: {
           '.read': true,
           $wishId: {
-            '.write': `auth != null && ((!data.exists() && (newData.child('byUid').val() === 'g_' + auth.uid || newData.child('byUid').val() === 'fb_' + auth.uid || ${adminExpr})) || ${adminExpr})`,
+            '.write': `auth != null && ((!data.exists() && (newData.child('byUid').val() === 'g_' + auth.uid || newData.child('byUid').val() === 'fb_' + auth.uid || auth.uid === 'd_' + newData.child('byUid').val() || ${adminExpr})) || ${adminExpr})`,
             title: { '.validate': 'newData.isString() && newData.val().length >= 1 && newData.val().length <= 120' },
             note: { '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 400)' },
             url: {
@@ -123,7 +123,7 @@ function buildFirebaseRulesForUid(rawUid: string): string {
             comments: {
               $commentId: {
                 '.write':
-                  `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('ts').isNumber() && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 2000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/)/))))) || (auth != null && ${adminExpr} && !newData.exists())`,
+                  `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || auth.uid === 'd_' + newData.child('uid').val() || ${adminExpr}) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('ts').isNumber() && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 2000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/)/))))) || (auth != null && ${adminExpr} && !newData.exists())`,
               },
             },
           },

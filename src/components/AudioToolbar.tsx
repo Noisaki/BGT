@@ -6,10 +6,8 @@ import {
   Play,
   Plus,
   Snowflake,
-  Sparkles,
   Volume2,
   VolumeX,
-  Wand2,
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
@@ -20,8 +18,6 @@ export function AudioToolbar() {
   const {
     soundOn,
     toggleSound,
-    genkiFx,
-    toggleGenkiFx,
     bgmEnabled,
     bgmTrackId,
     bgmVolume,
@@ -33,7 +29,6 @@ export function AudioToolbar() {
     toggleXmasTheme,
     loginGateOpen,
     isHorrorTriggered,
-    page,
     siteLang,
   } = useApp();
   const [expanded, setExpanded] = useState(false);
@@ -46,11 +41,7 @@ export function AudioToolbar() {
   const volPct = Math.round(bgmVolume * 100);
 
   return (
-    <div
-      className={`fixed bottom-4 left-3 sm:left-5 z-30 flex-col items-start gap-2 ${
-        page === 'quiz' ? 'hidden sm:flex' : 'flex'
-      }`}
-    >
+    <div className="fixed bottom-4 left-3 sm:left-5 z-30 flex flex-col items-start gap-2">
       {expanded && (
         <div className="w-[290px] max-w-[calc(100vw-24px)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md shadow-2xl p-3.5 text-xs space-y-3">
           <div className="flex items-center justify-between">
@@ -144,7 +135,7 @@ export function AudioToolbar() {
           </div>
 
           {/* Quick Toggles */}
-          <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+          <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
             <button
               type="button"
               onClick={toggleSound}
@@ -156,18 +147,6 @@ export function AudioToolbar() {
             >
               {soundOn ? <Volume2 className="w-3.5 h-3.5 mb-0.5" /> : <VolumeX className="w-3.5 h-3.5 mb-0.5" />}
               <span>SFX</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleGenkiFx}
-              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold cursor-pointer ${
-                genkiFx
-                  ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-              }`}
-            >
-              {genkiFx ? <Sparkles className="w-3.5 h-3.5 mb-0.5" /> : <Wand2 className="w-3.5 h-3.5 mb-0.5" />}
-              <span>FX</span>
             </button>
             <button
               type="button"
@@ -184,16 +163,7 @@ export function AudioToolbar() {
           </div>
 
           {/* Honest audio status if file isn't present in this preview or blocked by browser */}
-          {bgmEnabled && page === 'quiz' && (
-            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-2 text-[10.5px] leading-relaxed text-emerald-700 dark:text-emerald-200">
-              {t(
-                'พักเพลงพื้นหลังเว็บอัตโนมัติขณะอยู่หน้ามินิเกม (จะกลับมาเล่นต่อเมื่อออกจากหน้านี้ครับ)',
-                'Site BGM is automatically paused during the mini-game and will resume when you leave.',
-                'ミニゲーム中はサイトBGMを自動一時停止します（離れると再開します）。'
-              )}
-            </div>
-          )}
-          {bgmEnabled && page !== 'quiz' && bgmStatus === 'missing' && (
+          {bgmEnabled && bgmStatus === 'missing' && (
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-2 text-[10.5px] leading-relaxed text-amber-700 dark:text-amber-200">
               {t(
                 'ยังไม่พบไฟล์เสียงนี้ในหน้าทดสอบปัจจุบัน — บนเว็บจริงที่มีไฟล์ในโฟลเดอร์ images/ เพลงจะเล่นอัตโนมัติ (ไม่มีเสียงสังเคราะห์ซ้อนครับ)',
@@ -202,7 +172,7 @@ export function AudioToolbar() {
               )}
             </div>
           )}
-          {bgmEnabled && page !== 'quiz' && bgmStatus === 'blocked' && (
+          {bgmEnabled && bgmStatus === 'blocked' && (
             <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-2 text-[10.5px] leading-relaxed text-sky-700 dark:text-sky-200">
               {t(
                 'เบราว์เซอร์รอบนี้บล็อกการเล่นอัตโนมัติ — กดปุ่มหยุดแล้วกดเปิดเพลงอีกครั้งได้เลยครับ',

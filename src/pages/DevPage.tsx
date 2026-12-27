@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ExternalLink, Heart, MessageCircle, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { DEV_HEART_COST, POINT_UNIT } from '../lib/constants';
 import { pickLang } from '../lib/i18n';
 import { formatNum, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
@@ -41,9 +40,9 @@ export function DevPage() {
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {t({
-              th: `ส่งหัวใจให้กำลังใจ (-${DEV_HEART_COST} ${POINT_UNIT}) หรือคอมเมนต์ครั้งแรกของวันเพื่อรับโบนัส +100 ${POINT_UNIT}!`,
-              en: `Send a heart (-${DEV_HEART_COST} ${POINT_UNIT}) or leave your first comment today for +100 ${POINT_UNIT}!`,
-              ja: `ハート応援 (-${DEV_HEART_COST} ${POINT_UNIT}) や1日最初のコメントで +100 ${POINT_UNIT}！`,
+              th: 'ส่งหัวใจหรือเขียนคอมเมนต์ให้กำลังใจผู้พัฒนาเกมต้นฉบับได้เลยครับ',
+              en: 'Send a heart or leave an encouraging comment for the original creators.',
+              ja: '原作開発者へハートや応援コメントを送ることができます。',
             })}
           </p>
         </div>

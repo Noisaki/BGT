@@ -2,12 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { get, onValue, ref, update, set, remove, push, increment } from 'firebase/database';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
-  BGT_ACHIEVEMENTS,
-  DAILY_FARM_CAP,
   DEFAULT_THAI_MOD_HUB,
   GAMES_LIST,
-  POINT_NAME,
-  POINT_UNIT,
   PROFILE_BG_PRESETS,
   ROLE_TIERS,
   STORAGE_KEYS,
@@ -16,12 +12,17 @@ import {
 } from '../lib/constants';
 import {
   clearDiscordToken,
+  consumeDiscordAuthCallback,
   consumeFirebaseRedirectResult,
+  extractDiscordErrorFromQuery,
   extractDiscordTokenFromHash,
   fetchDiscordProfile,
+  formatDiscordServerErrorTH,
   formatFirebaseAuthErrorTH,
   getSavedDiscordToken,
+  hasDiscordAuthCallbackFlag,
   linkGoogleForFirebaseSync,
+  refreshDiscordSessionFromServer,
   signInWithFacebookBGT,
   signInWithGoogleBGT,
   signOutAll,
@@ -43,10 +44,7 @@ import {
 import {
   buildPageHash,
   getBangkokDateStr,
-  getDonateDailyPointBonus,
   getEffectiveRoleTier,
-  getFarmStepInfo,
-  getGenkiStageData,
   getHorrorRoundConfig,
   getLevelFromHearts,
   XMAS_EVENT_CONFIG,
@@ -59,13 +57,12 @@ import {
   isSafeDbKey,
   isVerifiedVoteAdmin,
   parsePageFromHash,
-  resolveEffectiveQuizCosmetics,
   rollGiftQuality,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
   sanitizeThaiModHubConfig,
 } from '../lib/rules';
-import { CURSED_TITLES, LEVEL_TITLES, QUIZ_FAN_TITLES } from '../lib/constants';
+import { CURSED_TITLES, LEVEL_TITLES } from '../lib/constants';
 import {
   ARCHIVE_REOPEN_GAP_MS,
   clearReloadBurst,
@@ -98,8 +95,6 @@ import {
   cloneQuizQuestion,
   diagnoseQuizQuestion,
   getBangkokDateKey,
-  getQuizFanTitle,
-  getQuizTop3RankMap,
   sanitizeQuizQuestion,
   sanitizeQuizReport,
   sanitizeQuizSettings,
@@ -217,8 +212,6 @@ interface AppContextValue {
   siteLang: SiteLang;
   setSiteLang: (lang: SiteLang) => void;
   toggleSiteLang: () => void;
-  genkiFx: boolean;
-  toggleGenkiFx: () => void;
   soundOn: boolean;
   toggleSound: () => void;
   bgmEnabled: boolean;
@@ -266,8 +259,6 @@ interface AppContextValue {
   quizQuestions: QuizQuestion[];
   quizLoadDiagnostics: QuizLoadDiagnostics;
   quizLeaderboard: QuizLeaderboardEntry[];
-  quizTop3Map: Record<string, 1 | 2 | 3>;
-  myQuizRank: 1 | 2 | 3 | null;
   quizCrystalToday: number;
   quizSettings: QuizSettings;
   quizReports: QuizReportItem[];
@@ -277,28 +268,10 @@ interface AppContextValue {
   lkArchive: { id: string; name: string; avatar?: string; score: number }[];
   dbConnected: boolean;
 
-  // Economy & Genki
-  genkiCharge: number;
-  genkiStage: ReturnType<typeof getGenkiStageData>;
-  myEco: {
-    points: number;
-    farmedToday: number;
-    votesToday: number;
-    commentBonusToday: boolean;
-    evalBonusToday: boolean;
-    achUnlocked: Record<string, boolean | number>;
-    achClaimed: Record<string, boolean | number>;
-    achPinned: string[];
-  };
+  // Profile & Hearts
   myUserRecord: UserRecord;
   effectiveTier: number;
   clickCheerHeart: () => void;
-  claimDailyCheckin: () => void;
-  unlockAchievement: (achId: string) => void;
-  claimAchievement: (achId: string) => void;
-  togglePinAchievement: (achId: string) => void;
-  spendPoints: (amount: number, extraUpdates?: Record<string, unknown>) => Promise<boolean>;
-  addPoints: (amount: number, extraUpdates?: Record<string, unknown>) => Promise<void>;
   saveProfileChanges: (payload: {
     customName: string;
     bio: string;
@@ -347,8 +320,6 @@ interface AppContextValue {
   // Modals
   editProfileOpen: boolean;
   setEditProfileOpen: (v: boolean) => void;
-  achievementsOpen: boolean;
-  setAchievementsOpen: (v: boolean) => void;
   slipModalOpen: boolean;
   setSlipModalOpen: (v: boolean) => void;
   wishModalOpen: boolean;
@@ -508,13 +479,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (th: string, en: string, ja: string) => pickLang(siteLangRef.current, { th, en, ja }),
     []
   );
-  const [genkiFx, setGenkiFx] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.genkiFx) !== '0';
-    } catch {
-      return true;
-    }
-  });
   const [soundOn, setSoundOn] = useState<boolean>(() => {
     try {
       return localStorage.getItem(STORAGE_KEYS.genkiSfx) !== '0';
@@ -656,15 +620,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
   const [lkArchive, setLkArchive] = useState<{ id: string; name: string; avatar?: string; score: number }[]>([]);
 
-  // Local optimistic fallback state for guests / offline mode
-  const [pendingFarmPts, setPendingFarmPts] = useState(0);
-  const farmClickBufRef = useRef(0);
-  const pendingFarmPtsRef = useRef(0);
-  const farmFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Genkidama Charge
-  const [genkiCharge, setGenkiCharge] = useState(0);
-  const genkiChargeRef = useRef(0);
+  // Batched heart clicks (accumulated client-side before sending to Firebase)
+  const pendingHeartsRef = useRef(0);
+  const heartFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Workshop state
   const [xmasBagCount, setXmasBagCount] = useState<number>(() => {
@@ -703,7 +661,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Modals
   const [editProfileOpen, setEditProfileOpen] = useState(false);
-  const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [slipModalOpen, setSlipModalOpen] = useState(false);
   const [wishModalOpen, setWishModalOpen] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
@@ -908,14 +865,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.genkiFx, genkiFx ? '1' : '0');
-    } catch {
-      // ignore
-    }
-  }, [genkiFx]);
-
-  useEffect(() => {
-    try {
       localStorage.setItem(STORAGE_KEYS.siteLang, siteLang);
     } catch {
       // ignore
@@ -928,41 +877,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [siteLang]);
 
-  // Smooth Genkidama decay loop
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (genkiChargeRef.current > 0) {
-        genkiChargeRef.current = Math.max(0, genkiChargeRef.current - 3.5);
-        setGenkiCharge(genkiChargeRef.current);
-      }
-    }, 120);
-    return () => clearInterval(timer);
-  }, []);
-
   // Sync user to Firebase RTDB on login
   const syncUserToFirebase = useCallback(async (u: CurrentUser) => {
     if (!db) return;
     try {
-      const updates: Record<string, unknown> = {
+      await update(ref(db), {
         [`users/${u.id}/name`]: u.name,
         [`users/${u.id}/avatar`]: sanitizeExternalImageUrl(u.avatar),
         [`users/${u.id}/provider`]: u.provider,
         [`users/${u.id}/lastSeen`]: Date.now(),
-      };
-      if (u.provider === 'discord') {
-        updates[`users/${u.id}/roleTier`] = u.roleTier;
-        updates[`users/${u.id}/roles`] = u.roles || [];
-      }
-      await update(ref(db), updates);
+      });
     } catch (err) {
       console.warn('[BGT] Failed to sync user profile:', err);
     }
+    if (u.provider === 'discord') {
+      try {
+        await update(ref(db), {
+          [`users/${u.id}/roleTier`]: u.roleTier,
+        });
+        if (u.isVoteAdmin) {
+          await update(ref(db), {
+            [`users/${u.id}/roles`]: u.roles || [],
+          });
+        }
+      } catch {
+        // Non-blocking: server-verified claims remain authoritative for rules
+      }
+    }
   }, []);
 
-  // Restore Auth Session (Discord hash / saved token / Firebase redirect / Google or Facebook)
+  // Restore Auth Session (Discord Custom Token callback / server refresh / legacy token / Firebase Google or Facebook)
   useEffect(() => {
     let active = true;
+    let discordBooting = true;
     const initAuth = async () => {
+      const discordErr = extractDiscordErrorFromQuery();
+      if (discordErr && active) {
+        const msg = formatDiscordServerErrorTH(discordErr);
+        setLoginError(msg);
+        showToast(`⚠️ ${msg}`);
+      }
+
+      // 1) Returning from Cloudflare Pages Function Discord OAuth callback (?discord_auth=1)
+      if (hasDiscordAuthCallbackFlag()) {
+        try {
+          const discordUser = await consumeDiscordAuthCallback();
+          if (active && discordUser) {
+            setCurrentUser(discordUser);
+            setLoginGateOpen(false);
+            setLoginError(null);
+            await syncUserToFirebase(discordUser);
+            showToast(`ยินดีต้อนรับ ${discordUser.name} (Discord) 🦊`);
+            discordBooting = false;
+            setAuthLoading(false);
+            return;
+          }
+        } catch (err) {
+          if (active) {
+            const msg = formatFirebaseAuthErrorTH(err, 'Discord');
+            setLoginError(msg);
+            showToast(`⚠️ ${msg}`);
+          }
+        }
+      }
+
+      // 2) Restore verified Discord session from encrypted HttpOnly cookie (Cloudflare Pages Function)
+      const serverSession = await refreshDiscordSessionFromServer();
+      if (active && serverSession.user) {
+        setCurrentUser(serverSession.user);
+        setLoginGateOpen(false);
+        setLoginError(null);
+        await syncUserToFirebase(serverSession.user);
+        discordBooting = false;
+        setAuthLoading(false);
+        return;
+      }
+
+      // 3) Legacy hash/localStorage fallback (kept only for static dev previews without /api/auth/discord)
       const hashToken = extractDiscordTokenFromHash();
       const token = hashToken || getSavedDiscordToken();
       if (token) {
@@ -976,6 +967,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             if (hashToken) {
               showToast(`ยินดีต้อนรับ ${discordUser.name} (Discord) 🦊`);
             }
+            discordBooting = false;
             setAuthLoading(false);
             return;
           }
@@ -984,7 +976,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Complete Google/Facebook redirect sign-in if returning from mobile/popup-blocked flow
+      discordBooting = false;
+
+      // 4) Complete Google/Facebook redirect sign-in if returning from mobile/popup-blocked flow
       try {
         const redirectUser = await consumeFirebaseRedirectResult();
         if (active && redirectUser) {
@@ -1019,10 +1013,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setFirebaseAdminAuth({
           uid: fbUser.uid,
           email: fbUser.email || '',
-          displayName: fbUser.displayName || fbUser.email || 'Google Admin',
+          displayName: fbUser.displayName || fbUser.email || 'Firebase User',
         });
-        // Preserve Discord session (including while Discord token is still restoring on page load)
-        if (getSavedDiscordToken()) return;
+        // Discord Custom Token sessions (`d_<discordId>`) are handled by the Discord flow above;
+        // never remap them as a Google (`g_d_...`) account.
+        if (fbUser.uid.startsWith('d_')) return;
+        // Preserve Discord session (including while Discord session is still restoring on page load)
+        if (discordBooting || getSavedDiscordToken()) return;
         setCurrentUser((prev) => {
           if (prev?.provider === 'discord') return prev;
           const providerId = fbUser.providerData?.[0]?.providerId || '';
@@ -1298,16 +1295,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return getEffectiveRoleTier(currentUser.roleTier, myUserRecord.donateAmount);
   }, [currentUser, myUserRecord.donateAmount]);
 
-  const quizTop3Map = useMemo(
-    () => getQuizTop3RankMap(quizLeaderboard),
-    [quizLeaderboard]
-  );
-
-  const myQuizRank: 1 | 2 | 3 | null = useMemo(() => {
-    if (!currentUser) return null;
-    return quizTop3Map[currentUser.id] ?? null;
-  }, [currentUser, quizTop3Map]);
-
   const quizCrystalToday = useMemo(() => {
     const today = getBangkokDateStr(0);
     return myUserRecord.quizCrystalDate === today
@@ -1315,22 +1302,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       : 0;
   }, [myUserRecord.quizCrystalDate, myUserRecord.quizCrystalToday]);
 
-  const myEco = useMemo(() => {
-    const today = getBangkokDateStr(0);
-    const sameDay = myUserRecord.ecoDate === today;
-    return {
-      points: Math.max(0, (Number(myUserRecord.pawPoints) || 0) + pendingFarmPts),
-      farmedToday: (sameDay ? Number(myUserRecord.ecoFarmToday) || 0 : 0) + pendingFarmPts,
-      votesToday: sameDay ? Number(myUserRecord.ecoVotesToday) || 0 : 0,
-      commentBonusToday: sameDay && Boolean(myUserRecord.ecoCommentBonus),
-      evalBonusToday: sameDay && Boolean(myUserRecord.ecoEvalBonus),
-      achUnlocked: myUserRecord.achievements?.unlocked || {},
-      achClaimed: myUserRecord.achievements?.claimed || {},
-      achPinned: Array.isArray(myUserRecord.achievements?.pinned) ? myUserRecord.achievements.pinned : [],
-    };
-  }, [myUserRecord, pendingFarmPts]);
-
-  const genkiStage = useMemo(() => getGenkiStageData(Math.min(1, genkiCharge / 300)), [genkiCharge]);
   const xmasStats = useMemo(() => getWorkshopStats(myUserRecord), [myUserRecord]);
   const xmasLegacyPerk = useMemo(() => getXmasLegacyPerk(myUserRecord), [myUserRecord]);
   const todayBangkokKey = getBangkokDateStr(0);
@@ -1464,340 +1435,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
-  const unlockAchievement = useCallback(
-    (achId: string) => {
-      if (!currentUser || !db) return;
-      const existing = usersCache[currentUser.id]?.achievements?.unlocked?.[achId];
-      if (existing) return;
-      const meta = BGT_ACHIEVEMENTS.find((a) => a.id === achId);
-      if (!meta) return;
-      const unlockedTs = Date.now();
-      update(ref(db), {
-        [`users/${currentUser.id}/achievements/unlocked/${achId}`]: unlockedTs,
-      })
-        .then(() => {
-          setUsersCache((prev) => {
-            const cur = prev[currentUser.id] || {};
-            return {
-              ...prev,
-              [currentUser.id]: {
-                ...cur,
-                achievements: {
-                  ...cur.achievements,
-                  unlocked: { ...(cur.achievements?.unlocked || {}), [achId]: unlockedTs },
-                },
-              },
-            };
-          });
-          audioEngine.playCoin();
-          showToast(`🏆 ปลดล็อกอชีฟเม้น: ${meta.title}!`);
-        })
-        .catch(() => {});
-    },
-    [currentUser, showToast, usersCache]
-  );
-
-  const claimAchievement = useCallback(
-    (achId: string) => {
-      if (!currentUser || !db) return;
-      const u = usersCache[currentUser.id];
-      if (!u?.achievements?.unlocked?.[achId] || u?.achievements?.claimed?.[achId]) return;
-      const meta = BGT_ACHIEVEMENTS.find((a) => a.id === achId);
-      if (!meta) return;
-      const claimedTs = Date.now();
-      update(ref(db), {
-        [`users/${currentUser.id}/achievements/claimed/${achId}`]: claimedTs,
-        [`users/${currentUser.id}/pawPoints`]: increment(meta.reward),
-      })
-        .then(() => {
-          setUsersCache((prev) => {
-            const cur = prev[currentUser.id] || {};
-            return {
-              ...prev,
-              [currentUser.id]: {
-                ...cur,
-                pawPoints: (Number(cur.pawPoints) || 0) + meta.reward,
-                achievements: {
-                  ...cur.achievements,
-                  claimed: { ...(cur.achievements?.claimed || {}), [achId]: claimedTs },
-                },
-              },
-            };
-          });
-          audioEngine.playCoin();
-          showToast(`${POINT_UNIT} รับรางวัลอชีฟเม้น +${meta.reward} ${POINT_NAME}!`);
-        })
-        .catch((err) => {
-          const raw = err instanceof Error ? err.message : String(err || '');
-          if (/permission_denied|permission denied/i.test(raw) && currentUser.provider === 'discord') {
-            showToast('⚠️ บัญชี Discord ยังไม่สามารถรับรางวัลออนไลน์ได้ภายใต้กฎ Firebase ปัจจุบัน (แนะนำล็อกอินด้วย Google/Facebook)');
-          } else {
-            showToast(`ไม่สามารถรับรางวัลได้ในขณะนี้: ${formatFirebaseError(err)}`);
-          }
-        });
-    },
-    [currentUser, showToast, usersCache]
-  );
-
-  const togglePinAchievement = useCallback(
-    (achId: string) => {
-      if (!currentUser || !db) return;
-      const currentPinned = Array.isArray(myEco.achPinned) ? [...myEco.achPinned] : [];
-      const idx = currentPinned.indexOf(achId);
-      if (idx >= 0) {
-        currentPinned.splice(idx, 1);
-      } else {
-        if (currentPinned.length >= 3) {
-          showToast('ปักหมุดตู้โชว์ได้สูงสุด 3 เหรียญครับ');
-          return;
-        }
-        currentPinned.push(achId);
-      }
-      set(ref(db, `users/${currentUser.id}/achievements/pinned`), currentPinned)
-        .then(() => {
-          setUsersCache((prev) => {
-            const cur = prev[currentUser.id] || {};
-            return {
-              ...prev,
-              [currentUser.id]: {
-                ...cur,
-                achievements: { ...cur.achievements, pinned: currentPinned },
-              },
-            };
-          });
-        })
-        .catch(() => {});
-    },
-    [currentUser, myEco.achPinned, showToast]
-  );
-
-  const flushFarmPoints = useCallback(() => {
-    if (!db || !currentUser || pendingFarmPtsRef.current <= 0) return;
-    const batch = pendingFarmPtsRef.current;
-    pendingFarmPtsRef.current = 0;
-    setPendingFarmPts(0);
-
-    const uid = currentUser.id;
-    const today = getBangkokDateStr(0);
-    const isNewDay = usersCache[uid]?.ecoDate !== today;
-    const updates: Record<string, unknown> = {
-      [`users/${uid}/pawPoints`]: increment(batch),
-      [`users/${uid}/ecoDate`]: today,
-      [`users/${uid}/ecoFarmToday`]: isNewDay ? batch : increment(batch),
-    };
-    if (isNewDay) {
-      updates[`users/${uid}/ecoVotesToday`] = 0;
-      updates[`users/${uid}/ecoCommentBonus`] = false;
-      updates[`users/${uid}/ecoEvalBonus`] = false;
+  const flushPendingHearts = useCallback(() => {
+    if (heartFlushTimerRef.current) {
+      clearTimeout(heartFlushTimerRef.current);
+      heartFlushTimerRef.current = null;
     }
-    update(ref(db), updates)
-      .then(() => {
-        setUsersCache((prev) => {
-          const cur = prev[uid] || {};
-          return {
-            ...prev,
-            [uid]: {
-              ...cur,
-              pawPoints: (Number(cur.pawPoints) || 0) + batch,
-              ecoDate: today,
-              ecoFarmToday: isNewDay ? batch : (Number(cur.ecoFarmToday) || 0) + batch,
-              ...(isNewDay
-                ? { ecoVotesToday: 0, ecoCommentBonus: false, ecoEvalBonus: false }
-                : {}),
-            },
-          };
-        });
-      })
-      .catch(() => {
-        pendingFarmPtsRef.current += batch;
-        setPendingFarmPts(pendingFarmPtsRef.current);
-      });
-  }, [currentUser, usersCache]);
+    if (!db || pendingHeartsRef.current <= 0) return;
+    const chunk = Math.min(50, pendingHeartsRef.current);
+    pendingHeartsRef.current -= chunk;
+    const database = db;
+    set(ref(database, 'bgt_hearts'), increment(chunk)).catch(() => {
+      pendingHeartsRef.current += chunk;
+    });
+    if (pendingHeartsRef.current > 0) {
+      heartFlushTimerRef.current = setTimeout(flushPendingHearts, 2500);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPendingHearts();
+    };
+    const onBeforeUnload = () => flushPendingHearts();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      flushPendingHearts();
+    };
+  }, [flushPendingHearts]);
 
   const clickCheerHeart = useCallback(() => {
-    genkiChargeRef.current = Math.min(300, genkiChargeRef.current + 14);
-    setGenkiCharge(genkiChargeRef.current);
-    const stage = getGenkiStageData(Math.min(1, genkiChargeRef.current / 300));
-    audioEngine.playHeartPop(stage.stage);
-
-    if (genkiChargeRef.current >= 10) {
-      setProtoCheerTick((t) => t + 1);
-    }
-
+    audioEngine.playHeartPop(1);
     setGlobalHearts((h) => h + 1);
+    setProtoCheerTick((t) => t + 1);
 
-    if (db) {
-      set(ref(db, 'bgt_hearts'), increment(1)).catch(() => {});
-    }
-
-    if (!currentUser) return;
-
-    const uid = currentUser.id;
-    setUsersCache((prev) => {
-      const cur = prev[uid] || {};
-      return { ...prev, [uid]: { ...cur, heartsClicked: (Number(cur.heartsClicked) || 0) + 1 } };
-    });
-    if (db) {
-      set(ref(db, `users/${uid}/heartsClicked`), increment(1)).catch(() => {});
-    }
-
-    const step = getFarmStepInfo(myEco.farmedToday);
-    farmClickBufRef.current += step.rate * stage.mult;
-    const gain = Math.floor(farmClickBufRef.current);
-    if (gain > 0) {
-      farmClickBufRef.current -= gain;
-      pendingFarmPtsRef.current += gain;
-      setPendingFarmPts(pendingFarmPtsRef.current);
-      if (farmFlushTimerRef.current) clearTimeout(farmFlushTimerRef.current);
-      farmFlushTimerRef.current = setTimeout(flushFarmPoints, 950);
-
-      if (myEco.farmedToday + gain >= DAILY_FARM_CAP) {
-        unlockAchievement('softcap_farmer');
-      }
-    }
-
-    const newLv = getLevelFromHearts((Number(myUserRecord.heartsClicked) || 0) + 1);
-    if (newLv >= 20) unlockAchievement('lv_20');
-    if (newLv >= 50) unlockAchievement('lv_50');
-    if (newLv >= 100) unlockAchievement('lv_100');
-  }, [currentUser, flushFarmPoints, myEco.farmedToday, myUserRecord.heartsClicked, unlockAchievement]);
-
-  const claimDailyCheckin = useCallback(() => {
-    if (!currentUser) {
-      setLoginInfoMsg(
-        lt(
-          '🔐 กรุณาเข้าสู่ระบบก่อนเช็กอินรายวันนะครับ',
-          '🔐 Please sign in before claiming your daily check-in.',
-          '🔐 毎日チェックインを受け取るには先にログインしてください。'
-        )
-      );
+    pendingHeartsRef.current += 1;
+    if (pendingHeartsRef.current >= 50) {
+      flushPendingHearts();
       return;
     }
-    const today = getBangkokDateStr(0);
-    if (myUserRecord.lastCheckinDate === today) {
-      showToast('วันนี้คุณเช็กอินรับผลึกไปแล้วนะครับ เจอกันพรุ่งนี้! 🐾');
-      return;
-    }
-    const yesterday = getBangkokDateStr(-1);
-    const prevStreak = myUserRecord.lastCheckinDate === yesterday ? Number(myUserRecord.checkinStreak) || 0 : 0;
-    const nextStreak = prevStreak + 1;
-    const nextTotal = (Number(myUserRecord.totalCheckins) || 0) + 1;
-    const baseBonus = 200 + Math.min(nextStreak, 10) * 10;
-    const donateBonus = getDonateDailyPointBonus(effectiveTier);
-    const totalPts = baseBonus + donateBonus;
-
-    if (!db) return;
-    update(ref(db), {
-      [`users/${currentUser.id}/lastCheckinDate`]: today,
-      [`users/${currentUser.id}/checkinStreak`]: nextStreak,
-      [`users/${currentUser.id}/totalCheckins`]: nextTotal,
-      [`users/${currentUser.id}/pawPoints`]: increment(totalPts),
-    })
-      .then(() => {
-        setUsersCache((prev) => {
-          const cur = prev[currentUser.id] || {};
-          return {
-            ...prev,
-            [currentUser.id]: {
-              ...cur,
-              lastCheckinDate: today,
-              checkinStreak: nextStreak,
-              totalCheckins: nextTotal,
-              pawPoints: (Number(cur.pawPoints) || 0) + totalPts,
-            },
-          };
-        });
-        audioEngine.playCoin();
-        const extra = donateBonus > 0 ? ` (รวมโบนัสยศ +${donateBonus})` : '';
-        showToast(`${POINT_UNIT} เช็กอินวันที่ ${nextTotal}! รับ +${totalPts} ${POINT_NAME}${extra}`);
-        if (nextTotal >= 1) unlockAchievement('first_checkin');
-        if (nextTotal >= 7) unlockAchievement('streak_7');
-        if (nextTotal >= 30) unlockAchievement('streak_30');
-      })
-      .catch((err) => {
-        const raw = err instanceof Error ? err.message : String(err || '');
-        if (/permission_denied|permission denied/i.test(raw) && currentUser.provider === 'discord') {
-          showToast('⚠️ บัญชี Discord ยังเช็กอินบันทึกขึ้น Firebase ไม่ได้ภายใต้กฎปัจจุบัน (แนะนำล็อกอินด้วย Google/Facebook)');
-        } else {
-          showToast(`เช็กอินไม่สำเร็จ: ${formatFirebaseError(err)}`);
-        }
-      });
-  }, [currentUser, effectiveTier, myUserRecord, showToast, unlockAchievement]);
-
-  const spendPoints = useCallback(
-    async (amount: number, extraUpdates?: Record<string, unknown>) => {
-      if (!currentUser) {
-        setLoginInfoMsg(
-          lt(
-            '🔐 กรุณาเข้าสู่ระบบก่อนใช้ผลึก BGT นะครับ',
-            '🔐 Please sign in before spending BGT Crystals.',
-            '🔐 BGTクリスタルを使うには先にログインしてください。'
-          )
-        );
-        return false;
-      }
-      const safeAmount = Math.floor(Number(amount));
-      if (!Number.isFinite(safeAmount) || safeAmount <= 0) {
-        return false;
-      }
-      if (myEco.points < safeAmount) {
-        showToast(`⚠️ ผลึก BGT ไม่พอ (ต้องการ ${safeAmount} ${POINT_UNIT})`);
-        return false;
-      }
-      if (!db) return false;
-      const updates: Record<string, unknown> = {
-        [`users/${currentUser.id}/pawPoints`]: increment(-safeAmount),
-        ...(extraUpdates || {}),
-      };
-      try {
-        await update(ref(db), updates);
-        setUsersCache((prev) => {
-          const cur = prev[currentUser.id] || {};
-          return {
-            ...prev,
-            [currentUser.id]: { ...cur, pawPoints: Math.max(0, (Number(cur.pawPoints) || 0) - safeAmount) },
-          };
-        });
-        return true;
-      } catch (err) {
-        const raw = err instanceof Error ? err.message : String(err || '');
-        if (/permission_denied|permission denied/i.test(raw) && currentUser.provider === 'discord') {
-          showToast(
-            lt(
-              '⚠️ บัญชี Discord ยังใช้ผลึกหรือโหวตออนไลน์ไม่ได้ภายใต้กฎ Firebase ปัจจุบัน กรุณาล็อกอินด้วย Google/Facebook',
-              '⚠️ Discord accounts cannot spend crystals or vote online under current Firebase Rules. Please sign in with Google/Facebook.',
-              '⚠️ 現在のFirebaseルールではDiscordアカウントでクリスタル消費や投票ができません。Google/Facebookでログインしてください。'
-            )
-          );
-        } else {
-          showToast(`⚠️ ทำรายการไม่สำเร็จ: ${formatFirebaseError(err)}`);
-        }
-        return false;
-      }
-    },
-    [currentUser, lt, myEco.points, showToast]
-  );
-
-  const addPoints = useCallback(
-    async (amount: number, extraUpdates?: Record<string, unknown>) => {
-      if (!currentUser || !db) return;
-      const safeAmount = Math.floor(Number(amount));
-      if (!Number.isFinite(safeAmount) || safeAmount <= 0) return;
-      const updates: Record<string, unknown> = {
-        [`users/${currentUser.id}/pawPoints`]: increment(safeAmount),
-        ...(extraUpdates || {}),
-      };
-      await update(ref(db), updates);
-      setUsersCache((prev) => {
-        const cur = prev[currentUser.id] || {};
-        return {
-          ...prev,
-          [currentUser.id]: { ...cur, pawPoints: (Number(cur.pawPoints) || 0) + safeAmount },
-        };
-      });
-    },
-    [currentUser]
-  );
+    if (heartFlushTimerRef.current) clearTimeout(heartFlushTimerRef.current);
+    heartFlushTimerRef.current = setTimeout(flushPendingHearts, 2500);
+  }, [flushPendingHearts]);
 
   const saveProfileChanges = useCallback(
     async (payload: {
@@ -1840,11 +1521,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
 
-      // Security: verify entitlement before equipping frame decoration (blocks DevTools spoofing & auto-revokes overtaken Top 3!)
+      // Security: verify entitlement before equipping frame decoration (blocks DevTools spoofing)
       const adminVerified = isVerifiedVoteAdmin(currentUser);
-      const canEquip = isDecorationUnlocked(payload.decoration, myUserRecord, {
+      const safeCandidateDeco =
+        payload.decoration && !payload.decoration.startsWith('quiz_fan_') ? payload.decoration : 'none';
+      const canEquip = isDecorationUnlocked(safeCandidateDeco, myUserRecord, {
         isVoteAdmin: adminVerified,
-        quizTopRank: myQuizRank,
         localHorrorUnlocked: (() => {
           try { return localStorage.getItem(STORAGE_KEYS.secretHorrorUnlocked) === '1'; } catch { return false; }
         })(),
@@ -1855,9 +1537,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           try { return localStorage.getItem(STORAGE_KEYS.curseKingUnlocked) === '1'; } catch { return false; }
         })(),
       });
-      let safeDeco = canEquip ? payload.decoration : 'none';
+      const safeDeco = canEquip ? safeCandidateDeco : 'none';
 
-      // Security: verify equipped title is unlocked (level title, cursed title, or active Top 3 Superfan title)
+      // Security: verify equipped title is unlocked (level title or cursed title)
       const myLv = getLevelFromHearts(Number(myUserRecord.heartsClicked) || 0);
       const allowedTitles = new Set<string>(['']);
       LEVEL_TITLES.forEach((t) => {
@@ -1869,24 +1551,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (myUserRecord.unlockedCurseKing || (() => { try { return localStorage.getItem(STORAGE_KEYS.curseKingUnlocked) === '1'; } catch { return false; } })()) {
         allowedTitles.add(CURSED_TITLES[1]);
       }
-      const activeFanTitle = getQuizFanTitle(myQuizRank);
-      if (activeFanTitle) {
-        allowedTitles.add(activeFanTitle);
-      }
-      let safeTitle = allowedTitles.has(payload.equippedTitle) ? payload.equippedTitle : '';
-      const resolved = resolveEffectiveQuizCosmetics(safeDeco, safeTitle, myQuizRank);
-      safeDeco = resolved.decoration;
-      safeTitle = resolved.equippedTitle;
-      const attemptedFanTitle = Object.values(QUIZ_FAN_TITLES).includes(payload.equippedTitle as (typeof QUIZ_FAN_TITLES)[1 | 2 | 3]);
-      if (attemptedFanTitle && safeTitle !== payload.equippedTitle) {
-        showToast(
-          lt(
-            '⚠️ ฉายาแฟนตัวยงสงวนไว้เฉพาะอันดับที่กำลังครองอยู่เท่านั้น (หากโดนแซงระบบจะริบคืนอัตโนมัติ)',
-            '⚠️ Superfan titles are locked to the current holder of that exact Top 3 rank.',
-            '⚠️ ガチ勢称号は現在の該当Top3順位保持者のみ使用できます。'
-          )
-        );
-      }
+      const safeTitle = allowedTitles.has(payload.equippedTitle) ? payload.equippedTitle : '';
 
       const safeCardFrameStyle = PROFILE_BG_PRESETS.some((p) => p.id === payload.cardFrameStyle)
         ? String(payload.cardFrameStyle)
@@ -1935,9 +1600,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (isDenied && currentUser.provider === 'discord') {
           showToast(
             lt(
-              '⚠️ บัญชี Discord ไม่มีสิทธิ์แก้ไขโปรไฟล์ภายใต้กฎ Firebase ปัจจุบัน กรุณาล็อกอินด้วย Google/Facebook (หรือแอดมินเชื่อม Google แล้ว Publish กฎใหม่)',
-              '⚠️ Discord accounts cannot write profile data under current Firebase Rules. Please sign in with Google/Facebook (or link Google as admin & publish updated Rules).',
-              '⚠️ 現在のFirebaseルールではDiscordアカウントからプロフィールを保存できません。Google/Facebookでログインしてください。'
+              '⚠️ สิทธิ์ Firebase ยังไม่ตรงกับบัญชี Discord กรุณาออกจากระบบแล้วล็อกอิน Discord ใหม่ และตรวจสอบว่า Publish กฎ database.rules.json ล่าสุดบน bgt-temp แล้ว',
+              '⚠️ Your Discord session is not authorized by Firebase Rules. Please sign in with Discord again and verify the latest database.rules.json is published on bgt-temp.',
+              '⚠️ Discordの権限がFirebaseルールと一致しません。Discordで再ログインし、最新のdatabase.rules.jsonが公開されているか確認してください。'
             )
           );
         } else {
@@ -1946,7 +1611,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [currentUser, lt, myQuizRank, myUserRecord, showToast]
+    [currentUser, lt, myUserRecord, showToast]
   );
 
   const hypeProject = useCallback(
@@ -2053,19 +1718,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         cost = costs[xmasStats.elfCountLv];
         updates = { [`users/${uid}/xmasElfCountLv`]: xmasStats.elfCountLv + 1 };
       }
-      const ok = await spendPoints(cost, updates);
-      if (ok) {
-        audioEngine.playCoin();
-        showToast(
-          lt(
-            '🏭 อัปเกรดโรงงานสำเร็จแล้ว!',
-            '🏭 Workshop upgraded successfully!',
-            '🏭 工房をアップグレードしました！'
-          )
-        );
-      }
+      if (!db || !updates || Object.keys(updates).length === 0) return;
+      void cost;
+      showToast(
+        lt(
+          'ℹ️ ระบบอัปเกรดด้วยผลึก BGT ถูกถอดออกแล้วเพื่อลดการใช้ฐานข้อมูล',
+          'ℹ️ Crystal-based workshop upgrades have been retired to reduce database usage.',
+          'ℹ️ クリスタルによる工房アップグレードはDB削減のため終了しました。'
+        )
+      );
     },
-    [currentUser, lt, showToast, spendPoints, xmasStats]
+    [currentUser, lt, showToast, xmasStats]
   );
 
   const clearXmasLastReveal = useCallback(() => setXmasLastReveal(null), []);
@@ -2110,13 +1773,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       await update(ref(db), {
         [`users/${currentUser.id}/xmasAdventLastDate`]: today,
-        [`users/${currentUser.id}/pawPoints`]: increment(pts),
         [`users/${currentUser.id}/xmasStars`]: increment(stars),
         [`users/${currentUser.id}/xmasGiftCountV2`]: increment(1),
       });
 
-      unlockAchievement('event_xmas');
-      if (roll.ach) unlockAchievement(roll.ach);
       audioEngine.playCoin();
       setXmasLastReveal({
         tier: roll.tier,
@@ -2127,9 +1787,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       showToast(
         lt(
-          `🎄 เปิดกล่องประจำวันได้ ${roll.label} (+${pts} ${POINT_UNIT}, +${stars} ⭐)`,
-          `🎄 Daily Gift: ${roll.label} (+${pts} ${POINT_UNIT}, +${stars} ⭐)`,
-          `🎄 デイリーギフト: ${roll.label} (+${pts} ${POINT_UNIT}, +${stars} ⭐)`
+          `🎄 เปิดกล่องประจำวันได้ ${roll.label} (+${stars} ⭐)`,
+          `🎄 Daily Gift: ${roll.label} (+${stars} ⭐)`,
+          `🎄 デイリーギフト: ${roll.label} (+${stars} ⭐)`
         )
       );
     } catch (err) {
@@ -2155,7 +1815,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       xmasBusyRef.current = false;
       setXmasBusy(false);
     }
-  }, [currentUser, lt, myUserRecord.xmasAdventLastDate, showToast, unlockAchievement, xmasLegacyPerk.bonusLuckPct, xmasLegacyPerk.bonusStars, xmasStats]);
+  }, [currentUser, lt, myUserRecord.xmasAdventLastDate, showToast, xmasLegacyPerk.bonusLuckPct, xmasLegacyPerk.bonusStars, xmasStats]);
 
   const sendXmasGift = useCallback(
     async (targetUid: string | null, qty = 1, rawWishMsg?: string) => {
@@ -2246,7 +1906,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : lt('ชุมชน BGT', 'BGT Community', 'BGTコミュニティ');
           lastToName = pickedName;
           results.push({ toName: pickedName, tier: roll.tier, label: roll.label, pts: senderPts });
-          if (roll.ach) unlockAchievement(roll.ach);
           if (pickedUid && pickedUid !== currentUser.id && isSafeDbKey(pickedUid)) {
             const giftId = `santa_${Date.now()}_${i}_${Math.floor(Math.random() * 999)}`;
             inboxUpdates[`users/${pickedUid}/xmasInbox/${giftId}`] = {
@@ -2267,7 +1926,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           [`users/${currentUser.id}/xmasSendCountToday`]: sentToday + sendQty,
           [`users/${currentUser.id}/xmasGiftCountV2`]: increment(sendQty),
           [`users/${currentUser.id}/xmasStars`]: increment(totalStars),
-          [`users/${currentUser.id}/pawPoints`]: increment(totalSenderPts),
         };
 
         // Write sender + friend inboxes together; if friend inbox write is rejected by rules, fallback to selfUpdates so sending never breaks!
@@ -2278,10 +1936,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
 
         setXmasBagCount((prev) => Math.max(0, prev - sendQty));
-        unlockAchievement('event_xmas');
-        if (xmasStats.realGifts + sendQty >= 10) unlockAchievement('ws_craft_10');
-        if (xmasStats.realGifts + sendQty >= 100) unlockAchievement('ws_craft_100');
-        if (xmasStats.lv >= 25) unlockAchievement('ws_max_speed');
         audioEngine.playCoin();
         setXmasLastReveal({
           tier: bestTier,
@@ -2294,9 +1948,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         showToast(
           lt(
-            `🎅 แจก ${sendQty} กล่องสำเร็จ! (+${totalSenderPts.toLocaleString()} ${POINT_UNIT}, +${totalStars} ⭐)`,
-            `🎅 Sent ${sendQty} gift(s)! (+${totalSenderPts.toLocaleString()} ${POINT_UNIT}, +${totalStars} ⭐)`,
-            `🎅 ${sendQty}箱贈りました！(+${totalSenderPts.toLocaleString()} ${POINT_UNIT}, +${totalStars} ⭐)`
+            `🎅 แจก ${sendQty} กล่องสำเร็จ! (+${totalStars} ⭐)`,
+            `🎅 Sent ${sendQty} gift(s)! (+${totalStars} ⭐)`,
+            `🎅 ${sendQty}箱贈りました！(+${totalStars} ⭐)`
           )
         );
         return { sentCount: sendQty, results };
@@ -2332,7 +1986,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       myUserRecord.xmasSendCountToday,
       myUserRecord.xmasSendDate,
       showToast,
-      unlockAchievement,
       usersCache,
       xmasBagCount,
       xmasLegacyPerk.bonusLuckPct,
@@ -2351,7 +2004,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const safePts = Math.min(500, Math.max(25, Math.floor(Number(gift.pts) || 25)));
         await update(ref(db), {
           [`users/${currentUser.id}/xmasInbox/${giftId}/opened`]: true,
-          [`users/${currentUser.id}/pawPoints`]: increment(safePts),
           [`users/${currentUser.id}/xmasStars`]: increment(5),
         });
         audioEngine.playCoin();
@@ -2366,9 +2018,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         showToast(
           lt(
-            `🎁 แกะกล่องจาก ${gift.fromName} รับ +${safePts} ${POINT_UNIT} (+5 ⭐)`,
-            `🎁 Opened gift from ${gift.fromName}: +${safePts} ${POINT_UNIT} (+5 ⭐)`,
-            `🎁 ${gift.fromName}さんのギフト開封: +${safePts} ${POINT_UNIT} (+5 ⭐)`
+            `🎁 แกะกล่องจาก ${gift.fromName} (+5 ⭐)`,
+            `🎁 Opened gift from ${gift.fromName} (+5 ⭐)`,
+            `🎁 ${gift.fromName}さんのギフト開封 (+5 ⭐)`
           )
         );
       } finally {
@@ -2396,7 +2048,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         totalPts += Math.min(500, Math.max(25, Math.floor(Number(g.pts) || 25)));
       }
       const totalStars = batch.length * 5;
-      updates[`users/${currentUser.id}/pawPoints`] = increment(totalPts);
       updates[`users/${currentUser.id}/xmasStars`] = increment(totalStars);
       await update(ref(db), updates);
       audioEngine.playCoin();
@@ -2409,9 +2060,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       showToast(
         lt(
-          `🎁 เปิดกล่องทั้งหมด ${batch.length} กล่อง รับรวม +${totalPts} ${POINT_UNIT} (+${totalStars} ⭐)`,
-          `🎁 Opened ${batch.length} gifts: +${totalPts} ${POINT_UNIT} (+${totalStars} ⭐)`,
-          `🎁 ${batch.length}箱開封：+${totalPts} ${POINT_UNIT} (+${totalStars} ⭐)`
+          `🎁 เปิดกล่องทั้งหมด ${batch.length} กล่อง (+${totalStars} ⭐)`,
+          `🎁 Opened ${batch.length} gifts (+${totalStars} ⭐)`,
+          `🎁 ${batch.length}箱開封 (+${totalStars} ⭐)`
         )
       );
     } finally {
@@ -2500,13 +2151,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           [`users/${currentUser.id}/unlockedHorrorRole`]: true,
           [`users/${currentUser.id}/horrorTier`]: nextTier,
         }).catch(() => {});
-        unlockAchievement('secret_curse_1');
-        if (reason === 'reload_burst') {
-          unlockAchievement('secret_reload_5');
-        }
       }
     },
-    [currentUser, myUserRecord.horrorTier, unlockAchievement]
+    [currentUser, myUserRecord.horrorTier]
   );
 
   // Detect >5 page reloads in rolling 10-minute window & reopening mid-anomaly
@@ -2564,11 +2211,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // ignore
       }
-      if (currentUser && db) {
-        unlockAchievement('secret_reload_5');
-      }
     }
-  }, [currentUser?.id, currentUser?.name, unlockAchievement]);
+  }, [currentUser?.id, currentUser?.name]);
 
   const recordHorrorEyeClick = useCallback(() => {
     audioEngine.playHorrorGlitch();
@@ -2670,12 +2314,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [`users/${currentUser.id}/unlockedHorrorRole`]: true,
         [`users/${currentUser.id}/horrorTier`]: 5,
       }).catch(() => {});
-      unlockAchievement('secret_curse_1');
-      unlockAchievement('secret_curse_king');
     }
     audioEngine.playHorrorRecover();
     showToast(`ปลดล็อกฉายา & กรอบลับ "${CURSED_TITLES[1]}" แล้ว!`);
-  }, [currentUser, showToast, unlockAchievement]);
+  }, [currentUser, showToast]);
 
   // Auth Actions
   const loginWithDiscord = useCallback(() => {
@@ -2721,6 +2363,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshRoles = useCallback(async () => {
     if (!currentUser) return;
     if (currentUser.provider === 'discord') {
+      const serverSession = await refreshDiscordSessionFromServer();
+      if (serverSession.user) {
+        setCurrentUser(serverSession.user);
+        await syncUserToFirebase(serverSession.user);
+        showToast(`🔄 อัปเดตยศแล้ว: ${serverSession.user.roleShort}`);
+        return;
+      }
+      if (serverSession.expired) {
+        clearDiscordToken();
+        showToast('เซสชัน Discord หมดอายุ กรุณาล็อกอิน Discord ใหม่อีกครั้ง');
+        return;
+      }
       const token = getSavedDiscordToken();
       if (!token) {
         showToast('กรุณาล็อกอิน Discord ใหม่เพื่อรีเฟรชยศ');
@@ -2838,7 +2492,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await update(ref(db), {
           [`donate_slips/${slip.id}/status`]: 'approved',
           [`users/${slip.uid}/donateAmount`]: increment(safeAmt),
-          [`users/${slip.uid}/achievements/unlocked/vip_patron`]: Date.now(),
         });
         setDonateSlips((prev) =>
           prev.map((s) => (s.id === slip.id ? { ...s, status: 'approved' } : s))
@@ -3224,13 +2877,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return reward;
       }
       const updates: Record<string, unknown> = {};
-      if (reward.finalEarned > 0) {
-        updates[`users/${currentUser.id}/pawPoints`] = increment(reward.finalEarned);
-        updates[`users/${currentUser.id}/quizCrystalDate`] = today;
-        updates[`users/${currentUser.id}/quizCrystalToday`] = isNewDay
-          ? reward.finalEarned
-          : increment(reward.finalEarned);
-      }
       const clampedScore = Math.max(
         0,
         Math.min(500000, Math.round(Number(params.totalScore) || 0))
@@ -3552,7 +3198,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             )
           );
         }
-        unlockAchievement('wish_maker');
         audioEngine.playCoin();
         showToast('✨ ส่งคำขอเกมขึ้น Wish Board เรียบร้อยแล้ว!');
         return true;
@@ -3561,7 +3206,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [currentUser, myUserRecord.customName, showToast, unlockAchievement]
+    [currentUser, myUserRecord.customName, showToast]
   );
 
   const voteWish = useCallback(
@@ -3576,32 +3221,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
         return false;
       }
-      if (!isSafeDbKey(wishId)) return false;
-      const nextVotesToday = myEco.votesToday + 1;
-      const cost =
-        myEco.votesToday < 5 ? 50 : myEco.votesToday < 10 ? 100 : myEco.votesToday < 15 ? 250 : 500;
-      const today = getBangkokDateStr(0);
-      const isNewDay = myUserRecord.ecoDate !== today;
-      const ok = await spendPoints(cost, {
-        [`game_requests/${wishId}/votes`]: increment(1),
-        [`users/${currentUser.id}/votePoints`]: increment(cost),
-        [`users/${currentUser.id}/ecoDate`]: today,
-        [`users/${currentUser.id}/ecoVotesToday`]: isNewDay ? 1 : increment(1),
-      });
-      if (ok) {
+      if (!isSafeDbKey(wishId) || !db) return false;
+      try {
+        await set(ref(db, `game_requests/${wishId}/votes`), increment(1));
         setWishes((prev) =>
           prev
             .map((w) => (w.id === wishId ? { ...w, votes: (Number(w.votes) || 0) + 1 } : w))
             .sort((a, b) => b.votes - a.votes || (b.createdAt || 0) - (a.createdAt || 0))
         );
         audioEngine.playCoin();
-        unlockAchievement('first_vote');
-        if (nextVotesToday >= 6) unlockAchievement('over_quota_vote');
-        showToast(`🔥 โหวตดันเกมสำเร็จ! (-${cost} ${POINT_UNIT})`);
+        showToast('🔥 โหวตดันเกมสำเร็จ (+1)!');
+        return true;
+      } catch (err) {
+        showToast(`⚠️ โหวตไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
       }
-      return ok;
     },
-    [currentUser, myEco.votesToday, myUserRecord.ecoDate, showToast, spendPoints, unlockAchievement]
+    [currentUser, lt, showToast]
   );
 
   const sendDevHeart = useCallback(
@@ -3616,24 +3252,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
         return false;
       }
-      if (!isSafeDbKey(devId)) return false;
-      const ok = await spendPoints(25, {
-        [`developers/${devId}/hearts`]: increment(1),
-        [`users/${currentUser.id}/devHeartsGiven`]: increment(1),
-      });
-      if (ok) {
+      if (!isSafeDbKey(devId) || !db) return false;
+      try {
+        await set(ref(db, `developers/${devId}/hearts`), increment(1));
         setDevelopers((prev) =>
           prev
             .map((d) => (d.id === devId ? { ...d, hearts: (Number(d.hearts) || 0) + 1 } : d))
             .sort((a, b) => b.hearts - a.hearts)
         );
         audioEngine.playHeartPop(2);
-        unlockAchievement('dev_supporter');
-        showToast('💖 ส่งกำลังใจให้ผู้พัฒนาสำเร็จ! (-25 💠)');
+        showToast('💖 ส่งกำลังใจให้ผู้พัฒนาสำเร็จ!');
+        return true;
+      } catch (err) {
+        showToast(`⚠️ ส่งหัวใจไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
       }
-      return ok;
     },
-    [currentUser, lt, showToast, spendPoints, unlockAchievement]
+    [currentUser, lt, showToast]
   );
 
   const addDevComment = useCallback(
@@ -3658,51 +3293,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!cleanText) return false;
       try {
         const cRef = push(ref(db, `developers/${devId}/comments`));
-        const today = getBangkokDateStr(0);
-        const isNewDay = myUserRecord.ecoDate !== today;
-        const isFirstToday = !myEco.commentBonusToday;
         const safeCommentAvatar = sanitizeExternalImageUrl(myUserRecord.customAvatar || currentUser.avatar);
-        const updates: Record<string, unknown> = {
-          [`developers/${devId}/comments/${cRef.key}`]: {
-            uid: currentUser.id,
-            name: (myUserRecord.customName || currentUser.name).slice(0, 40),
-            avatar: safeCommentAvatar,
-            text: cleanText,
-            ts: Date.now(),
-          },
+        const newComment = {
+          uid: currentUser.id,
+          name: (myUserRecord.customName || currentUser.name).slice(0, 40),
+          avatar: safeCommentAvatar,
+          text: cleanText,
+          ts: Date.now(),
         };
-        if (isFirstToday) {
-          updates[`users/${currentUser.id}/pawPoints`] = increment(100);
-          updates[`users/${currentUser.id}/ecoDate`] = today;
-          updates[`users/${currentUser.id}/ecoCommentBonus`] = true;
-          if (isNewDay) {
-            updates[`users/${currentUser.id}/ecoVotesToday`] = 0;
-          }
-        }
-        await update(ref(db), updates);
-        if (isFirstToday) {
-          setUsersCache((prev) => {
-            const cur = prev[currentUser.id] || {};
-            return {
-              ...prev,
-              [currentUser.id]: {
-                ...cur,
-                pawPoints: (Number(cur.pawPoints) || 0) + 100,
-                ecoDate: today,
-                ecoCommentBonus: true,
-                ...(isNewDay ? { ecoVotesToday: 0 } : {}),
-              },
-            };
-          });
-        }
+        await set(cRef, newComment);
         if (cRef.key) {
-          const newComment = {
-            uid: currentUser.id,
-            name: (myUserRecord.customName || currentUser.name).slice(0, 40),
-            avatar: safeCommentAvatar,
-            text: cleanText,
-            ts: Date.now(),
-          };
           setDevelopers((prev) =>
             prev.map((d) =>
               d.id === devId
@@ -3711,20 +3311,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             )
           );
         }
-        unlockAchievement('dev_supporter');
         audioEngine.playCoin();
-        showToast(
-          isFirstToday
-            ? '💬 ส่งคอมเมนต์สำเร็จ! รับโบนัสแรกของวัน +100 💠'
-            : '💬 ส่งคอมเมนต์ให้กำลังใจเรียบร้อย!'
-        );
+        showToast('💬 ส่งคอมเมนต์ให้กำลังใจเรียบร้อย!');
         return true;
       } catch (err) {
         showToast(`⚠️ ส่งคอมเมนต์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
         return false;
       }
     },
-    [currentUser, myEco.commentBonusToday, myUserRecord.customAvatar, myUserRecord.customName, myUserRecord.ecoDate, showToast, unlockAchievement]
+    [currentUser, lt, myUserRecord.customAvatar, myUserRecord.customName, showToast]
   );
 
   const submitSlip = useCallback(
@@ -3783,8 +3378,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (isValidSiteLang(lang)) setSiteLangState(lang);
     },
     toggleSiteLang: () => setSiteLangState((l) => nextSiteLang(l)),
-    genkiFx,
-    toggleGenkiFx: () => setGenkiFx((v) => !v),
     soundOn,
     toggleSound: () => setSoundOn((v) => !v),
     bgmEnabled,
@@ -3811,9 +3404,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setLoginInfoMsg(
         msg ||
           lt(
-            'กรุณาเข้าสู่ระบบเพื่อบันทึกความคืบหน้าและรับรางวัลผลึก BGT',
-            'Please sign in to save your progress and earn BGT Crystal rewards.',
-            '進捗を保存しBGTクリスタルを受け取るにはログインしてください。'
+            'กรุณาเข้าสู่ระบบเพื่อบันทึกการ์ดโปรไฟล์และแสดงยศของคุณ',
+            'Please sign in to save your profile card and display your rank.',
+            'プロフィールカードやランクを保存するにはログインしてください。'
           )
       ),
     closeLoginInfo: () => setLoginInfoMsg(null),
@@ -3843,8 +3436,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     quizQuestions,
     quizLoadDiagnostics,
     quizLeaderboard,
-    quizTop3Map,
-    myQuizRank,
     quizCrystalToday,
     quizSettings,
     quizReports,
@@ -3854,18 +3445,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     lkArchive,
     dbConnected,
 
-    genkiCharge,
-    genkiStage,
-    myEco,
     myUserRecord,
     effectiveTier,
     clickCheerHeart,
-    claimDailyCheckin,
-    unlockAchievement,
-    claimAchievement,
-    togglePinAchievement,
-    spendPoints,
-    addPoints,
     saveProfileChanges,
     hypeProject,
 
@@ -3889,8 +3471,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     editProfileOpen,
     setEditProfileOpen,
-    achievementsOpen,
-    setAchievementsOpen,
     slipModalOpen,
     setSlipModalOpen,
     wishModalOpen,
