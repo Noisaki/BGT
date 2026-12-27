@@ -64,6 +64,11 @@ function buildFirebaseRulesForUid(rawUid: string): string {
               '.validate':
                 'newData.isNumber() && newData.val() >= 0 && (!data.exists() ? newData.val() <= 1000 : newData.val() <= data.val() + 3000)',
             },
+            xmasInbox: {
+              $giftId: {
+                '.write': `auth != null && !data.exists() && (newData.child('fromUid').val() === 'g_' + auth.uid || newData.child('fromUid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('fromName').isString() && newData.child('fromName').val().length <= 40 && newData.child('pts').isNumber() && newData.child('pts').val() >= 1 && newData.child('pts').val() <= 200 && newData.child('opened').val() === false && (!newData.child('wishMsg').exists() || (newData.child('wishMsg').isString() && newData.child('wishMsg').val().length <= 120))`,
+              },
+            },
           },
         },
         donate_slips: {
@@ -112,7 +117,7 @@ function buildFirebaseRulesForUid(rawUid: string): string {
             comments: {
               $commentId: {
                 '.write':
-                  `auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('ts').isNumber() && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 180000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/))))`,
+                  `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 300 && newData.child('ts').isNumber() && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 180000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/))))) || (auth != null && ${adminExpr} && !newData.exists())`,
               },
             },
           },
@@ -155,7 +160,7 @@ function buildFirebaseRulesForUid(rawUid: string): string {
           '.read': true,
           $entryId: {
             '.write':
-              `auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('totalScore').isNumber() && newData.child('totalScore').val() >= 0 && newData.child('totalScore').val() <= 500000 && newData.child('totalTimeSec').isNumber() && newData.child('totalTimeSec').val() >= 0 && newData.child('totalTimeSec').val() <= 36000 && newData.child('totalQuestions').isNumber() && newData.child('totalQuestions').val() >= 1 && newData.child('totalQuestions').val() <= 200 && newData.child('correctCount').isNumber() && newData.child('correctCount').val() >= 0 && newData.child('correctCount').val() <= newData.child('totalQuestions').val() && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 60 && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 180000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/))))`,
+              `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('totalScore').isNumber() && newData.child('totalScore').val() >= 0 && newData.child('totalScore').val() <= 500000 && newData.child('totalTimeSec').isNumber() && newData.child('totalTimeSec').val() >= 0 && newData.child('totalTimeSec').val() <= 36000 && newData.child('totalQuestions').isNumber() && newData.child('totalQuestions').val() >= 1 && newData.child('totalQuestions').val() <= 200 && newData.child('correctCount').isNumber() && newData.child('correctCount').val() >= 0 && newData.child('correctCount').val() <= newData.child('totalQuestions').val() && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 60 && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 180000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/))))) || (auth != null && ${adminExpr} && !newData.exists())`,
           },
         },
         quizReports: {
@@ -280,8 +285,13 @@ export function FirebaseAdminLinkCard() {
           <span>{copiedRules ? 'คัดลอกกฎแล้ว!' : 'คัดลอกกฎ Firebase Rules (ใส่ UID ให้อัตโนมัติ)'}</span>
         </button>
       </div>
-      <div className="pl-6 text-[11px] text-emerald-800/85 dark:text-emerald-200/85">
-        ขั้นตอนสุดท้าย: กด &quot;คัดลอกกฎ Firebase Rules&quot; → ไปที่ Firebase Console → Realtime Database → Rules → วางทับแล้วกด <strong>Publish</strong> จากนั้นกลับมากดปุ่ม <strong>ซิงก์ขึ้น Firebase ตอนนี้</strong> ได้เลยครับ
+      <div className="pl-6 text-[11px] text-emerald-800/85 dark:text-emerald-200/85 space-y-1">
+        <div>
+          ขั้นตอนสุดท้าย: กด &quot;คัดลอกกฎ Firebase Rules&quot; → ไปที่ Firebase Console → Realtime Database → Rules → วางทับแล้วกด <strong>Publish</strong>
+        </div>
+        <div className="opacity-85">
+          * ตรวจสอบให้แน่ใจว่าเพิ่มโดเมน <code className="px-1 rounded bg-emerald-500/15">bgt-duz.pages.dev</code> ใน <strong>Authentication → Settings → Authorized domains</strong> แล้ว (และอย่าทับกฎด้วยไฟล์จาก GitHub ที่ยังไม่มี UID ของคุณ)
+        </div>
       </div>
     </div>
   );

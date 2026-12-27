@@ -1502,6 +1502,7 @@ export function AdminModal() {
           {/* TAB 3: Projects */}
           {adminModalTab === 'projects' && (
             <div className="space-y-4">
+              <FirebaseAdminLinkCard />
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50/70 dark:bg-slate-900/50">
                 <div className="flex items-center justify-between">
                   <h3 className="font-semibold text-sm">

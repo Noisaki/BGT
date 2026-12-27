@@ -68,6 +68,7 @@ export function Modals() {
     closeLoginInfo,
     openLoginGate,
     currentUser,
+    firebaseAdminAuth,
     myUserRecord,
     myQuizRank,
     quizTop3Map,
@@ -111,6 +112,7 @@ export function Modals() {
   const [epDeco, setEpDeco] = useState('none');
   const [epTitle, setEpTitle] = useState('');
   const [epZoom, setEpZoom] = useState(1);
+  const [epSaving, setEpSaving] = useState(false);
 
   useEffect(() => {
     if (editProfileOpen) {
@@ -237,6 +239,16 @@ export function Modals() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {currentUser.provider === 'discord' && !firebaseAdminAuth && (
+              <div className="rounded-2xl border border-amber-400/50 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                {t(
+                  '⚠️ บัญชีที่เข้าด้วย Discord อาจบันทึกโปรไฟล์ไม่ได้ภายใต้กฎความปลอดภัย Firebase ปัจจุบัน แนะนำให้เข้าด้วย Google / Facebook (หรือหากเป็นแอดมิน ให้เชื่อมสิทธิ์ Google และกด Publish กฎใหม่ในศูนย์จัดการแอดมิน)',
+                  '⚠️ Discord-signed-in accounts cannot save profile edits under the current Firebase security rules. Please sign in with Google/Facebook (or link Google & publish updated rules in the Admin panel).',
+                  '⚠️ 現在のFirebaseセキュリティルールではDiscordログインのままプロフィールを保存できません。Google/Facebookでログインしてください。'
+                )}
+              </div>
+            )}
 
             {/* Live Preview */}
             <div className={`rounded-2xl border overflow-hidden relative ${activePreset.className || 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900'}`}>
@@ -444,30 +456,43 @@ export function Modals() {
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditProfileOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer">
+              <button
+                type="button"
+                disabled={epSaving}
+                onClick={() => setEditProfileOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
                 {t('ยกเลิก', 'Cancel', 'キャンセル')}
               </button>
               <button
                 type="button"
+                disabled={epSaving}
                 onClick={async () => {
-                  const ok = await saveProfileChanges({
-                    customName: epName,
-                    bio: epBio,
-                    customAvatar: epAvatar,
-                    banner: epBanner,
-                    cardBg: epCardBg,
-                    cardFrameStyle: epFrameStyle,
-                    bannerPosX: 50,
-                    bannerPosY: 50,
-                    bannerZoom: epZoom,
-                    decoration: epDeco,
-                    equippedTitle: epTitle,
-                  });
-                  if (ok) setEditProfileOpen(false);
+                  setEpSaving(true);
+                  try {
+                    const ok = await saveProfileChanges({
+                      customName: epName,
+                      bio: epBio,
+                      customAvatar: epAvatar,
+                      banner: epBanner,
+                      cardBg: epCardBg,
+                      cardFrameStyle: epFrameStyle,
+                      bannerPosX: 50,
+                      bannerPosY: 50,
+                      bannerZoom: epZoom,
+                      decoration: epDeco,
+                      equippedTitle: epTitle,
+                    });
+                    if (ok) setEditProfileOpen(false);
+                  } finally {
+                    setEpSaving(false);
+                  }
                 }}
-                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-wait"
               >
-                {t('บันทึกการเปลี่ยนแปลง', 'Save Changes', '変更を保存')}
+                {epSaving
+                  ? t('กำลังบันทึก...', 'Saving...', '保存中...')
+                  : t('บันทึกการเปลี่ยนแปลง', 'Save Changes', '変更を保存')}
               </button>
             </div>
           </div>

@@ -137,11 +137,14 @@ function writeUnsyncedQuizIds(ids: readonly string[]) {
 }
 
 function formatFirebaseError(err: unknown): string {
-  if (err && typeof err === 'object') {
-    const msg = (err as { message?: unknown }).message;
-    if (typeof msg === 'string' && msg.trim()) return msg.trim().slice(0, 180);
+  const raw =
+    err && typeof err === 'object' && typeof (err as { message?: unknown }).message === 'string'
+      ? (err as { message: string }).message.trim()
+      : String(err || 'ไม่ทราบสาเหตุ');
+  if (/permission_denied|permission denied/i.test(raw)) {
+    return 'ไม่มีสิทธิ์เขียนข้อมูล (PERMISSION_DENIED) — กรุณากด "เชื่อมสิทธิ์ด้วย Google" ในหน้าแอดมิน แล้วคัดลอกกฎ Firebase Rules ไปกด Publish ใน Firebase Console';
   }
-  return String(err || 'ไม่ทราบสาเหตุ').slice(0, 180);
+  return raw.slice(0, 180);
 }
 
 export interface QuizLoadDiagnostics {
@@ -1413,7 +1416,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Admin-only RTDB subscriptions (avoid denied reads for guests and non-admin visitors)
   useEffect(() => {
-    if (!db || !firebaseAdminAuth) {
+    if (!db || !firebaseAdminAuth || !isVerifiedVoteAdmin(currentUser)) {
       setDonateSlips([]);
       return;
     }
@@ -1465,7 +1468,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       unsubs.forEach((fn) => fn());
     };
-  }, [firebaseAdminAuth]);
+  }, [currentUser, firebaseAdminAuth]);
 
   const myUserRecord: UserRecord = useMemo(() => {
     if (!currentUser) return {};
@@ -1677,7 +1680,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           audioEngine.playCoin();
           showToast(`${POINT_UNIT} รับรางวัลอชีฟเม้น +${meta.reward} ${POINT_NAME}!`);
         })
-        .catch(() => showToast('ไม่สามารถรับรางวัลได้ในขณะนี้'));
+        .catch((err) => {
+          const raw = err instanceof Error ? err.message : String(err || '');
+          if (/permission_denied|permission denied/i.test(raw) && currentUser.provider === 'discord') {
+            showToast('⚠️ บัญชี Discord ยังไม่สามารถรับรางวัลออนไลน์ได้ภายใต้กฎ Firebase ปัจจุบัน (แนะนำล็อกอินด้วย Google/Facebook)');
+          } else {
+            showToast(`ไม่สามารถรับรางวัลได้ในขณะนี้: ${formatFirebaseError(err)}`);
+          }
+        });
     },
     [currentUser, showToast, usersCache]
   );
@@ -1809,7 +1819,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (nextTotal >= 7) unlockAchievement('streak_7');
         if (nextTotal >= 30) unlockAchievement('streak_30');
       })
-      .catch(() => showToast('เช็กอินไม่สำเร็จ กรุณาลองใหม่'));
+      .catch((err) => {
+        const raw = err instanceof Error ? err.message : String(err || '');
+        if (/permission_denied|permission denied/i.test(raw) && currentUser.provider === 'discord') {
+          showToast('⚠️ บัญชี Discord ยังเช็กอินบันทึกขึ้น Firebase ไม่ได้ภายใต้กฎปัจจุบัน (แนะนำล็อกอินด้วย Google/Facebook)');
+        } else {
+          showToast(`เช็กอินไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        }
+      });
   }, [currentUser, effectiveTier, myUserRecord, showToast, unlockAchievement]);
 
   const spendPoints = useCallback(
@@ -1837,10 +1854,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [`users/${currentUser.id}/pawPoints`]: increment(-safeAmount),
         ...(extraUpdates || {}),
       };
-      await update(ref(db), updates);
-      return true;
+      try {
+        await update(ref(db), updates);
+        return true;
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : String(err || '');
+        if (/permission_denied|permission denied/i.test(raw) && currentUser.provider === 'discord') {
+          showToast(
+            lt(
+              '⚠️ บัญชี Discord ยังใช้ผลึกหรือโหวตออนไลน์ไม่ได้ภายใต้กฎ Firebase ปัจจุบัน กรุณาล็อกอินด้วย Google/Facebook',
+              '⚠️ Discord accounts cannot spend crystals or vote online under current Firebase Rules. Please sign in with Google/Facebook.',
+              '⚠️ 現在のFirebaseルールではDiscordアカウントでクリスタル消費や投票ができません。Google/Facebookでログインしてください。'
+            )
+          );
+        } else {
+          showToast(`⚠️ ทำรายการไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        }
+        return false;
+      }
     },
-    [currentUser, myEco.points, showToast]
+    [currentUser, lt, myEco.points, showToast]
   );
 
   const addPoints = useCallback(
@@ -1950,22 +1983,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? String(payload.cardFrameStyle)
         : 'none';
       if (!db) return false;
-      await update(ref(db), {
-        [`users/${currentUser.id}/customName`]: cleanName,
-        [`users/${currentUser.id}/bio`]: cleanBio,
-        [`users/${currentUser.id}/customAvatar`]: safeAvatar,
-        [`users/${currentUser.id}/banner`]: safeBanner,
-        [`users/${currentUser.id}/cardBg`]: safeCardBg,
-        [`users/${currentUser.id}/cardFrameStyle`]: safeCardFrameStyle,
-        [`users/${currentUser.id}/bannerPosX`]: Math.min(100, Math.max(0, Number(payload.bannerPosX) || 50)),
-        [`users/${currentUser.id}/bannerPosY`]: Math.min(100, Math.max(0, Number(payload.bannerPosY) || 50)),
-        [`users/${currentUser.id}/bannerZoom`]: Math.min(2.5, Math.max(1, Number(payload.bannerZoom) || 1)),
-        [`users/${currentUser.id}/decoration`]: safeDeco,
-        [`users/${currentUser.id}/equippedTitle`]: safeTitle,
-      });
-      audioEngine.playCoin();
-      showToast('✨ บันทึกโปรไฟล์และกรอบพื้นหลังเรียบร้อยแล้ว!');
-      return true;
+      try {
+        await update(ref(db), {
+          [`users/${currentUser.id}/customName`]: cleanName,
+          [`users/${currentUser.id}/bio`]: cleanBio,
+          [`users/${currentUser.id}/customAvatar`]: safeAvatar,
+          [`users/${currentUser.id}/banner`]: safeBanner,
+          [`users/${currentUser.id}/cardBg`]: safeCardBg,
+          [`users/${currentUser.id}/cardFrameStyle`]: safeCardFrameStyle,
+          [`users/${currentUser.id}/bannerPosX`]: Math.min(100, Math.max(0, Number(payload.bannerPosX) || 50)),
+          [`users/${currentUser.id}/bannerPosY`]: Math.min(100, Math.max(0, Number(payload.bannerPosY) || 50)),
+          [`users/${currentUser.id}/bannerZoom`]: Math.min(2.5, Math.max(1, Number(payload.bannerZoom) || 1)),
+          [`users/${currentUser.id}/decoration`]: safeDeco,
+          [`users/${currentUser.id}/equippedTitle`]: safeTitle,
+        });
+        audioEngine.playCoin();
+        showToast('✨ บันทึกโปรไฟล์และกรอบพื้นหลังเรียบร้อยแล้ว!');
+        return true;
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : String(err || '');
+        const isDenied = /permission_denied|permission denied/i.test(raw);
+        if (isDenied && currentUser.provider === 'discord') {
+          showToast(
+            lt(
+              '⚠️ บัญชี Discord ไม่มีสิทธิ์แก้ไขโปรไฟล์ภายใต้กฎ Firebase ปัจจุบัน กรุณาล็อกอินด้วย Google/Facebook (หรือแอดมินเชื่อม Google แล้ว Publish กฎใหม่)',
+              '⚠️ Discord accounts cannot write profile data under current Firebase Rules. Please sign in with Google/Facebook (or link Google as admin & publish updated Rules).',
+              '⚠️ 現在のFirebaseルールではDiscordアカウントからプロフィールを保存できません。Google/Facebookでログインしてください。'
+            )
+          );
+        } else {
+          showToast(`⚠️ บันทึกโปรไฟล์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        }
+        return false;
+      }
     },
     [currentUser, lt, myQuizRank, myUserRecord, showToast]
   );
@@ -2147,14 +2197,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           `🎄 デイリーギフト: ${roll.label} (+${pts} ${POINT_UNIT}, +${stars} ⭐)`
         )
       );
-    } catch {
-      showToast(
-        lt(
-          'เปิดกล่องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
-          'Could not open gift. Please try again.',
-          'ギフトを開けませんでした。もう一度お試しください。'
-        )
-      );
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err || '');
+      if (/permission_denied|permission denied/i.test(raw) && currentUser.provider === 'discord') {
+        showToast(
+          lt(
+            '⚠️ บัญชี Discord ยังเปิดกล่องเทศกาลออนไลน์ไม่ได้ภายใต้กฎ Firebase ปัจจุบัน',
+            '⚠️ Discord accounts cannot open daily holiday gifts under current Firebase Rules.',
+            '⚠️ 現在のFirebaseルールではDiscordアカウントでギフトを開封できません。'
+          )
+        );
+      } else {
+        showToast(
+          lt(
+            'เปิดกล่องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+            'Could not open gift. Please try again.',
+            'ギフトを開けませんでした。もう一度お試しください。'
+          )
+        );
+      }
     } finally {
       xmasBusyRef.current = false;
       setXmasBusy(false);
@@ -2304,14 +2365,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           )
         );
         return { sentCount: sendQty, results };
-      } catch {
-        showToast(
-          lt(
-            'ส่งของขวัญไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
-            'Could not send gift. Please try again.',
-            'ギフトを送信できませんでした。もう一度お試しください。'
-          )
-        );
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : String(err || '');
+        if (/permission_denied|permission denied/i.test(raw) && currentUser.provider === 'discord') {
+          showToast(
+            lt(
+              '⚠️ บัญชี Discord ยังส่งของขวัญออนไลน์ไม่ได้ภายใต้กฎ Firebase ปัจจุบัน',
+              '⚠️ Discord accounts cannot send holiday gifts under current Firebase Rules.',
+              '⚠️ 現在のFirebaseルールではDiscordアカウントでギフトを送信できません。'
+            )
+          );
+        } else {
+          showToast(
+            lt(
+              'ส่งของขวัญไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+              'Could not send gift. Please try again.',
+              'ギフトを送信できませんでした。もう一度お試しください。'
+            )
+          );
+        }
         return null;
       } finally {
         xmasBusyRef.current = false;

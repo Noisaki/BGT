@@ -62,6 +62,7 @@ export function TopNav() {
     bgmEnabled,
     toggleBgm,
     currentUser,
+    firebaseAdminAuth,
     myUserRecord,
     myQuizRank,
     myEco,
@@ -281,6 +282,40 @@ export function TopNav() {
                       {POINT_UNIT} {formatNum(myEco.points)}{' '}
                       {t({ th: 'ผลึก BGT', en: 'BGT Crystals', ja: 'BGTクリスタル' })}
                     </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold uppercase">
+                        {currentUser.provider}
+                      </span>
+                      {firebaseAdminAuth ? (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                          {isAdmin
+                            ? t({ th: 'เชื่อม Firebase แล้ว', en: 'Firebase Linked', ja: 'Firebase連携済' })
+                            : t({ th: 'ซิงก์ออนไลน์ปกติ', en: 'Cloud Sync Active', ja: 'オンライン同期中' })}
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">
+                          {isAdmin
+                            ? t({ th: 'แอดมิน: ต้องเชื่อม Google', en: 'Admin: Link Google', ja: '管理: Google連携要' })
+                            : t({ th: 'บันทึกออนไลน์จำกัด', en: 'Limited Sync', ja: '同期制限あり' })}
+                        </span>
+                      )}
+                    </div>
+                    {isAdmin && !firebaseAdminAuth && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          openAdminEditor('projects');
+                        }}
+                        className="mt-2 w-full px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-800 dark:text-amber-200 text-[10px] font-bold text-left cursor-pointer"
+                      >
+                        {t({
+                          th: '→ ไปเชื่อมสิทธิ์ Google ในหน้าแอดมิน',
+                          en: '→ Link Google in Admin Center',
+                          ja: '→ 管理センターでGoogle連携',
+                        })}
+                      </button>
+                    )}
                   </div>
 
                   <button
@@ -332,7 +367,11 @@ export function TopNav() {
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4 text-indigo-400" />
-                    <span>{t({ th: 'รีเฟรชยศ Discord', en: 'Refresh Discord Roles', ja: 'Discordロール更新' })}</span>
+                    <span>
+                      {currentUser.provider === 'discord'
+                        ? t({ th: 'รีเฟรชยศ Discord', en: 'Refresh Discord Roles', ja: 'Discordロール更新' })
+                        : t({ th: 'เช็กยศปัจจุบัน', en: 'Check Current Role', ja: '現在のロール確認' })}
+                    </span>
                   </button>
 
                   <button
