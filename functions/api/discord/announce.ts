@@ -17,6 +17,7 @@ export interface DiscordAnnounceEnv extends DiscordAuthEnv {
 const DEFAULT_ANNOUNCE_CHANNEL_ID = '1334788612763680849';
 const DEFAULT_BGT_PROJECTS_URL = 'https://bgt-duz.pages.dev/#/projects';
 const DEFAULT_BGT_LOGO_URL = 'https://bgt-duz.pages.dev/images/logo.png';
+const DISCORD_BRAND_NAME = 'BGT • Ben the Game Translator';
 const FIREBASE_ADMIN_UID = 'fXaNRuM6y8gaIEmd37bm4oHxcSe2';
 const SNOWFLAKE_RE = /^\d{15,22}$/;
 const GOOGLE_SECURETOKEN_JWK_URL =
@@ -24,7 +25,12 @@ const GOOGLE_SECURETOKEN_JWK_URL =
 const DISCORD_FETCH_TIMEOUT_MS = 10_000;
 const JWK_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
-type AnnounceType = 'next_project' | 'update';
+type AnnounceType =
+  | 'new_project'
+  | 'progress_update'
+  | 'version_update'
+  | 'released';
+
 type ProjectStatusKey =
   | 'translating'
   | 'qc'
@@ -37,18 +43,35 @@ type ProjectStatusKey =
 
 interface StatusEmbedMeta {
   label: string;
-  color: number;
+}
+
+const ANNOUNCE_TYPE_META: Record<
+  AnnounceType,
+  { titlePrefix: string; color: number }
+> = {
+  new_project: { titlePrefix: '🚀 เริ่มโปรเจกต์', color: 0x38bdf8 },
+  progress_update: { titlePrefix: '📈 อัปเดตความคืบหน้า', color: 0xfacc15 },
+  version_update: { titlePrefix: '📢 อัปเดตเวอร์ชัน', color: 0xa855f7 },
+  released: { titlePrefix: '🎉 พร้อมเล่นแล้ว', color: 0x22c55e },
+};
+
+function resolveAnnounceType(raw: unknown): AnnounceType {
+  if (raw === 'new_project' || raw === 'next_project') return 'new_project';
+  if (raw === 'progress_update') return 'progress_update';
+  if (raw === 'version_update' || raw === 'update') return 'version_update';
+  if (raw === 'released') return 'released';
+  return 'new_project';
 }
 
 const STATUS_META: Record<ProjectStatusKey, StatusEmbedMeta> = {
-  translating: { label: 'กำลังแปล', color: 0x38bdf8 },
-  qc: { label: 'กำลังตรวจทาน (QC)', color: 0xf59e0b },
-  testing: { label: 'กำลังทดสอบบั๊ก', color: 0xf59e0b },
-  updating: { label: 'กำลังอัปเดตเวอร์ชัน', color: 0xa855f7 },
-  paused: { label: 'พักโปรเจกต์ชั่วคราว', color: 0x64748b },
-  completed: { label: 'แปลเสร็จแล้ว', color: 0x10b981 },
-  released: { label: 'ปล่อยดาวน์โหลดแล้ว', color: 0x10b981 },
-  updated: { label: 'อัปเดตเสร็จแล้ว', color: 0x10b981 },
+  translating: { label: 'กำลังแปล' },
+  qc: { label: 'กำลังตรวจทาน (QC)' },
+  testing: { label: 'กำลังทดสอบบั๊ก' },
+  updating: { label: 'กำลังอัปเดตเวอร์ชัน' },
+  paused: { label: 'พักโปรเจกต์ชั่วคราว' },
+  completed: { label: 'แปลเสร็จแล้ว' },
+  released: { label: 'ปล่อยดาวน์โหลดแล้ว' },
+  updated: { label: 'อัปเดตเสร็จแล้ว' },
 };
 
 interface JwkEntry {
@@ -373,8 +396,10 @@ export async function onRequestPost(
     return jsonResponse({ ok: false, error: 'กรุณาระบุชื่อโปรเจกต์ก่อนส่งประกาศ' }, 400);
   }
 
-  const announceType: AnnounceType =
-    body.type === 'update' ? 'update' : 'next_project';
+  const announceType = resolveAnnounceType(body.type);
+  const typeMeta = ANNOUNCE_TYPE_META[announceType];
+  const pingEveryone = body.ping === 'everyone';
+
   const rawStatus = typeof body.status === 'string' ? body.status.trim() : 'translating';
   const statusKey: ProjectStatusKey =
     rawStatus in STATUS_META ? (rawStatus as ProjectStatusKey) : 'translating';
@@ -389,7 +414,8 @@ export async function onRequestPost(
   const cleanedNote = cleanDiscordNote(rawNote).slice(0, 1000);
   const rawGenre = typeof body.genre === 'string' ? body.genre.trim().slice(0, 60) : '';
   const categoryLabel =
-    rawGenre || (announceType === 'update' ? 'ประกาศโปรเจกต์' : 'Visual Novel');
+    rawGenre || (announceType === 'version_update' ? 'ประกาศโปรเจกต์' : 'Visual Novel');
+  const rawVersion = typeof body.version === 'string' ? body.version.trim().slice(0, 32) : '';
 
   const rawCover = typeof body.coverUrl === 'string' ? body.coverUrl.trim() : '';
   const safeCoverUrl = safeHttpsUrl(rawCover, 800);
@@ -413,10 +439,10 @@ export async function onRequestPost(
   }
 
   const safeBgtUrl = safeHttpsUrl(body.bgtUrl, 500) || DEFAULT_BGT_PROJECTS_URL;
-  const embedTitle =
-    announceType === 'update'
-      ? `📢 อัปเดตม็อดภาษาไทย: ${title}`
-      : `🚀 โปรเจกต์ต่อไป: ${title}`;
+  const safeFooterIconUrl = safeHttpsUrl(DEFAULT_BGT_LOGO_URL, 500);
+  const embedTitle = rawVersion
+    ? `${typeMeta.titlePrefix}: ${title} (${rawVersion})`
+    : `${typeMeta.titlePrefix}: ${title}`;
 
   const progressBar = buildProgressBar(progress);
   const descriptionParts: string[] = [];
@@ -444,24 +470,43 @@ export async function onRequestPost(
     });
   }
 
+  const footer: Record<string, string> = { text: DISCORD_BRAND_NAME };
+  if (safeFooterIconUrl) {
+    footer.icon_url = safeFooterIconUrl;
+  }
+
   const embed: Record<string, unknown> = {
+    author: { name: DISCORD_BRAND_NAME },
     title: embedTitle.slice(0, 256),
     description: descriptionParts.join('\n\n').slice(0, 4096),
-    color: statusMeta.color,
+    color: typeMeta.color,
     url: safeLinkUrl || safeBgtUrl,
     fields: [
       { name: '📌 สถานะ', value: statusMeta.label, inline: true },
       { name: '🏷️ ประเภท', value: categoryLabel, inline: true },
     ],
-    footer: {
-      text: 'BGT • Ben the Game Translator',
-      icon_url: DEFAULT_BGT_LOGO_URL,
-    },
+    footer,
     timestamp: new Date().toISOString(),
   };
 
   if (safeCoverUrl) {
     embed.image = { url: safeCoverUrl };
+  }
+
+  const messagePayload: Record<string, unknown> = {
+    embeds: [embed],
+    components: [
+      {
+        type: 1,
+        components: linkButtons,
+      },
+    ],
+    allowed_mentions: {
+      parse: pingEveryone ? ['everyone'] : [],
+    },
+  };
+  if (pingEveryone) {
+    messagePayload.content = '@everyone';
   }
 
   const controller = new AbortController();
@@ -474,16 +519,7 @@ export async function onRequestPost(
         'Content-Type': 'application/json',
         'User-Agent': 'BGT-Announcer/1.0 (+https://bgt-duz.pages.dev)',
       },
-      body: JSON.stringify({
-        embeds: [embed],
-        components: [
-          {
-            type: 1,
-            components: linkButtons,
-          },
-        ],
-        allowed_mentions: { parse: [] },
-      }),
+      body: JSON.stringify(messagePayload),
       signal: controller.signal,
     });
 

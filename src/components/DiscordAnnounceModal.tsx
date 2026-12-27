@@ -1,24 +1,33 @@
 import { useEffect, useState } from 'react';
 import {
+  BellRing,
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
   Image as ImageIcon,
   Loader2,
   Megaphone,
+  PartyPopper,
   Rocket,
   Send,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import {
+  DEFAULT_BGT_LOGO_URL,
   DEFAULT_BGT_PROJECTS_URL,
   DISCORD_ANNOUNCE_CHANNEL_ID,
+  DISCORD_ANNOUNCE_TYPE_META,
+  DISCORD_BOT_NAME,
+  DISCORD_BRAND_NAME,
   DISCORD_EMBED_STATUS_META,
   buildDiscordProgressBar,
   cleanDiscordNote,
+  formatDiscordEmbedTitle,
   isPublicHttpsUrl,
   resolveDiscordProjectCategory,
   sendDiscordAnnouncement,
+  type DiscordAnnouncePing,
   type DiscordAnnounceType,
 } from '../lib/discordAnnounce';
 import { sanitizeSafeHref } from '../lib/rules';
@@ -51,13 +60,60 @@ const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
   { value: 'updated', label: 'อัปเดตเสร็จแล้ว' },
 ];
 
+const ANNOUNCE_TYPE_BUTTONS: {
+  type: DiscordAnnounceType;
+  label: string;
+  activeClass: string;
+  icon: typeof Rocket;
+}[] = [
+  {
+    type: 'new_project',
+    label: 'เริ่มโปรเจกต์ใหม่',
+    activeClass: 'bg-sky-500/15 border-sky-500 text-sky-700 dark:text-sky-300 ring-2 ring-sky-500/20',
+    icon: Rocket,
+  },
+  {
+    type: 'progress_update',
+    label: 'อัปเดตความคืบหน้า',
+    activeClass: 'bg-yellow-400/20 border-yellow-500 text-yellow-800 dark:text-yellow-300 ring-2 ring-yellow-400/25',
+    icon: TrendingUp,
+  },
+  {
+    type: 'version_update',
+    label: 'อัปเดตเวอร์ชัน',
+    activeClass: 'bg-purple-500/15 border-purple-500 text-purple-700 dark:text-purple-300 ring-2 ring-purple-500/20',
+    icon: Megaphone,
+  },
+  {
+    type: 'released',
+    label: 'พร้อมเล่น / จบแล้ว',
+    activeClass: 'bg-emerald-500/15 border-emerald-500 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/20',
+    icon: PartyPopper,
+  },
+];
+
+function getDefaultAnnounceType(status: ProjectStatus, progress: number): DiscordAnnounceType {
+  if (status === 'completed' || status === 'released' || status === 'updated') {
+    return 'released';
+  }
+  if (status === 'updating') {
+    return 'version_update';
+  }
+  if (status === 'qc' || status === 'testing' || (status === 'translating' && progress > 0)) {
+    return 'progress_update';
+  }
+  return 'new_project';
+}
+
 export function DiscordAnnounceModal({
   candidate,
   onClose,
   onSuccess,
 }: DiscordAnnounceModalProps) {
-  const [announceType, setAnnounceType] = useState<DiscordAnnounceType>('next_project');
+  const [announceType, setAnnounceType] = useState<DiscordAnnounceType>('new_project');
   const [title, setTitle] = useState('');
+  const [version, setVersion] = useState('');
+  const [ping, setPing] = useState<DiscordAnnouncePing>('none');
   const [status, setStatus] = useState<ProjectStatus>('translating');
   const [progress, setProgress] = useState(0);
   const [note, setNote] = useState('');
@@ -71,21 +127,17 @@ export function DiscordAnnounceModal({
 
   useEffect(() => {
     if (!candidate) return;
+    const clampedInitProgress = Math.max(0, Math.min(100, Math.round(Number(candidate.progress) || 0)));
     setTitle(candidate.title || '');
+    setVersion('');
+    setPing('none');
     setStatus(candidate.status || 'translating');
-    setProgress(Math.max(0, Math.min(100, Math.round(Number(candidate.progress) || 0))));
+    setProgress(clampedInitProgress);
     setNote(candidate.note || '');
     setGenre(candidate.genre || '');
     setCoverUrl(candidate.coverUrl || '');
     setLinkUrl(candidate.linkUrl || '');
-    setAnnounceType(
-      candidate.status === 'updating' ||
-        candidate.status === 'updated' ||
-        candidate.status === 'released' ||
-        candidate.status === 'completed'
-        ? 'update'
-        : 'next_project'
-    );
+    setAnnounceType(getDefaultAnnounceType(candidate.status || 'translating', clampedInitProgress));
     setErrorMsg(null);
     setSuccessMsg(null);
     setSending(false);
@@ -105,16 +157,16 @@ export function DiscordAnnounceModal({
   if (!candidate) return null;
 
   const cleanTitle = title.trim();
+  const cleanVersion = version.trim().slice(0, 32);
   const clampedProgress = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
+  const typeMeta = DISCORD_ANNOUNCE_TYPE_META[announceType] || DISCORD_ANNOUNCE_TYPE_META.new_project;
   const statusMeta = DISCORD_EMBED_STATUS_META[status] || DISCORD_EMBED_STATUS_META.translating;
   const progressBar = buildDiscordProgressBar(clampedProgress);
   const cleanedNote = cleanDiscordNote(note);
   const noteWasAutoCleaned = note.trim() !== '' && cleanedNote !== note.replace(/\r\n/g, '\n').trim();
   const categoryLabel = resolveDiscordProjectCategory(genre, announceType);
-  const embedTitle =
-    announceType === 'update'
-      ? `📢 อัปเดตม็อดภาษาไทย: ${cleanTitle || 'ชื่อโปรเจกต์'}`
-      : `🚀 โปรเจกต์ต่อไป: ${cleanTitle || 'ชื่อโปรเจกต์'}`;
+  const embedTitle = formatDiscordEmbedTitle(announceType, cleanTitle, cleanVersion);
+  const footerIconValid = isPublicHttpsUrl(DEFAULT_BGT_LOGO_URL);
 
   const trimmedCover = coverUrl.trim();
   const validCoverHttps = isPublicHttpsUrl(trimmedCover);
@@ -156,6 +208,8 @@ export function DiscordAnnounceModal({
       linkUrl: validLinkHttps ? trimmedLink : '',
       bgtUrl: DEFAULT_BGT_PROJECTS_URL,
       genre: genre.trim(),
+      version: cleanVersion,
+      ping,
     });
     setSending(false);
 
@@ -216,58 +270,75 @@ export function DiscordAnnounceModal({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left: Form Editor */}
             <div className="lg:col-span-6 space-y-4">
-              {/* Announcement Type Switch */}
+              {/* Announcement Type Switch (4 types) */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                  ประเภทประกาศ
+                  ประเภทประกาศ (เปลี่ยนสีแถบและหัวข้ออัตโนมัติ)
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAnnounceType('next_project')}
-                    className={`min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                      announceType === 'next_project'
-                        ? 'bg-sky-500/15 border-sky-500 text-sky-700 dark:text-sky-300 ring-2 ring-sky-500/20'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                    }`}
-                  >
-                    <Rocket className="w-4 h-4 shrink-0" />
-                    <span>โปรเจกต์ต่อไป</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAnnounceType('update')}
-                    className={`min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                      announceType === 'update'
-                        ? 'bg-purple-500/15 border-purple-500 text-purple-700 dark:text-purple-300 ring-2 ring-purple-500/20'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                    }`}
-                  >
-                    <Megaphone className="w-4 h-4 shrink-0" />
-                    <span>อัปเดตเวอร์ชัน</span>
-                  </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ANNOUNCE_TYPE_BUTTONS.map((btn) => {
+                    const Icon = btn.icon;
+                    const active = announceType === btn.type;
+                    const meta = DISCORD_ANNOUNCE_TYPE_META[btn.type];
+                    return (
+                      <button
+                        key={btn.type}
+                        type="button"
+                        onClick={() => setAnnounceType(btn.type)}
+                        className={`min-h-[44px] flex items-center justify-center sm:justify-start gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                          active
+                            ? btn.activeClass
+                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{btn.label}</span>
+                        <span
+                          aria-hidden="true"
+                          className="ml-auto w-2.5 h-2.5 rounded-full shrink-0 hidden sm:inline-block"
+                          style={{ backgroundColor: meta.colorHex }}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="dc-ann-title" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                  ชื่อโปรเจกต์
-                </label>
-                <input
-                  id="dc-ann-title"
-                  type="text"
-                  maxLength={120}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="เช่น The Smoke Room"
-                  className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="dc-ann-title" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    ชื่อโปรเจกต์
+                  </label>
+                  <input
+                    id="dc-ann-title"
+                    type="text"
+                    maxLength={120}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="เช่น The Smoke Room"
+                    className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="dc-ann-version" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    เวอร์ชัน (ไม่บังคับ)
+                  </label>
+                  <input
+                    id="dc-ann-version"
+                    type="text"
+                    maxLength={32}
+                    value={version}
+                    onChange={(e) => setVersion(e.target.value)}
+                    placeholder="เช่น v1.0"
+                    className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-num text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label htmlFor="dc-ann-status" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                    สถานะ (เปลี่ยนสีแถบด้านข้าง)
+                    สถานะที่แสดงในการ์ด
                   </label>
                   <select
                     id="dc-ann-status"
@@ -314,19 +385,36 @@ export function DiscordAnnounceModal({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="dc-ann-genre" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                  ประเภท / เอนจิ้น (แสดงคู่กับสถานะ)
-                </label>
-                <input
-                  id="dc-ann-genre"
-                  type="text"
-                  maxLength={60}
-                  value={genre}
-                  onChange={(e) => setGenre(e.target.value)}
-                  placeholder={announceType === 'update' ? 'ประกาศโปรเจกต์' : 'Visual Novel'}
-                  className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="dc-ann-genre" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    ประเภท / เอนจิ้น
+                  </label>
+                  <input
+                    id="dc-ann-genre"
+                    type="text"
+                    maxLength={60}
+                    value={genre}
+                    onChange={(e) => setGenre(e.target.value)}
+                    placeholder={announceType === 'version_update' ? 'ประกาศโปรเจกต์' : 'Visual Novel'}
+                    className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="dc-ann-ping" className="flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <BellRing className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>การแจ้งเตือน (Ping)</span>
+                  </label>
+                  <select
+                    id="dc-ann-ping"
+                    value={ping}
+                    onChange={(e) => setPing(e.target.value === 'everyone' ? 'everyone' : 'none')}
+                    className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  >
+                    <option value="none">ไม่แท็ก (ค่าเริ่มต้น)</option>
+                    <option value="everyone">แท็ก @everyone</option>
+                  </select>
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -418,24 +506,37 @@ export function DiscordAnnounceModal({
                   <div className="w-10 h-10 rounded-full overflow-hidden bg-indigo-600 shrink-0 flex items-center justify-center ring-1 ring-white/10">
                     <img
                       src="images/logo.png"
-                      alt="BGT Bot"
+                      alt={DISCORD_BOT_NAME}
                       className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-1.5 leading-none">
-                      <span className="font-semibold text-[15px] text-white">BGT Bot</span>
+                      <span className="font-semibold text-[15px] text-white">{DISCORD_BOT_NAME}</span>
                       <span className="px-1.5 py-0.5 rounded bg-[#5865F2] text-white text-[9.5px] font-bold tracking-wide">
                         APP
                       </span>
                       <span className="text-[11px] text-[#949BA4]">วันนี้</span>
                     </div>
 
+                    {ping === 'everyone' && (
+                      <div className="text-[13px] leading-snug">
+                        <span className="inline-block px-1 py-0.5 rounded bg-[#5865F2]/30 text-[#C9CDFB] font-medium">
+                          @everyone
+                        </span>
+                      </div>
+                    )}
+
                     {/* Embed Card */}
                     <div
-                      className="rounded-md bg-[#2B2D31] p-3 sm:p-3.5 space-y-2.5 overflow-hidden max-w-full"
-                      style={{ borderLeft: `4px solid ${statusMeta.colorHex}` }}
+                      className="rounded-md bg-[#2B2D31] p-3 sm:p-3.5 space-y-2.5 overflow-hidden max-w-full transition-colors"
+                      style={{ borderLeft: `4px solid ${typeMeta.colorHex}` }}
                     >
+                      {/* Author */}
+                      <div className="text-[12px] font-semibold text-white leading-tight">
+                        {DISCORD_BRAND_NAME}
+                      </div>
+
                       {/* Title */}
                       <div className="font-bold text-[15px] text-[#00A8FC] leading-snug break-words">
                         {embedTitle}
@@ -488,14 +589,16 @@ export function DiscordAnnounceModal({
                         </div>
                       )}
 
-                      {/* Footer with BGT logo icon */}
+                      {/* Footer with verified public https BGT logo icon */}
                       <div className="text-[11px] text-[#949BA4] pt-1.5 border-t border-white/5 flex items-center gap-1.5 flex-wrap">
-                        <img
-                          src="images/logo.png"
-                          alt="BGT"
-                          className="w-4 h-4 rounded-full object-cover shrink-0 ring-1 ring-white/10"
-                        />
-                        <span>BGT • Ben the Game Translator</span>
+                        {footerIconValid && (
+                          <img
+                            src="images/logo.png"
+                            alt="BGT"
+                            className="w-4 h-4 rounded-full object-cover shrink-0 ring-1 ring-white/10"
+                          />
+                        )}
+                        <span>{DISCORD_BRAND_NAME}</span>
                         <span>•</span>
                         <span>วันนี้</span>
                       </div>

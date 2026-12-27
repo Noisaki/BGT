@@ -4,8 +4,53 @@ import type { ProjectStatus } from './types';
 export const DISCORD_ANNOUNCE_CHANNEL_ID = '1334788612763680849';
 export const DEFAULT_BGT_PROJECTS_URL = 'https://bgt-duz.pages.dev/#/projects';
 export const DEFAULT_BGT_LOGO_URL = 'https://bgt-duz.pages.dev/images/logo.png';
+export const DISCORD_BRAND_NAME = 'BGT • Ben the Game Translator';
+export const DISCORD_BOT_NAME = 'BGT-Core';
 
-export type DiscordAnnounceType = 'next_project' | 'update';
+export type DiscordAnnounceType =
+  | 'new_project'
+  | 'progress_update'
+  | 'version_update'
+  | 'released';
+
+export type DiscordAnnouncePing = 'none' | 'everyone';
+
+export interface DiscordAnnounceTypeMeta {
+  label: string;
+  emoji: string;
+  titlePrefix: string;
+  colorHex: string;
+}
+
+export const DISCORD_ANNOUNCE_TYPE_META: Record<
+  DiscordAnnounceType,
+  DiscordAnnounceTypeMeta
+> = {
+  new_project: {
+    label: 'เริ่มโปรเจกต์ใหม่',
+    emoji: '🚀',
+    titlePrefix: '🚀 เริ่มโปรเจกต์',
+    colorHex: '#38bdf8',
+  },
+  progress_update: {
+    label: 'อัปเดตความคืบหน้า',
+    emoji: '📈',
+    titlePrefix: '📈 อัปเดตความคืบหน้า',
+    colorHex: '#facc15',
+  },
+  version_update: {
+    label: 'อัปเดตเวอร์ชัน',
+    emoji: '📢',
+    titlePrefix: '📢 อัปเดตเวอร์ชัน',
+    colorHex: '#a855f7',
+  },
+  released: {
+    label: 'พร้อมเล่น / จบแล้ว',
+    emoji: '🎉',
+    titlePrefix: '🎉 พร้อมเล่นแล้ว',
+    colorHex: '#22c55e',
+  },
+};
 
 export interface DiscordAnnouncePayload {
   type: DiscordAnnounceType;
@@ -17,6 +62,8 @@ export interface DiscordAnnouncePayload {
   linkUrl: string;
   bgtUrl?: string;
   genre?: string;
+  version?: string;
+  ping?: DiscordAnnouncePing;
 }
 
 export interface DiscordAnnounceResponse {
@@ -32,14 +79,29 @@ export const DISCORD_EMBED_STATUS_META: Record<
   { label: string; colorHex: string }
 > = {
   translating: { label: 'กำลังแปล', colorHex: '#38bdf8' },
-  qc: { label: 'กำลังตรวจทาน (QC)', colorHex: '#f59e0b' },
-  testing: { label: 'กำลังทดสอบบั๊ก', colorHex: '#f59e0b' },
+  qc: { label: 'กำลังตรวจทาน (QC)', colorHex: '#facc15' },
+  testing: { label: 'กำลังทดสอบบั๊ก', colorHex: '#facc15' },
   updating: { label: 'กำลังอัปเดตเวอร์ชัน', colorHex: '#a855f7' },
   paused: { label: 'พักโปรเจกต์ชั่วคราว', colorHex: '#64748b' },
-  completed: { label: 'แปลเสร็จแล้ว', colorHex: '#10b981' },
-  released: { label: 'ปล่อยดาวน์โหลดแล้ว', colorHex: '#10b981' },
-  updated: { label: 'อัปเดตเสร็จแล้ว', colorHex: '#10b981' },
+  completed: { label: 'แปลเสร็จแล้ว', colorHex: '#22c55e' },
+  released: { label: 'ปล่อยดาวน์โหลดแล้ว', colorHex: '#22c55e' },
+  updated: { label: 'อัปเดตเสร็จแล้ว', colorHex: '#22c55e' },
 };
+
+export function formatDiscordEmbedTitle(
+  announceType: DiscordAnnounceType,
+  rawTitle: string,
+  rawVersion?: string
+): string {
+  const meta =
+    DISCORD_ANNOUNCE_TYPE_META[announceType] || DISCORD_ANNOUNCE_TYPE_META.new_project;
+  const cleanTitle = String(rawTitle || '').trim() || 'ชื่อโปรเจกต์';
+  const cleanVersion = String(rawVersion || '').trim().slice(0, 32);
+  const full = cleanVersion
+    ? `${meta.titlePrefix}: ${cleanTitle} (${cleanVersion})`
+    : `${meta.titlePrefix}: ${cleanTitle}`;
+  return full.slice(0, 256);
+}
 
 export function buildDiscordProgressBar(progress: number): string {
   const clamped = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
@@ -53,7 +115,7 @@ export function resolveDiscordProjectCategory(
 ): string {
   const cleaned = String(rawGenre || '').trim().slice(0, 60);
   if (cleaned) return cleaned;
-  return announceType === 'update' ? 'ประกาศโปรเจกต์' : 'Visual Novel';
+  return announceType === 'version_update' ? 'ประกาศโปรเจกต์' : 'Visual Novel';
 }
 
 const MIGRATION_PREFIX_RE =
