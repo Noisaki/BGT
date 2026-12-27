@@ -103,15 +103,23 @@ export function ProjectsPage() {
     catalogStale,
     catalogUpdatedAt,
     refreshCatalog,
+    hubVersionInfo,
+    hubVersionLoading,
+    refreshHubVersion,
+    isInThaiModHubApp,
     hypeProject,
     currentUser,
     adminDeleteProject,
     openAdminEditor,
     openConfirm,
     triggerHorrorMode,
+    showToast,
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
 
+  type CatalogFilter = 'all' | 'vn' | 'rpg' | 'updated';
+  const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
+  const [catalogSearch, setCatalogSearch] = useState('');
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [search, setSearch] = useState('');
   const [openAcc, setOpenAcc] = useState<number | null>(0);
@@ -119,18 +127,66 @@ export function ProjectsPage() {
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const localizedHub = getThaiModHubText(thaiModHub, siteLang);
 
+  const catalogCounts = useMemo(() => {
+    const isRpg = (cat: string) => /rpg/i.test(cat);
+    const isVn = (cat: string) => /visual|vn/i.test(cat) || !isRpg(cat);
+    return {
+      all: catalogGames.length,
+      vn: catalogGames.filter((g) => isVn(g.category)).length,
+      rpg: catalogGames.filter((g) => isRpg(g.category)).length,
+      updated: catalogGames.filter((g) => g.isNewUpdate).length,
+    };
+  }, [catalogGames]);
+
   const filteredCatalogGames = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = catalogSearch.trim().toLowerCase();
+    const isRpg = (cat: string) => /rpg/i.test(cat);
+    const isVn = (cat: string) => /visual|vn/i.test(cat) || !isRpg(cat);
     return catalogGames
+      .filter((g) => {
+        if (catalogFilter === 'vn') return isVn(g.category);
+        if (catalogFilter === 'rpg') return isRpg(g.category);
+        if (catalogFilter === 'updated') return g.isNewUpdate;
+        return true;
+      })
       .filter((g) =>
         !q
           ? true
           : g.name.toLowerCase().includes(q) ||
             g.developer.toLowerCase().includes(q) ||
-            g.category.toLowerCase().includes(q)
+            g.category.toLowerCase().includes(q) ||
+            g.tags.some((tag) => tag.toLowerCase().includes(q))
       )
       .sort((a, b) => Number(b.isNewUpdate) - Number(a.isNewUpdate));
-  }, [catalogGames, search]);
+  }, [catalogFilter, catalogGames, catalogSearch]);
+
+  const catalogFilterItems: [CatalogFilter, string, number][] = [
+    ['all', t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' }), catalogCounts.all],
+    ['vn', 'VN', catalogCounts.vn],
+    ['rpg', 'RPG', catalogCounts.rpg],
+    ['updated', t({ th: 'อัปเดตล่าสุด', en: 'Updated', ja: '最新更新' }), catalogCounts.updated],
+  ];
+
+  const handleCheckHubUpdate = async () => {
+    const info = await refreshHubVersion(true);
+    if (info) {
+      showToast(
+        t({
+          th: `✅ Thai Mod Hub เวอร์ชันล่าสุดคือ ${info.version}`,
+          en: `✅ Latest Thai Mod Hub version is ${info.version}`,
+          ja: `✅ 最新バージョンは ${info.version} です`,
+        })
+      );
+    } else {
+      showToast(
+        t({
+          th: '⚠️ ตรวจสอบอัปเดตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+          en: '⚠️ Could not check for updates right now.',
+          ja: '⚠️ 更新を確認できませんでした。',
+        })
+      );
+    }
+  };
 
   const statusCounts = useMemo(() => {
     const allWip = projects.filter((p) => isActiveWipStatus(p.status));
@@ -199,9 +255,14 @@ export function ProjectsPage() {
                 <Download className="w-3.5 h-3.5" />
                 {t({ th: 'ศูนย์รวมดาวน์โหลดเกมแปลไทย', en: 'Thai Game Patch Hub', ja: 'タイ語パッチ配布ハブ' })}
               </span>
-              {thaiModHub.version && (
-                <span className="px-2 py-0.5 rounded-full bg-white/10 text-xs font-num font-semibold text-sky-200">
-                  {thaiModHub.version}
+              {(hubVersionInfo?.version || thaiModHub.version) && (
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/15 text-xs font-num font-bold text-sky-200">
+                  {hubVersionInfo?.version || thaiModHub.version}
+                </span>
+              )}
+              {isInThaiModHubApp && (
+                <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[11px] font-semibold">
+                  {t({ th: 'กำลังเปิดในแอป', en: 'In-App Mode', ja: 'アプリ内表示' })}
                 </span>
               )}
               {isAdmin && (
@@ -225,31 +286,45 @@ export function ProjectsPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 sm:min-w-[240px]">
-            <a
-              href={sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors"
-            >
-              <Monitor className="w-4 h-4" />
-              <span>{t({ th: 'ดาวน์โหลดสำหรับ PC', en: 'Download for PC', ja: 'PC版をダウンロード' })}</span>
-            </a>
-            <a
-              href={sanitizeSafeHref(thaiModHub.mobileUrl) || OFFICIAL_LINKS.itch}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-sky-400/50 bg-sky-500/20 hover:bg-sky-500/30 text-white font-bold text-sm transition-colors"
-            >
-              <Smartphone className="w-4 h-4" />
-              <span>{t({ th: 'ดาวน์โหลดสำหรับมือถือ', en: 'Download for Mobile', ja: 'モバイル版をダウンロード' })}</span>
-            </a>
+            {isInThaiModHubApp ? (
+              <button
+                type="button"
+                onClick={() => void handleCheckHubUpdate()}
+                disabled={hubVersionLoading}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${hubVersionLoading ? 'animate-spin' : ''}`} />
+                <span>{t({ th: 'เช็กอัปเดต', en: 'Check for Updates', ja: '更新を確認' })}</span>
+              </button>
+            ) : (
+              <>
+                <a
+                  href={hubVersionInfo?.exeUrl || sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors"
+                >
+                  <Monitor className="w-4 h-4" />
+                  <span>{t({ th: 'ดาวน์โหลดสำหรับ PC', en: 'Download for PC', ja: 'PC版をダウンロード' })}</span>
+                </a>
+                <a
+                  href={sanitizeSafeHref(thaiModHub.mobileUrl) || OFFICIAL_LINKS.itch}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-sky-400/50 bg-sky-500/20 hover:bg-sky-500/30 text-white font-bold text-sm transition-colors"
+                >
+                  <Smartphone className="w-4 h-4" />
+                  <span>{t({ th: 'ดาวน์โหลดสำหรับมือถือ', en: 'Download for Mobile', ja: 'モバイル版をダウンロード' })}</span>
+                </a>
+              </>
+            )}
           </div>
         </div>
       </section>
 
       {/* Central Thai Mod Hub Game Catalog (GitHub games.json) */}
       <section className="space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
           <div>
             <span className="text-[11px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
               THAI MOD HUB CATALOG
@@ -262,17 +337,55 @@ export function ProjectsPage() {
               })}
             </h2>
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+            <div className="relative flex-1 sm:flex-none">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                placeholder={t({ th: 'ค้นหาเกมพร้อมติดตั้ง...', en: 'Search ready games...', ja: 'ゲームを検索...' })}
+                className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs w-full sm:w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              />
+            </div>
+
             <button
               type="button"
               onClick={() => void refreshCatalog(true)}
               disabled={catalogLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] hover:border-emerald-500/50 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-60 cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] hover:border-emerald-500/50 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-60 cursor-pointer transition-colors shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${catalogLoading ? 'animate-spin' : ''}`} />
               <span>{t({ th: 'รีเฟรชรายการ', en: 'Refresh', ja: '更新' })}</span>
             </button>
           </div>
+        </div>
+
+        <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 bgt-scroll">
+          {catalogFilterItems.map(([key, label, count]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setCatalogFilter(key)}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                catalogFilter === key
+                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                  : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-slate-600 dark:text-slate-300 hover:border-emerald-500/40'
+              }`}
+            >
+              <span>{label}</span>
+              <span
+                className={`font-num text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                  catalogFilter === key
+                    ? 'bg-slate-950/15 text-slate-950'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          ))}
         </div>
 
         {catalogError && (
@@ -399,125 +512,156 @@ export function ProjectsPage() {
               const clampedProgress = Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0)));
               const relTime = formatRelativeUpdate(p.updatedAt, siteLang);
               return (
-                <div
+                <article
                   key={p.id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col hover:border-sky-500/40 transition-colors"
+                  className="group relative rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/80 text-white overflow-hidden flex flex-col min-h-[250px] shadow-md hover:border-emerald-400/60 hover:shadow-xl transition-all"
                 >
-                  <div className="aspect-[16/9] relative overflow-hidden">
-                    <SmartImage src={p.cover} alt={p.title} className="w-full h-full object-cover" />
-                    {p.pinned && (
-                      <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-bold shadow-sm">
-                        <Pin className="w-3 h-3" /> {t({ th: 'ปักหมุด', en: 'Pinned', ja: '固定' })}
+                  {/* Full-bleed cover background with dark readable overlay */}
+                  {sanitizeSafeImageSrc(p.cover) ? (
+                    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                      <SmartImage
+                        src={p.cover}
+                        alt={p.title}
+                        variant="banner"
+                        className="w-full h-full object-cover scale-[1.01] group-hover:scale-105 transition-transform duration-500"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.28),transparent_55%),radial-gradient(circle_at_bottom_left,rgba(56,189,248,0.22),transparent_55%)] pointer-events-none"
+                    />
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/75 to-slate-950/45 pointer-events-none"
+                  />
+
+                  {/* Foreground content */}
+                  <div className="relative z-10 p-4 sm:p-5 flex-1 flex flex-col">
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {p.pinned && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-bold shadow-sm">
+                            <Pin className="w-3 h-3" /> {t({ th: 'ปักหมุด', en: 'Pinned', ja: '固定' })}
+                          </span>
+                        )}
+                      </div>
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-md bg-slate-950/75 shrink-0 ${meta.badgeCls}`}>
+                        {isWorking && (
+                          <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${STATUS_DOT_COLORS[p.status]}`} />
+                        )}
+                        <span>{getProjectStatusLabel(p.status, meta.label, siteLang)}</span>
                       </span>
-                    )}
-                    <span className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-sm bg-white/90 dark:bg-slate-950/85 ${meta.badgeCls}`}>
-                      {isWorking && (
-                        <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${STATUS_DOT_COLORS[p.status]}`} />
-                      )}
-                      <span>{getProjectStatusLabel(p.status, meta.label, siteLang)}</span>
-                    </span>
-                  </div>
-                  <div className="p-4 flex-1 flex flex-col">
-                    <h3 className="font-display font-bold text-base text-slate-900 dark:text-white leading-snug">
-                      {p.title}
-                    </h3>
-                    {p.note && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{p.note}</p>
-                    )}
-                    {(p.devName || relTime) && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-                        {p.devName && (
-                          <span className="truncate">
-                            {t({ th: 'โดย', en: 'By', ja: '制作:' })} {p.devName}
-                          </span>
+                    </div>
+
+                    <div className="mt-auto space-y-2.5">
+                      <div>
+                        <h3 className="font-display font-bold text-lg text-white leading-snug drop-shadow-sm">
+                          {p.title}
+                        </h3>
+                        {p.note && (
+                          <p className="text-xs text-slate-200/85 mt-1 line-clamp-2 leading-relaxed">
+                            {p.note}
+                          </p>
                         )}
-                        {relTime && (
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            <span>
-                              {t({ th: 'อัปเดต', en: 'Updated', ja: '更新' })} {relTime}
-                            </span>
-                          </span>
+                        {(p.devName || relTime) && (
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-slate-300/85">
+                            {p.devName && (
+                              <span className="truncate">
+                                {t({ th: 'โดย', en: 'By', ja: '制作:' })} {p.devName}
+                              </span>
+                            )}
+                            {relTime && (
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                <span>
+                                  {t({ th: 'อัปเดต', en: 'Updated', ja: '更新' })} {relTime}
+                                </span>
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
-                    <div className="mt-3">
-                      <div className="flex justify-between text-[11px] font-num mb-1">
-                        <span className="text-slate-500 dark:text-slate-400">
-                          {clampedProgress === 100 && p.status === 'translating'
-                            ? t({ th: 'แปลครบแล้ว รอปล่อย!', en: 'Ready to release!', ja: '公開準備中!' })
-                            : t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗' })}
-                        </span>
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400">{clampedProgress}%</span>
+
+                      <div>
+                        <div className="flex justify-between text-[11px] font-num mb-1">
+                          <span className="text-slate-200/90">
+                            {clampedProgress === 100 && p.status === 'translating'
+                              ? t({ th: 'แปลครบแล้ว รอปล่อย!', en: 'Ready to release!', ja: '公開準備中!' })
+                              : t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗' })}
+                          </span>
+                          <span className="font-bold text-emerald-300">{clampedProgress}%</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-white/15 backdrop-blur-sm overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${STATUS_BAR_COLORS[p.status] || STATUS_BAR_COLORS.translating}`}
+                            style={{ width: `${Math.max(clampedProgress > 0 ? 3 : 0, clampedProgress)}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all duration-500 ${STATUS_BAR_COLORS[p.status] || STATUS_BAR_COLORS.translating}`}
-                          style={{ width: `${Math.max(clampedProgress > 0 ? 3 : 0, clampedProgress)}%` }}
-                        />
+
+                      <div className="pt-3 border-t border-white/15 flex items-center justify-between gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => hypeProject(p.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/30 text-rose-100 text-xs font-semibold cursor-pointer backdrop-blur-sm transition-colors"
+                        >
+                          <Flame className="w-3.5 h-3.5 text-rose-300" />
+                          <span>
+                            {t({ th: 'รอเล่น!', en: 'Hype!', ja: '楽しみ!' })} ({formatCompactLang(p.hypeCount || 0, siteLang)})
+                          </span>
+                        </button>
+                        <div className="flex items-center gap-1">
+                          {sanitizeSafeHref(p.url) && (
+                            <a
+                              href={sanitizeSafeHref(p.url)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={t({ th: 'เปิดลิงก์โปรเจกต์', en: 'Open project link', ja: 'リンクを開く' })}
+                              className="p-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 text-white backdrop-blur-sm transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                          {isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openAdminEditor('projects', p.id)}
+                                aria-label={t({ th: 'แก้ไขโปรเจกต์', en: 'Edit project', ja: '編集' })}
+                                className="p-1.5 rounded-lg border border-amber-400/30 bg-amber-500/20 text-amber-200 hover:bg-amber-500/35 cursor-pointer backdrop-blur-sm transition-colors"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openConfirm({
+                                    title: t({ th: 'ลบโปรเจกต์', en: 'Delete Project', ja: 'プロジェクト削除' }),
+                                    message: t({
+                                      th: `ต้องการลบ "${p.title}" ใช่ไหม?`,
+                                      en: `Delete "${p.title}"?`,
+                                      ja: `「${p.title}」を削除しますか？`,
+                                    }),
+                                    danger: true,
+                                    confirmText: t({ th: 'ลบเลย', en: 'Delete', ja: '削除' }),
+                                    onConfirm: () => {
+                                      adminDeleteProject(p.id);
+                                    },
+                                  })
+                                }
+                                className="p-1.5 rounded-lg border border-rose-400/30 bg-rose-500/20 text-rose-200 hover:bg-rose-500/35 cursor-pointer backdrop-blur-sm transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <div className="mt-auto pt-4">
-                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => hypeProject(p.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/12 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold cursor-pointer"
-                      >
-                        <Flame className="w-3.5 h-3.5" />
-                        <span>
-                          {t({ th: 'รอเล่น!', en: 'Hype!', ja: '楽しみ!' })} ({formatCompactLang(p.hypeCount || 0, siteLang)})
-                        </span>
-                      </button>
-                      <div className="flex items-center gap-1">
-                        {sanitizeSafeHref(p.url) && (
-                          <a
-                            href={sanitizeSafeHref(p.url)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                        )}
-                        {isAdmin && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openAdminEditor('projects', p.id)}
-                              aria-label={t({ th: 'แก้ไขโปรเจกต์', en: 'Edit project', ja: '編集' })}
-                              className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openConfirm({
-                                  title: t({ th: 'ลบโปรเจกต์', en: 'Delete Project', ja: 'プロジェクト削除' }),
-                                  message: t({
-                                    th: `ต้องการลบ "${p.title}" ใช่ไหม?`,
-                                    en: `Delete "${p.title}"?`,
-                                    ja: `「${p.title}」を削除しますか？`,
-                                  }),
-                                  danger: true,
-                                  confirmText: t({ th: 'ลบเลย', en: 'Delete', ja: '削除' }),
-                                  onConfirm: () => {
-                                    adminDeleteProject(p.id);
-                                  },
-                                })
-                              }
-                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                      </div>
-                    </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>

@@ -7,6 +7,7 @@ import {
   FolderOpen,
   HardDrive,
   HeartHandshake,
+  Laptop,
   Loader2,
   Monitor,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
   Smartphone,
   Sparkles,
   Tag,
+  Terminal,
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
@@ -26,8 +28,49 @@ import {
 import { OFFICIAL_LINKS } from '../lib/constants';
 import { pickLang } from '../lib/i18n';
 import { sanitizeSafeHref } from '../lib/rules';
-import type { ThaiModHubGame } from '../lib/thaiModHubCatalog';
+import type { ThaiModHubGame, ThaiModHubPlatform } from '../lib/thaiModHubCatalog';
 import { SmartImage } from './SmartImage';
+
+const PLATFORM_META: Record<
+  ThaiModHubPlatform,
+  { label: string; Icon: typeof Monitor }
+> = {
+  windows: { label: 'Windows', Icon: Monitor },
+  android: { label: 'Android', Icon: Smartphone },
+  macos: { label: 'macOS', Icon: Laptop },
+  linux: { label: 'Linux', Icon: Terminal },
+};
+
+function PlatformBadges({
+  platforms,
+  compact = false,
+}: {
+  platforms: ThaiModHubPlatform[];
+  compact?: boolean;
+}) {
+  if (!platforms || platforms.length === 0) return null;
+  return (
+    <div className="flex items-center gap-1" aria-label="Supported platforms">
+      {platforms.map((plat) => {
+        const meta = PLATFORM_META[plat];
+        if (!meta) return null;
+        const Icon = meta.Icon;
+        return (
+          <span
+            key={plat}
+            title={meta.label}
+            className={`inline-flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 ${
+              compact ? 'w-5 h-5' : 'gap-1 px-1.5 py-0.5 text-[10px] font-medium'
+            }`}
+          >
+            <Icon className="w-3 h-3 shrink-0" />
+            {!compact && <span>{meta.label}</span>}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
 
 function formatCachedTime(ts: number | null, lang: 'th' | 'en' | 'ja'): string {
   if (!ts) return '';
@@ -158,9 +201,9 @@ interface MissingAppPromptProps {
 }
 
 function MissingAppPromptModal({ game, onClose, onOpenDetails }: MissingAppPromptProps) {
-  const { siteLang, thaiModHub } = useApp();
+  const { siteLang, thaiModHub, hubVersionInfo } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
-  const pcUrl = sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch;
+  const pcUrl = hubVersionInfo?.exeUrl || sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch;
   const mobileUrl = sanitizeSafeHref(thaiModHub.mobileUrl) || OFFICIAL_LINKS.itch;
   const canBrowserInstall = isFileSystemAccessSupported() && isZipArchiveUrl(game.downloadUrl);
 
@@ -259,7 +302,7 @@ interface GameDetailModalProps {
 }
 
 export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
-  const { siteLang, thaiModHub, showToast } = useApp();
+  const { siteLang, thaiModHub, hubVersionInfo, showToast } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [missingAppOpen, setMissingAppOpen] = useState(false);
   const [installProgress, setInstallProgress] = useState<InstallProgress>({
@@ -300,7 +343,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
   const sizeLabel = isThai ? game.size : game.sizeEn || game.size;
   const tags = isThai ? game.tags : game.tagsEn.length > 0 ? game.tagsEn : game.tags;
   const changelog = isThai ? game.changelog : game.changelogEn || game.changelog;
-  const pcHubUrl = sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch;
+  const pcHubUrl = hubVersionInfo?.exeUrl || sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch;
   const fsSupported = isFileSystemAccessSupported();
   const isZip = isZipArchiveUrl(game.downloadUrl);
   const isInstalling =
@@ -422,6 +465,16 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                 </div>
               </div>
             </div>
+
+            {/* Supported Platforms */}
+            {game.platforms?.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-medium">
+                  {t({ th: 'แพลตฟอร์มที่รองรับ:', en: 'Platforms:', ja: '対応プラットフォーム:' })}
+                </span>
+                <PlatformBadges platforms={game.platforms} />
+              </div>
+            )}
 
             {/* Primary Install via Thai Mod Hub */}
             <div className="space-y-2.5">
@@ -711,13 +764,16 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
 
         <div className="p-4 flex-1 flex flex-col gap-3">
           <div>
-            <button
-              type="button"
-              onClick={() => onSelect(game)}
-              className="font-display font-bold text-base text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 text-left leading-snug cursor-pointer transition-colors"
-            >
-              {game.name}
-            </button>
+            <div className="flex items-start justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => onSelect(game)}
+                className="font-display font-bold text-base text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 text-left leading-snug cursor-pointer transition-colors"
+              >
+                {game.name}
+              </button>
+              <PlatformBadges platforms={game.platforms} compact />
+            </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {game.developer ? `${t({ th: 'โดย', en: 'By', ja: '制作:' })} ${game.developer}` : game.category}
             </p>

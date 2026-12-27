@@ -2,10 +2,24 @@ import { sanitizeSafeHref, sanitizeSafeImageSrc } from './rules';
 
 export const THAI_MOD_HUB_GAMES_JSON_URL =
   'https://raw.githubusercontent.com/Noisaki/thai-mod-hub-assets/main/games.json';
+export const THAI_MOD_HUB_VERSION_JSON_URL =
+  'https://raw.githubusercontent.com/Noisaki/thai-mod-hub-assets/main/version.json';
 
 export const THAI_MOD_HUB_CACHE_KEY = 'bgt_tmh_catalog_cache_v1';
+export const THAI_MOD_HUB_VERSION_CACHE_KEY = 'bgt_tmh_version_cache_v1';
 export const THAI_MOD_HUB_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 export const THAI_MOD_HUB_FETCH_TIMEOUT_MS = 10_000;
+
+export type ThaiModHubPlatform = 'windows' | 'android' | 'macos' | 'linux';
+
+export interface ThaiModHubVersionInfo {
+  version: string;
+  exeUrl: string;
+  linuxUrl: string;
+  macUrl: string;
+  notes: string;
+  fetchedAt: number;
+}
 
 export interface RawThaiModHubGame {
   id?: unknown;
@@ -31,6 +45,11 @@ export interface RawThaiModHubGame {
   icon_drive_id?: unknown;
   store_url?: unknown;
   patreon_url?: unknown;
+  exe_check?: unknown;
+  target_rpa?: unknown;
+  platforms?: unknown;
+  platform?: unknown;
+  os?: unknown;
 }
 
 export interface ThaiModHubGame {
@@ -58,6 +77,7 @@ export interface ThaiModHubGame {
   storeUrl: string;
   patreonUrl: string;
   deepLink: string;
+  platforms: ThaiModHubPlatform[];
 }
 
 export interface ThaiModHubCatalogResult {
@@ -128,6 +148,44 @@ export function resolveThaiModHubDownloadUrl(raw: unknown): string {
   return '';
 }
 
+function resolvePlatforms(raw: RawThaiModHubGame): ThaiModHubPlatform[] {
+  const candidates: string[] = [];
+  const collect = (val: unknown) => {
+    if (Array.isArray(val)) {
+      for (const item of val) {
+        if (typeof item === 'string') candidates.push(item.trim().toLowerCase());
+      }
+    } else if (typeof val === 'string') {
+      candidates.push(...val.split(/[,;/\s]+/).map((s) => s.trim().toLowerCase()));
+    }
+  };
+  collect(raw.platforms);
+  collect(raw.platform);
+  collect(raw.os);
+
+  const out = new Set<ThaiModHubPlatform>();
+  for (const c of candidates) {
+    if (!c) continue;
+    if (c.includes('win') || c === 'pc') out.add('windows');
+    if (c.includes('android') || c.includes('mobile') || c.includes('joiplay')) out.add('android');
+    if (c.includes('mac') || c.includes('osx') || c.includes('darwin')) out.add('macos');
+    if (c.includes('linux')) out.add('linux');
+  }
+  if (out.size > 0) return Array.from(out);
+
+  // Smart default when games.json omits explicit platforms:
+  // Ren'Py packs with target_rpa run on Windows, Android (JoiPlay), and macOS.
+  const exeCheck = cleanStr(raw.exe_check, 120).toLowerCase();
+  const targetRpa = cleanStr(raw.target_rpa, 120).toLowerCase();
+  if (targetRpa.endsWith('.rpa')) {
+    return ['windows', 'android', 'macos'];
+  }
+  if (exeCheck.endsWith('.exe')) {
+    return ['windows'];
+  }
+  return ['windows'];
+}
+
 export function normalizeThaiModHubGame(raw: RawThaiModHubGame): ThaiModHubGame | null {
   if (!raw || typeof raw !== 'object') return null;
   const id = cleanStr(raw.id, 80);
@@ -166,6 +224,7 @@ export function normalizeThaiModHubGame(raw: RawThaiModHubGame): ThaiModHubGame 
     storeUrl: sanitizeSafeHref(cleanStr(raw.store_url, 500)),
     patreonUrl: sanitizeSafeHref(cleanStr(raw.patreon_url, 500)),
     deepLink: buildThaiModHubDeepLink(id),
+    platforms: resolvePlatforms(raw),
   };
 }
 
@@ -182,11 +241,18 @@ function readCatalogCache(): StoredCatalogCache | null {
     if (!parsed || typeof parsed.cachedAt !== 'number' || !Array.isArray(parsed.games)) {
       return null;
     }
-    // Re-validate cached URLs & deep links on read for safety
-    const games = parsed.games.filter(
-      (g): g is ThaiModHubGame =>
-        Boolean(g && typeof g === 'object' && isValidThaiModHubGameId(String(g.id || '')) && g.name)
-    );
+    const games = parsed.games
+      .filter(
+        (g): g is ThaiModHubGame =>
+          Boolean(g && typeof g === 'object' && isValidThaiModHubGameId(String(g.id || '')) && g.name)
+      )
+      .map((g) => ({
+        ...g,
+        platforms:
+          Array.isArray(g.platforms) && g.platforms.length > 0
+            ? g.platforms
+            : (['windows', 'android', 'macos'] as ThaiModHubPlatform[]),
+      }));
     return { cachedAt: parsed.cachedAt, games };
   } catch {
     return null;
@@ -272,6 +338,119 @@ export async function fetchThaiModHubCatalog(opts?: {
       cachedAt: null,
       error: reason,
     };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Detects when the BGT site is opened inside the Thai Mod Hub desktop/mobile app
+ * (via custom User-Agent token or explicit query/hash parameter).
+ */
+export function detectIsInThaiModHubApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const ua = navigator.userAgent || '';
+    if (/thaimodhub|thai-mod-hub/i.test(ua)) return true;
+
+    const searchParams = new URLSearchParams(window.location.search || '');
+    const appParam = (searchParams.get('app') || '').toLowerCase();
+    const sourceParam = (searchParams.get('source') || '').toLowerCase();
+    if (
+      searchParams.get('inApp') === '1' ||
+      searchParams.get('tmh') === '1' ||
+      appParam === 'thaimodhub' ||
+      sourceParam === 'thaimodhub'
+    ) {
+      return true;
+    }
+
+    const hash = window.location.hash || '';
+    const qIdx = hash.indexOf('?');
+    if (qIdx >= 0) {
+      const hp = new URLSearchParams(hash.slice(qIdx + 1));
+      if (
+        hp.get('inApp') === '1' ||
+        hp.get('tmh') === '1' ||
+        (hp.get('app') || '').toLowerCase() === 'thaimodhub'
+      ) {
+        return true;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+function formatVersionLabel(raw: unknown): string {
+  const s = cleanStr(raw, 40).replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!s) return '';
+  return s.toLowerCase().startsWith('v') ? s : `v${s}`;
+}
+
+export async function fetchThaiModHubVersion(opts?: {
+  forceRefresh?: boolean;
+}): Promise<ThaiModHubVersionInfo | null> {
+  const force = Boolean(opts?.forceRefresh);
+  const now = Date.now();
+
+  if (!force) {
+    try {
+      const cachedRaw = localStorage.getItem(THAI_MOD_HUB_VERSION_CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw) as ThaiModHubVersionInfo;
+        if (
+          cached &&
+          cached.version &&
+          typeof cached.fetchedAt === 'number' &&
+          now - cached.fetchedAt < THAI_MOD_HUB_CACHE_TTL_MS
+        ) {
+          return cached;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), THAI_MOD_HUB_FETCH_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(THAI_MOD_HUB_VERSION_JSON_URL, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+      cache: force ? 'no-store' : 'default',
+    });
+    if (!res.ok) return null;
+    const raw = (await res.json()) as {
+      version?: unknown;
+      exe_url?: unknown;
+      linux_url?: unknown;
+      mac_url?: unknown;
+      notes?: unknown;
+    };
+    const version = formatVersionLabel(raw?.version);
+    if (!version) return null;
+
+    const info: ThaiModHubVersionInfo = {
+      version,
+      exeUrl: sanitizeSafeHref(cleanStr(raw.exe_url, 500)),
+      linuxUrl: sanitizeSafeHref(cleanStr(raw.linux_url, 500)),
+      macUrl: sanitizeSafeHref(cleanStr(raw.mac_url, 500)),
+      notes: cleanStr(raw.notes, 1000),
+      fetchedAt: now,
+    };
+
+    try {
+      localStorage.setItem(THAI_MOD_HUB_VERSION_CACHE_KEY, JSON.stringify(info));
+    } catch {
+      // ignore
+    }
+    return info;
+  } catch {
+    return null;
   } finally {
     clearTimeout(timer);
   }

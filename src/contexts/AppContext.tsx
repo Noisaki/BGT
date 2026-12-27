@@ -33,7 +33,13 @@ import {
 import { audioEngine, type BgmStatus } from '../lib/audio';
 import { auth, db } from '../lib/firebase';
 import { sanitizeExternalImageUrl } from '../lib/imageUpload';
-import { fetchThaiModHubCatalog, type ThaiModHubGame } from '../lib/thaiModHubCatalog';
+import {
+  detectIsInThaiModHubApp,
+  fetchThaiModHubCatalog,
+  fetchThaiModHubVersion,
+  type ThaiModHubGame,
+  type ThaiModHubVersionInfo,
+} from '../lib/thaiModHubCatalog';
 import {
   getDocumentTitle,
   getNavLabel,
@@ -260,6 +266,10 @@ interface AppContextValue {
   catalogStale: boolean;
   catalogUpdatedAt: number | null;
   refreshCatalog: (force?: boolean) => Promise<void>;
+  hubVersionInfo: ThaiModHubVersionInfo | null;
+  hubVersionLoading: boolean;
+  refreshHubVersion: (force?: boolean) => Promise<ThaiModHubVersionInfo | null>;
+  isInThaiModHubApp: boolean;
   evalGames: EvalGame[];
   customEvalGames: EvalGame[];
   posts: CommunityPost[];
@@ -551,6 +561,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogStale, setCatalogStale] = useState(false);
   const [catalogUpdatedAt, setCatalogUpdatedAt] = useState<number | null>(null);
+  const [hubVersionInfo, setHubVersionInfo] = useState<ThaiModHubVersionInfo | null>(null);
+  const [hubVersionLoading, setHubVersionLoading] = useState(false);
+  const isInThaiModHubApp = useMemo(() => detectIsInThaiModHubApp(), []);
   const [customEvalGames, setCustomEvalGames] = useState<EvalGame[]>([]);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>(() => {
@@ -2612,9 +2625,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCatalogLoading(false);
   }, []);
 
+  const refreshHubVersion = useCallback(async (force = false) => {
+    setHubVersionLoading(true);
+    const info = await fetchThaiModHubVersion({ forceRefresh: force });
+    if (info) {
+      setHubVersionInfo(info);
+    }
+    setHubVersionLoading(false);
+    return info;
+  }, []);
+
   useEffect(() => {
     void refreshCatalog(false);
-  }, [refreshCatalog]);
+    void refreshHubVersion(false);
+  }, [refreshCatalog, refreshHubVersion]);
 
   const evalGames = useMemo<EvalGame[]>(() => {
     const seen = new Set<string>();
@@ -3467,6 +3491,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     catalogStale,
     catalogUpdatedAt,
     refreshCatalog,
+    hubVersionInfo,
+    hubVersionLoading,
+    refreshHubVersion,
+    isInThaiModHubApp,
     evalGames,
     customEvalGames,
     posts,
