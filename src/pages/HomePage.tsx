@@ -2,9 +2,6 @@ import { useMemo, useState } from 'react';
 import {
   Award,
   CalendarCheck,
-  ChevronLeft,
-  ChevronRight,
-  Crown,
   Download,
   ExternalLink,
   Eye,
@@ -16,7 +13,6 @@ import {
   Plus,
   Smartphone,
   Sparkles,
-  Trophy,
   UserCog,
   Users,
   Zap,
@@ -35,7 +31,6 @@ import {
 import {
   formatNum,
   getBangkokDateStr,
-  getEffectiveRoleTier,
   getLevelData,
   getRoleTierMeta,
   isVerifiedVoteAdmin,
@@ -47,7 +42,6 @@ import { ActiveTranslationSpotlight } from '../components/ActiveTranslationSpotl
 import { AvatarFrame } from '../components/AvatarFrame';
 import { SmartImage } from '../components/SmartImage';
 import { TitleBadge } from '../components/TitleBadge';
-import { XmasStarTreeEvent } from '../components/XmasStarTreeEvent';
 
 export function HomePage() {
   const {
@@ -55,7 +49,6 @@ export function HomePage() {
     currentUser,
     myUserRecord,
     myQuizRank,
-    quizTop3Map,
     myEco,
     effectiveTier,
     globalHearts,
@@ -72,14 +65,10 @@ export function HomePage() {
     openAdminEditor,
     openLoginGate,
     setPage,
-    setHoverUser,
-    isXmasActive,
-    lkArchive,
   } = useApp();
 
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
 
-  const [podiumPage, setPodiumPage] = useState(0);
   const [heartPulse, setHeartPulse] = useState(false);
   const [floaters, setFloaters] = useState<{ id: number; text: string; x: number }[]>([]);
 
@@ -109,124 +98,6 @@ export function HomePage() {
     : localizedLevelTitle;
   const localizedBadge = myUserRecord.bio || `Lv.${lvData.level} ${localizedLevelTitle}`;
   const localizedHub = getThaiModHubText(thaiModHub, siteLang);
-
-  const userEntries = useMemo(() => {
-    return Object.entries(usersCache).map(([uid, u]) => ({
-      uid,
-      name: u.customName || u.name || t({ th: 'สมาชิก BGT', en: 'BGT Member', ja: 'BGTメンバー' }),
-      avatar: u.customAvatar || u.avatar || '',
-      decoration: resolveEffectiveQuizCosmetics(u.decoration, u.equippedTitle, quizTop3Map[uid] ?? null).decoration,
-      cardFrameStyle: u.cardFrameStyle || 'none',
-      donate: Number(u.donateAmount) || 0,
-      hearts: Number(u.heartsClicked) || 0,
-      vote: Number(u.votePoints) || 0,
-      devHearts: Number(u.devHeartsGiven) || 0,
-      xmasGifts: Number(u.xmasGiftCountV2) || 0,
-      xmasStars: Number(u.xmasStars) || 0,
-      equippedTitle: resolveEffectiveQuizCosmetics(u.decoration, u.equippedTitle, quizTop3Map[uid] ?? null).equippedTitle || '',
-      roleTier: getEffectiveRoleTier(u.roleTier, Number(u.donateAmount) || 0),
-      level: getLevelData(Number(u.heartsClicked) || 0).level,
-    }));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usersCache, quizTop3Map, siteLang]);
-
-  const totalCommunityStars = useMemo(
-    () =>
-      userEntries.reduce(
-        (sum, u) => sum + u.xmasStars + Math.min(25, Math.floor(u.xmasGifts / 5)),
-        0
-      ),
-    [userEntries]
-  );
-
-  const podiums = useMemo(() => {
-    const list = [
-      {
-        key: 'donate',
-        title: pickLang(siteLang, {
-          th: '👑 ผู้สนับสนุนสูงสุด',
-          en: '👑 Top Supporters',
-          ja: '👑 トップサポーター',
-        }),
-        unit: '฿',
-        rows: [...userEntries].filter((x) => x.donate > 0).sort((a, b) => b.donate - a.donate).slice(0, 3).map((x) => ({ ...x, val: x.donate })),
-      },
-      {
-        key: 'hearts',
-        title: pickLang(siteLang, {
-          th: '❤️ กองกำลังส่งหัวใจ',
-          en: '❤️ Heart Champions',
-          ja: '❤️ ハート応援王',
-        }),
-        unit: pickLang(siteLang, { th: 'ดวง', en: 'hearts', ja: 'ハート' }),
-        rows: [...userEntries].filter((x) => x.hearts > 0).sort((a, b) => b.hearts - a.hearts).slice(0, 3).map((x) => ({ ...x, val: x.hearts })),
-      },
-      {
-        key: 'vote',
-        title: pickLang(siteLang, {
-          th: '🔥 สายเปย์ดันเกม',
-          en: '🔥 Top Game Boosters',
-          ja: '🔥 ゲーム投票王',
-        }),
-        unit: POINT_UNIT,
-        rows: [...userEntries].filter((x) => x.vote > 0).sort((a, b) => b.vote - a.vote).slice(0, 3).map((x) => ({ ...x, val: x.vote })),
-      },
-      {
-        key: 'dev',
-        title: pickLang(siteLang, {
-          th: '🤝 ผู้พิทักษ์ผู้สร้าง',
-          en: '🤝 Creator Guardians',
-          ja: '🤝 開発者サポーター',
-        }),
-        unit: pickLang(siteLang, { th: 'ครั้ง', en: 'times', ja: '回' }),
-        rows: [...userEntries].filter((x) => x.devHearts > 0).sort((a, b) => b.devHearts - a.devHearts).slice(0, 3).map((x) => ({ ...x, val: x.devHearts })),
-      },
-    ];
-    if (isXmasActive) {
-      list.push({
-        key: 'xmas',
-        title: pickLang(siteLang, {
-          th: '🎅 ซานต้าคริสต์มาส',
-          en: '🎅 Holiday Santas',
-          ja: '🎅 クリスマスサンタ',
-        }),
-        unit: pickLang(siteLang, { th: 'กล่อง', en: 'gifts', ja: '箱' }),
-        rows: [...userEntries].filter((x) => x.xmasGifts > 0).sort((a, b) => b.xmasGifts - a.xmasGifts).slice(0, 3).map((x) => ({ ...x, val: x.xmasGifts })),
-      });
-    }
-    if (lkArchive.length > 0) {
-      list.push({
-        key: 'lk',
-        title: pickLang(siteLang, {
-          th: '🪷 ตำนานลอยกระทง 2026',
-          en: '🪷 Loy Krathong 2026',
-          ja: '🪷 ロイクラトン2026',
-        }),
-        unit: pickLang(siteLang, { th: 'คะแนน', en: 'pts', ja: 'pt' }),
-        rows: lkArchive.slice(0, 3).map((x) => ({
-          uid: x.id,
-          name: x.name,
-          avatar: x.avatar || '',
-          decoration: 'krathong_supreme',
-          cardFrameStyle: 'none',
-          val: x.score,
-          donate: 0,
-          hearts: 0,
-          vote: 0,
-          devHearts: 0,
-          xmasGifts: 0,
-          xmasStars: 0,
-          equippedTitle: '',
-          roleTier: 0,
-          level: 1,
-        })),
-      });
-    }
-    return list;
-  }, [isXmasActive, lkArchive, siteLang, userEntries]);
-
-  const activePodiumIdx = podiums.length > 0 ? podiumPage % podiums.length : 0;
-  const activePodium = podiums[activePodiumIdx] || podiums[0];
 
   const handleHeartPress = () => {
     clickCheerHeart();
@@ -613,15 +484,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 3. Christmas 2026: Community Star Tree, Daily Advent & Secret Santa */}
-      {isXmasActive && (
-        <XmasStarTreeEvent
-          userEntries={userEntries}
-          totalCommunityStars={totalCommunityStars}
-        />
-      )}
-
-      {/* 4. Thai Mod Hub Spotlight */}
+      {/* 3. Thai Mod Hub Spotlight */}
       <section className="rounded-3xl border border-emerald-500/35 bg-gradient-to-br from-emerald-950/90 via-slate-900 to-sky-950/85 text-white overflow-hidden relative shadow-xl">
         {sanitizeSafeImageSrc(thaiModHub.cover) && (
           <>
@@ -688,7 +551,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 4.5 Community Posts & Updates Feed */}
+      {/* 4. Community Posts & Updates Feed */}
       {(posts.length > 0 || isAdmin) && (
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-3">
@@ -769,189 +632,6 @@ export function HomePage() {
           )}
         </section>
       )}
-
-      {/* 5. Luxury Top 3 Hall of Fame Spotlight Podium */}
-      <section className="rounded-3xl border border-amber-500/25 bg-white dark:bg-[#0F172A] overflow-hidden shadow-lg shadow-slate-950/10">
-        <div className="podium-stage-bg p-4 sm:p-6 space-y-5">
-          {/* Header + Clean Prev/Next controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
-                <Trophy className="w-6 h-6 text-amber-400 drop-shadow" />
-                <span>{t({ th: 'แท่นเกียรติยศ Top 3 ประจำเว็บ', en: 'Hall of Fame Top 3 Stage', ja: '殿堂入り Top 3 ステージ' })}</span>
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {t({ th: 'เลือกหมวดหมู่เพื่อชม 3 อันดับสูงสุดของชุมชน BGT', en: 'Switch categories to spotlight our top 3 community legends', ja: 'カテゴリを切り替えてトップ3をチェック！' })}
-              </p>
-            </div>
-            {podiums.length > 1 && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setPodiumPage((p) => (p - 1 + podiums.length) % podiums.length)}
-                  className="min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 hover:border-amber-400/60 cursor-pointer"
-                  aria-label="Previous category"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPodiumPage((p) => (p + 1) % podiums.length)}
-                  className="min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 hover:border-amber-400/60 cursor-pointer"
-                  aria-label="Next category"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Clean Scrollable Category Switcher */}
-          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 bgt-scroll">
-            {podiums.map((pod, idx) => {
-              const active = idx === activePodiumIdx;
-              return (
-                <button
-                  key={pod.key}
-                  type="button"
-                  onClick={() => setPodiumPage(idx)}
-                  className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-amber-300 text-amber-950 shadow-md shadow-amber-500/20'
-                      : 'bg-white/70 dark:bg-slate-900/65 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-amber-400/45'
-                  }`}
-                >
-                  {pod.title}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Balanced Top 3 Hall of Fame Podium (Mobile: #1 hero card + #2/#3 side-by-side; Desktop: centered proportional podium) */}
-          {activePodium && activePodium.rows.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 py-10 text-center text-xs text-slate-400">
-              {t({ th: 'ยังไม่มีข้อมูลอันดับในหมวดนี้', en: 'No rankings in this category yet', ja: 'このカテゴリの記録はまだありません' })}
-            </div>
-          ) : activePodium ? (
-            <div className="max-w-3xl mx-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 items-end pt-3 sm:pt-6">
-              {([0, 1, 2] as const).map((slotIdx) => {
-                const r = activePodium.rows[slotIdx];
-                const rank = slotIdx + 1;
-                const isGold = rank === 1;
-                const isSilver = rank === 2;
-                // Mobile: #1 spans full top row, #2 & #3 sit side-by-side underneath
-                // Desktop: classic podium order [#2 left, #1 center, #3 right]
-                const orderCls = isGold
-                  ? 'col-span-2 sm:col-span-1 order-1 sm:order-2'
-                  : isSilver
-                    ? 'col-span-1 order-2 sm:order-1'
-                    : 'col-span-1 order-3 sm:order-3';
-
-                if (!r) {
-                  return (
-                    <div
-                      key={`empty_${slotIdx}`}
-                      className={`${orderCls} min-w-0 w-full rounded-2xl border border-dashed border-slate-300/70 dark:border-slate-700/80 bg-slate-100/40 dark:bg-slate-900/35 flex flex-col items-center justify-center text-slate-400 text-xs gap-1 ${
-                        isGold ? 'py-7 sm:py-12' : 'py-6 sm:py-9'
-                      }`}
-                    >
-                      <span className="font-num font-black text-base opacity-50">#{rank}</span>
-                      <span>{t({ th: 'ว่าง', en: 'Open', ja: '空席' })}</span>
-                    </div>
-                  );
-                }
-
-                const cardCls = isGold
-                  ? 'border-amber-400/75 bg-gradient-to-b from-amber-500/20 via-amber-500/8 to-white/95 dark:to-slate-900/90 fan-card-glow-1'
-                  : isSilver
-                    ? 'border-sky-300/65 bg-gradient-to-b from-sky-400/16 via-slate-400/6 to-white/95 dark:to-slate-900/90 fan-card-glow-2'
-                    : 'border-orange-400/60 bg-gradient-to-b from-orange-500/16 via-amber-700/6 to-white/95 dark:to-slate-900/90 fan-card-glow-3';
-                const baseBarCls = isGold
-                  ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500'
-                  : isSilver
-                    ? 'bg-gradient-to-r from-sky-300 via-slate-200 to-sky-400'
-                    : 'bg-gradient-to-r from-orange-400 via-amber-400 to-orange-500';
-                const badgeCls = isGold
-                  ? 'bg-amber-400 text-amber-950 shadow-sm shadow-amber-400/40'
-                  : isSilver
-                    ? 'bg-slate-200 text-slate-900'
-                    : 'bg-orange-400 text-orange-950';
-                const decoToShow =
-                  isGold && (!r.decoration || r.decoration === 'none')
-                    ? 'quiz_fan_1'
-                    : isSilver && (!r.decoration || r.decoration === 'none')
-                      ? 'quiz_fan_2'
-                      : rank === 3 && (!r.decoration || r.decoration === 'none')
-                        ? 'quiz_fan_3'
-                        : r.decoration;
-
-                return (
-                  <button
-                    key={r.uid}
-                    type="button"
-                    onClick={(e) => setHoverUser({ uid: r.uid, anchorRect: e.currentTarget.getBoundingClientRect() })}
-                    className={`${orderCls} relative min-w-0 w-full rounded-2xl border flex ${
-                      isGold
-                        ? 'flex-row sm:flex-col items-center sm:justify-center text-left sm:text-center px-4 py-4 sm:px-5 sm:pt-7 sm:pb-6 gap-4 sm:gap-2.5 sm:mb-3'
-                        : 'flex-col items-center justify-center text-center px-2.5 pt-5 pb-4 sm:px-4 sm:pt-6 sm:pb-5 gap-2'
-                    } cursor-pointer transition-transform hover:-translate-y-1 shadow-md ${cardCls}`}
-                  >
-                    {/* Bottom pedestal accent bar */}
-                    <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-0 h-1.5 rounded-b-2xl ${baseBarCls}`} />
-
-                    {/* Rank + Avatar */}
-                    <div className={`relative shrink-0 flex flex-col items-center ${isGold ? 'sm:mb-0.5' : ''}`}>
-                      {isGold && (
-                        <Crown className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 -mb-1 sm:-mb-0.5 drop-shadow-[0_0_8px_rgba(251,191,36,0.75)] z-20" />
-                      )}
-                      <AvatarFrame
-                        src={r.avatar}
-                        name={r.name}
-                        decorationId={decoToShow}
-                        size={isGold ? 'lg' : 'md'}
-                      />
-                      <span
-                        className={`-mt-2 z-20 px-2 py-0.5 rounded-full text-[10px] font-num font-black border border-white/70 dark:border-slate-900 ${badgeCls}`}
-                      >
-                        #{rank}
-                      </span>
-                    </div>
-
-                    {/* User Info + Value */}
-                    <div className={`min-w-0 flex-1 sm:w-full flex flex-col ${isGold ? 'items-start sm:items-center' : 'items-center'} gap-1`}>
-                      <div className="font-display font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white w-full min-w-0 truncate">
-                        {r.name}
-                      </div>
-                      <div className={`max-w-full ${isGold ? 'flex' : 'hidden sm:flex'} justify-center overflow-hidden`}>
-                        <TitleBadge
-                          rawTitle={r.equippedTitle}
-                          level={r.level}
-                          roleTier={r.roleTier}
-                          lang={siteLang}
-                          size="xs"
-                          fallback={getLocalizedLevelTitle(r.level, getLevelData(r.hearts).title, siteLang)}
-                        />
-                      </div>
-                      <div
-                        className={`font-num font-black leading-tight ${
-                          isGold
-                            ? 'text-lg sm:text-xl text-amber-600 dark:text-amber-300'
-                            : isSilver
-                              ? 'text-base sm:text-lg text-sky-600 dark:text-sky-300'
-                              : 'text-base sm:text-lg text-orange-600 dark:text-orange-300'
-                        }`}
-                      >
-                        {formatCompactLang(r.val, siteLang)}{' '}
-                        <span className="text-[11px] sm:text-xs font-semibold opacity-80">{activePodium.unit}</span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-        </div>
-      </section>
     </div>
   );
 }

@@ -39,11 +39,9 @@ const NAV_ITEMS: { id: PageId; icon: typeof Home }[] = [
   { id: 'home', icon: Home },
   { id: 'projects', icon: BookOpen },
   { id: 'vote', icon: Vote },
-  { id: 'rank', icon: Trophy },
   { id: 'eval', icon: Flame },
   { id: 'donate', icon: Heart },
   { id: 'dev', icon: Users },
-  { id: 'quiz', icon: Dices },
 ];
 
 export function TopNav() {

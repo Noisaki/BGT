@@ -798,7 +798,6 @@ const TABS = [
   { id: 'projects', label: 'โปรเจกต์', icon: BookOpen },
   { id: 'devs', label: 'ผู้พัฒนา', icon: Users },
   { id: 'eval', label: 'เกมประเมิน', icon: Star },
-  { id: 'quiz', label: 'มินิเกม', icon: Gamepad2 },
   { id: 'slips', label: 'สลิป & ยศ', icon: ShieldCheck },
   { id: 'system', label: 'ทดสอบระบบ', icon: Wrench },
 ] as const;
@@ -1260,7 +1259,7 @@ export function AdminModal() {
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = adminModalTab === t.id;
-            const showReportBadge = t.id === 'quiz' && quizReports.length > 0;
+            const showReportBadge = false;
             return (
               <button
                 key={t.id}
@@ -3676,23 +3675,6 @@ export function AdminModal() {
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
                 >
                   <span>ไปตรวจสลิป</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between">
-                <div>
-                  <div className="font-semibold text-sm">จัดการยศ & โปรไฟล์ผู้ใช้</div>
-                  <div className="text-xs text-slate-500">คลิกที่ชื่อผู้ใช้ในหน้าอันดับเพื่อล้าง/แบนโปรไฟล์</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminModalOpen(false);
-                    setPage('rank');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold cursor-pointer"
-                >
-                  <span>ไปหน้าอันดับ</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </button>
               </div>

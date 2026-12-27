@@ -23,7 +23,7 @@ function buildFirebaseRulesForUid(rawUid: string): string {
         itch_stats: { '.read': true, '.write': false },
         event_archives: { '.read': true, '.write': false },
         users: {
-          '.read': true,
+          '.read': `auth != null && ${adminExpr}`,
           $uid: {
             '.read': true,
             '.write': `auth != null && ($uid === 'g_' + auth.uid || $uid === 'fb_' + auth.uid || ${adminExpr})`,
@@ -134,41 +134,10 @@ function buildFirebaseRulesForUid(rawUid: string): string {
             body: { '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 2000)' },
           },
         },
-        quizQuestions: {
-          '.read': true,
-          $qid: {
-            '.write': `auth != null && ${adminExpr}`,
-            prompt: { '.validate': 'newData.isString() && newData.val().length >= 1 && newData.val().length <= 220' },
-            timeLimitSec: { '.validate': 'newData.isNumber() && newData.val() >= 3 && newData.val() <= 180' },
-            baseScore: { '.validate': 'newData.isNumber() && newData.val() >= 10 && newData.val() <= 10000' },
-          },
-        },
-        quizSettings: {
-          '.read': true,
-          '.write': `auth != null && ${adminExpr}`,
-          enabled: { '.validate': 'newData.isBoolean()' },
-          closedMessage: { '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 200)' },
-          maintenanceMode: { '.validate': '!newData.exists() || newData.isBoolean()' },
-          maintenanceMessage: {
-            '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 200)',
-          },
-          hintPenaltyPoints: {
-            '.validate': '!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 500)',
-          },
-        },
-        quizLeaderboard: {
-          '.read': true,
-          $entryId: {
-            '.write':
-              `(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || ${adminExpr}) && newData.child('totalScore').isNumber() && newData.child('totalScore').val() >= 0 && newData.child('totalScore').val() <= 500000 && newData.child('totalTimeSec').isNumber() && newData.child('totalTimeSec').val() >= 0 && newData.child('totalTimeSec').val() <= 36000 && newData.child('totalQuestions').isNumber() && newData.child('totalQuestions').val() >= 1 && newData.child('totalQuestions').val() <= 200 && newData.child('correctCount').isNumber() && newData.child('correctCount').val() >= 0 && newData.child('correctCount').val() <= newData.child('totalQuestions').val() && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 60 && (!newData.child('avatar').exists() || (newData.child('avatar').isString() && newData.child('avatar').val().length <= 180000 && (newData.child('avatar').val() === '' || newData.child('avatar').val().matches(/^(https?:\\/\\/|images\\/|data:image\\/(png|jpeg|jpg|webp|gif);base64,)/))))) || (auth != null && ${adminExpr} && !newData.exists())`,
-          },
-        },
-        quizReports: {
-          '.read': `auth != null && ${adminExpr}`,
-          $reportId: {
-            '.write': `(auth != null && !data.exists() && newData.child('questionId').isString() && newData.child('questionId').val().length >= 1 && newData.child('questionId').val().length <= 80 && newData.child('prompt').isString() && newData.child('prompt').val().length >= 1 && newData.child('prompt').val().length <= 220 && newData.child('detail').isString() && newData.child('detail').val().length <= 300) || (auth != null && ${adminExpr} && !newData.exists())`,
-          },
-        },
+        quizQuestions: { '.read': false, '.write': false },
+        quizSettings: { '.read': false, '.write': false },
+        quizLeaderboard: { '.read': false, '.write': false },
+        quizReports: { '.read': false, '.write': false },
       },
     },
     null,

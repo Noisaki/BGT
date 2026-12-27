@@ -206,15 +206,16 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.equal(parsePageFromHash('#/eval'), 'eval');
     assert.equal(parsePageFromHash('#/review'), 'eval');
     assert.equal(parsePageFromHash('#/games'), 'projects');
-    assert.equal(parsePageFromHash('#/quiz'), 'quiz');
-    assert.equal(parsePageFromHash('#/gacha'), 'quiz');
-    assert.equal(parsePageFromHash('#/minigame'), 'quiz');
+    assert.equal(parsePageFromHash('#/rank'), 'home');
+    assert.equal(parsePageFromHash('#/quiz'), 'home');
+    assert.equal(parsePageFromHash('#/gacha'), 'home');
+    assert.equal(parsePageFromHash('#/minigame'), 'home');
     assert.equal(parsePageFromHash('#/'), 'home');
     assert.equal(parsePageFromHash('#access_token=abc&state=123'), null);
     assert.equal(parsePageFromHash('#/unknown_xyz'), null);
     assert.equal(buildPageHash('home'), '#/');
     assert.equal(buildPageHash('eval'), '#/eval');
-    assert.equal(buildPageHash('quiz'), '#/quiz');
+    assert.equal(buildPageHash('projects'), '#/projects');
   });
 
   it('detects December / early January Christmas window in Bangkok time', () => {

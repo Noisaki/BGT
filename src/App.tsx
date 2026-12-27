@@ -13,9 +13,7 @@ import { DevPage } from './pages/DevPage';
 import { DonatePage } from './pages/DonatePage';
 import { EvalPage } from './pages/EvalPage';
 import { HomePage } from './pages/HomePage';
-import { QuizPage } from './pages/QuizPage';
 import { ProjectsPage } from './pages/ProjectsPage';
-import { RankPage } from './pages/RankPage';
 import { VoteWishPage } from './pages/VoteWishPage';
 
 function ToastStack() {
@@ -42,11 +40,9 @@ function AppShell() {
     switch (page) {
       case 'projects': return <ProjectsPage />;
       case 'vote': return <VoteWishPage />;
-      case 'rank': return <RankPage />;
       case 'eval': return <EvalPage />;
       case 'donate': return <DonatePage />;
       case 'dev': return <DevPage />;
-      case 'quiz': return <QuizPage />;
       case 'home':
       default:
         return <HomePage />;

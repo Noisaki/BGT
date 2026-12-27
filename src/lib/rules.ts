@@ -491,11 +491,9 @@ export const VALID_PAGE_IDS = [
   'home',
   'projects',
   'vote',
-  'rank',
   'eval',
   'donate',
   'dev',
-  'quiz',
 ] as const;
 
 export type ValidPageId = (typeof VALID_PAGE_IDS)[number];
@@ -507,26 +505,31 @@ export function parsePageFromHash(hash: string): ValidPageId | null {
   if ((VALID_PAGE_IDS as readonly string[]).includes(clean)) {
     return clean as ValidPageId;
   }
-  // Friendly Thai/English aliases (plus legacy #/gacha link support)
+  // Friendly aliases (separated Rank / Quiz / Minigame routes redirect cleanly to home)
   const aliasMap: Record<string, ValidPageId> = {
     review: 'eval',
     rate: 'eval',
     score: 'eval',
     games: 'projects',
     wish: 'vote',
-    ranks: 'rank',
-    ranking: 'rank',
+    rank: 'home',
+    ranks: 'home',
+    ranking: 'home',
     support: 'donate',
     creators: 'dev',
-    gacha: 'quiz',
-    minigame: 'quiz',
-    'game-quiz': 'quiz',
+    quiz: 'home',
+    gacha: 'home',
+    minigame: 'home',
+    'game-quiz': 'home',
   };
   return aliasMap[clean] || null;
 }
 
-export function buildPageHash(pageId: ValidPageId): string {
-  return pageId === 'home' ? '#/' : `#/${pageId}`;
+export function buildPageHash(pageId: string): string {
+  if (pageId === 'home' || !(VALID_PAGE_IDS as readonly string[]).includes(pageId)) {
+    return '#/';
+  }
+  return `#/${pageId}`;
 }
 
 export function isDecemberChristmasWindow(nowMs = Date.now()): boolean {

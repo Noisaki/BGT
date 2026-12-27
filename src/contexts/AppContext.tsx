@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { onValue, ref, update, set, remove, push, increment } from 'firebase/database';
+import { get, onValue, ref, update, set, remove, push, increment } from 'firebase/database';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   BGT_ACHIEVEMENTS,
@@ -1052,21 +1052,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [showToast, syncUserToFirebase]);
 
-  // Subscribe to Firebase Realtime Database paths (exact schema compatibility)
+  // Lightweight Firebase RTDB sync:
+  // - Removed global `users` listener (was downloading every member's base64 images to every visitor)
+  // - Removed minigame/quiz/archive listeners (`quizQuestions`, `quizSettings`, `quizLeaderboard`, `event_archives`)
+  // - Switched slow-changing public nodes to one-time `get()` reads to stay well within Spark free bandwidth limits
   useEffect(() => {
     if (!db) return;
+    let active = true;
     const unsubs: (() => void)[] = [];
 
     unsubs.push(
       onValue(ref(db, '.info/connected'), (snap) => {
-        setDbConnected(Boolean(snap.val()));
+        if (active) setDbConnected(Boolean(snap.val()));
       })
     );
 
+    // Tiny single-integer live counter (~8 bytes)
     unsubs.push(
       onValue(
         ref(db, 'bgt_hearts'),
         (snap) => {
+          if (!active) return;
           const val = snap.val();
           setGlobalHearts(typeof val === 'number' ? val : Number(val?.count) || 0);
         },
@@ -1074,30 +1080,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
-    unsubs.push(
-      onValue(
-        ref(db, 'users'),
-        (snap) => {
-          setUsersCache((snap.val() as Record<string, UserRecord>) || {});
-        },
-        () => {}
-      )
-    );
-
-    unsubs.push(
-      onValue(
-        ref(db, 'itch_stats'),
-        (snap) => {
+    const database = db;
+    const fetchOneShot = async () => {
+      try {
+        const snap = await get(ref(database, 'itch_stats'));
+        if (active && snap.exists()) {
           setItchStats((snap.val() as ItchStats) || null);
-        },
-        () => {}
-      )
-    );
+        }
+      } catch {
+        // ignore
+      }
 
-    unsubs.push(
-      onValue(
-        ref(db, 'translation_projects'),
-        (snap) => {
+      try {
+        const snap = await get(ref(database, 'translation_projects'));
+        if (active) {
           const raw = (snap.val() as Record<string, Partial<TranslationProject>>) || {};
           const list: TranslationProject[] = Object.entries(raw).map(([id, v]) => ({
             id,
@@ -1117,15 +1113,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }));
           list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.updatedAt || 0) - (a.updatedAt || 0));
           setProjects(list);
-        },
-        () => {}
-      )
-    );
+        }
+      } catch {
+        // ignore
+      }
 
-    unsubs.push(
-      onValue(
-        ref(db, 'game_requests'),
-        (snap) => {
+      try {
+        const snap = await get(ref(database, 'game_requests'));
+        if (active) {
           const raw = (snap.val() as Record<string, Partial<GameWishItem>>) || {};
           const list: GameWishItem[] = Object.entries(raw).map(([id, v]) => ({
             id,
@@ -1142,15 +1137,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }));
           list.sort((a, b) => b.votes - a.votes || (b.createdAt || 0) - (a.createdAt || 0));
           setWishes(list);
-        },
-        () => {}
-      )
-    );
+        }
+      } catch {
+        // ignore
+      }
 
-    unsubs.push(
-      onValue(
-        ref(db, 'developers'),
-        (snap) => {
+      try {
+        const snap = await get(ref(database, 'developers'));
+        if (active) {
           const raw = (snap.val() as Record<string, Partial<DeveloperItem>>) || {};
           const list: DeveloperItem[] = Object.entries(raw).map(([id, v]) => ({
             id,
@@ -1166,15 +1160,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }));
           list.sort((a, b) => b.hearts - a.hearts);
           setDevelopers(list);
-        },
-        () => {}
-      )
-    );
+        }
+      } catch {
+        // ignore
+      }
 
-    unsubs.push(
-      onValue(
-        ref(db, 'siteConfig/thaiModHub'),
-        (snap) => {
+      try {
+        const snap = await get(ref(database, 'siteConfig/thaiModHub'));
+        if (active) {
           const val = (snap.val() as Partial<ThaiModHubConfig>) || null;
           if (val) {
             const clean = sanitizeThaiModHubConfig(val);
@@ -1186,15 +1179,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               updatedAt: Number(val.updatedAt) || 0,
             });
           }
-        },
-        () => {}
-      )
-    );
+        }
+      } catch {
+        // ignore
+      }
 
-    unsubs.push(
-      onValue(
-        ref(db, 'siteConfig/evalGames'),
-        (snap) => {
+      try {
+        const snap = await get(ref(database, 'siteConfig/evalGames'));
+        if (active) {
           const raw = (snap.val() as Record<string, Partial<EvalGame>>) || {};
           const list: EvalGame[] = Object.entries(raw)
             .filter(([id, v]) => isSafeDbKey(id) && v && String(v.name || '').trim().length > 0)
@@ -1208,15 +1200,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             }));
           list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
           setCustomEvalGames(list);
-        },
-        () => {}
-      )
-    );
+        }
+      } catch {
+        // ignore
+      }
 
-    unsubs.push(
-      onValue(
-        ref(db, 'posts'),
-        (snap) => {
+      try {
+        const snap = await get(ref(database, 'posts'));
+        if (active) {
           const raw = (snap.val() as Record<string, Partial<CommunityPost>>) || {};
           const list: CommunityPost[] = Object.entries(raw).map(([id, v]) => ({
             id,
@@ -1235,238 +1226,69 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
           );
           setPosts(list);
-        },
-        () => {}
-      )
-    );
-
-    unsubs.push(
-      onValue(
-        ref(db, 'quizQuestions'),
-        (snap) => {
-          const raw = snap.val() as Record<string, Partial<QuizQuestion> | null> | null;
-          const list: QuizQuestion[] = [];
-          const skipped: { id: string; reason: string; preview: string }[] = [];
-          let rawCount = 0;
-          if (raw && typeof raw === 'object') {
-            const entries = Object.entries(raw);
-            rawCount = entries.length;
-            entries.forEach(([id, v]) => {
-              const res = diagnoseQuizQuestion(
-                v && typeof v === 'object' ? { ...v, id } : null
-              );
-              if (res.question) {
-                list.push(res.question);
-              } else {
-                const rec = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-                const preview = String(rec.prompt ?? rec.question ?? rec.title ?? id).slice(0, 60);
-                skipped.push({
-                  id,
-                  reason: res.reason || 'รูปแบบข้อมูลไม่สมบูรณ์',
-                  preview,
-                });
-              }
-            });
-            list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
-          }
-          const legacy = scanLegacyQuizLocalStorage();
-          const unsyncedIds = readUnsyncedQuizIds();
-          let mergedList = list;
-          let stillUnsynced: string[] = [];
-          if (unsyncedIds.length > 0) {
-            const remoteIds = new Set(list.map((item) => item.id));
-            stillUnsynced = unsyncedIds.filter((id) => !remoteIds.has(id));
-            writeUnsyncedQuizIds(stillUnsynced);
-            if (stillUnsynced.length > 0) {
-              try {
-                const cachedRaw = localStorage.getItem(STORAGE_KEYS.quizQuestions);
-                const cached = cachedRaw ? (JSON.parse(cachedRaw) as QuizQuestion[]) : [];
-                if (Array.isArray(cached)) {
-                  const byId = new Map<string, QuizQuestion>(list.map((q) => [q.id, q]));
-                  for (const id of stillUnsynced) {
-                    const localItem = cached.find((c) => c && c.id === id);
-                    if (localItem) byId.set(id, localItem);
-                  }
-                  mergedList = Array.from(byId.values()).sort(
-                    (a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
-                  );
-                }
-              } catch {
-                // ignore
-              }
-            }
-          }
-          setQuizQuestions(mergedList);
-          setQuizLoadDiagnostics((prev) => ({
-            source: 'firebase',
-            rawCount,
-            loadedCount: list.length,
-            skipped,
-            legacyCacheCount: legacy.count,
-            legacyCacheKeys: legacy.keys,
-            unsyncedIds: stillUnsynced,
-            syncError: stillUnsynced.length > 0 ? prev.syncError : '',
-          }));
-          // Only update local cache when no raw Firebase records were skipped so we never silently strip cached entries
-          if (skipped.length === 0) {
-            try {
-              localStorage.setItem(STORAGE_KEYS.quizQuestions, JSON.stringify(mergedList));
-            } catch {
-              // ignore
-            }
-          }
-        },
-        (err) => {
-          setQuizLoadDiagnostics((prev) => ({
-            ...prev,
-            syncError: `อ่านข้อมูล Firebase ไม่สำเร็จ: ${formatFirebaseError(err)}`,
-          }));
         }
-      )
-    );
+      } catch {
+        // ignore
+      }
+    };
 
-    unsubs.push(
-      onValue(
-        ref(db, 'quizSettings'),
-        (snap) => {
-          const raw = snap.val() as Partial<QuizSettings> | null;
-          if (!raw) return;
-          const clean = sanitizeQuizSettings(raw);
-          setQuizSettings(clean);
-          try {
-            localStorage.setItem(STORAGE_KEYS.quizSettings, JSON.stringify(clean));
-          } catch {
-            // ignore
-          }
-        },
-        () => {}
-      )
-    );
-
-    unsubs.push(
-      onValue(
-        ref(db, 'quizLeaderboard'),
-        (snap) => {
-          const raw = (snap.val() as Record<string, Partial<QuizLeaderboardEntry>>) || {};
-          const list: QuizLeaderboardEntry[] = Object.entries(raw)
-            .map(([id, v]) => ({
-              id,
-              uid: String(v.uid || 'guest'),
-              name: String(v.name || 'ผู้เล่น').slice(0, 60),
-              avatar: sanitizeSafeImageSrc(v.avatar),
-              difficulty: (
-                v.difficulty === 'easy' || v.difficulty === 'medium' || v.difficulty === 'hard'
-                  ? v.difficulty
-                  : 'mixed'
-              ) as QuizLeaderboardEntry['difficulty'],
-              challengeMode:
-                v.challengeMode === 'all_mix' ||
-                v.challengeMode === 'selected_games' ||
-                v.challengeMode === 'daily'
-                  ? v.challengeMode
-                  : undefined,
-              totalScore: Math.max(0, Math.round(Number(v.totalScore) || 0)),
-              totalTimeSec: Math.max(0, Number(v.totalTimeSec) || 0),
-              correctCount: Math.max(0, Math.floor(Number(v.correctCount) || 0)),
-              totalQuestions: Math.max(1, Math.floor(Number(v.totalQuestions) || 1)),
-              maxStreak: Math.max(0, Math.floor(Number(v.maxStreak) || 0)),
-              ts: Number(v.ts) || 0,
-            }))
-            .filter((e) => e.totalScore >= 0);
-          const sorted = sortQuizLeaderboard(list).slice(0, 100);
-          setQuizLeaderboard(sorted);
-          try {
-            localStorage.setItem(STORAGE_KEYS.quizLeaderboard, JSON.stringify(sorted));
-          } catch {
-            // ignore
-          }
-        },
-        () => {}
-      )
-    );
-
-    unsubs.push(
-      onValue(
-        ref(db, 'event_archives/loykrathong_2026'),
-        (snap) => {
-          const val = snap.val();
-          if (Array.isArray(val?.entries)) {
-            setLkArchive(val.entries);
-          } else if (val && typeof val === 'object') {
-            const arr = Object.entries(val as Record<string, { name?: string; avatar?: string; score?: number; lkPoints?: number }>)
-              .map(([id, v]) => ({
-                id,
-                name: v?.name || id,
-                avatar: sanitizeSafeImageSrc(v?.avatar),
-                score: Number(v?.score ?? v?.lkPoints) || 0,
-              }))
-              .filter((x) => x.score > 0)
-              .sort((a, b) => b.score - a.score);
-            setLkArchive(arr);
-          }
-        },
-        () => {}
-      )
-    );
+    void fetchOneShot();
 
     return () => {
+      active = false;
       unsubs.forEach((fn) => fn());
     };
   }, []);
 
-  // Admin-only RTDB subscriptions (avoid denied reads for guests and non-admin visitors)
+  // Load ONLY the signed-in user's own record (never download all users' base64 images)
+  useEffect(() => {
+    if (!db || !currentUser || !isSafeDbKey(currentUser.id)) return;
+    let active = true;
+    const uid = currentUser.id;
+    const unsub = onValue(
+      ref(db, `users/${uid}`),
+      (snap) => {
+        if (!active) return;
+        const val = snap.val() as UserRecord | null;
+        if (val && typeof val === 'object') {
+          setUsersCache((prev) => ({ ...prev, [uid]: val }));
+        }
+      },
+      () => {}
+    );
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [currentUser]);
+
+  // Admin-only RTDB subscription (donation slips only — quizReports separated with minigame)
   useEffect(() => {
     if (!db || !firebaseAdminAuth || !isVerifiedVoteAdmin(currentUser)) {
       setDonateSlips([]);
       return;
     }
-    const unsubs: (() => void)[] = [];
-    unsubs.push(
-      onValue(
-        ref(db, 'donate_slips'),
-        (snap) => {
-          const raw = (snap.val() as Record<string, Partial<DonateSlip>>) || {};
-          const list: DonateSlip[] = Object.entries(raw).map(([id, v]) => ({
-            id,
-            uid: v.uid || '',
-            name: v.name || 'ผู้สนับสนุน',
-            amount: Number(v.amount) || 0,
-            note: v.note || '',
-            imageData: v.imageData || '',
-            status: v.status || 'pending',
-            createdAt: Number(v.createdAt) || 0,
-          }));
-          list.sort((a, b) => b.createdAt - a.createdAt);
-          setDonateSlips(list);
-        },
-        () => {}
-      )
-    );
-    unsubs.push(
-      onValue(
-        ref(db, 'quizReports'),
-        (snap) => {
-          const raw = snap.val() as Record<string, Partial<QuizReportItem>> | null;
-          const list: QuizReportItem[] = [];
-          if (raw && typeof raw === 'object') {
-            Object.entries(raw).forEach(([id, v]) => {
-              const clean = sanitizeQuizReport({ ...v, id });
-              if (clean) list.push(clean);
-            });
-            list.sort((a, b) => b.ts - a.ts);
-          }
-          setQuizReports(list);
-          try {
-            localStorage.setItem(STORAGE_KEYS.quizReports, JSON.stringify(list));
-          } catch {
-            // ignore
-          }
-        },
-        () => {}
-      )
+    const unsub = onValue(
+      ref(db, 'donate_slips'),
+      (snap) => {
+        const raw = (snap.val() as Record<string, Partial<DonateSlip>>) || {};
+        const list: DonateSlip[] = Object.entries(raw).map(([id, v]) => ({
+          id,
+          uid: v.uid || '',
+          name: v.name || 'ผู้สนับสนุน',
+          amount: Number(v.amount) || 0,
+          note: v.note || '',
+          imageData: v.imageData || '',
+          status: v.status || 'pending',
+          createdAt: Number(v.createdAt) || 0,
+        }));
+        list.sort((a, b) => b.createdAt - a.createdAt);
+        setDonateSlips(list);
+      },
+      () => {}
     );
     return () => {
-      unsubs.forEach((fn) => fn());
+      unsub();
     };
   }, [currentUser, firebaseAdminAuth]);
 
@@ -2025,7 +1847,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!isSafeDbKey(projectId)) return;
       audioEngine.playHeartPop(1);
       if (!db) return;
-      set(ref(db, `translation_projects/${projectId}/hypeCount`), increment(1)).catch(() => {});
+      set(ref(db, `translation_projects/${projectId}/hypeCount`), increment(1))
+        .then(() => {
+          setProjects((prev) =>
+            prev.map((p) => (p.id === projectId ? { ...p, hypeCount: (Number(p.hypeCount) || 0) + 1 } : p))
+          );
+        })
+        .catch(() => {});
       showToast('🔥 ส่งกำลังใจรอเล่นเรียบร้อย!');
     },
     [showToast]
@@ -3005,6 +2833,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       try {
         await set(ref(db, `siteConfig/evalGames/${targetId}`), payload);
+        setCustomEvalGames((prev) => {
+          const item: EvalGame = { id: targetId, name: formattedName, tag, img: cleanImg, isCustom: true, createdAt: payload.createdAt };
+          return [item, ...prev.filter((g) => g.id !== targetId)].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        });
         showToast(existing ? '✅ แก้ไขเกมประเมินเรียบร้อยแล้ว' : `✅ เพิ่ม "${formattedName}" ในหน้าประเมินแล้ว`);
         return true;
       } catch (err) {
@@ -3020,6 +2852,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return false;
       try {
         await remove(ref(db, `siteConfig/evalGames/${id}`));
+        setCustomEvalGames((prev) => prev.filter((g) => g.id !== id));
         showToast('🗑️ ลบเกมออกจากหน้าประเมินแล้ว');
         return true;
       } catch (err) {
@@ -3056,6 +2889,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       try {
         await set(ref(db, `posts/${targetId}`), payload);
+        setPosts((prev) =>
+          [payload, ...prev.filter((p) => p.id !== targetId)].sort(
+            (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
+          )
+        );
         showToast('✅ บันทึกโพสต์ข่าวสารเรียบร้อยแล้ว');
         return true;
       } catch (err) {
@@ -3071,6 +2909,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return;
       try {
         await remove(ref(db, `posts/${id}`));
+        setPosts((prev) => prev.filter((p) => p.id !== id));
         showToast('ลบโพสต์เรียบร้อยแล้ว');
       } catch (err) {
         showToast(`⚠️ ลบโพสต์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
@@ -3650,6 +3489,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       try {
         await update(ref(db, `translation_projects/${targetId}`), payload);
+        setProjects((prev) => {
+          const old = prev.find((p) => p.id === targetId);
+          const merged: TranslationProject = {
+            id: targetId,
+            title: payload.title,
+            status: payload.status,
+            progress: payload.progress,
+            cover: payload.cover,
+            url: payload.url,
+            devName: payload.devName,
+            pinned: payload.pinned,
+            hypeCount: old?.hypeCount || 0,
+            note: payload.note,
+            licenseImg: old?.licenseImg || '',
+            previewImgs: old?.previewImgs || [],
+            updatedAt: payload.updatedAt,
+            genre: payload.genre,
+          };
+          return [merged, ...prev.filter((p) => p.id !== targetId)].sort(
+            (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.updatedAt || 0) - (a.updatedAt || 0)
+          );
+        });
         showToast('บันทึกโปรเจกต์เรียบร้อยแล้ว');
         return true;
       } catch (err) {
@@ -3665,6 +3526,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return;
       try {
         await remove(ref(db, `translation_projects/${id}`));
+        setProjects((prev) => prev.filter((p) => p.id !== id));
         showToast('ลบโปรเจกต์เรียบร้อยแล้ว');
       } catch (err) {
         showToast(`⚠️ ลบโปรเจกต์ไม่สำเร็จ: ${formatFirebaseError(err)}`);
@@ -3696,6 +3558,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       try {
         await update(ref(db, `developers/${targetId}`), payload);
+        setDevelopers((prev) => {
+          const old = prev.find((d) => d.id === targetId);
+          const merged: DeveloperItem = {
+            id: targetId,
+            name: payload.name,
+            role: payload.role,
+            bio: payload.bio,
+            avatar: payload.avatar,
+            banner: payload.banner,
+            url: payload.url,
+            xUrl: payload.xUrl,
+            hearts: old?.hearts || 0,
+            comments: old?.comments || {},
+          };
+          return [merged, ...prev.filter((d) => d.id !== targetId)].sort((a, b) => b.hearts - a.hearts);
+        });
         showToast('บันทึกข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
         return true;
       } catch (err) {
@@ -3711,6 +3589,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return;
       try {
         await remove(ref(db, `developers/${id}`));
+        setDevelopers((prev) => prev.filter((d) => d.id !== id));
         showToast('ลบข้อมูลผู้พัฒนาเรียบร้อยแล้ว');
       } catch (err) {
         showToast(`⚠️ ลบข้อมูลผู้พัฒนาไม่สำเร็จ: ${formatFirebaseError(err)}`);
@@ -3755,6 +3634,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const newRef = push(ref(db, 'game_requests'));
         await set(newRef, payload);
+        if (newRef.key) {
+          setWishes((prev) =>
+            [{ ...payload, id: newRef.key as string }, ...prev].sort(
+              (a, b) => b.votes - a.votes || (b.createdAt || 0) - (a.createdAt || 0)
+            )
+          );
+        }
         unlockAchievement('wish_maker');
         audioEngine.playCoin();
         showToast('✨ ส่งคำขอเกมขึ้น Wish Board เรียบร้อยแล้ว!');
@@ -3792,6 +3678,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [`users/${currentUser.id}/ecoVotesToday`]: isNewDay ? 1 : increment(1),
       });
       if (ok) {
+        setWishes((prev) =>
+          prev
+            .map((w) => (w.id === wishId ? { ...w, votes: (Number(w.votes) || 0) + 1 } : w))
+            .sort((a, b) => b.votes - a.votes || (b.createdAt || 0) - (a.createdAt || 0))
+        );
         audioEngine.playCoin();
         unlockAchievement('first_vote');
         if (nextVotesToday >= 6) unlockAchievement('over_quota_vote');
@@ -3820,6 +3711,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         [`users/${currentUser.id}/devHeartsGiven`]: increment(1),
       });
       if (ok) {
+        setDevelopers((prev) =>
+          prev
+            .map((d) => (d.id === devId ? { ...d, hearts: (Number(d.hearts) || 0) + 1 } : d))
+            .sort((a, b) => b.hearts - a.hearts)
+        );
         audioEngine.playHeartPop(2);
         unlockAchievement('dev_supporter');
         showToast('💖 ส่งกำลังใจให้ผู้พัฒนาสำเร็จ! (-25 💠)');
@@ -3872,6 +3768,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
         }
         await update(ref(db), updates);
+        if (cRef.key) {
+          const newComment = {
+            uid: currentUser.id,
+            name: (myUserRecord.customName || currentUser.name).slice(0, 40),
+            avatar: sanitizeSafeImageSrc(myUserRecord.customAvatar || currentUser.avatar),
+            text: cleanText,
+            ts: Date.now(),
+          };
+          setDevelopers((prev) =>
+            prev.map((d) =>
+              d.id === devId
+                ? { ...d, comments: { ...(d.comments || {}), [cRef.key as string]: newComment } }
+                : d
+            )
+          );
+        }
         unlockAchievement('dev_supporter');
         audioEngine.playCoin();
         showToast(
