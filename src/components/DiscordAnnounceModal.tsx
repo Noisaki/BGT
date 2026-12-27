@@ -15,7 +15,9 @@ import {
   DISCORD_ANNOUNCE_CHANNEL_ID,
   DISCORD_EMBED_STATUS_META,
   buildDiscordProgressBar,
+  cleanDiscordNote,
   isPublicHttpsUrl,
+  resolveDiscordProjectCategory,
   sendDiscordAnnouncement,
   type DiscordAnnounceType,
 } from '../lib/discordAnnounce';
@@ -29,6 +31,7 @@ export interface DiscordAnnounceCandidate {
   note: string;
   coverUrl: string;
   linkUrl: string;
+  genre?: string;
 }
 
 interface DiscordAnnounceModalProps {
@@ -58,6 +61,7 @@ export function DiscordAnnounceModal({
   const [status, setStatus] = useState<ProjectStatus>('translating');
   const [progress, setProgress] = useState(0);
   const [note, setNote] = useState('');
+  const [genre, setGenre] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
 
@@ -71,6 +75,7 @@ export function DiscordAnnounceModal({
     setStatus(candidate.status || 'translating');
     setProgress(Math.max(0, Math.min(100, Math.round(Number(candidate.progress) || 0))));
     setNote(candidate.note || '');
+    setGenre(candidate.genre || '');
     setCoverUrl(candidate.coverUrl || '');
     setLinkUrl(candidate.linkUrl || '');
     setAnnounceType(
@@ -102,7 +107,10 @@ export function DiscordAnnounceModal({
   const cleanTitle = title.trim();
   const clampedProgress = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
   const statusMeta = DISCORD_EMBED_STATUS_META[status] || DISCORD_EMBED_STATUS_META.translating;
-  const progressBar = buildDiscordProgressBar(clampedProgress, status);
+  const progressBar = buildDiscordProgressBar(clampedProgress);
+  const cleanedNote = cleanDiscordNote(note);
+  const noteWasAutoCleaned = note.trim() !== '' && cleanedNote !== note.replace(/\r\n/g, '\n').trim();
+  const categoryLabel = resolveDiscordProjectCategory(genre, announceType);
   const embedTitle =
     announceType === 'update'
       ? `📢 อัปเดตม็อดภาษาไทย: ${cleanTitle || 'ชื่อโปรเจกต์'}`
@@ -116,16 +124,9 @@ export function DiscordAnnounceModal({
   const validLinkHttps = isPublicHttpsUrl(trimmedLink);
   const linkWarning = Boolean(trimmedLink && !validLinkHttps);
   const safeExternalLink = sanitizeSafeHref(trimmedLink);
-
-  const isItchLink = (() => {
-    if (!validLinkHttps) return false;
-    try {
-      const h = new URL(trimmedLink).hostname.toLowerCase();
-      return h === 'itch.io' || h.endsWith('.itch.io');
-    } catch {
-      return false;
-    }
-  })();
+  const showDownloadButton = Boolean(
+    safeExternalLink && validLinkHttps && trimmedLink !== DEFAULT_BGT_PROJECTS_URL
+  );
 
   const handleSend = async () => {
     setErrorMsg(null);
@@ -150,10 +151,11 @@ export function DiscordAnnounceModal({
       title: cleanTitle,
       status,
       progress: clampedProgress,
-      note: note.trim(),
+      note: cleanedNote,
       coverUrl: validCoverHttps ? trimmedCover : '',
       linkUrl: validLinkHttps ? trimmedLink : '',
       bgtUrl: DEFAULT_BGT_PROJECTS_URL,
+      genre: genre.trim(),
     });
     setSending(false);
 
@@ -313,6 +315,21 @@ export function DiscordAnnounceModal({
               </div>
 
               <div className="space-y-1.5">
+                <label htmlFor="dc-ann-genre" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  ประเภท / เอนจิ้น (แสดงคู่กับสถานะ)
+                </label>
+                <input
+                  id="dc-ann-genre"
+                  type="text"
+                  maxLength={60}
+                  value={genre}
+                  onChange={(e) => setGenre(e.target.value)}
+                  placeholder={announceType === 'update' ? 'ประกาศโปรเจกต์' : 'Visual Novel'}
+                  className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                />
+              </div>
+
+              <div className="space-y-1.5">
                 <label htmlFor="dc-ann-note" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                   ข้อความรายละเอียด / โน้ตอัปเดต
                 </label>
@@ -325,6 +342,11 @@ export function DiscordAnnounceModal({
                   placeholder="เขียนสรุปความคืบหน้า หรือข้อความแจ้งข่าวให้สมาชิกในเซิร์ฟเวอร์..."
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 resize-none leading-relaxed"
                 />
+                {noteWasAutoCleaned && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                    ระบบตัดคำนำหน้า &quot;ย้ายจาก Discord:&quot; และลิงก์ URL ดิบออกให้อัตโนมัติในข้อความจริง เพื่อให้การ์ดสะอาดไม่ซ้ำกับปุ่มด้านล่าง
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -419,49 +441,29 @@ export function DiscordAnnounceModal({
                         {embedTitle}
                       </div>
 
-                      {/* Description + Progress bar */}
-                      <div className="text-[13px] text-[#DBDEE1] leading-relaxed whitespace-pre-line break-words space-y-2">
-                        {note.trim() && <p>{note.trim()}</p>}
+                      {/* Description + Clean Progress bar */}
+                      <div className="text-[13px] text-[#DBDEE1] leading-relaxed whitespace-pre-line break-words space-y-2.5">
+                        {cleanedNote && <p>{cleanedNote}</p>}
                         <div>
                           <div className="font-bold text-white text-[12.5px]">ความคืบหน้า</div>
-                          <div className="font-num text-[13px] mt-0.5 break-all">
-                            <span>{progressBar}</span>{' '}
-                            <strong className="text-white">{clampedProgress}%</strong>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <code className="px-1.5 py-0.5 rounded bg-[#1E1F22] text-[#DBDEE1] font-mono text-[13px] tracking-[0.06em] leading-none">
+                              {progressBar}
+                            </code>
+                            <strong className="text-white font-num text-[13px]">{clampedProgress}%</strong>
                           </div>
                         </div>
                       </div>
 
-                      {/* Fields */}
+                      {/* Paired Inline Fields */}
                       <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-1 text-[12.5px]">
                         <div className="min-w-0">
                           <div className="font-bold text-white text-[12px]">📌 สถานะ</div>
                           <div className="text-[#DBDEE1] truncate">{statusMeta.label}</div>
                         </div>
                         <div className="min-w-0">
-                          <div className="font-bold text-white text-[12px]">📊 ความคืบหน้า</div>
-                          <div className="text-[#DBDEE1] font-num">{clampedProgress}%</div>
-                        </div>
-                        <div className="col-span-2 min-w-0">
-                          <div className="font-bold text-white text-[12px]">🔗 ลิงก์ที่เกี่ยวข้อง</div>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#00A8FC] text-[12px] mt-0.5">
-                            <span className="inline-flex items-center gap-1 hover:underline">
-                              🌐 เปิดหน้าเว็บ BGT
-                            </span>
-                            {safeExternalLink && validLinkHttps && (
-                              <>
-                                <span className="text-[#949BA4]">•</span>
-                                <a
-                                  href={safeExternalLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 hover:underline"
-                                >
-                                  <span>{isItchLink ? '🎮 หน้าเกมบน itch.io' : '📥 ลิงก์เกม / ดาวน์โหลด'}</span>
-                                  <ExternalLink className="w-3 h-3 shrink-0" />
-                                </a>
-                              </>
-                            )}
-                          </div>
+                          <div className="font-bold text-white text-[12px]">🏷️ ประเภท</div>
+                          <div className="text-[#DBDEE1] truncate">{categoryLabel}</div>
                         </div>
                       </div>
 
@@ -486,12 +488,43 @@ export function DiscordAnnounceModal({
                         </div>
                       )}
 
-                      {/* Footer */}
-                      <div className="text-[11px] text-[#949BA4] pt-1 border-t border-white/5 flex items-center gap-1.5 flex-wrap">
+                      {/* Footer with BGT logo icon */}
+                      <div className="text-[11px] text-[#949BA4] pt-1.5 border-t border-white/5 flex items-center gap-1.5 flex-wrap">
+                        <img
+                          src="images/logo.png"
+                          alt="BGT"
+                          className="w-4 h-4 rounded-full object-cover shrink-0 ring-1 ring-white/10"
+                        />
                         <span>BGT • Ben the Game Translator</span>
                         <span>•</span>
                         <span>วันนี้</span>
                       </div>
+                    </div>
+
+                    {/* Simulated Discord Action Row Link Buttons */}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <a
+                        href={DEFAULT_BGT_PROJECTS_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded bg-[#4E5058] hover:bg-[#6D6F78] text-white text-[12.5px] font-medium transition-colors"
+                      >
+                        <span aria-hidden="true">🌐</span>
+                        <span>เปิดหน้าเว็บ BGT</span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                      </a>
+                      {showDownloadButton && (
+                        <a
+                          href={safeExternalLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded bg-[#4E5058] hover:bg-[#6D6F78] text-white text-[12.5px] font-medium transition-colors"
+                        >
+                          <span aria-hidden="true">📥</span>
+                          <span>หน้าเกม / ดาวน์โหลด</span>
+                          <ExternalLink className="w-3.5 h-3.5 opacity-80 shrink-0" />
+                        </a>
+                      )}
                     </div>
                   </div>
                 </div>

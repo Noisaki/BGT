@@ -719,6 +719,7 @@ export function ProjectsPage() {
                               note: p.note || '',
                               coverUrl: p.cover || '',
                               linkUrl: p.url || '',
+                              genre: p.genre || '',
                             })
                           }
                           className="mt-2.5 w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-400/40 bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 text-xs font-bold cursor-pointer backdrop-blur-sm transition-colors"

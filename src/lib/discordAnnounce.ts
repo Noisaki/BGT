@@ -3,6 +3,7 @@ import type { ProjectStatus } from './types';
 
 export const DISCORD_ANNOUNCE_CHANNEL_ID = '1334788612763680849';
 export const DEFAULT_BGT_PROJECTS_URL = 'https://bgt-duz.pages.dev/#/projects';
+export const DEFAULT_BGT_LOGO_URL = 'https://bgt-duz.pages.dev/images/logo.png';
 
 export type DiscordAnnounceType = 'next_project' | 'update';
 
@@ -15,6 +16,7 @@ export interface DiscordAnnouncePayload {
   coverUrl: string;
   linkUrl: string;
   bgtUrl?: string;
+  genre?: string;
 }
 
 export interface DiscordAnnounceResponse {
@@ -27,23 +29,119 @@ export interface DiscordAnnounceResponse {
 
 export const DISCORD_EMBED_STATUS_META: Record<
   ProjectStatus,
-  { label: string; colorHex: string; barFill: string }
+  { label: string; colorHex: string }
 > = {
-  translating: { label: 'กำลังแปล', colorHex: '#38bdf8', barFill: '🟦' },
-  qc: { label: 'กำลังตรวจทาน (QC)', colorHex: '#f59e0b', barFill: '🟨' },
-  testing: { label: 'กำลังทดสอบบั๊ก', colorHex: '#f59e0b', barFill: '🟨' },
-  updating: { label: 'กำลังอัปเดตเวอร์ชัน', colorHex: '#a855f7', barFill: '🟪' },
-  paused: { label: 'พักโปรเจกต์ชั่วคราว', colorHex: '#64748b', barFill: '⬜' },
-  completed: { label: 'แปลเสร็จแล้ว', colorHex: '#10b981', barFill: '🟩' },
-  released: { label: 'ปล่อยดาวน์โหลดแล้ว', colorHex: '#10b981', barFill: '🟩' },
-  updated: { label: 'อัปเดตเสร็จแล้ว', colorHex: '#10b981', barFill: '🟩' },
+  translating: { label: 'กำลังแปล', colorHex: '#38bdf8' },
+  qc: { label: 'กำลังตรวจทาน (QC)', colorHex: '#f59e0b' },
+  testing: { label: 'กำลังทดสอบบั๊ก', colorHex: '#f59e0b' },
+  updating: { label: 'กำลังอัปเดตเวอร์ชัน', colorHex: '#a855f7' },
+  paused: { label: 'พักโปรเจกต์ชั่วคราว', colorHex: '#64748b' },
+  completed: { label: 'แปลเสร็จแล้ว', colorHex: '#10b981' },
+  released: { label: 'ปล่อยดาวน์โหลดแล้ว', colorHex: '#10b981' },
+  updated: { label: 'อัปเดตเสร็จแล้ว', colorHex: '#10b981' },
 };
 
-export function buildDiscordProgressBar(progress: number, status: ProjectStatus): string {
+export function buildDiscordProgressBar(progress: number): string {
   const clamped = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
-  const fillChar = DISCORD_EMBED_STATUS_META[status]?.barFill || '🟦';
   const filledCount = Math.round(clamped / 10);
-  return `${fillChar.repeat(filledCount)}${'⬛'.repeat(10 - filledCount)}`;
+  return `${'▰'.repeat(filledCount)}${'▱'.repeat(10 - filledCount)}`;
+}
+
+export function resolveDiscordProjectCategory(
+  rawGenre: string | undefined,
+  announceType: DiscordAnnounceType
+): string {
+  const cleaned = String(rawGenre || '').trim().slice(0, 60);
+  if (cleaned) return cleaned;
+  return announceType === 'update' ? 'ประกาศโปรเจกต์' : 'Visual Novel';
+}
+
+const MIGRATION_PREFIX_RE =
+  /^\s*(?:ย้าย(?:มา)?จาก|ดึง(?:มา)?จาก|นำเข้า(?:มา)?จาก|มาจาก|จาก|imported\s+from|migrated\s+from)\s+discord\s*[:：\-–—•|]?\s*/i;
+const MIGRATION_BRACKET_RE =
+  /[\(\[]\s*(?:ย้าย(?:มา)?จาก|ดึง(?:มา)?จาก|นำเข้า(?:มา)?จาก|imported\s+from|migrated\s+from)\s+discord[^\)\]]*[\)\]]/gi;
+const MARKDOWN_LINK_RE = /\[([^\]]*)\]\((?:https?:\/\/|www\.)[^)\s]+\)/gi;
+const RAW_URL_RE = /(?:https?:\/\/|www\.)[^\s<>()]+/gi;
+const LINK_LABEL_RE = /(?:^|[\s\-–—•|:,/(\[])(?:\blinks?\b|ลิง[ก์ค์]+)\s*[:：]\s*/gi;
+const BRACKETED_LINK_WORD_RE = /[\(\[]\s*(?:links?|ลิง[ก์ค์]+)\s*[\)\]]/gi;
+const TRAILING_LINK_WORD_RE = /[\s\-–—•|:,/]*(?:\blinks?\b|ลิง[ก์ค์]+)\s*[\])>]*\s*$/i;
+const LEADING_DANGLING_SEP_RE = /^[\s\-–—•|:,/]+/;
+const TRAILING_DANGLING_SEP_RE = /[\s\-–—•|:,/]+$/;
+
+export function cleanDiscordNote(raw: string): string {
+  const normalized = String(raw || '').replace(/\r\n/g, '\n');
+  if (!normalized.trim()) return '';
+
+  const lines = normalized.split('\n').map((origLine) => {
+    let line = origLine;
+    let modified = false;
+
+    const afterPrefix = line.replace(MIGRATION_PREFIX_RE, '');
+    if (afterPrefix !== line) {
+      line = afterPrefix;
+      modified = true;
+    }
+
+    const afterBracket = line.replace(MIGRATION_BRACKET_RE, ' ');
+    if (afterBracket !== line) {
+      line = afterBracket;
+      modified = true;
+    }
+
+    const afterMd = line.replace(MARKDOWN_LINK_RE, (_m, label: string) => {
+      const cleanLabel = String(label || '').trim();
+      if (!cleanLabel || /^(?:links?|ลิง[ก์ค์]+)$/i.test(cleanLabel)) {
+        return ' ';
+      }
+      return cleanLabel;
+    });
+    if (afterMd !== line) {
+      line = afterMd;
+      modified = true;
+    }
+
+    const afterUrl = line.replace(RAW_URL_RE, ' ');
+    if (afterUrl !== line) {
+      line = afterUrl;
+      modified = true;
+    }
+
+    const afterBracketWord = line.replace(BRACKETED_LINK_WORD_RE, ' ');
+    if (afterBracketWord !== line) {
+      line = afterBracketWord;
+      modified = true;
+    }
+
+    const afterLabel = line.replace(LINK_LABEL_RE, ' ');
+    if (afterLabel !== line) {
+      line = afterLabel;
+      modified = true;
+    }
+
+    let prev = '';
+    while (prev !== line) {
+      prev = line;
+      const trimmedTail = line.replace(TRAILING_LINK_WORD_RE, '');
+      if (trimmedTail !== line) {
+        line = trimmedTail;
+        modified = true;
+      }
+    }
+
+    line = line.replace(/[ \t]{2,}/g, ' ').trim();
+    if (modified) {
+      line = line.replace(LEADING_DANGLING_SEP_RE, '').replace(TRAILING_DANGLING_SEP_RE, '').trim();
+    }
+    if (/^(?:links?|ลิง[ก์ค์]+|[\-–—•|:,/()]+)$/i.test(line)) {
+      return '';
+    }
+    return line;
+  });
+
+  return lines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export function isPublicHttpsUrl(raw: string): boolean {

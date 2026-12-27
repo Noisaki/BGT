@@ -1721,6 +1721,7 @@ export function AdminModal() {
                       note: projNote || '',
                       coverUrl: projCover || '',
                       linkUrl: projUrl || '',
+                      genre: projects.find((item) => item.id === adminEditProjectId)?.genre || '',
                     });
                   }}
                   className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm font-bold cursor-pointer transition-colors"
@@ -1761,6 +1762,7 @@ export function AdminModal() {
                             note: p.note || '',
                             coverUrl: p.cover || '',
                             linkUrl: p.url || '',
+                            genre: p.genre || '',
                           })
                         }
                         title="ประกาศลง Discord"

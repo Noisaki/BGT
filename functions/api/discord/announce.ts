@@ -16,6 +16,7 @@ export interface DiscordAnnounceEnv extends DiscordAuthEnv {
 
 const DEFAULT_ANNOUNCE_CHANNEL_ID = '1334788612763680849';
 const DEFAULT_BGT_PROJECTS_URL = 'https://bgt-duz.pages.dev/#/projects';
+const DEFAULT_BGT_LOGO_URL = 'https://bgt-duz.pages.dev/images/logo.png';
 const FIREBASE_ADMIN_UID = 'fXaNRuM6y8gaIEmd37bm4oHxcSe2';
 const SNOWFLAKE_RE = /^\d{15,22}$/;
 const GOOGLE_SECURETOKEN_JWK_URL =
@@ -37,18 +38,17 @@ type ProjectStatusKey =
 interface StatusEmbedMeta {
   label: string;
   color: number;
-  barFill: string;
 }
 
 const STATUS_META: Record<ProjectStatusKey, StatusEmbedMeta> = {
-  translating: { label: 'กำลังแปล', color: 0x38bdf8, barFill: '🟦' },
-  qc: { label: 'กำลังตรวจทาน (QC)', color: 0xf59e0b, barFill: '🟨' },
-  testing: { label: 'กำลังทดสอบบั๊ก', color: 0xf59e0b, barFill: '🟨' },
-  updating: { label: 'กำลังอัปเดตเวอร์ชัน', color: 0xa855f7, barFill: '🟪' },
-  paused: { label: 'พักโปรเจกต์ชั่วคราว', color: 0x64748b, barFill: '⬜' },
-  completed: { label: 'แปลเสร็จแล้ว', color: 0x10b981, barFill: '🟩' },
-  released: { label: 'ปล่อยดาวน์โหลดแล้ว', color: 0x10b981, barFill: '🟩' },
-  updated: { label: 'อัปเดตเสร็จแล้ว', color: 0x10b981, barFill: '🟩' },
+  translating: { label: 'กำลังแปล', color: 0x38bdf8 },
+  qc: { label: 'กำลังตรวจทาน (QC)', color: 0xf59e0b },
+  testing: { label: 'กำลังทดสอบบั๊ก', color: 0xf59e0b },
+  updating: { label: 'กำลังอัปเดตเวอร์ชัน', color: 0xa855f7 },
+  paused: { label: 'พักโปรเจกต์ชั่วคราว', color: 0x64748b },
+  completed: { label: 'แปลเสร็จแล้ว', color: 0x10b981 },
+  released: { label: 'ปล่อยดาวน์โหลดแล้ว', color: 0x10b981 },
+  updated: { label: 'อัปเดตเสร็จแล้ว', color: 0x10b981 },
 };
 
 interface JwkEntry {
@@ -77,10 +77,98 @@ function safeHttpsUrl(raw: unknown, maxLen = 500): string {
   }
 }
 
-function buildProgressBar(progress: number, fillChar: string): string {
+function buildProgressBar(progress: number): string {
   const clamped = Math.max(0, Math.min(100, Math.round(progress)));
   const filledCount = Math.round(clamped / 10);
-  return `${fillChar.repeat(filledCount)}${'⬛'.repeat(10 - filledCount)}`;
+  return `${'▰'.repeat(filledCount)}${'▱'.repeat(10 - filledCount)}`;
+}
+
+const MIGRATION_PREFIX_RE =
+  /^\s*(?:ย้าย(?:มา)?จาก|ดึง(?:มา)?จาก|นำเข้า(?:มา)?จาก|มาจาก|จาก|imported\s+from|migrated\s+from)\s+discord\s*[:：\-–—•|]?\s*/i;
+const MIGRATION_BRACKET_RE =
+  /[\(\[]\s*(?:ย้าย(?:มา)?จาก|ดึง(?:มา)?จาก|นำเข้า(?:มา)?จาก|imported\s+from|migrated\s+from)\s+discord[^\)\]]*[\)\]]/gi;
+const MARKDOWN_LINK_RE = /\[([^\]]*)\]\((?:https?:\/\/|www\.)[^)\s]+\)/gi;
+const RAW_URL_RE = /(?:https?:\/\/|www\.)[^\s<>()]+/gi;
+const LINK_LABEL_RE = /(?:^|[\s\-–—•|:,/(\[])(?:\blinks?\b|ลิง[ก์ค์]+)\s*[:：]\s*/gi;
+const BRACKETED_LINK_WORD_RE = /[\(\[]\s*(?:links?|ลิง[ก์ค์]+)\s*[\)\]]/gi;
+const TRAILING_LINK_WORD_RE = /[\s\-–—•|:,/]*(?:\blinks?\b|ลิง[ก์ค์]+)\s*[\])>]*\s*$/i;
+const LEADING_DANGLING_SEP_RE = /^[\s\-–—•|:,/]+/;
+const TRAILING_DANGLING_SEP_RE = /[\s\-–—•|:,/]+$/;
+
+function cleanDiscordNote(raw: string): string {
+  const normalized = String(raw || '').replace(/\r\n/g, '\n');
+  if (!normalized.trim()) return '';
+
+  const lines = normalized.split('\n').map((origLine) => {
+    let line = origLine;
+    let modified = false;
+
+    const afterPrefix = line.replace(MIGRATION_PREFIX_RE, '');
+    if (afterPrefix !== line) {
+      line = afterPrefix;
+      modified = true;
+    }
+
+    const afterBracket = line.replace(MIGRATION_BRACKET_RE, ' ');
+    if (afterBracket !== line) {
+      line = afterBracket;
+      modified = true;
+    }
+
+    const afterMd = line.replace(MARKDOWN_LINK_RE, (_m, label: string) => {
+      const cleanLabel = String(label || '').trim();
+      if (!cleanLabel || /^(?:links?|ลิง[ก์ค์]+)$/i.test(cleanLabel)) {
+        return ' ';
+      }
+      return cleanLabel;
+    });
+    if (afterMd !== line) {
+      line = afterMd;
+      modified = true;
+    }
+
+    const afterUrl = line.replace(RAW_URL_RE, ' ');
+    if (afterUrl !== line) {
+      line = afterUrl;
+      modified = true;
+    }
+
+    const afterBracketWord = line.replace(BRACKETED_LINK_WORD_RE, ' ');
+    if (afterBracketWord !== line) {
+      line = afterBracketWord;
+      modified = true;
+    }
+
+    const afterLabel = line.replace(LINK_LABEL_RE, ' ');
+    if (afterLabel !== line) {
+      line = afterLabel;
+      modified = true;
+    }
+
+    let prev = '';
+    while (prev !== line) {
+      prev = line;
+      const trimmedTail = line.replace(TRAILING_LINK_WORD_RE, '');
+      if (trimmedTail !== line) {
+        line = trimmedTail;
+        modified = true;
+      }
+    }
+
+    line = line.replace(/[ \t]{2,}/g, ' ').trim();
+    if (modified) {
+      line = line.replace(LEADING_DANGLING_SEP_RE, '').replace(TRAILING_DANGLING_SEP_RE, '').trim();
+    }
+    if (/^(?:links?|ลิง[ก์ค์]+|[\-–—•|:,/()]+)$/i.test(line)) {
+      return '';
+    }
+    return line;
+  });
+
+  return lines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 async function getGoogleSecureTokenKeys(): Promise<Map<string, CryptoKey>> {
@@ -297,7 +385,12 @@ export async function onRequestPost(
     ? Math.max(0, Math.min(100, Math.round(rawProgress)))
     : 0;
 
-  const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : '';
+  const rawNote = typeof body.note === 'string' ? body.note.slice(0, 1000) : '';
+  const cleanedNote = cleanDiscordNote(rawNote).slice(0, 1000);
+  const rawGenre = typeof body.genre === 'string' ? body.genre.trim().slice(0, 60) : '';
+  const categoryLabel =
+    rawGenre || (announceType === 'update' ? 'ประกาศโปรเจกต์' : 'Visual Novel');
+
   const rawCover = typeof body.coverUrl === 'string' ? body.coverUrl.trim() : '';
   const safeCoverUrl = safeHttpsUrl(rawCover, 800);
   if (rawCover && !safeCoverUrl) {
@@ -325,28 +418,30 @@ export async function onRequestPost(
       ? `📢 อัปเดตม็อดภาษาไทย: ${title}`
       : `🚀 โปรเจกต์ต่อไป: ${title}`;
 
-  const progressBar = buildProgressBar(progress, statusMeta.barFill);
+  const progressBar = buildProgressBar(progress);
   const descriptionParts: string[] = [];
-  if (note) {
-    descriptionParts.push(note);
+  if (cleanedNote) {
+    descriptionParts.push(cleanedNote);
   }
-  descriptionParts.push(`**ความคืบหน้า**\n${progressBar} **${progress}%**`);
+  descriptionParts.push(`**ความคืบหน้า**\n\`${progressBar}\` **${progress}%**`);
 
-  const linkItems: string[] = [`[🌐 เปิดหน้าเว็บ BGT](${safeBgtUrl})`];
+  const linkButtons: Record<string, unknown>[] = [
+    {
+      type: 2,
+      style: 5,
+      label: 'เปิดหน้าเว็บ BGT',
+      emoji: { name: '🌐' },
+      url: safeBgtUrl,
+    },
+  ];
   if (safeLinkUrl && safeLinkUrl !== safeBgtUrl) {
-    const isItch = (() => {
-      try {
-        const h = new URL(safeLinkUrl).hostname.toLowerCase();
-        return h === 'itch.io' || h.endsWith('.itch.io');
-      } catch {
-        return false;
-      }
-    })();
-    linkItems.push(
-      isItch
-        ? `[🎮 หน้าเกมบน itch.io](${safeLinkUrl})`
-        : `[📥 ลิงก์เกม / ดาวน์โหลด](${safeLinkUrl})`
-    );
+    linkButtons.push({
+      type: 2,
+      style: 5,
+      label: 'หน้าเกม / ดาวน์โหลด',
+      emoji: { name: '📥' },
+      url: safeLinkUrl,
+    });
   }
 
   const embed: Record<string, unknown> = {
@@ -356,10 +451,12 @@ export async function onRequestPost(
     url: safeLinkUrl || safeBgtUrl,
     fields: [
       { name: '📌 สถานะ', value: statusMeta.label, inline: true },
-      { name: '📊 ความคืบหน้า', value: `${progress}%`, inline: true },
-      { name: '🔗 ลิงก์ที่เกี่ยวข้อง', value: linkItems.join(' • '), inline: false },
+      { name: '🏷️ ประเภท', value: categoryLabel, inline: true },
     ],
-    footer: { text: 'BGT • Ben the Game Translator' },
+    footer: {
+      text: 'BGT • Ben the Game Translator',
+      icon_url: DEFAULT_BGT_LOGO_URL,
+    },
     timestamp: new Date().toISOString(),
   };
 
@@ -379,6 +476,12 @@ export async function onRequestPost(
       },
       body: JSON.stringify({
         embeds: [embed],
+        components: [
+          {
+            type: 1,
+            components: linkButtons,
+          },
+        ],
         allowed_mentions: { parse: [] },
       }),
       signal: controller.signal,
