@@ -3367,8 +3367,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         },
       }));
       return { ok: true, remaining: Math.max(0, quota.limit - nextCount) };
-    } catch {
-      return { ok: true, remaining: Math.max(0, quota.remaining - 1) };
+    } catch (err) {
+      showToast(
+        lt(
+          `⚠️ บันทึกโควตาไม่สำเร็จ กรุณาลองใหม่อีกครั้ง (${formatFirebaseError(err)})`,
+          `⚠️ Failed to update daily quota. Please try again (${formatFirebaseError(err)}).`,
+          `⚠️ 回数制限の更新に失敗しました。もう一度お試しください (${formatFirebaseError(err)})`
+        )
+      );
+      return { ok: false, remaining: quota.remaining };
     }
   }, [currentUser, lt, myUserRecord, showToast]);
 

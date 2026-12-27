@@ -95,7 +95,8 @@ export function formatRelativeUpdate(updatedAt: number | undefined, lang: 'th' |
 export function normalizeProjectMatchTitle(title: string): string {
   return String(title || '')
     .toLowerCase()
-    .replace(/\([^)]*thai[^)]*\)/gi, '')
+    .replace(/\([^)]*(?:thai|แปลไทย)[^)]*\)/gi, '')
+    .replace(/\[[^\]]*(?:thai|แปลไทย)[^\]]*\]/gi, '')
     .replace(/[^a-z0-9ก-๙]+/gi, '')
     .trim();
 }
@@ -106,19 +107,10 @@ export function findMatchingProject(
 ): TranslationProject | null {
   const normWish = normalizeProjectMatchTitle(wishTitle);
   if (!normWish || normWish.length < 3) return null;
-  // Exact normalized match first
-  const exact = projects.find((p) => normalizeProjectMatchTitle(p.title) === normWish);
-  if (exact) return exact;
-  // Safe prefix/contains match for longer names
-  if (normWish.length >= 6) {
-    return (
-      projects.find((p) => {
-        const np = normalizeProjectMatchTitle(p.title);
-        return np.length >= 6 && (np.includes(normWish) || normWish.includes(np));
-      }) || null
-    );
-  }
-  return null;
+  // Match ONLY visible projects with an exact normalized title
+  return (
+    projects.find((p) => !p.hidden && normalizeProjectMatchTitle(p.title) === normWish) || null
+  );
 }
 
 export function ActiveTranslationSpotlight() {

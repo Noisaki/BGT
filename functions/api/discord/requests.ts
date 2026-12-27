@@ -299,11 +299,16 @@ export async function onRequestGet(
   }
 
   const reqUrl = new URL(request.url);
-  const forceRefresh = reqUrl.searchParams.get('refresh') === '1';
+  const wantRefresh = reqUrl.searchParams.get('refresh') === '1';
   const cacheKeyStr = `${guildId}:${channelId}`;
+  const nowMs = Date.now();
+  const isFreshCache = Boolean(memoryCache && memoryCache.key === cacheKeyStr && nowMs < memoryCache.expiresAt);
+  const allowForceRefresh =
+    wantRefresh && (!memoryCache || memoryCache.key !== cacheKeyStr || nowMs - memoryCache.payload.fetchedAt >= 60_000);
+  const forceRefresh = allowForceRefresh;
 
   // 1) In-memory isolate cache
-  if (!forceRefresh && memoryCache && memoryCache.key === cacheKeyStr && Date.now() < memoryCache.expiresAt) {
+  if (!forceRefresh && isFreshCache && memoryCache) {
     return withCacheHeaders(jsonResponse(memoryCache.payload, 200), CACHE_TTL_SEC);
   }
 
@@ -378,7 +383,7 @@ export async function onRequestGet(
   }
   const archivedThreads = Array.isArray(archivedRes.data?.threads) ? archivedRes.data!.threads! : [];
   for (const t of archivedThreads) {
-    if (t?.id && SNOWFLAKE_RE.test(t.id) && !threadMap.has(t.id)) {
+    if (t?.id && SNOWFLAKE_RE.test(t.id) && (!t.parent_id || t.parent_id === channelId) && !threadMap.has(t.id)) {
       threadMap.set(t.id, t);
     }
   }

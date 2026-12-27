@@ -78,6 +78,7 @@ export function PromoteToTrackerModal({
         progress: 0,
         genre: genre.trim().slice(0, 20) || 'VN',
         note: note.trim().slice(0, 500),
+        hidden: false,
       });
       if (ok) {
         onClose();

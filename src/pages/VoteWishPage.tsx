@@ -536,7 +536,7 @@ export function VoteWishPage() {
             </div>
 
             {isAdmin && (
-              matched ? (
+              matched && isActivelyWorkingStatus(matched.status) ? (
                 <button
                   type="button"
                   onClick={() => setPage('projects')}
@@ -698,7 +698,7 @@ export function VoteWishPage() {
             </div>
 
             {isAdmin && (
-              matched ? (
+              matched && isActivelyWorkingStatus(matched.status) ? (
                 <button
                   type="button"
                   onClick={() => setPage('projects')}
@@ -811,20 +811,20 @@ export function VoteWishPage() {
       </section>
 
       {/* Top Tab Switcher: All / Discord / Web */}
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E]">
+      <div className="grid grid-cols-3 gap-1 sm:gap-2 p-1 sm:p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E]">
         <button
           type="button"
           onClick={() => setActiveTab('all')}
-          className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition-colors cursor-pointer min-w-0 ${
+          className={`flex items-center justify-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[10.5px] sm:text-sm font-bold transition-colors cursor-pointer min-w-0 ${
             activeTab === 'all'
               ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-sm'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
-          <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden min-[400px]:inline" />
           <span className="truncate">{t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' })}</span>
           <span
-            className={`px-1.5 py-0.5 rounded-md text-[10px] font-num shrink-0 ${
+            className={`px-1 sm:px-1.5 py-0.5 rounded-md text-[9.5px] sm:text-[10px] font-num shrink-0 ${
               activeTab === 'all'
                 ? 'bg-white/20 text-white dark:bg-slate-950/15 dark:text-slate-950'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
@@ -836,16 +836,16 @@ export function VoteWishPage() {
         <button
           type="button"
           onClick={() => setActiveTab('discord')}
-          className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition-colors cursor-pointer min-w-0 ${
+          className={`flex items-center justify-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[10.5px] sm:text-sm font-bold transition-colors cursor-pointer min-w-0 ${
             activeTab === 'discord'
               ? 'bg-indigo-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
-          <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-          <span className="truncate">{t({ th: 'จาก Discord', en: 'From Discord', ja: 'Discordから' })}</span>
+          <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden min-[400px]:inline" />
+          <span className="truncate">{t({ th: 'จาก Discord', en: 'Discord', ja: 'Discord' })}</span>
           <span
-            className={`px-1.5 py-0.5 rounded-md text-[10px] font-num shrink-0 ${
+            className={`px-1 sm:px-1.5 py-0.5 rounded-md text-[9.5px] sm:text-[10px] font-num shrink-0 ${
               activeTab === 'discord' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
             }`}
           >
@@ -855,16 +855,16 @@ export function VoteWishPage() {
         <button
           type="button"
           onClick={() => setActiveTab('web')}
-          className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2.5 rounded-xl text-[11px] sm:text-sm font-bold transition-colors cursor-pointer min-w-0 ${
+          className={`flex items-center justify-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[10.5px] sm:text-sm font-bold transition-colors cursor-pointer min-w-0 ${
             activeTab === 'web'
               ? 'bg-emerald-600 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
-          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-          <span className="truncate">{t({ th: 'จากหน้าเว็บ', en: 'From Web', ja: 'Webから' })}</span>
+          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden min-[400px]:inline" />
+          <span className="truncate">{t({ th: 'จากหน้าเว็บ', en: 'Web', ja: 'Web' })}</span>
           <span
-            className={`px-1.5 py-0.5 rounded-md text-[10px] font-num shrink-0 ${
+            className={`px-1 sm:px-1.5 py-0.5 rounded-md text-[9.5px] sm:text-[10px] font-num shrink-0 ${
               activeTab === 'web' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
             }`}
           >
@@ -1198,7 +1198,7 @@ export function VoteWishPage() {
                     </div>
 
                     {isAdmin && (
-                      matched ? (
+                      matched && isActivelyWorkingStatus(matched.status) ? (
                         <button
                           type="button"
                           onClick={() => setPage('projects')}
@@ -1341,7 +1341,7 @@ export function VoteWishPage() {
                   </div>
 
                   {isAdmin && (
-                    matched ? (
+                    matched && isActivelyWorkingStatus(matched.status) ? (
                       <button
                         type="button"
                         onClick={() => setPage('projects')}

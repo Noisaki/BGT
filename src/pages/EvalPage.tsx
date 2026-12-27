@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Clock, Link2, Plus, Search, Send, Star } from 'lucide-react';
+import { AlertTriangle, Check, Clock, ExternalLink, Link2, Plus, Search, Send, Star } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
   GOOGLE_FORM_ACTION,
   GOOGLE_FORM_ENTRIES,
+  OFFICIAL_LINKS,
   STORAGE_KEYS,
 } from '../lib/constants';
 import { getEvalTierLocalized, pickLang, type SiteLang } from '../lib/i18n';
@@ -287,14 +288,25 @@ export function EvalPage() {
               })}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => copyCurrentPageLink('eval')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0 self-start cursor-pointer"
-          >
-            <Link2 className="w-3.5 h-3.5" />
-            <span>{t({ th: 'คัดลอกลิงก์หน้าประเมิน', en: 'Copy Review Link', ja: 'リンクをコピー' })}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+            <a
+              href={OFFICIAL_LINKS.itch}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-semibold text-rose-700 dark:text-rose-300 transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span>{t({ th: 'หน้าเกมเดิม / เวอร์ชันเก่า (itch.io)', en: 'Legacy Games (itch.io)', ja: '旧版・過去作 (itch.io)' })}</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => copyCurrentPageLink('eval')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              <Link2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{t({ th: 'คัดลอกลิงก์หน้าประเมิน', en: 'Copy Review Link', ja: 'リンクをコピー' })}</span>
+            </button>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2 mt-4">
           {[
