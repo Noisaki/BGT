@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Copy, Download, Share2 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { SITE_HOST } from '../lib/constants';
 import { getQuizDifficultyLabel, pickLang, type SiteLang } from '../lib/i18n';
 import {
   STREAK_START_COUNT,
@@ -132,7 +133,7 @@ function drawResultCardPng(
   // Footer
   ctx.fillStyle = '#94a3b8';
   ctx.font = '24px sans-serif';
-  ctx.fillText('Ben the Game Translator  •  noisaki.github.io/BGT/#/quiz', 72, 524);
+  ctx.fillText(`Ben the Game Translator  •  ${SITE_HOST}/#/quiz`, 72, 524);
 
   return canvas.toDataURL('image/png');
 }

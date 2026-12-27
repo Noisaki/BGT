@@ -1,3 +1,4 @@
+import { SITE_HOST } from './constants';
 import { getBangkokDateStr, sanitizeSafeHref, sanitizeSafeImageSrc } from './rules';
 import {
   DEFAULT_CHARACTER_POOL,
@@ -1498,7 +1499,7 @@ export function buildQuizShareText(params: {
     `ระดับ: ${diffLabel} | ถูก ${correct}/${params.records.length}${skipPart}`,
     `คะแนนรวม: ${params.totalScore.toLocaleString()} แต้ม${streakPart}`,
     emojis,
-    `มาลองเล่นกันได้ที่ noisaki.github.io/BGT/#/quiz`,
+    `มาลองเล่นกันได้ที่ ${SITE_HOST}/#/quiz`,
   ].join('\n');
 }
 
