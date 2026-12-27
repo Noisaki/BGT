@@ -2662,21 +2662,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const evalGames = useMemo<EvalGame[]>(() => {
     const seen = new Set<string>();
-    const merged: EvalGame[] = [];
-    const catalogEvalGames: EvalGame[] = catalogGames.map((g) => ({
-      name: `[${/rpg/i.test(g.category) ? 'RPG' : 'VN'}] ${g.name}`,
-      tag: /rpg/i.test(g.category) ? 'RPG' : 'VN',
-      img: g.bannerUrl || g.iconUrl || '',
-    }));
-    // Prioritize live Thai Mod Hub catalog games, then admin-added games, then fallback built-in list
-    for (const g of [...catalogEvalGames, ...customEvalGames, ...GAMES_LIST]) {
-      const key = g.name.replace(/^\[.*?\]\s*/, '').trim().toLowerCase();
+    const list: EvalGame[] = [];
+    // Show ONLY games explicitly configured/enabled by admin in Firebase siteConfig/evalGames
+    for (const g of customEvalGames) {
+      const key = g.name.replace(/^\[.*?\]\s*/, '').trim().toLowerCase().replace(/[\s_]+/g, ' ');
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      merged.push(g);
+      list.push(g);
     }
-    return merged;
-  }, [catalogGames, customEvalGames]);
+    return list;
+  }, [customEvalGames]);
 
   const adminSaveEvalGame = useCallback(
     async (game: { id?: string; name: string; tag: 'VN' | 'RPG'; img: string }): Promise<boolean> => {

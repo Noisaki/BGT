@@ -40,6 +40,8 @@ import {
   sanitizeTrustedGameUrl,
   validateImageUploadFile,
 } from './rules.ts';
+import { resolveLegacyItchUrl } from './thaiModHubCatalog.ts';
+import { classifyDiscordTag, sanitizeDiscordRequestUrl } from './discordRequests.ts';
 
 describe('BGT Level & Rarity Math', () => {
   it('returns level 1 for zero or negative hearts', () => {
@@ -423,5 +425,29 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
 
     const pruned = pruneEvalCooldownMap(map, now, EVAL_COOLDOWN_MS);
     assert.deepEqual(pruned, { 'Game A': now - 5 * 60 * 1000 });
+  });
+
+  it('validates legacy itch.io links and classifies Discord Forum request tags safely', () => {
+    assert.equal(
+      resolveLegacyItchUrl('https://ben-the-game-translator.itch.io/arcane-shop'),
+      'https://ben-the-game-translator.itch.io/arcane-shop'
+    );
+    assert.equal(resolveLegacyItchUrl('https://evil.example/arcane-shop'), '');
+    assert.equal(resolveLegacyItchUrl('javascript:alert(1)'), '');
+
+    assert.equal(classifyDiscordTag('แปลแล้ว'), 'translated');
+    assert.equal(classifyDiscordTag('กำลังแปล'), 'translating');
+    assert.equal(classifyDiscordTag('ยังไม่ได้แปล'), 'untranslated');
+    assert.equal(classifyDiscordTag('พักโปรเจกต์ชั่วคราว'), 'paused');
+    assert.equal(classifyDiscordTag('ยกเลิกโปรเจกต์'), 'dropped');
+    assert.equal(classifyDiscordTag("Ren'Py"), 'engine');
+    assert.equal(classifyDiscordTag('RPG Maker'), 'engine');
+    assert.equal(classifyDiscordTag('NSFW'), 'nsfw');
+
+    assert.equal(
+      sanitizeDiscordRequestUrl('https://discord.com/channels/561512623116386304/1336047052114886808'),
+      'https://discord.com/channels/561512623116386304/1336047052114886808'
+    );
+    assert.equal(sanitizeDiscordRequestUrl('https://evil.example/channels/1/2'), '');
   });
 });

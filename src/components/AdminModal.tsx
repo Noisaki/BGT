@@ -3668,11 +3668,11 @@ export function AdminModal() {
 
               <div className="space-y-2">
                 <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                  เกมที่แอดมินเพิ่มเอง ({customEvalGames.length})
+                  เกมที่เปิดให้ประเมินในหน้าเว็บ ({customEvalGames.length} — แสดงเฉพาะรายการนี้จาก Firebase เท่านั้น)
                 </div>
                 {customEvalGames.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-xs text-slate-500">
-                    ยังไม่มีเกมที่เพิ่มเพิ่มเติม — เพิ่มเกมใหม่จากฟอร์มด้านบนได้เลย
+                    ยังไม่มีเกมที่เปิดให้ประเมิน — เพิ่มเกมจากฟอร์มด้านบน หรือกดเลือกจากรายชื่ออ้างอิงด้านล่างได้เลยครับ
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -3739,16 +3739,23 @@ export function AdminModal() {
 
               <details className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3">
                 <summary className="text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                  ดูรายชื่อเกมมาตรฐานที่มีอยู่แล้ว ({GAMES_LIST.length} เกม)
+                  รายชื่อเกมเก่าสำหรับใช้อ้างอิง/กดคัดลอกใส่ฟอร์ม ({GAMES_LIST.length} เกม — ไม่แสดงอัตโนมัติ)
                 </summary>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2.5">
                   {GAMES_LIST.map((g) => (
-                    <div
+                    <button
                       key={g.name}
-                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 truncate"
+                      type="button"
+                      onClick={() => {
+                        setEvalEditId(null);
+                        setEvalGameName(g.name.replace(/^\[(VN|RPG)\]\s*/i, ''));
+                        setEvalGameTag(g.tag === 'RPG' ? 'RPG' : 'VN');
+                        setEvalGameImg(g.img || '');
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 hover:border-emerald-500/50 text-left text-[11px] text-slate-600 dark:text-slate-300 truncate cursor-pointer"
                     >
-                      {g.name}
-                    </div>
+                      + {g.name}
+                    </button>
                   ))}
                 </div>
               </details>

@@ -693,6 +693,21 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
             {/* Original Creator & Community Links */}
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <a
+                href={game.legacyItchUrl || OFFICIAL_LINKS.itch}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-800 dark:text-amber-200"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>
+                  {t({
+                    th: 'หน้าเกมเดิม / เวอร์ชันเก่า (itch.io)',
+                    en: 'Legacy Version / Old Page (itch.io)',
+                    ja: '旧ページ / 旧バージョン (itch.io)',
+                  })}
+                </span>
+              </a>
+              <a
                 href={OFFICIAL_LINKS.discord}
                 target="_blank"
                 rel="noopener noreferrer"

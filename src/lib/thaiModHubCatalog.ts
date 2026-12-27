@@ -95,6 +95,8 @@ export interface RawThaiModHubGame {
   icon_drive_id?: unknown;
   store_url?: unknown;
   patreon_url?: unknown;
+  itch_url?: unknown;
+  legacy_itch_url?: unknown;
   exe_check?: unknown;
   target_rpa?: unknown;
   platforms?: unknown;
@@ -126,6 +128,7 @@ export interface ThaiModHubGame {
   iconUrl: string;
   storeUrl: string;
   patreonUrl: string;
+  legacyItchUrl: string;
   deepLink: string;
   platforms: ThaiModHubPlatform[];
 }
@@ -194,6 +197,24 @@ export function resolveThaiModHubDownloadUrl(raw: unknown): string {
   }
   if (DRIVE_FILE_ID_RE.test(str)) {
     return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(str)}`;
+  }
+  return '';
+}
+
+/**
+ * Strictly validates legacy itch.io links (allows itch.io and *.itch.io such as ben-the-game-translator.itch.io).
+ */
+export function resolveLegacyItchUrl(raw: unknown): string {
+  const safe = sanitizeSafeHref(cleanStr(raw, 500));
+  if (!safe) return '';
+  try {
+    const parsed = new URL(safe);
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'itch.io' || host.endsWith('.itch.io')) {
+      return parsed.href;
+    }
+  } catch {
+    return '';
   }
   return '';
 }
@@ -273,6 +294,7 @@ export function normalizeThaiModHubGame(raw: RawThaiModHubGame): ThaiModHubGame 
     iconUrl: iconUrl || bannerUrl,
     storeUrl: sanitizeSafeHref(cleanStr(raw.store_url, 500)),
     patreonUrl: sanitizeSafeHref(cleanStr(raw.patreon_url, 500)),
+    legacyItchUrl: resolveLegacyItchUrl(raw.legacy_itch_url ?? raw.itch_url),
     deepLink: buildThaiModHubDeepLink(id),
     platforms: resolvePlatforms(raw),
   };
@@ -298,6 +320,7 @@ function readCatalogCache(): StoredCatalogCache | null {
       )
       .map((g) => ({
         ...g,
+        legacyItchUrl: resolveLegacyItchUrl(g.legacyItchUrl),
         platforms:
           Array.isArray(g.platforms) && g.platforms.length > 0
             ? g.platforms

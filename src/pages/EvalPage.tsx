@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Clock, Link2, Plus, Search, Send, Star } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
-  GAMES_LIST,
   GOOGLE_FORM_ACTION,
   GOOGLE_FORM_ENTRIES,
   STORAGE_KEYS,
@@ -103,7 +102,7 @@ export function EvalPage() {
 
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState<'all' | 'VN' | 'RPG'>('all');
-  const [selectedGame, setSelectedGame] = useState(evalGames[0]?.name || GAMES_LIST[0].name);
+  const [selectedGame, setSelectedGame] = useState(evalGames[0]?.name || '');
   const [ratings, setRatings] = useState<RatingState>(EMPTY_RATINGS);
   const [praise, setPraise] = useState('');
   const [fix, setFix] = useState('');
@@ -114,7 +113,9 @@ export function EvalPage() {
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (evalGames.length > 0 && !evalGames.some((g) => g.name === selectedGame)) {
+    if (evalGames.length === 0) {
+      if (selectedGame !== '') setSelectedGame('');
+    } else if (!evalGames.some((g) => g.name === selectedGame)) {
       setSelectedGame(evalGames[0].name);
     }
   }, [evalGames, selectedGame]);
@@ -160,10 +161,21 @@ export function EvalPage() {
   const fixHasSpam = hasRepeatedSpamChars(fix, 6);
   const hasSpamText = praiseHasSpam || fixHasSpam;
 
-  const canSubmit = !submitting && allRated && !isOnCooldown && !hasSpamText;
+  const canSubmit = !submitting && Boolean(selectedGame) && allRated && !isOnCooldown && !hasSpamText;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!selectedGame) {
+      showToast(
+        t({
+          th: '⚠️ ยังไม่มีเกมที่เปิดให้ประเมินในขณะนี้ครับ',
+          en: '⚠️ No games are currently enabled for review.',
+          ja: '⚠️ 現在評価可能なゲームがありません。',
+        })
+      );
+      return;
+    }
 
     const freshNow = Date.now();
     setNowMs(freshNow);
@@ -358,40 +370,62 @@ export function EvalPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {filteredGames.map((g) => {
-              const active = selectedGame === g.name;
-              return (
+          {evalGames.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {t({
+                  th: 'ยังไม่มีเกมที่แอดมินเปิดให้ประเมินในขณะนี้ (ระบบแสดงเฉพาะรายชื่อที่กำหนดในหน้าจัดการ Firebase เพื่อกันเกมซ้ำ)',
+                  en: 'No games are currently enabled for review. Only games configured by admins in Firebase are shown here.',
+                  ja: '現在評価可能なゲームはありません（重複防止のため管理者がFirebaseで設定したゲームのみ表示されます）。',
+                })}
+              </p>
+              {isAdmin && (
                 <button
-                  key={g.name}
                   type="button"
-                  onClick={() => setSelectedGame(g.name)}
-                  className={`relative rounded-2xl border overflow-hidden text-left transition-all cursor-pointer ${
-                    active
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/35'
-                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                  }`}
+                  onClick={() => openAdminEditor('eval')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
                 >
-                  <div className="aspect-[4/3] relative">
-                    <SmartImage src={g.img} alt={g.name} className="w-full h-full object-cover" />
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-slate-950/70 text-white text-[10px] font-bold">
-                      {g.tag}
-                    </span>
-                    {active && (
-                      <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow">
-                        <Check className="w-3.5 h-3.5" />
-                      </span>
-                    )}
-                  </div>
-                  <div className="p-2.5 bg-white dark:bg-[#111A2E]">
-                    <div className="font-display font-semibold text-xs text-slate-900 dark:text-white truncate">
-                      {g.name.replace(/^\[.*?\]\s*/, '')}
-                    </div>
-                  </div>
+                  <Plus className="w-4 h-4" />
+                  <span>{t({ th: 'เพิ่มเกมเข้าหน้าประเมิน', en: 'Add Game to Review', ja: '評価対象ゲームを追加' })}</span>
                 </button>
-              );
-            })}
-          </div>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {filteredGames.map((g) => {
+                const active = selectedGame === g.name;
+                return (
+                  <button
+                    key={g.name}
+                    type="button"
+                    onClick={() => setSelectedGame(g.name)}
+                    className={`relative rounded-2xl border overflow-hidden text-left transition-all cursor-pointer ${
+                      active
+                        ? 'border-emerald-500 ring-2 ring-emerald-500/35'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="aspect-[4/3] relative">
+                      <SmartImage src={g.img} alt={g.name} className="w-full h-full object-cover" />
+                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-slate-950/70 text-white text-[10px] font-bold">
+                        {g.tag}
+                      </span>
+                      {active && (
+                        <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow">
+                          <Check className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-2.5 bg-white dark:bg-[#111A2E]">
+                      <div className="font-display font-semibold text-xs text-slate-900 dark:text-white truncate">
+                        {g.name.replace(/^\[.*?\]\s*/, '')}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

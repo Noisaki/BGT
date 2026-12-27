@@ -1,7 +1,24 @@
-import { useMemo, useState } from 'react';
-import { ExternalLink, Flame, Plus, Search, Sparkles, Trophy } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ExternalLink,
+  EyeOff,
+  Flame,
+  MessageCircle,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Trophy,
+  User,
+} from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { PROJECT_STATUS_META } from '../lib/constants';
+import { OFFICIAL_LINKS, PROJECT_STATUS_META } from '../lib/constants';
+import {
+  fetchDiscordRequests,
+  getDiscordTagBadgeClass,
+  type DiscordRequestItem,
+  type DiscordRequestTag,
+} from '../lib/discordRequests';
 import { getProjectStatusLabel, pickLang } from '../lib/i18n';
 import { formatNum, sanitizeSafeHref } from '../lib/rules';
 import {
@@ -16,6 +33,50 @@ export function VoteWishPage() {
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [search, setSearch] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
+
+  // Synced Discord Forum (# [request] · เสนอเกม) state
+  const [dcItems, setDcItems] = useState<DiscordRequestItem[]>([]);
+  const [dcTags, setDcTags] = useState<DiscordRequestTag[]>([]);
+  const [dcLoading, setDcLoading] = useState(true);
+  const [dcConfigured, setDcConfigured] = useState(true);
+  const [dcError, setDcError] = useState<string | null>(null);
+  const [dcActiveTag, setDcActiveTag] = useState<string>('all');
+  const [revealedNsfw, setRevealedNsfw] = useState<Record<string, boolean>>({});
+
+  const loadDiscordRequests = useCallback(async (force = false) => {
+    setDcLoading(true);
+    setDcError(null);
+    const res = await fetchDiscordRequests({ forceRefresh: force });
+    setDcConfigured(res.configured);
+    if (res.ok) {
+      setDcItems(res.items);
+      setDcTags(res.tags);
+    } else {
+      if (res.items.length > 0) setDcItems(res.items);
+      setDcError(res.error || 'unavailable');
+    }
+    setDcLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadDiscordRequests(false);
+  }, [loadDiscordRequests]);
+
+  const filteredDcItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return dcItems.filter((item) => {
+      const matchTag =
+        dcActiveTag === 'all' || item.tags.some((tag) => tag.name === dcActiveTag || tag.id === dcActiveTag);
+      if (!matchTag) return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.authorName.toLowerCase().includes(q) ||
+        item.excerpt.toLowerCase().includes(q) ||
+        item.tags.some((tag) => tag.name.toLowerCase().includes(q))
+      );
+    });
+  }, [dcActiveTag, dcItems, search]);
 
   const handleOpenWishModal = () => {
     if (!currentUser) {
@@ -84,6 +145,271 @@ export function VoteWishPage() {
             <span>{t({ th: 'ขอเกมใหม่', en: 'Request Game', ja: '新規リクエスト' })}</span>
           </button>
         </div>
+      </section>
+
+      {/* Synced Discord Forum: # [request] · เสนอเกม */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-indigo-600 dark:text-indigo-400">
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>DISCORD FORUM SYNC • # [request] · เสนอเกม</span>
+            </div>
+            <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
+              {t({
+                th: `โพสต์เสนอเกมจาก Discord (${filteredDcItems.length})`,
+                en: `Discord Game Requests (${filteredDcItems.length})`,
+                ja: `Discord ゲームリクエスト (${filteredDcItems.length})`,
+              })}
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={dcLoading}
+              onClick={() => void loadDiscordRequests(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${dcLoading ? 'animate-spin' : ''}`} />
+              <span>{t({ th: 'อัปเดตล่าสุด', en: 'Refresh', ja: '更新' })}</span>
+            </button>
+            <a
+              href={OFFICIAL_LINKS.discord}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>{t({ th: 'ไปห้องเสนอเกม', en: 'Open Discord Forum', ja: 'Discordで開く' })}</span>
+            </a>
+          </div>
+        </div>
+
+        {/* Tag Filter Chips */}
+        {dcTags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setDcActiveTag('all')}
+              className={`px-3 py-1 rounded-full border text-[11px] font-semibold cursor-pointer transition-colors ${
+                dcActiveTag === 'all'
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-slate-600 dark:text-slate-300 hover:border-slate-400'
+              }`}
+            >
+              {t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' })} ({dcItems.length})
+            </button>
+            {dcTags.map((tag) => {
+              const active = dcActiveTag === tag.id || dcActiveTag === tag.name;
+              const badgeCls = getDiscordTagBadgeClass(tag.category);
+              const count = dcItems.filter((it) => it.tags.some((tg) => tg.id === tag.id)).length;
+              return (
+                <button
+                  key={tag.id}
+                  type="button"
+                  onClick={() => setDcActiveTag(active ? 'all' : tag.id)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer transition-all ${badgeCls} ${
+                    active ? 'ring-2 ring-offset-1 ring-indigo-500/60 dark:ring-offset-slate-950' : 'opacity-85 hover:opacity-100'
+                  }`}
+                >
+                  {tag.emoji && <span>{tag.emoji}</span>}
+                  <span>{tag.name}</span>
+                  <span className="opacity-70 font-num">({count})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {dcLoading && dcItems.length === 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden animate-pulse"
+              >
+                <div className="aspect-[16/9] bg-slate-200 dark:bg-slate-800" />
+                <div className="p-4 space-y-2">
+                  <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
+                  <div className="h-3 w-1/2 rounded bg-slate-200 dark:bg-slate-800" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : !dcConfigured ? (
+          <div className="rounded-2xl border border-dashed border-indigo-400/45 bg-indigo-500/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                {t({
+                  th: 'ยังไม่ได้ตั้งค่า DISCORD_BOT_TOKEN ใน Cloudflare Pages',
+                  en: 'DISCORD_BOT_TOKEN is not configured yet on Cloudflare Pages',
+                  ja: 'Cloudflare Pages に DISCORD_BOT_TOKEN が未設定です',
+                })}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t({
+                  th: 'เพิ่ม Environment Variable ชื่อ DISCORD_BOT_TOKEN (Secret) เพื่อซิงก์โพสต์จากห้อง # [request] · เสนอเกม อัตโนมัติ (แคช 10 นาที)',
+                  en: 'Add the DISCORD_BOT_TOKEN secret to automatically sync posts from the Discord request forum (cached 10 min).',
+                  ja: 'DISCORD_BOT_TOKEN シークレットを追加すると Discord フォーラムの投稿を自動同期できます（10分キャッシュ）。',
+                })}
+              </p>
+            </div>
+            <a
+              href={OFFICIAL_LINKS.discord}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>{t({ th: 'เปิดดูบน Discord', en: 'View on Discord', ja: 'Discordで見る' })}</span>
+            </a>
+          </div>
+        ) : dcError && dcItems.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-amber-400/50 bg-amber-500/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-amber-800 dark:text-amber-200">
+              {t({
+                th: 'ดึงข้อมูลจากห้องเสนอเกม Discord ไม่สำเร็จในขณะนี้ กรุณาลองกดรีเฟรชหรือเข้าไปดูใน Discord โดยตรงครับ',
+                en: 'Could not load posts from the Discord request forum right now. Please retry or check Discord directly.',
+                ja: 'Discord フォーラムからデータを取得できませんでした。再試行するか Discord を直接ご確認ください。',
+              })}
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadDiscordRequests(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shrink-0 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{t({ th: 'ลองใหม่', en: 'Retry', ja: '再試行' })}</span>
+            </button>
+          </div>
+        ) : filteredDcItems.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+            {t({
+              th: 'ไม่พบโพสต์เสนอเกมที่ตรงกับตัวกรองหรือคำค้นหา',
+              en: 'No Discord requests match your current filter or search.',
+              ja: '条件に一致するリクエストは見つかりませんでした。',
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredDcItems.map((item) => {
+              const isBlurred = item.isNsfw && !revealedNsfw[item.id];
+              return (
+                <article
+                  key={item.id}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col"
+                >
+                  {item.imageUrl ? (
+                    <div className="aspect-[16/9] relative overflow-hidden bg-slate-900">
+                      <SmartImage
+                        src={item.imageUrl}
+                        alt={item.title}
+                        className={`w-full h-full object-cover transition-all duration-300 ${
+                          isBlurred ? 'blur-xl scale-110 brightness-50' : ''
+                        }`}
+                      />
+                      {isBlurred && (
+                        <button
+                          type="button"
+                          onClick={() => setRevealedNsfw((prev) => ({ ...prev, [item.id]: true }))}
+                          className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/45 text-white cursor-pointer"
+                        >
+                          <EyeOff className="w-5 h-5 text-red-400" />
+                          <span className="px-2.5 py-0.5 rounded-full bg-red-600 text-[10px] font-bold">
+                            NSFW 18+
+                          </span>
+                          <span className="text-[11px] font-medium opacity-90">
+                            {t({ th: 'แตะเพื่อแสดงภาพ', en: 'Tap to reveal', ja: 'タップして表示' })}
+                          </span>
+                        </button>
+                      )}
+                      {item.reactionsCount > 0 && (
+                        <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[11px] font-num font-bold backdrop-blur-sm">
+                          <Flame className="w-3 h-3 text-amber-400" />
+                          <span>{formatNum(item.reactionsCount)}</span>
+                        </span>
+                      )}
+                    </div>
+                  ) : null}
+
+                  <div className="p-4 flex-1 flex flex-col gap-2.5">
+                    {item.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {item.tags.map((tag) => (
+                          <span
+                            key={tag.id}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${getDiscordTagBadgeClass(tag.category)}`}
+                          >
+                            {tag.emoji && <span>{tag.emoji}</span>}
+                            <span>{tag.name}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="space-y-1">
+                      <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white line-clamp-2">
+                        {item.title}
+                      </h3>
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {item.authorAvatar ? (
+                          <img
+                            src={item.authorAvatar}
+                            alt=""
+                            aria-hidden="true"
+                            referrerPolicy="no-referrer"
+                            className="w-4 h-4 rounded-full object-cover"
+                          />
+                        ) : (
+                          <User className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span className="truncate">
+                          {t({ th: 'เสนอโดย', en: 'By', ja: '投稿:' })} {item.authorName}
+                        </span>
+                      </div>
+                      {item.excerpt && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                          {item.excerpt}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                        {item.topReactions.length > 0 ? (
+                          item.topReactions.map((r) => (
+                            <span
+                              key={r.emoji}
+                              className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-num font-semibold text-slate-700 dark:text-slate-200"
+                            >
+                              <span>{r.emoji}</span>
+                              <span>{formatNum(r.count)}</span>
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-[11px] text-slate-400 font-num">
+                            {formatNum(item.reactionsCount)} {t({ th: 'รีแอ็กชัน', en: 'reactions', ja: 'リアクション' })}
+                          </span>
+                        )}
+                      </div>
+                      {item.threadUrl && (
+                        <a
+                          href={item.threadUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold shrink-0"
+                        >
+                          <span>{t({ th: 'เปิดใน Discord', en: 'Open Thread', ja: 'Discordで開く' })}</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {top3.length > 0 && (
