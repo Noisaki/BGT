@@ -5,17 +5,15 @@ import {
   Download,
   ExternalLink,
   Flame,
-  Monitor,
   Pencil,
   Pin,
   Plus,
   RefreshCw,
   Search,
-  Smartphone,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { OFFICIAL_LINKS, PROJECT_STATUS_META } from '../lib/constants';
+import { PROJECT_STATUS_META } from '../lib/constants';
 import {
   formatCompactLang,
   getProjectStatusLabel,
@@ -41,6 +39,7 @@ import { SmartImage } from '../components/SmartImage';
 import {
   CatalogErrorBanner,
   CatalogSkeletonGrid,
+  ThaiModHubDownloadButtons,
   ThaiModHubGameCard,
   ThaiModHubGameModal,
 } from '../components/ThaiModHubCatalog';
@@ -285,38 +284,28 @@ export function ProjectsPage() {
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 sm:min-w-[240px]">
+          <div className="shrink-0 w-full sm:w-auto lg:min-w-[290px]">
             {isInThaiModHubApp ? (
               <button
                 type="button"
                 onClick={() => void handleCheckHubUpdate()}
                 disabled={hubVersionLoading}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${hubVersionLoading ? 'animate-spin' : ''}`} />
                 <span>{t({ th: 'เช็กอัปเดต', en: 'Check for Updates', ja: '更新を確認' })}</span>
               </button>
             ) : (
-              <>
-                <a
-                  href={hubVersionInfo?.exeUrl || sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors"
-                >
-                  <Monitor className="w-4 h-4" />
-                  <span>{t({ th: 'ดาวน์โหลดสำหรับ PC', en: 'Download for PC', ja: 'PC版をダウンロード' })}</span>
-                </a>
-                <a
-                  href={sanitizeSafeHref(thaiModHub.mobileUrl) || OFFICIAL_LINKS.itch}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-sky-400/50 bg-sky-500/20 hover:bg-sky-500/30 text-white font-bold text-sm transition-colors"
-                >
-                  <Smartphone className="w-4 h-4" />
-                  <span>{t({ th: 'ดาวน์โหลดสำหรับมือถือ', en: 'Download for Mobile', ja: 'モバイル版をダウンロード' })}</span>
-                </a>
-              </>
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold text-emerald-200/90 lg:text-right">
+                  {t({
+                    th: 'ดาวน์โหลดตัวติดตั้ง Thai Mod Hub',
+                    en: 'Download Thai Mod Hub',
+                    ja: 'Thai Mod Hub をダウンロード',
+                  })}
+                </p>
+                <ThaiModHubDownloadButtons variant="hero" />
+              </div>
             )}
           </div>
         </div>

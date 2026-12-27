@@ -25,10 +25,13 @@ import {
   isZipArchiveUrl,
   type InstallProgress,
 } from '../lib/browserModInstaller';
-import { OFFICIAL_LINKS } from '../lib/constants';
 import { pickLang } from '../lib/i18n';
-import { sanitizeSafeHref } from '../lib/rules';
-import type { ThaiModHubGame, ThaiModHubPlatform } from '../lib/thaiModHubCatalog';
+import {
+  THAI_MOD_HUB_PLATFORM_DOWNLOADS,
+  THAI_MOD_HUB_RELEASE_URLS,
+  type ThaiModHubGame,
+  type ThaiModHubPlatform,
+} from '../lib/thaiModHubCatalog';
 import { SmartImage } from './SmartImage';
 
 const PLATFORM_META: Record<
@@ -66,6 +69,65 @@ function PlatformBadges({
             <Icon className="w-3 h-3 shrink-0" />
             {!compact && <span>{meta.label}</span>}
           </span>
+        );
+      })}
+    </div>
+  );
+}
+
+const DOWNLOAD_BUTTON_STYLES: Record<
+  ThaiModHubPlatform,
+  { hero: string; modal: string }
+> = {
+  windows: {
+    hero: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-400/80',
+    modal: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-500/80',
+  },
+  macos: {
+    hero: 'bg-white/15 hover:bg-white/25 text-white border border-white/25',
+    modal:
+      'bg-slate-900 hover:bg-slate-800 dark:bg-white/10 dark:hover:bg-white/20 text-white border border-slate-700 dark:border-white/20',
+  },
+  linux: {
+    hero: 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 border border-amber-400/45',
+    modal:
+      'bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 border border-amber-400/50',
+  },
+  android: {
+    hero: 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/50',
+    modal:
+      'bg-sky-500/15 hover:bg-sky-500/25 text-sky-800 dark:text-sky-200 border border-sky-400/50',
+  },
+};
+
+export function ThaiModHubDownloadButtons({
+  variant = 'hero',
+}: {
+  variant?: 'hero' | 'modal';
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {THAI_MOD_HUB_PLATFORM_DOWNLOADS.map((item) => {
+        const meta = PLATFORM_META[item.id];
+        const Icon = meta.Icon;
+        const tone = DOWNLOAD_BUTTON_STYLES[item.id][variant];
+        return (
+          <a
+            key={item.id}
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-bold transition-colors ${
+              variant === 'hero' ? 'px-3.5 py-2.5 text-xs sm:text-sm' : 'px-3 py-2.5 text-xs'
+            } ${tone}`}
+            title={item.filename}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            <span>{item.label}</span>
+            <span className="text-[10px] font-num font-semibold opacity-75">
+              {item.extLabel}
+            </span>
+          </a>
         );
       })}
     </div>
@@ -201,10 +263,8 @@ interface MissingAppPromptProps {
 }
 
 function MissingAppPromptModal({ game, onClose, onOpenDetails }: MissingAppPromptProps) {
-  const { siteLang, thaiModHub, hubVersionInfo } = useApp();
+  const { siteLang } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
-  const pcUrl = hubVersionInfo?.exeUrl || sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch;
-  const mobileUrl = sanitizeSafeHref(thaiModHub.mobileUrl) || OFFICIAL_LINKS.itch;
   const canBrowserInstall = isFileSystemAccessSupported() && isZipArchiveUrl(game.downloadUrl);
 
   return (
@@ -251,26 +311,7 @@ function MissingAppPromptModal({ game, onClose, onOpenDetails }: MissingAppPromp
           })}
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <a
-            href={pcUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-colors"
-          >
-            <Monitor className="w-4 h-4" />
-            <span>{t({ th: 'ดาวน์โหลด (PC)', en: 'Download (PC)', ja: 'PC版入手' })}</span>
-          </a>
-          <a
-            href={mobileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-sky-400/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-200 font-bold text-xs transition-colors"
-          >
-            <Smartphone className="w-4 h-4" />
-            <span>{t({ th: 'ดาวน์โหลด (มือถือ)', en: 'Download (Mobile)', ja: 'モバイル版' })}</span>
-          </a>
-        </div>
+        <ThaiModHubDownloadButtons variant="modal" />
 
         {canBrowserInstall && onOpenDetails && (
           <button
@@ -302,7 +343,7 @@ interface GameDetailModalProps {
 }
 
 export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
-  const { siteLang, thaiModHub, hubVersionInfo, showToast } = useApp();
+  const { siteLang, showToast } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [missingAppOpen, setMissingAppOpen] = useState(false);
   const [installProgress, setInstallProgress] = useState<InstallProgress>({
@@ -343,7 +384,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
   const sizeLabel = isThai ? game.size : game.sizeEn || game.size;
   const tags = isThai ? game.tags : game.tagsEn.length > 0 ? game.tagsEn : game.tags;
   const changelog = isThai ? game.changelog : game.changelogEn || game.changelog;
-  const pcHubUrl = hubVersionInfo?.exeUrl || sanitizeSafeHref(thaiModHub.pcUrl) || OFFICIAL_LINKS.itch;
+  const pcHubUrl = THAI_MOD_HUB_RELEASE_URLS.windows;
   const fsSupported = isFileSystemAccessSupported();
   const isZip = isZipArchiveUrl(game.downloadUrl);
   const isInstalling =

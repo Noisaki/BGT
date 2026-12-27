@@ -12,6 +12,56 @@ export const THAI_MOD_HUB_FETCH_TIMEOUT_MS = 10_000;
 
 export type ThaiModHubPlatform = 'windows' | 'android' | 'macos' | 'linux';
 
+export const THAI_MOD_HUB_RELEASE_URLS: Record<ThaiModHubPlatform, string> = {
+  windows:
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Windows.exe',
+  macos:
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_macOS.zip',
+  linux:
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Linux',
+  android:
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Android_APK.apk',
+};
+
+export interface ThaiModHubPlatformDownload {
+  id: ThaiModHubPlatform;
+  label: string;
+  extLabel: string;
+  filename: string;
+  url: string;
+}
+
+export const THAI_MOD_HUB_PLATFORM_DOWNLOADS: readonly ThaiModHubPlatformDownload[] = [
+  {
+    id: 'windows',
+    label: 'Windows',
+    extLabel: '.exe',
+    filename: 'Thai_Mod_Hub_Windows.exe',
+    url: THAI_MOD_HUB_RELEASE_URLS.windows,
+  },
+  {
+    id: 'macos',
+    label: 'macOS',
+    extLabel: '.zip',
+    filename: 'Thai_Mod_Hub_macOS.zip',
+    url: THAI_MOD_HUB_RELEASE_URLS.macos,
+  },
+  {
+    id: 'linux',
+    label: 'Linux',
+    extLabel: 'Linux',
+    filename: 'Thai_Mod_Hub_Linux',
+    url: THAI_MOD_HUB_RELEASE_URLS.linux,
+  },
+  {
+    id: 'android',
+    label: 'Android',
+    extLabel: '.apk',
+    filename: 'Thai_Mod_Hub_Android_APK.apk',
+    url: THAI_MOD_HUB_RELEASE_URLS.android,
+  },
+];
+
 export interface ThaiModHubVersionInfo {
   version: string;
   exeUrl: string;
