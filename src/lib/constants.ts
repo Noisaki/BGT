@@ -22,10 +22,7 @@ export const SITE_HOST = 'bgt-duz.pages.dev';
 export const SITE_URL = `https://${SITE_HOST}/`;
 
 export const DISCORD_CLIENT_ID = '1333105049286606950';
-export const DISCORD_REDIRECT_URI =
-  typeof window !== 'undefined' && window.location.hostname === 'noisaki.github.io'
-    ? 'https://noisaki.github.io/BGT/'
-    : SITE_URL;
+export const DISCORD_REDIRECT_URI = SITE_URL;
 export const DISCORD_SCOPE = 'identify guilds.members.read';
 export const DISCORD_GUILD_ID = '561512623116386304';
 export const DISCORD_API = 'https://discord.com/api/v10';

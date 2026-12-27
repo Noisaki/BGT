@@ -12,6 +12,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Kanit:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      if (window.location.hostname === 'noisaki.github.io') {
+        var h = window.location.hash || '';
+        if (h.indexOf('access_token=') !== -1) h = '';
+        if (h === '#/gacha' || h === '#gacha') h = '#/quiz';
+        window.location.replace('https://bgt-duz.pages.dev/' + window.location.search + h);
+      }
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 antialiased selection:bg-emerald-500/25">
     <div id="root"></div>
