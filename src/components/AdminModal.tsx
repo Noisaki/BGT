@@ -39,7 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
-import { GAMES_LIST, PROJECT_STATUS_META } from '../lib/constants';
+import { GAMES_LIST, LEGACY_ITCH_EVAL_GAMES, PROJECT_STATUS_META } from '../lib/constants';
 import {
   ACTIVE_QUIZ_MODES,
   DEFAULT_CHARACTER_POOL,
@@ -917,6 +917,7 @@ export function AdminModal() {
     adminEditQuizId,
     setAdminEditQuizId,
     thaiModHub,
+    catalogGames,
     adminSaveThaiModHub,
     customEvalGames,
     adminSaveEvalGame,
@@ -3703,18 +3704,22 @@ export function AdminModal() {
 
               <div className="space-y-2">
                 <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                  เกมที่เปิดให้ประเมินในหน้าเว็บ ({customEvalGames.length} — แสดงเฉพาะรายการนี้จาก Firebase เท่านั้น)
+                  เกมที่จัดการใน Firebase ({customEvalGames.length} รายการ — กดซ่อนเพื่อไม่แสดงบนหน้าประเมินโดยไม่ลบข้อมูล)
                 </div>
                 {customEvalGames.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-xs text-slate-500">
-                    ยังไม่มีเกมที่เปิดให้ประเมิน — เพิ่มเกมจากฟอร์มด้านบน หรือกดเลือกจากรายชื่ออ้างอิงด้านล่างได้เลยครับ
+                    ยังไม่มีรายการปรับแต่งใน Firebase — หน้าประเมินจะรวมเกมจาก Thai Mod Hub และ itch.io ให้โดยอัตโนมัติครับ
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {customEvalGames.map((g) => (
                       <div
                         key={g.id || g.name}
-                        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-2.5 flex items-center gap-3"
+                        className={`rounded-2xl border p-2.5 flex items-center gap-3 ${
+                          g.hidden
+                            ? 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 opacity-75'
+                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70'
+                        }`}
                       >
                         <div className="w-16 h-12 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800">
                           {sanitizeSafeImageSrc(g.img) ? (
@@ -3734,9 +3739,34 @@ export function AdminModal() {
                               {g.name.replace(/^\[(VN|RPG)\]\s*/i, '')}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-400 truncate mt-0.5">{g.name}</div>
+                          <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                            {g.hidden ? 'ซ่อนจากหน้าประเมิน • ' : ''}
+                            {g.name}
+                          </div>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!g.id) return;
+                              void adminSaveEvalGame({
+                                id: g.id,
+                                name: g.name,
+                                tag: g.tag,
+                                img: g.img || '',
+                                hidden: !g.hidden,
+                              });
+                            }}
+                            aria-label={g.hidden ? 'แสดงเกมบนหน้าประเมิน' : 'ซ่อนเกมจากหน้าประเมิน'}
+                            title={g.hidden ? 'แสดงเกมบนหน้าประเมิน' : 'ซ่อนเกมจากหน้าประเมิน'}
+                            className={`p-2 rounded-lg cursor-pointer transition-colors ${
+                              g.hidden
+                                ? 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-600'
+                                : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          >
+                            {g.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -3746,7 +3776,7 @@ export function AdminModal() {
                               setEvalGameImg(g.img || '');
                             }}
                             aria-label="แก้ไขเกม"
-                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-amber-600 cursor-pointer"
+                            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-amber-600 cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -3761,7 +3791,7 @@ export function AdminModal() {
                               }
                             }}
                             aria-label="ลบเกม"
-                            className="p-1.5 rounded-lg hover:bg-rose-500/10 text-slate-500 hover:text-rose-600 cursor-pointer"
+                            className="p-2 rounded-lg hover:bg-rose-500/10 text-slate-500 hover:text-rose-600 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -3774,24 +3804,81 @@ export function AdminModal() {
 
               <details className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-3">
                 <summary className="text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                  รายชื่อเกมเก่าสำหรับใช้อ้างอิง/กดคัดลอกใส่ฟอร์ม ({GAMES_LIST.length} เกม — ไม่แสดงอัตโนมัติ)
+                  ดึงรายชื่อจาก Thai Mod Hub / itch.io เพื่อแก้ไขหรือกดซ่อน ({catalogGames.length + LEGACY_ITCH_EVAL_GAMES.length} เกม)
                 </summary>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2.5">
-                  {GAMES_LIST.map((g) => (
-                    <button
-                      key={g.name}
-                      type="button"
-                      onClick={() => {
-                        setEvalEditId(null);
-                        setEvalGameName(g.name.replace(/^\[(VN|RPG)\]\s*/i, ''));
-                        setEvalGameTag(g.tag === 'RPG' ? 'RPG' : 'VN');
-                        setEvalGameImg(g.img || '');
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 hover:border-emerald-500/50 text-left text-[11px] text-slate-600 dark:text-slate-300 truncate cursor-pointer"
-                    >
-                      + {g.name}
-                    </button>
-                  ))}
+                <div className="space-y-3 mt-2.5">
+                  {catalogGames.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400">
+                        Thai Mod Hub ({catalogGames.length})
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {catalogGames.map((g) => {
+                          const tag: 'VN' | 'RPG' =
+                            `${g.category} ${g.tags.join(' ')}`.toLowerCase().includes('rpg') ? 'RPG' : 'VN';
+                          return (
+                            <button
+                              key={`tmh_${g.id}`}
+                              type="button"
+                              onClick={() => {
+                                setEvalEditId(null);
+                                setEvalGameName(g.name);
+                                setEvalGameTag(tag);
+                                setEvalGameImg(g.bannerUrl || g.iconUrl || '');
+                              }}
+                              className="px-2.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 hover:border-emerald-500/50 text-left text-[11px] text-slate-600 dark:text-slate-300 truncate cursor-pointer"
+                            >
+                              + [{tag}] {g.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  <div className="space-y-1.5">
+                    <div className="text-[10.5px] font-bold text-rose-600 dark:text-rose-400">
+                      itch.io เวอร์ชันเก่า ({LEGACY_ITCH_EVAL_GAMES.length})
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {LEGACY_ITCH_EVAL_GAMES.map((g) => (
+                        <button
+                          key={`itch_${g.name}`}
+                          type="button"
+                          onClick={() => {
+                            setEvalEditId(null);
+                            setEvalGameName(g.name.replace(/^\[(VN|RPG)\]\s*/i, ''));
+                            setEvalGameTag(g.tag === 'RPG' ? 'RPG' : 'VN');
+                            setEvalGameImg(g.img || '');
+                          }}
+                          className="px-2.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 hover:border-emerald-500/50 text-left text-[11px] text-slate-600 dark:text-slate-300 truncate cursor-pointer"
+                        >
+                          + {g.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
+                      รายชื่ออ้างอิงเดิม ({GAMES_LIST.length})
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {GAMES_LIST.map((g) => (
+                        <button
+                          key={g.name}
+                          type="button"
+                          onClick={() => {
+                            setEvalEditId(null);
+                            setEvalGameName(g.name.replace(/^\[(VN|RPG)\]\s*/i, ''));
+                            setEvalGameTag(g.tag === 'RPG' ? 'RPG' : 'VN');
+                            setEvalGameImg(g.img || '');
+                          }}
+                          className="px-2.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 hover:border-emerald-500/50 text-left text-[11px] text-slate-600 dark:text-slate-300 truncate cursor-pointer"
+                        >
+                          + {g.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </details>
             </div>

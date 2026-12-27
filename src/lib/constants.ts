@@ -175,6 +175,21 @@ export const GAMES_LIST: EvalGame[] = [
   { name: '[VN] The Smoke Room', tag: 'VN', img: 'images/smoke.jpg' },
 ];
 
+export interface LegacyItchEvalGame extends EvalGame {
+  itchUrl: string;
+}
+
+export const LEGACY_ITCH_EVAL_GAMES: LegacyItchEvalGame[] = [
+  { name: '[VN] the-smoke-room (Thai Ver.)', tag: 'VN', img: 'images/smoke.jpg', itchUrl: OFFICIAL_LINKS.itch },
+  { name: '[VN] Arches-1.0 (Thai Ver.)', tag: 'VN', img: 'images/arches.jpg', itchUrl: OFFICIAL_LINKS.itch },
+  { name: '[VN] Echo 1.01 (Thai Ver.)', tag: 'VN', img: 'images/echo.jpg', itchUrl: OFFICIAL_LINKS.itch },
+  { name: '[VN] 2 Hours (Thai Ver.)', tag: 'VN', img: 'images/2hours.jpg', itchUrl: OFFICIAL_LINKS.itch },
+  { name: '[VN] Promises to Keep (Thai Ver.)', tag: 'VN', img: 'images/promises.jpg', itchUrl: OFFICIAL_LINKS.itch },
+  { name: "[VN] Temptation's Ballad (Thai Ver.)", tag: 'VN', img: 'images/temptation.jpg', itchUrl: OFFICIAL_LINKS.itch },
+  { name: '[VN] Repeat Visual Novel (Thai Ver.)', tag: 'VN', img: 'images/repeat.jpg', itchUrl: OFFICIAL_LINKS.itch },
+  { name: '[VN] Do Not Kill Me Jacob extra TH (Thai Ver.)', tag: 'VN', img: 'images/jacob.jpg', itchUrl: OFFICIAL_LINKS.itch },
+];
+
 export const LEVEL_TITLES: { minLv: number; title: string }[] = [
   { minLv: 1, title: '🌱 ลูกจิ้งจอกฝึกหัด' },
   { minLv: 3, title: '🍂 นักสำรวจป่าน้อย' },

@@ -113,6 +113,7 @@ export interface EvalGame {
   tag: 'VN' | 'RPG';
   img: string;
   isCustom?: boolean;
+  hidden?: boolean;
   createdAt?: number;
 }
 

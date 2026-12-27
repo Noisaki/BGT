@@ -1,9 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Clock, ExternalLink, Link2, Plus, Search, Send, Star } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Link2,
+  Plus,
+  Search,
+  Send,
+  Star,
+} from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import {
   GOOGLE_FORM_ACTION,
   GOOGLE_FORM_ENTRIES,
+  LEGACY_ITCH_EVAL_GAMES,
   OFFICIAL_LINKS,
   STORAGE_KEYS,
 } from '../lib/constants';
@@ -15,13 +27,40 @@ import {
   hasRepeatedSpamChars,
   isVerifiedVoteAdmin,
   pruneEvalCooldownMap,
+  sanitizeSafeHref,
 } from '../lib/rules';
 import { SmartImage } from '../components/SmartImage';
 
 type RatingValue = number | null;
 type RatingState = { q1: RatingValue; q2: RatingValue; q3: RatingValue; q4: RatingValue };
+type EvalSource = 'firebase' | 'hub' | 'itch';
+type SourceFilter = 'all' | 'hub' | 'itch' | 'firebase';
+
+interface UnifiedEvalGame {
+  id: string;
+  /** Exact string submitted to GOOGLE_FORM_ENTRIES.game (preserves existing format) */
+  submitName: string;
+  displayName: string;
+  tag: 'VN' | 'RPG';
+  img: string;
+  source: EvalSource;
+  itchUrl?: string;
+}
 
 const EMPTY_RATINGS: RatingState = { q1: null, q2: null, q3: null, q4: null };
+
+function normalizeEvalDedupeKey(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/^\[(vn|rpg|adv|other)\]\s*/i, '')
+    .replace(/\(thai\s*ver\.?\)/gi, '')
+    .replace(/\(แปลไทย\)/gi, '')
+    .replace(/\bvisual\s*novel\b/gi, '')
+    .replace(/\bextra\s*th\b/gi, 'extra')
+    .replace(/\b\d+\.\d+\b/g, '')
+    .replace(/[^a-z0-9ก-๙]+/gi, '')
+    .trim();
+}
 
 function readEvalCooldowns(): Record<string, number> {
   try {
@@ -44,10 +83,61 @@ function writeEvalCooldowns(map: Record<string, number>) {
   }
 }
 
+const RATING_OPTIONS: {
+  val: number;
+  emoji: string;
+  label: Record<SiteLang, string>;
+  activeCls: string;
+  glowCls: string;
+  textCls: string;
+}[] = [
+  {
+    val: 1,
+    emoji: '😞',
+    label: { th: 'แย่มาก', en: 'Poor', ja: '不満' },
+    activeCls: 'border-rose-500 bg-rose-500/20 text-rose-800 dark:text-rose-100',
+    glowCls: 'shadow-[0_0_20px_-6px_rgba(244,63,94,0.6)]',
+    textCls: 'text-rose-600 dark:text-rose-400',
+  },
+  {
+    val: 2,
+    emoji: '😕',
+    label: { th: 'พอใช้ได้', en: 'Fair', ja: 'いまいち' },
+    activeCls: 'border-orange-500 bg-orange-500/20 text-orange-800 dark:text-orange-100',
+    glowCls: 'shadow-[0_0_20px_-6px_rgba(249,115,22,0.55)]',
+    textCls: 'text-orange-600 dark:text-orange-400',
+  },
+  {
+    val: 3,
+    emoji: '🙂',
+    label: { th: 'ดีพอใช้', en: 'Good', ja: '普通' },
+    activeCls: 'border-amber-400 bg-amber-400/20 text-amber-900 dark:text-amber-100',
+    glowCls: 'shadow-[0_0_20px_-6px_rgba(251,191,36,0.55)]',
+    textCls: 'text-amber-600 dark:text-amber-400',
+  },
+  {
+    val: 4,
+    emoji: '😄',
+    label: { th: 'ดีมาก', en: 'Great', ja: '良い' },
+    activeCls: 'border-sky-400 bg-sky-500/20 text-sky-900 dark:text-sky-100',
+    glowCls: 'shadow-[0_0_20px_-6px_rgba(56,189,248,0.55)]',
+    textCls: 'text-sky-600 dark:text-sky-400',
+  },
+  {
+    val: 5,
+    emoji: '🤩',
+    label: { th: 'ยอดเยี่ยม', en: 'Amazing', ja: '最高' },
+    activeCls: 'border-emerald-400 bg-emerald-500/20 text-emerald-900 dark:text-emerald-100',
+    glowCls: 'shadow-[0_0_22px_-6px_rgba(52,211,153,0.65)]',
+    textCls: 'text-emerald-600 dark:text-emerald-400',
+  },
+];
+
 const RATING_QUESTIONS: {
   key: 'q1' | 'q2' | 'q3' | 'q4';
   entry: string;
   label: Record<SiteLang, string>;
+  hint: Record<SiteLang, string>;
 }[] = [
   {
     key: 'q1',
@@ -56,6 +146,11 @@ const RATING_QUESTIONS: {
       th: '1. ความลื่นไหลและเป็นธรรมชาติของภาษาไทย',
       en: '1. Fluency & naturalness of the translation',
       ja: '1. 翻訳の自然さ・読みやすさ',
+    },
+    hint: {
+      th: 'บทพูดอ่านเพลิน เข้าใจง่าย ไม่แข็งทื่อ',
+      en: 'Dialogue flows naturally and feels pleasant to read',
+      ja: 'セリフが自然で読みやすいか',
     },
   },
   {
@@ -66,6 +161,11 @@ const RATING_QUESTIONS: {
       en: '2. Accuracy of terms, names & context',
       ja: '2. 用語・キャラ名・文脈の正確さ',
     },
+    hint: {
+      th: 'แปลตรงอารมณ์เรื่อง ชื่อตัวละครสม่ำเสมอ',
+      en: 'Consistent names and faithful tone to the original story',
+      ja: '作品の世界観や名前の一貫性',
+    },
   },
   {
     key: 'q3',
@@ -74,6 +174,11 @@ const RATING_QUESTIONS: {
       th: '3. การจัดวางฟอนต์ สระลอย และ UI ภายในเกม',
       en: '3. Font readability, spacing & in-game UI',
       ja: '3. フォント表示・レイアウト・UI',
+    },
+    hint: {
+      th: 'ตัวอักษรคมชัด อ่านสบายตา ไม่มีข้อความล้นกรอบ',
+      en: 'Crisp Thai font with no clipped text or floating vowels',
+      ja: '文字の見やすさとUIの整い具合',
     },
   },
   {
@@ -84,15 +189,51 @@ const RATING_QUESTIONS: {
       en: '4. Overall satisfaction with the translation',
       ja: '4. 翻訳品質の総合満足度',
     },
+    hint: {
+      th: 'ความสนุกและความประทับใจเมื่อเล่นจบเกมนี้',
+      en: 'How much you enjoyed playing the translated version',
+      ja: '全体的な満足度・楽しさ',
+    },
   },
 ];
+
+const CELEBRATION_PIECES = [
+  { emoji: '🎉', tx: '-90px', rot: '-110deg', delay: '0ms', left: '42%' },
+  { emoji: '✨', tx: '88px', rot: '120deg', delay: '40ms', left: '54%' },
+  { emoji: '💚', tx: '-50px', rot: '-75deg', delay: '90ms', left: '48%' },
+  { emoji: '⭐', tx: '58px', rot: '95deg', delay: '60ms', left: '52%' },
+  { emoji: '🌟', tx: '-118px', rot: '-150deg', delay: '120ms', left: '44%' },
+  { emoji: '🎊', tx: '115px', rot: '160deg', delay: '100ms', left: '56%' },
+  { emoji: '💖', tx: '-20px', rot: '-40deg', delay: '140ms', left: '50%' },
+  { emoji: '✨', tx: '22px', rot: '60deg', delay: '160ms', left: '50%' },
+];
+
+function getSourceBadge(source: EvalSource, siteLang: SiteLang) {
+  if (source === 'hub') {
+    return {
+      label: 'Thai Mod Hub',
+      cls: 'bg-emerald-500/85 text-white border border-emerald-300/40',
+    };
+  }
+  if (source === 'itch') {
+    return {
+      label: 'itch.io',
+      cls: 'bg-rose-500/85 text-white border border-rose-300/40',
+    };
+  }
+  return {
+    label: pickLang(siteLang, { th: 'BGT พิเศษ', en: 'Featured', ja: '注目' }),
+    cls: 'bg-sky-500/85 text-white border border-sky-300/40',
+  };
+}
 
 export function EvalPage() {
   const {
     siteLang,
     currentUser,
+    customEvalGames,
+    catalogGames,
     itchStats,
-    evalGames,
     openAdminEditor,
     setThankYouModal,
     copyCurrentPageLink,
@@ -103,42 +244,158 @@ export function EvalPage() {
 
   const [search, setSearch] = useState('');
   const [genre, setGenre] = useState<'all' | 'VN' | 'RPG'>('all');
-  const [selectedGame, setSelectedGame] = useState(evalGames[0]?.name || '');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
+  const [selectedGame, setSelectedGame] = useState('');
   const [ratings, setRatings] = useState<RatingState>(EMPTY_RATINGS);
+  const [recentPopKey, setRecentPopKey] = useState<string>('');
   const [praise, setPraise] = useState('');
   const [fix, setFix] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
   const [cooldowns, setCooldowns] = useState<Record<string, number>>(() => readEvalCooldowns());
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (evalGames.length === 0) {
-      if (selectedGame !== '') setSelectedGame('');
-    } else if (!evalGames.some((g) => g.name === selectedGame)) {
-      setSelectedGame(evalGames[0].name);
-    }
-  }, [evalGames, selectedGame]);
+  const step1Ref = useRef<HTMLElement>(null);
+  const step2Ref = useRef<HTMLElement>(null);
+  const step3Ref = useRef<HTMLElement>(null);
+  const popTimerRef = useRef<number | null>(null);
+  const celebrateTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (popTimerRef.current) window.clearTimeout(popTimerRef.current);
+      if (celebrateTimerRef.current) window.clearTimeout(celebrateTimerRef.current);
+    };
+  }, []);
+
+  // Merge all 3 sources in priority order with automatic deduplication:
+  // 1) Admin Firebase siteConfig/evalGames (respects hidden: true across sources!)
+  // 2) games.json / Thai Mod Hub catalog
+  // 3) Legacy itch.io Thai Ver. games
+  const unifiedGames = useMemo<UnifiedEvalGame[]>(() => {
+    const seenKeys = new Set<string>();
+    const hiddenKeys = new Set<string>();
+    const out: UnifiedEvalGame[] = [];
+
+    const matchLegacyItchCover = (cleanTitle: string): { cover?: string; url?: string } => {
+      const k = normalizeEvalDedupeKey(cleanTitle);
+      if (!k) return {};
+      const legacy = LEGACY_ITCH_EVAL_GAMES.find((lg) => normalizeEvalDedupeKey(lg.name) === k);
+      if (legacy) return { cover: legacy.img, url: legacy.itchUrl };
+      const itchHit = itchStats?.games?.find((ig) => {
+        const ik = normalizeEvalDedupeKey(ig.title || '');
+        return ik && (ik === k || (ik.length >= 6 && k.includes(ik)) || (k.length >= 6 && ik.includes(k)));
+      });
+      return { cover: itchHit?.cover, url: itchHit?.url };
+    };
+
+    // 1. Firebase customEvalGames (reserve hidden keys so hidden games stay hidden from all sources)
+    for (const g of customEvalGames) {
+      const displayName = g.name.replace(/^\[(VN|RPG)\]\s*/i, '').trim() || g.name.trim();
+      const key = normalizeEvalDedupeKey(displayName);
+      if (!key) continue;
+      if (g.hidden) {
+        hiddenKeys.add(key);
+        continue;
+      }
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      const fallback = matchLegacyItchCover(displayName);
+      const isMatchingHub = catalogGames.some(
+        (cg) => normalizeEvalDedupeKey(cg.name) === key
+      );
+      out.push({
+        id: `fb_${g.id || key}`,
+        submitName: g.name,
+        displayName,
+        tag: g.tag === 'RPG' ? 'RPG' : 'VN',
+        img: g.img || fallback.cover || '',
+        source: isMatchingHub ? 'hub' : 'firebase',
+        itchUrl: sanitizeSafeHref(fallback.url) || (fallback.cover ? OFFICIAL_LINKS.itch : undefined),
+      });
+    }
+
+    // 2. Thai Mod Hub catalog (games.json)
+    for (const cg of catalogGames) {
+      const displayName = String(cg.name || '').trim();
+      const key = normalizeEvalDedupeKey(displayName);
+      if (!key || hiddenKeys.has(key) || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      const isRpg = `${cg.category} ${cg.tags.join(' ')}`.toLowerCase().includes('rpg');
+      const tag: 'VN' | 'RPG' = isRpg ? 'RPG' : 'VN';
+      const fallback = matchLegacyItchCover(displayName);
+      const safeItch = sanitizeSafeHref(cg.legacyItchUrl) || sanitizeSafeHref(fallback.url);
+      out.push({
+        id: `hub_${cg.id}`,
+        submitName: `[${tag}] ${displayName}`,
+        displayName,
+        tag,
+        img: cg.bannerUrl || cg.iconUrl || fallback.cover || '',
+        source: 'hub',
+        itchUrl: safeItch || undefined,
+      });
+    }
+
+    // 3. Legacy itch.io Thai Ver. games
+    for (const lg of LEGACY_ITCH_EVAL_GAMES) {
+      const displayName = lg.name.replace(/^\[(VN|RPG)\]\s*/i, '').trim() || lg.name;
+      const key = normalizeEvalDedupeKey(displayName);
+      if (!key || hiddenKeys.has(key) || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      out.push({
+        id: `itch_${key}`,
+        submitName: lg.name,
+        displayName,
+        tag: lg.tag === 'RPG' ? 'RPG' : 'VN',
+        img: lg.img,
+        source: 'itch',
+        itchUrl: sanitizeSafeHref(lg.itchUrl) || OFFICIAL_LINKS.itch,
+      });
+    }
+
+    return out;
+  }, [catalogGames, customEvalGames, itchStats?.games]);
+
+  const sourceCounts = useMemo(() => {
+    return unifiedGames.reduce(
+      (acc, g) => {
+        acc[g.source] += 1;
+        return acc;
+      },
+      { firebase: 0, hub: 0, itch: 0 }
+    );
+  }, [unifiedGames]);
+
+  useEffect(() => {
+    if (unifiedGames.length === 0) {
+      if (selectedGame !== '') setSelectedGame('');
+    } else if (!unifiedGames.some((g) => g.submitName === selectedGame)) {
+      setSelectedGame(unifiedGames[0].submitName);
+    }
+  }, [selectedGame, unifiedGames]);
+
+  const selectedGameObj = useMemo(
+    () => unifiedGames.find((g) => g.submitName === selectedGame) || null,
+    [selectedGame, unifiedGames]
+  );
+
   const filteredGames = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return evalGames.map((g) => {
-      const clean = g.name.replace(/^\[.*?\]\s*/, '').toLowerCase();
-      const matched = itchStats?.games?.find((ig) => {
-        const title = (ig.title || '').toLowerCase().replace(/-/g, ' ');
-        return title.includes(clean.slice(0, 8)) || clean.includes(title.slice(0, 8));
-      });
-      return { ...g, img: g.isCustom && g.img ? g.img : matched?.cover || g.img };
-    })
+    return unifiedGames
+      .filter((g) => (sourceFilter === 'all' ? true : g.source === sourceFilter))
       .filter((g) => (genre === 'all' ? true : g.tag === genre))
-      .filter((g) => (!q ? true : g.name.toLowerCase().includes(q)));
-  }, [evalGames, genre, itchStats?.games, search]);
+      .filter((g) =>
+        !q
+          ? true
+          : g.displayName.toLowerCase().includes(q) || g.submitName.toLowerCase().includes(q)
+      );
+  }, [genre, search, sourceFilter, unifiedGames]);
 
   const ratedCount = [ratings.q1, ratings.q2, ratings.q3, ratings.q4].filter(
     (v): v is number => v !== null
@@ -148,6 +405,15 @@ export function EvalPage() {
     (ratings.q1 ?? 0) + (ratings.q2 ?? 0) + (ratings.q3 ?? 0) + (ratings.q4 ?? 0);
   const tier = getEvalScoreTier(allRated ? totalScore : 20);
   const localizedTier = getEvalTierLocalized(totalScore, tier, siteLang);
+
+  const progressPercent = useMemo(() => {
+    let pct = 0;
+    if (selectedGameObj) pct += 25;
+    pct += ratedCount * 15; // 4 questions = 60%
+    if (allRated && (praise.trim().length > 0 || fix.trim().length > 0)) pct += 15;
+    else if (allRated) pct += 10;
+    return Math.min(100, pct);
+  }, [allRated, fix, praise, ratedCount, selectedGameObj]);
 
   const cooldownRemainingMs = getEvalCooldownRemainingMs(
     cooldowns,
@@ -162,19 +428,31 @@ export function EvalPage() {
   const fixHasSpam = hasRepeatedSpamChars(fix, 6);
   const hasSpamText = praiseHasSpam || fixHasSpam;
 
-  const canSubmit = !submitting && Boolean(selectedGame) && allRated && !isOnCooldown && !hasSpamText;
+  const scrollToStep = (step: 1 | 2 | 3) => {
+    const target =
+      step === 1 ? step1Ref.current : step === 2 ? step2Ref.current : step3Ref.current;
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleSelectRating = (key: 'q1' | 'q2' | 'q3' | 'q4', val: number) => {
+    setRatings((prev) => ({ ...prev, [key]: val }));
+    setRecentPopKey(`${key}_${val}`);
+    if (popTimerRef.current) window.clearTimeout(popTimerRef.current);
+    popTimerRef.current = window.setTimeout(() => setRecentPopKey(''), 320);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!selectedGame) {
+    if (!selectedGame || !selectedGameObj) {
       showToast(
         t({
-          th: '⚠️ ยังไม่มีเกมที่เปิดให้ประเมินในขณะนี้ครับ',
-          en: '⚠️ No games are currently enabled for review.',
-          ja: '⚠️ 現在評価可能なゲームがありません。',
+          th: '⚠️ กรุณาเลือกเกมที่ต้องการประเมินในขั้นตอนที่ 1 ก่อนครับ',
+          en: '⚠️ Please pick a game to review in Step 1 first.',
+          ja: '⚠️ 先にステップ1でゲームを選択してください。',
         })
       );
+      scrollToStep(1);
       return;
     }
 
@@ -204,26 +482,29 @@ export function EvalPage() {
     if (!allRated) {
       showToast(
         t({
-          th: '⭐ กรุณากดให้คะแนนให้ครบทั้ง 4 หัวข้อก่อนส่งครับ',
-          en: '⭐ Please rate all 4 criteria before submitting.',
-          ja: '⭐ 送信前に4項目すべてに評価を付けてください。',
+          th: `⭐ ยังให้คะแนนไม่ครบครับ (เลือกแล้ว ${ratedCount}/4 หัวข้อ) กรุณาเลือกให้ครบทุกข้อก่อนส่ง`,
+          en: `⭐ Please finish rating all 4 criteria (${ratedCount}/4 selected) before submitting.`,
+          ja: `⭐ 送信前に4項目すべてを選択してください（${ratedCount}/4 選択済み）。`,
         })
       );
+      scrollToStep(2);
       return;
     }
 
     if (hasSpamText) {
       showToast(
         t({
-          th: '⚠️ พบตัวอักษรหรือตัวเลขซ้ำติดกันเกินกำหนด กรุณาพิมพ์ข้อความที่เหมาะสมหรือเว้นว่างไว้ครับ',
-          en: '⚠️ Repeated spam characters detected. Please write meaningful feedback or leave it blank.',
-          ja: '⚠️ 同じ文字・数字の連続が検出されました。適切な内容を入力するか空欄にしてください。',
+          th: '⚠️ พบตัวอักษรหรือตัวเลขซ้ำติดกันเกิน 6 ตัว กรุณาแก้ไขข้อความหรือเว้นว่างไว้ครับ',
+          en: '⚠️ Repeated spam characters (6+) detected. Please edit your note or leave it blank.',
+          ja: '⚠️ 同じ文字・数字が6文字以上連続しています。修正するか空欄にしてください。',
         })
       );
+      scrollToStep(3);
       return;
     }
 
     const submittedGame = selectedGame;
+    const submittedDisplay = selectedGameObj.displayName;
     const submittedScore = totalScore;
 
     setSubmitting(true);
@@ -240,11 +521,15 @@ export function EvalPage() {
     writeEvalCooldowns(updatedCooldowns);
     setCooldowns(updatedCooldowns);
 
-    setTimeout(() => {
+    setCelebrating(true);
+    if (celebrateTimerRef.current) window.clearTimeout(celebrateTimerRef.current);
+    celebrateTimerRef.current = window.setTimeout(() => setCelebrating(false), 1400);
+
+    window.setTimeout(() => {
       setSubmitting(false);
       setThankYouModal({
         open: true,
-        gameName: submittedGame,
+        gameName: submittedDisplay,
         totalScore: submittedScore,
         bonus: 0,
       });
@@ -253,74 +538,175 @@ export function EvalPage() {
       setFix('');
       showToast(
         t({
-          th: '📝 ส่งแบบประเมินเรียบร้อยแล้ว ขอบคุณมากครับ!',
-          en: '📝 Review submitted. Thank you!',
-          ja: '📝 レビューを送信しました。ありがとうございます！',
+          th: '🎉 ส่งแบบประเมินเรียบร้อยแล้ว ขอบคุณมากครับ!',
+          en: '🎉 Review submitted. Thank you!',
+          ja: '🎉 レビューを送信しました。ありがとうございます！',
         })
       );
-    }, 550);
+    }, 520);
   };
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6 pb-8 overflow-x-clip">
+      {/* Hidden iframe target for preserving exact Google Form submission flow */}
       <iframe name="bgt_hidden_eval_iframe" title="Google Form submit target" className="hidden" />
 
-      <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">
-              <span>
-                {t({
-                  th: '📝 TRANSLATION REVIEW • ส่งได้โดยไม่ต้องล็อกอิน',
-                  en: '📝 TRANSLATION REVIEW • No sign-in required',
-                  ja: '📝 翻訳レビュー • ログイン不要で送信可能',
-                })}
+      {/* Ambient soft glow backdrop (dark-first, subtle in light mode) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-20 -left-16 w-72 h-72 rounded-full bg-emerald-500/12 dark:bg-emerald-500/16 blur-3xl -z-10"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-40 -right-20 w-80 h-80 rounded-full bg-sky-500/10 dark:bg-sky-500/14 blur-3xl -z-10"
+      />
+
+      {/* Celebratory burst when review succeeds */}
+      {celebrating && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 bottom-28 z-50 flex items-center justify-center"
+        >
+          <div className="relative w-64 h-12">
+            {CELEBRATION_PIECES.map((piece, idx) => (
+              <span
+                key={idx}
+                className="eval-confetti-piece absolute bottom-0 text-2xl sm:text-3xl select-none"
+                style={
+                  {
+                    left: piece.left,
+                    animationDelay: piece.delay,
+                    '--tx': piece.tx,
+                    '--rot': piece.rot,
+                  } as React.CSSProperties
+                }
+              >
+                {piece.emoji}
               </span>
-            </div>
-            <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
-              {t({ th: 'ประเมินคุณภาพงานแปลไทย', en: 'Review Translation Quality', ja: '翻訳品質レビュー' })}
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Hero Header + Interactive Stepper Progress */}
+      <section className="relative rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white/85 dark:bg-[#0F172A]/75 backdrop-blur-xl p-5 sm:p-7 lg:p-8 shadow-xl shadow-slate-900/5 dark:shadow-emerald-950/25 overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-sky-400 to-amber-400 opacity-90"
+        />
+
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 tracking-wide">
               {t({
-                th: 'ช่วยติชมงานแปล แจ้งคำผิด หรือจุดสระลอยเพื่อให้ทีมแปลพัฒนาแพตช์เกมต่อไปให้ดียิ่งขึ้น',
-                en: 'Share feedback, report typos, or flag font issues to help our team polish future patches.',
-                ja: '感想・誤字・表示崩れの報告をお寄せください。今後のパッチ改善に役立てます。',
+                th: 'ประเมินคุณภาพงานแปลไทย · ส่งฟรี ไม่ต้องล็อกอิน',
+                en: 'Translation Quality Review · No sign-in required',
+                ja: '翻訳品質レビュー · ログイン不要で送信可能',
+              })}
+            </div>
+            <h1 className="font-display font-bold text-2xl sm:text-3xl lg:text-[2.1rem] text-slate-900 dark:text-white leading-tight [text-wrap:balance]">
+              {t({
+                th: 'ช่วยติชมงานแปลไทยให้ดียิ่งขึ้น',
+                en: 'Help Us Polish Thai Translations',
+                ja: 'タイ語翻訳をより良くするためのご意見をお聞かせください',
+              })}
+            </h1>
+            <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
+              {t({
+                th: 'เลือกเกมที่เล่นแล้ว กดอิโมจิให้คะแนน 4 หัวข้อ และเขียนข้อเสนอแนะสั้นๆ ได้เลย ใช้เวลาไม่ถึง 1 นาทีครับ',
+                en: 'Pick a game you played, tap emoji scores for 4 criteria, and share a quick note in under a minute.',
+                ja: '遊んだゲームを選んで4項目を絵文字で評価するだけ。1分以内で簡単に送れます。',
               })}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <a
               href={OFFICIAL_LINKS.itch}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-semibold text-rose-700 dark:text-rose-300 transition-colors"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl border border-rose-400/35 bg-rose-500/10 hover:bg-rose-500/20 text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-200 transition-colors whitespace-nowrap"
             >
-              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              <span>{t({ th: 'หน้าเกมเดิม / เวอร์ชันเก่า (itch.io)', en: 'Legacy Games (itch.io)', ja: '旧版・過去作 (itch.io)' })}</span>
+              <ExternalLink className="w-4 h-4 shrink-0" />
+              <span>{t({ th: 'หน้าเกมเดิม (itch.io)', en: 'Legacy Games (itch.io)', ja: '旧版・過去作 (itch.io)' })}</span>
             </a>
             <button
               type="button"
               onClick={() => copyCurrentPageLink('eval')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl border border-slate-300/80 dark:border-white/15 bg-white/70 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Link2 className="w-3.5 h-3.5 shrink-0" />
-              <span>{t({ th: 'คัดลอกลิงก์หน้าประเมิน', en: 'Copy Review Link', ja: 'リンクをコピー' })}</span>
+              <Link2 className="w-4 h-4 shrink-0" />
+              <span>{t({ th: 'คัดลอกลิงก์', en: 'Copy Link', ja: 'リンクをコピー' })}</span>
             </button>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 mt-4">
-          {[
-            t({ th: '1 เลือกเกมที่เล่นจบ', en: '1 Pick a game', ja: '1 ゲームを選ぶ' }),
-            t({ th: '2 ให้คะแนน 4 หัวข้อ', en: '2 Rate 4 categories', ja: '2 4項目を採点' }),
-            t({ th: '3 ส่งแบบประเมิน', en: '3 Submit review', ja: '3 レビュー送信' }),
-          ].map((s) => (
-            <span
-              key={s}
-              className="px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300"
-            >
-              {s}
+
+        {/* Step-by-Step Interactive Progress Bar */}
+        <div className="mt-6 space-y-3">
+          <div className="flex items-center justify-between text-xs sm:text-sm font-medium">
+            <span className="text-slate-600 dark:text-slate-300">
+              {t({
+                th: 'ความคืบหน้าแบบประเมิน',
+                en: 'Review progress',
+                ja: '入力の進み具合',
+              })}
             </span>
-          ))}
+            <span className="font-num font-bold text-emerald-700 dark:text-emerald-300">
+              {progressPercent}%
+            </span>
+          </div>
+          <div className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400 transition-all duration-300"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            {[
+              {
+                num: 1 as const,
+                done: Boolean(selectedGameObj),
+                short: t({ th: '1. เลือกเกม', en: '1. Game', ja: '1. ゲーム' }),
+                full: t({ th: '1. เลือกเกมที่เล่น', en: '1. Pick a Game', ja: '1. ゲーム選択' }),
+              },
+              {
+                num: 2 as const,
+                done: allRated,
+                short: t({ th: `2. คะแนน (${ratedCount}/4)`, en: `2. Rate (${ratedCount}/4)`, ja: `2. 評価 (${ratedCount}/4)` }),
+                full: t({ th: `2. ให้คะแนน 4 หัวข้อ (${ratedCount}/4)`, en: `2. Rate 4 Criteria (${ratedCount}/4)`, ja: `2. 4項目を評価 (${ratedCount}/4)` }),
+              },
+              {
+                num: 3 as const,
+                done: allRated && !hasSpamText && !isOnCooldown,
+                short: t({ th: '3. ส่งประเมิน', en: '3. Submit', ja: '3. 送信' }),
+                full: t({ th: '3. เขียนติชม & ส่ง', en: '3. Feedback & Send', ja: '3. 感想・送信' }),
+              },
+            ].map((s) => (
+              <button
+                key={s.num}
+                type="button"
+                onClick={() => scrollToStep(s.num)}
+                className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2 min-w-0 ${
+                  s.done
+                    ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-800 dark:text-emerald-200'
+                    : 'border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 hover:border-emerald-400/40'
+                }`}
+              >
+                <span
+                  className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-num font-bold shrink-0 ${
+                    s.done
+                      ? 'bg-emerald-500 text-white'
+                      : 'bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {s.done ? <Check className="w-3.5 h-3.5" /> : s.num}
+                </span>
+                <span className="text-xs sm:text-[13px] font-semibold truncate sm:hidden">{s.short}</span>
+                <span className="text-xs sm:text-[13px] font-semibold truncate hidden sm:inline">{s.full}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -339,190 +725,477 @@ export function EvalPage() {
         <input type="hidden" name={GOOGLE_FORM_ENTRIES.q3} value={ratings.q3 ?? ''} />
         <input type="hidden" name={GOOGLE_FORM_ENTRIES.q4} value={ratings.q4 ?? ''} />
 
-        <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-              {t({ th: 'ขั้นตอนที่ 1 • เลือกเกมที่ต้องการประเมิน', en: 'Step 1 • Select a Game', ja: 'ステップ1 • 評価するゲームを選択' })}
-            </h2>
-            <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
-              <div className="relative flex-1 sm:flex-none min-w-[140px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t({ th: 'ค้นหาชื่อเกม...', en: 'Search games...', ja: 'ゲーム検索...' })}
-                  className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-full sm:w-44"
-                />
+        {/* STEP 1: Select Game (Unified across Firebase + Thai Mod Hub + itch.io) */}
+        <section
+          ref={step1Ref}
+          className="scroll-mt-20 rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white/85 dark:bg-[#0F172A]/75 backdrop-blur-xl p-4 sm:p-6 lg:p-7 shadow-lg shadow-slate-900/5 space-y-5"
+        >
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                {t({ th: 'ขั้นตอนที่ 1 จาก 3', en: 'Step 1 of 3', ja: 'ステップ 1 / 3' })}
               </div>
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
+                {t({
+                  th: `เลือกเกมที่ต้องการประเมิน (${filteredGames.length})`,
+                  en: `Choose a Game to Review (${filteredGames.length})`,
+                  ja: `評価するゲームを選択 (${filteredGames.length})`,
+                })}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                {t({
+                  th: 'รวมเกมจากทุกแหล่งไว้ที่นี่แล้ว (กรองชื่อซ้ำอัตโนมัติ)',
+                  en: 'All games combined from Firebase, Thai Mod Hub, and itch.io (auto-deduplicated).',
+                  ja: 'Firebase・Thai Mod Hub・itch.ioの全ゲームを重複なしでまとめています。',
+                })}
+              </p>
+            </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => openAdminEditor('eval')}
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold cursor-pointer transition-colors self-start md:self-auto whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{t({ th: 'เพิ่ม/จัดการเกม', en: 'Manage Games', ja: 'ゲーム管理' })}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Search & Filter Toolbar (mobile friendly) */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t({
+                  th: 'พิมพ์ค้นหาชื่อเกม เช่น Smoke Room, Arches...',
+                  en: 'Search games (e.g. Smoke Room, Arches)...',
+                  ja: 'ゲーム名を検索...',
+                })}
+                className="min-h-[44px] w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/90 dark:bg-slate-950/60 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+              {(
+                [
+                  { id: 'all' as const, label: t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' }), count: unifiedGames.length },
+                  { id: 'hub' as const, label: 'Thai Mod Hub', count: sourceCounts.hub },
+                  { id: 'itch' as const, label: 'itch.io', count: sourceCounts.itch },
+                  ...(sourceCounts.firebase > 0
+                    ? [{ id: 'firebase' as const, label: t({ th: 'แอดมินเพิ่ม', en: 'Featured', ja: '追加' }), count: sourceCounts.firebase }]
+                    : []),
+                ]
+              ).map((sf) => (
+                <button
+                  key={sf.id}
+                  type="button"
+                  onClick={() => setSourceFilter(sf.id)}
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    sourceFilter === sf.id
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'border border-slate-200 dark:border-white/10 bg-white/60 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {sf.label}{' '}
+                  <span className="font-num opacity-80">({sf.count})</span>
+                </button>
+              ))}
+
+              <div className="w-px h-5 bg-slate-200 dark:bg-white/10 mx-0.5 shrink-0" />
+
               {(['all', 'VN', 'RPG'] as const).map((g) => (
                 <button
                   key={g}
                   type="button"
                   onClick={() => setGenre(g)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     genre === g
-                      ? 'bg-emerald-600 text-white'
-                      : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950'
+                      : 'border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
                   }`}
                 >
-                  {g === 'all' ? t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' }) : g}
+                  {g === 'all' ? t({ th: 'ทุกแนว', en: 'Any', ja: '全種' }) : g}
                 </button>
               ))}
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => openAdminEditor('eval')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t({ th: 'เพิ่ม/จัดการเกม', en: 'Manage Games', ja: 'ゲーム管理' })}</span>
-                </button>
-              )}
             </div>
           </div>
 
-          {evalGames.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3">
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+          {filteredGames.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-8 text-center space-y-3">
+              <p className="text-sm text-slate-600 dark:text-slate-300">
                 {t({
-                  th: 'ยังไม่มีเกมที่แอดมินเปิดให้ประเมินในขณะนี้ (ระบบแสดงเฉพาะรายชื่อที่กำหนดในหน้าจัดการ Firebase เพื่อกันเกมซ้ำ)',
-                  en: 'No games are currently enabled for review. Only games configured by admins in Firebase are shown here.',
-                  ja: '現在評価可能なゲームはありません（重複防止のため管理者がFirebaseで設定したゲームのみ表示されます）。',
+                  th: 'ไม่พบเกมที่ตรงกับตัวกรองหรือคำค้นหาครับ ลองล้างคำค้นหาหรือเลือก "ทั้งหมด" ดูนะ',
+                  en: 'No games match your search or filter. Try clearing the search or picking "All".',
+                  ja: '条件に合うゲームが見つかりませんでした。検索条件をリセットしてみてください。',
                 })}
               </p>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => openAdminEditor('eval')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{t({ th: 'เพิ่มเกมเข้าหน้าประเมิน', en: 'Add Game to Review', ja: '評価対象ゲームを追加' })}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setGenre('all');
+                  setSourceFilter('all');
+                }}
+                className="min-h-[44px] px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
+              >
+                {t({ th: 'แสดงเกมทั้งหมด', en: 'Show All Games', ja: 'すべて表示' })}
+              </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
               {filteredGames.map((g) => {
-                const active = selectedGame === g.name;
+                const active = selectedGame === g.submitName;
+                const badge = getSourceBadge(g.source, siteLang);
+                const gameCooldownMs = getEvalCooldownRemainingMs(
+                  cooldowns,
+                  g.submitName,
+                  nowMs,
+                  EVAL_COOLDOWN_MS
+                );
+                const onCooldown = gameCooldownMs > 0;
+                const minsLeft = Math.max(1, Math.ceil(gameCooldownMs / 60_000));
+
                 return (
-                  <button
-                    key={g.name}
-                    type="button"
-                    onClick={() => setSelectedGame(g.name)}
-                    className={`relative rounded-2xl border overflow-hidden text-left transition-all cursor-pointer ${
+                  <div
+                    key={g.id}
+                    className={`group relative rounded-2xl border overflow-hidden transition-all duration-200 ${
                       active
-                        ? 'border-emerald-500 ring-2 ring-emerald-500/35'
-                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                        ? 'border-emerald-400 ring-2 ring-emerald-400/45 shadow-[0_0_24px_-8px_rgba(52,211,153,0.6)] bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08]'
+                        : 'border-slate-200/90 dark:border-white/10 bg-white/75 dark:bg-white/[0.03] hover:border-emerald-400/50'
                     }`}
                   >
-                    <div className="aspect-[4/3] relative">
-                      <SmartImage src={g.img} alt={g.name} className="w-full h-full object-cover" />
-                      <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-slate-950/70 text-white text-[10px] font-bold">
-                        {g.tag}
-                      </span>
-                      {active && (
-                        <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow">
-                          <Check className="w-3.5 h-3.5" />
+                    <button
+                      type="button"
+                      onClick={() => setSelectedGame(g.submitName)}
+                      aria-pressed={active}
+                      className="w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                    >
+                      <div className="aspect-[16/10] relative overflow-hidden bg-slate-900">
+                        <SmartImage
+                          src={g.img}
+                          alt={g.displayName}
+                          className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
+                        />
+
+                        {/* Single clear source badge */}
+                        <span
+                          className={`absolute top-2 left-2 px-2 py-0.5 rounded-lg text-[10px] sm:text-[10.5px] font-bold backdrop-blur-sm shadow-sm ${badge.cls}`}
+                        >
+                          {badge.label}
                         </span>
-                      )}
-                    </div>
-                    <div className="p-2.5 bg-white dark:bg-[#111A2E]">
-                      <div className="font-display font-semibold text-xs text-slate-900 dark:text-white truncate">
-                        {g.name.replace(/^\[.*?\]\s*/, '')}
+
+                        {active && (
+                          <span className="absolute top-2 right-2 w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg eval-pop">
+                            <Check className="w-4 h-4 stroke-[3]" />
+                          </span>
+                        )}
+
+                        {onCooldown && !active && (
+                          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/90 text-slate-950 text-[10px] font-bold">
+                            <Clock className="w-3 h-3" />
+                            <span>{minsLeft}m</span>
+                          </span>
+                        )}
                       </div>
-                    </div>
-                  </button>
+
+                      <div className="p-3 sm:p-3.5 space-y-1 min-w-0">
+                        <div className="font-display font-semibold text-[13px] sm:text-sm text-slate-900 dark:text-white leading-snug line-clamp-2 min-h-[2.4em]">
+                          {g.displayName}
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span>
+                            {g.tag}
+                            {onCooldown
+                              ? ` · ${t({ th: `รอ ${minsLeft} นาที`, en: `${minsLeft}m left`, ja: `あと${minsLeft}分` })}`
+                              : active
+                                ? ` · ${t({ th: 'เลือกอยู่', en: 'Selected', ja: '選択中' })}`
+                                : ''}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+
+                    {g.itchUrl && (
+                      <a
+                        href={g.itchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={t({ th: 'เปิดหน้าเกมเดิมบน itch.io', en: 'Open legacy itch.io page', ja: 'itch.ioのページを開く' })}
+                        aria-label={t({ th: `เปิด ${g.displayName} บน itch.io`, en: `Open ${g.displayName} on itch.io`, ja: `${g.displayName}をitch.ioで開く` })}
+                        className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-lg border border-slate-200/80 dark:border-white/15 bg-white/90 dark:bg-slate-900/90 text-slate-600 dark:text-slate-300 hover:text-rose-500 hover:border-rose-400/50 flex items-center justify-center transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
                 );
               })}
             </div>
           )}
         </section>
 
-        <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 space-y-4">
-            <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-              {t({ th: 'ขั้นตอนที่ 2 • ให้คะแนน 4 หัวข้อ', en: 'Step 2 • Rate 4 Criteria', ja: 'ステップ2 • 4項目を評価' })}
-            </h2>
-            {RATING_QUESTIONS.map((q) => (
-              <div key={q.key} className="space-y-2">
-                <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{q.label[siteLang]}</div>
-                <div className="grid grid-cols-5 gap-2">
-                  {[1, 2, 3, 4, 5].map((val) => {
-                    const checked = ratings[q.key] === val;
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setRatings((prev) => ({ ...prev, [q.key]: val }))}
-                        className={`h-11 rounded-xl border font-num font-bold text-sm flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-                          checked
-                            ? val === 1
-                              ? 'border-rose-500 bg-rose-500 text-white'
-                              : 'border-emerald-500 bg-emerald-600 text-white'
-                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-emerald-500/40'
+        {/* STEP 2: Animated Emoji Rating + Real-Time Summary Preview Card */}
+        <section
+          ref={step2Ref}
+          className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
+        >
+          <div className="lg:col-span-8 rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white/85 dark:bg-[#0F172A]/75 backdrop-blur-xl p-4 sm:p-6 lg:p-7 shadow-lg shadow-slate-900/5 space-y-5">
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-sky-700 dark:text-sky-300">
+                {t({ th: 'ขั้นตอนที่ 2 จาก 3', en: 'Step 2 of 3', ja: 'ステップ 2 / 3' })}
+              </div>
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
+                {t({
+                  th: 'กดให้คะแนน 4 หัวข้อ',
+                  en: 'Rate 4 Translation Criteria',
+                  ja: '4つの項目を評価してください',
+                })}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                {t({
+                  th: 'แตะเลือกอิโมจิที่ตรงกับความรู้สึกของคุณที่สุด (ค่าเริ่มต้นยังไม่ถูกเลือก กรุณาเลือกให้ครบทั้ง 4 ข้อ)',
+                  en: 'Tap the emoji that matches your experience (all 4 start unselected and are required).',
+                  ja: '当てはまる絵文字をタップしてください（4項目すべて必須です）。',
+                })}
+              </p>
+            </div>
+
+            <div className="space-y-5">
+              {RATING_QUESTIONS.map((q) => {
+                const currentVal = ratings[q.key];
+                const currentOpt = currentVal
+                  ? RATING_OPTIONS.find((o) => o.val === currentVal)
+                  : null;
+                return (
+                  <div
+                    key={q.key}
+                    className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/75 dark:bg-white/[0.03] p-3.5 sm:p-4 space-y-3"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                      <div>
+                        <div className="font-display font-semibold text-[15px] sm:text-base text-slate-900 dark:text-white leading-snug">
+                          {q.label[siteLang]}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {q.hint[siteLang]}
+                        </div>
+                      </div>
+                      <span
+                        className={`text-xs font-semibold shrink-0 ${
+                          currentOpt
+                            ? currentOpt.textCls
+                            : 'text-slate-400 dark:text-slate-500'
                         }`}
                       >
-                        <span>{val}</span>
-                        {val === 5 && <Star className="w-3.5 h-3.5 fill-current" />}
-                      </button>
-                    );
-                  })}
+                        {currentOpt
+                          ? `${currentOpt.emoji} ${currentOpt.label[siteLang]} (${currentOpt.val}/5)`
+                          : t({ th: 'ยังไม่เลือก', en: 'Not rated yet', ja: '未選択' })}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+                      {RATING_OPTIONS.map((opt) => {
+                        const checked = currentVal === opt.val;
+                        const justPopped = recentPopKey === `${q.key}_${opt.val}`;
+                        return (
+                          <button
+                            key={opt.val}
+                            type="button"
+                            onClick={() => handleSelectRating(q.key, opt.val)}
+                            aria-pressed={checked}
+                            aria-label={`${q.label[siteLang]} — ${opt.val}/5 ${opt.label[siteLang]}`}
+                            className={`min-h-[70px] sm:min-h-[78px] px-1 py-2 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-all duration-150 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                              checked
+                                ? `${opt.activeCls} ${opt.glowCls} ${justPopped ? 'eval-pop' : ''}`
+                                : 'border-slate-200 dark:border-white/10 bg-white/80 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 hover:border-emerald-400/50 hover:bg-emerald-500/[0.04]'
+                            }`}
+                          >
+                            <span
+                              className={`text-xl sm:text-2xl leading-none select-none ${
+                                checked && justPopped ? 'eval-emoji-active' : ''
+                              }`}
+                            >
+                              {opt.emoji}
+                            </span>
+                            <span className="font-num font-bold text-xs sm:text-sm leading-none">
+                              {opt.val}
+                            </span>
+                            <span className="text-[9.5px] sm:text-[11px] font-medium leading-tight text-center truncate max-w-full">
+                              {opt.label[siteLang]}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Live Score Preview Summary Card */}
+          <aside className="lg:col-span-4 lg:sticky lg:top-20 rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-[#0F172A]/80 backdrop-blur-xl p-5 sm:p-6 shadow-xl shadow-slate-900/5 dark:shadow-emerald-950/20 space-y-5">
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                {t({
+                  th: 'การ์ดพรีวิวคะแนนประเมินรวม',
+                  en: 'Live Review Preview',
+                  ja: '総合スコア・プレビュー',
+                })}
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {t({
+                  th: 'อัปเดตสดตามหัวข้อที่คุณกดเลือก',
+                  en: 'Updates instantly as you rate each item',
+                  ja: '評価に合わせてリアルタイム更新されます',
+                })}
+              </div>
+            </div>
+
+            {/* Selected Game Mini Banner */}
+            {selectedGameObj ? (
+              <div className="flex items-center gap-3 p-2.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.04]">
+                <div className="w-16 h-12 rounded-xl overflow-hidden shrink-0 bg-slate-900">
+                  <SmartImage
+                    src={selectedGameObj.img}
+                    alt={selectedGameObj.displayName}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-display font-bold text-sm text-slate-900 dark:text-white truncate">
+                    {selectedGameObj.displayName}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {getSourceBadge(selectedGameObj.source, siteLang).label} · {selectedGameObj.tag}
+                  </div>
                 </div>
               </div>
-            ))}
-          </div>
-
-          <div className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 p-5 text-center">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              {t({ th: 'คะแนนประเมินรวม', en: 'Total Score', ja: '総合スコア' })}
-            </div>
-            <div
-              className={`font-num font-bold text-5xl mt-2 ${
-                allRated ? tier.colorClass : 'text-slate-400 dark:text-slate-500'
-              }`}
-            >
-              {allRated ? totalScore : '—'}
-              <span className="text-lg text-slate-400">/20</span>
-            </div>
-            {allRated ? (
-              <>
-                <div className={`inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 ${tier.colorClass}`}>
-                  {t({ th: 'เกรด', en: 'Grade', ja: '評価' })} {tier.badge} • {localizedTier.label}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
-                  {localizedTier.message}
-                </p>
-              </>
             ) : (
-              <>
-                <div className="inline-block mt-2 px-3 py-0.5 rounded-full text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+              <div className="p-3 rounded-2xl border border-dashed border-slate-300 dark:border-white/15 text-xs text-slate-500 dark:text-slate-400 text-center">
+                {t({ th: 'ยังไม่ได้เลือกเกม', en: 'No game selected', ja: 'ゲーム未選択' })}
+              </div>
+            )}
+
+            {/* Total Score Readout */}
+            <div className="rounded-2xl bg-slate-100/80 dark:bg-slate-950/60 border border-slate-200/70 dark:border-white/10 p-5 text-center space-y-2">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {t({ th: 'คะแนนรวม', en: 'Total Score', ja: '合計スコア' })}
+              </div>
+              <div
+                key={allRated ? totalScore : 'pending'}
+                className={`font-num font-bold text-5xl leading-none ${
+                  allRated ? `${tier.colorClass} eval-pop` : 'text-slate-400 dark:text-slate-500'
+                }`}
+              >
+                {allRated ? totalScore : '—'}
+                <span className="text-xl text-slate-400 dark:text-slate-500">/20</span>
+              </div>
+              {allRated ? (
+                <>
+                  <div
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white dark:bg-white/10 border border-slate-200 dark:border-white/15 ${tier.colorClass}`}
+                  >
+                    <Star className="w-3.5 h-3.5 fill-current" />
+                    <span>
+                      {t({ th: 'เกรด', en: 'Grade', ja: '評価' })} {tier.badge} · {localizedTier.label}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pt-1">
+                    {localizedTier.message}
+                  </p>
+                </>
+              ) : (
+                <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
                   {t({
-                    th: `เลือกแล้ว ${ratedCount}/4 หัวข้อ`,
-                    en: `Rated ${ratedCount}/4 criteria`,
-                    ja: `${ratedCount}/4 項目を選択済み`,
-                  })}
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
-                  {t({
-                    th: 'กรุณากดให้คะแนนครบทั้ง 4 หัวข้อก่อนส่งแบบประเมินเพื่อให้ผลคะแนนแม่นยำครับ',
-                    en: 'Please select a score for all 4 criteria so the review stays accurate.',
-                    ja: '正確な評価のため、4項目すべてを選択してから送信してください。',
+                    th: `เลือกแล้ว ${ratedCount}/4 หัวข้อ กรุณาเลือกให้ครบก่อนกดส่งครับ`,
+                    en: `Rated ${ratedCount}/4 criteria. Please complete all 4 to see your grade.`,
+                    ja: `${ratedCount}/4 項目を選択済み。全4項目で総合評価が表示されます。`,
                   })}
                 </p>
-              </>
-            )}
-          </div>
+              )}
+            </div>
+
+            {/* 4-Criteria Live Mini Summary */}
+            <div className="space-y-2">
+              {RATING_QUESTIONS.map((q, idx) => {
+                const v = ratings[q.key];
+                const opt = v ? RATING_OPTIONS.find((o) => o.val === v) : null;
+                const shortTitle = [
+                  t({ th: 'ความลื่นไหลของภาษา', en: 'Fluency', ja: '自然さ' }),
+                  t({ th: 'ความถูกต้องคำศัพท์', en: 'Accuracy', ja: '正確さ' }),
+                  t({ th: 'ฟอนต์ & UI ในเกม', en: 'Font & UI', ja: 'フォント・UI' }),
+                  t({ th: 'ความประทับใจรวม', en: 'Overall', ja: '総合満足度' }),
+                ][idx];
+                return (
+                  <div
+                    key={q.key}
+                    className="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-200/60 dark:border-white/5 last:border-b-0"
+                  >
+                    <span className="text-slate-600 dark:text-slate-300 truncate">{shortTitle}</span>
+                    {opt ? (
+                      <span className={`font-num font-bold shrink-0 ${opt.textCls}`}>
+                        {opt.emoji} {opt.val}/5
+                      </span>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-500 shrink-0">—</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollToStep(3)}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+            >
+              <span>
+                {allRated
+                  ? t({ th: 'ไปขั้นตอนที่ 3 · ส่งประเมิน', en: 'Go to Step 3 · Submit', ja: 'ステップ3へ進む' })
+                  : t({ th: 'ข้ามไปเขียนข้อเสนอแนะ', en: 'Jump to Feedback', ja: '感想欄へ移動' })}
+              </span>
+            </button>
+          </aside>
         </section>
 
-        <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-5 sm:p-6 space-y-4">
-          <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-            {t({ th: 'ขั้นตอนที่ 3 • ข้อเสนอแนะเพิ่มเติม', en: 'Step 3 • Additional Feedback', ja: 'ステップ3 • ご感想・改善点' })}
-          </h2>
+        {/* STEP 3: Feedback + Anti-spam + Submit */}
+        <section
+          ref={step3Ref}
+          className="scroll-mt-20 rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white/85 dark:bg-[#0F172A]/75 backdrop-blur-xl p-4 sm:p-6 lg:p-7 shadow-lg shadow-slate-900/5 space-y-5"
+        >
+          <div className="space-y-1">
+            <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+              {t({ th: 'ขั้นตอนที่ 3 จาก 3', en: 'Step 3 of 3', ja: 'ステップ 3 / 3' })}
+            </div>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
+              {t({
+                th: 'เขียนติชมเพิ่มเติม (ไม่บังคับ) & กดส่ง',
+                en: 'Optional Feedback & Submit',
+                ja: '感想・改善点（任意）と送信',
+              })}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              {t({
+                th: 'ทุกข้อความส่งตรงให้ทีมแปลอ่านเพื่อปรับปรุงแพตช์เวอร์ชันถัดไปให้ดียิ่งขึ้นครับ',
+                en: 'Every note goes directly to the translation team to improve future patch updates.',
+                ja: 'お寄せいただいたご意見は今後のパッチ改善に活用されます。',
+              })}
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <label className="block space-y-2">
+              <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                 {t({ th: 'ความประทับใจ / ฉากที่ชอบ', en: 'What you loved / favorite scenes', ja: '良かった点・好きなシーン' })}
               </span>
               <textarea
@@ -531,31 +1204,32 @@ export function EvalPage() {
                 value={praise}
                 onChange={(e) => setPraise(e.target.value)}
                 placeholder={t({
-                  th: 'เล่าความประทับใจ หรือฉากที่ชอบให้ทีมแปลชื่นใจหน่อยฮะ...',
+                  th: 'เล่าความประทับใจ หรือฉากที่ชอบให้ทีมแปลชื่นใจหน่อยครับ...',
                   en: 'Share your favorite moments or lines with the translation team...',
                   ja: '印象に残った場面や翻訳の感想をご記入ください...',
                 })}
-                className={`w-full rounded-xl border bg-slate-50 dark:bg-slate-900 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 ${
+                className={`w-full rounded-2xl border bg-slate-50/90 dark:bg-slate-950/60 p-3.5 text-sm leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
                   praiseHasSpam
                     ? 'border-rose-500 focus:ring-rose-500/40'
-                    : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500/40'
+                    : 'border-slate-200 dark:border-white/10 focus:ring-emerald-400/50'
                 }`}
               />
               {praiseHasSpam && (
-                <p className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <p className="text-xs text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>
                     {t({
-                      th: 'พบตัวอักษรหรือตัวเลขซ้ำติดกันเกินกำหนด กรุณาพิมพ์ข้อความที่เหมาะสมหรือเว้นว่างไว้',
-                      en: 'Repeated characters detected. Please write proper feedback or leave it blank.',
-                      ja: '同じ文字・数字の連続が検出されました。適切な内容を入力するか空欄にしてください。',
+                      th: 'พบตัวอักษรหรือตัวเลขซ้ำติดกันเกิน 6 ตัว กรุณาแก้ไขข้อความหรือเว้นว่างไว้ครับ',
+                      en: 'Repeated characters (6+) detected. Please write proper feedback or leave it blank.',
+                      ja: '同じ文字・数字が6文字以上連続しています。修正するか空欄にしてください。',
                     })}
                   </span>
                 </p>
               )}
             </label>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+
+            <label className="block space-y-2">
+              <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                 {t({ th: 'จุดที่ควรแก้ไข / คำผิด / สระลอย', en: 'Typos / font issues / suggestions', ja: '誤字・表示崩れ・改善してほしい点' })}
               </span>
               <textarea
@@ -564,70 +1238,97 @@ export function EvalPage() {
                 value={fix}
                 onChange={(e) => setFix(e.target.value)}
                 placeholder={t({
-                  th: 'แจ้งจุดที่พบปัญหา (เช่น ชื่อตัวละคร บทพูด หรือสระลอย) ได้เลยฮะ...',
+                  th: 'แจ้งจุดที่พบปัญหา (เช่น ชื่อตัวละคร บทพูด หรือสระลอย) ได้เลยครับ...',
                   en: 'Report any typos, character name errors, or UI bugs...',
                   ja: '誤字やキャラクター名、表示の問題などをお知らせください...',
                 })}
-                className={`w-full rounded-xl border bg-slate-50 dark:bg-slate-900 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 ${
+                className={`w-full rounded-2xl border bg-slate-50/90 dark:bg-slate-950/60 p-3.5 text-sm leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
                   fixHasSpam
                     ? 'border-rose-500 focus:ring-rose-500/40'
-                    : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500/40'
+                    : 'border-slate-200 dark:border-white/10 focus:ring-emerald-400/50'
                 }`}
               />
               {fixHasSpam && (
-                <p className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <p className="text-xs text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>
                     {t({
-                      th: 'พบตัวอักษรหรือตัวเลขซ้ำติดกันเกินกำหนด กรุณาพิมพ์ข้อความที่เหมาะสมหรือเว้นว่างไว้',
-                      en: 'Repeated characters detected. Please write proper feedback or leave it blank.',
-                      ja: '同じ文字・数字の連続が検出されました。適切な内容を入力するか空欄にしてください。',
+                      th: 'พบตัวอักษรหรือตัวเลขซ้ำติดกันเกิน 6 ตัว กรุณาแก้ไขข้อความหรือเว้นว่างไว้ครับ',
+                      en: 'Repeated characters (6+) detected. Please write proper feedback or leave it blank.',
+                      ja: '同じ文字・数字が6文字以上連続しています。修正するか空欄にしてください。',
                     })}
                   </span>
                 </p>
               )}
             </label>
           </div>
+
           {isOnCooldown && (
-            <div className="rounded-xl border border-amber-400/45 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2">
+            <div className="rounded-2xl border border-amber-400/45 bg-amber-500/12 px-4 py-3 text-xs sm:text-sm text-amber-800 dark:text-amber-200 flex items-center gap-2.5">
               <Clock className="w-4 h-4 shrink-0" />
               <span>
                 {t({
-                  th: `คุณส่งแบบประเมินเกมนี้ไปแล้ว สามารถส่งซ้ำได้อีกครั้งในอีกประมาณ ${cooldownMinutesLeft} นาทีครับ`,
-                  en: `You have already submitted a review for this game. You can submit again in about ${cooldownMinutesLeft} min.`,
-                  ja: `このゲームのレビューは送信済みです。あと約${cooldownMinutesLeft}分後に再送信できます。`,
+                  th: `คุณส่งแบบประเมินเกม "${selectedGameObj?.displayName || selectedGame}" ไปแล้ว สามารถส่งซ้ำได้อีกครั้งในอีกประมาณ ${cooldownMinutesLeft} นาทีครับ`,
+                  en: `You already submitted a review for "${selectedGameObj?.displayName || selectedGame}". Try again in about ${cooldownMinutesLeft} min.`,
+                  ja: `「${selectedGameObj?.displayName || selectedGame}」は送信済みです。あと約${cooldownMinutesLeft}分後に再送信できます。`,
                 })}
               </span>
             </div>
           )}
-          <div className="flex items-center justify-between flex-wrap gap-3 pt-2">
-            <div className="text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
-              <div>
-                {t({ th: 'เกมที่เลือก:', en: 'Selected game:', ja: '選択中のゲーム:' })}{' '}
-                <strong className="text-slate-900 dark:text-white">{selectedGame}</strong>
+
+          {/* Friendly Final Action Bar */}
+          <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1 text-xs sm:text-sm min-w-0">
+              <div className="text-slate-600 dark:text-slate-300 truncate">
+                {t({ th: 'เกมที่กำลังประเมิน:', en: 'Selected game:', ja: '選択中のゲーム:' })}{' '}
+                <strong className="text-slate-900 dark:text-white">
+                  {selectedGameObj?.displayName || t({ th: 'ยังไม่เลือก', en: 'None', ja: '未選択' })}
+                </strong>
               </div>
-              {!allRated && !isOnCooldown && (
-                <div className="text-[11px] text-amber-600 dark:text-amber-400">
-                  {t({
-                    th: `ยังให้คะแนนไม่ครบ (${ratedCount}/4 หัวข้อ)`,
-                    en: `Please finish rating all 4 criteria (${ratedCount}/4)`,
-                    ja: `4項目すべてを選択してください (${ratedCount}/4)`,
-                  })}
+              {allRated && !isOnCooldown && !hasSpamText ? (
+                <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-semibold">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>
+                    {t({
+                      th: `ข้อมูลครบแล้ว! คะแนนรวม ${totalScore}/20 พร้อมส่งเลยครับ`,
+                      en: `All set! Total score ${totalScore}/20 — ready to submit.`,
+                      ja: `入力完了！合計 ${totalScore}/20 点で送信できます。`,
+                    })}
+                  </span>
                 </div>
-              )}
+              ) : !isOnCooldown ? (
+                <div className="text-amber-700 dark:text-amber-300 font-medium">
+                  {hasSpamText
+                    ? t({
+                        th: 'กรุณาแก้ไขข้อความที่มีตัวอักษรซ้ำเกิน 6 ตัวก่อนส่งครับ',
+                        en: 'Please edit text containing 6+ repeated characters before submitting.',
+                        ja: '6文字以上連続している文字を修正してください。',
+                      })
+                    : t({
+                        th: `กรุณาให้คะแนนให้ครบทั้ง 4 หัวข้อก่อนส่งครับ (เลือกแล้ว ${ratedCount}/4)`,
+                        en: `Please finish all 4 ratings before submitting (${ratedCount}/4 selected).`,
+                        ja: `送信前に4項目すべてを選択してください（${ratedCount}/4 選択済み）。`,
+                      })}
+                </div>
+              ) : null}
             </div>
+
             <button
               type="submit"
-              disabled={!canSubmit}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-55 disabled:cursor-not-allowed text-white text-sm font-semibold cursor-pointer"
+              disabled={submitting || isOnCooldown || hasSpamText}
+              className={`w-full sm:w-auto min-h-[52px] inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl text-sm sm:text-base font-bold transition-all cursor-pointer active:scale-[0.98] shrink-0 disabled:opacity-55 disabled:cursor-not-allowed ${
+                allRated && !isOnCooldown && !hasSpamText
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-lg shadow-emerald-500/30'
+                  : 'bg-slate-300 dark:bg-white/15 text-slate-800 dark:text-slate-100 hover:bg-slate-400/70 dark:hover:bg-white/20'
+              }`}
             >
-              {isOnCooldown ? <Clock className="w-4 h-4" /> : <Send className="w-4 h-4" />}
+              {isOnCooldown ? <Clock className="w-4 h-4 shrink-0" /> : <Send className="w-4 h-4 shrink-0" />}
               <span>
                 {submitting
-                  ? t({ th: 'กำลังส่ง...', en: 'Submitting...', ja: '送信中...' })
+                  ? t({ th: 'กำลังส่งแบบประเมิน...', en: 'Submitting...', ja: '送信中...' })
                   : isOnCooldown
                     ? t({
-                        th: `ส่งได้อีกครั้งใน ${cooldownMinutesLeft} นาที`,
+                        th: `ส่งซ้ำได้ใน ${cooldownMinutesLeft} นาที`,
                         en: `Retry in ${cooldownMinutesLeft} min`,
                         ja: `あと${cooldownMinutesLeft}分で送信可能`,
                       })

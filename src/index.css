@@ -984,3 +984,36 @@ body.archive-path-search {
   }
 }
 
+/* Redesigned Evaluation Page — Tactile Rating & Celebration Animations */
+@keyframes evalCardPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+@keyframes evalEmojiBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-4px) scale(1.16); }
+}
+@keyframes evalConfettiFloat {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.75) rotate(0deg); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--tx, 0px), -120px, 0) scale(1.1) rotate(var(--rot, 140deg)); }
+}
+.eval-pop {
+  animation: evalCardPop 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.eval-emoji-active {
+  animation: evalEmojiBounce 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.eval-confetti-piece {
+  animation: evalConfettiFloat 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eval-pop,
+  .eval-emoji-active,
+  .eval-confetti-piece {
+    animation: none !important;
+  }
+}
+
+

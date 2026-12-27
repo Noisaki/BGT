@@ -418,7 +418,7 @@ interface AppContextValue {
   adminDeleteSlip: (slip: DonateSlip) => Promise<void>;
   adminUpdateDonate: (uid: string, amount: number, mode: 'add' | 'set') => Promise<void>;
   adminSaveThaiModHub: (cfg: Partial<ThaiModHubConfig>) => Promise<boolean>;
-  adminSaveEvalGame: (game: { id?: string; name: string; tag: 'VN' | 'RPG'; img: string }) => Promise<boolean>;
+  adminSaveEvalGame: (game: { id?: string; name: string; tag: 'VN' | 'RPG'; img: string; hidden?: boolean }) => Promise<boolean>;
   adminDeleteEvalGame: (id: string) => Promise<boolean>;
   adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<boolean>;
   adminDeletePost: (id: string) => Promise<void>;
@@ -1241,6 +1241,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               tag: v.tag === 'RPG' ? 'RPG' : 'VN',
               img: sanitizeSafeImageSrc(v.img, 350_000),
               isCustom: true,
+              hidden: v.hidden === true ? true : false,
               createdAt: Number(v.createdAt) || 0,
             }));
           list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -2687,8 +2688,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const evalGames = useMemo<EvalGame[]>(() => {
     const seen = new Set<string>();
     const list: EvalGame[] = [];
-    // Show ONLY games explicitly configured/enabled by admin in Firebase siteConfig/evalGames
     for (const g of customEvalGames) {
+      if (g.hidden) continue;
       const key = g.name.replace(/^\[.*?\]\s*/, '').trim().toLowerCase().replace(/[\s_]+/g, ' ');
       if (!key || seen.has(key)) continue;
       seen.add(key);
@@ -2698,7 +2699,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [customEvalGames]);
 
   const adminSaveEvalGame = useCallback(
-    async (game: { id?: string; name: string; tag: 'VN' | 'RPG'; img: string }): Promise<boolean> => {
+    async (game: { id?: string; name: string; tag: 'VN' | 'RPG'; img: string; hidden?: boolean }): Promise<boolean> => {
       if (!isVerifiedVoteAdmin(currentUser)) return false;
       if (!db) {
         showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
@@ -2714,19 +2715,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const targetId = game.id && isSafeDbKey(game.id) ? game.id : `eval_${Date.now()}`;
       const cleanImg = sanitizeSafeImageSrc(game.img, 350_000);
       const existing = customEvalGames.find((g) => g.id === targetId);
+      const nextHidden = game.hidden !== undefined ? Boolean(game.hidden) : Boolean(existing?.hidden);
       const payload = stripUndefinedDeep({
         name: formattedName,
         tag,
         img: cleanImg,
+        hidden: nextHidden ? true : undefined,
         createdAt: existing?.createdAt || Date.now(),
       });
       try {
         await set(ref(db, `siteConfig/evalGames/${targetId}`), payload);
         setCustomEvalGames((prev) => {
-          const item: EvalGame = { id: targetId, name: formattedName, tag, img: cleanImg, isCustom: true, createdAt: payload.createdAt };
+          const item: EvalGame = {
+            id: targetId,
+            name: formattedName,
+            tag,
+            img: cleanImg,
+            isCustom: true,
+            hidden: nextHidden,
+            createdAt: payload.createdAt,
+          };
           return [item, ...prev.filter((g) => g.id !== targetId)].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         });
-        showToast(existing ? '✅ แก้ไขเกมประเมินเรียบร้อยแล้ว' : `✅ เพิ่ม "${formattedName}" ในหน้าประเมินแล้ว`);
+        showToast(
+          existing
+            ? nextHidden !== Boolean(existing.hidden)
+              ? nextHidden
+                ? `🙈 ซ่อน "${formattedName}" จากหน้าประเมินแล้ว`
+                : `👁️ แสดง "${formattedName}" ในหน้าประเมินแล้ว`
+              : '✅ แก้ไขเกมประเมินเรียบร้อยแล้ว'
+            : `✅ เพิ่ม "${formattedName}" ในหน้าประเมินแล้ว`
+        );
         return true;
       } catch (err) {
         showToast(`⚠️ บันทึกเกมประเมินไม่สำเร็จ: ${formatFirebaseError(err)}`);
