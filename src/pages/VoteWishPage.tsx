@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
+  CheckCircle2,
+  Crown,
   ExternalLink,
   EyeOff,
   Flame,
@@ -21,13 +24,72 @@ import {
   type DiscordRequestTag,
 } from '../lib/discordRequests';
 import { getProjectStatusLabel, pickLang } from '../lib/i18n';
-import { formatNum, sanitizeSafeHref } from '../lib/rules';
+import { formatNum, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import {
   STATUS_DOT_COLORS,
   findMatchingProject,
   isActivelyWorkingStatus,
 } from '../components/ActiveTranslationSpotlight';
+import {
+  PromoteToTrackerModal,
+  type PromoteCandidate,
+} from '../components/PromoteToTrackerModal';
 import { SmartImage } from '../components/SmartImage';
+
+type TopRank = 1 | 2 | 3;
+
+const TOP3_FRAME_STYLES: Record<
+  TopRank,
+  { card: string; badge: string; label: string; voteText: string }
+> = {
+  1: {
+    card: 'border-2 border-amber-400/90 dark:border-amber-400/80 shadow-[0_0_24px_-6px_rgba(245,158,11,0.52)] dark:shadow-[0_0_28px_-6px_rgba(251,191,36,0.42)]',
+    badge: 'bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-slate-950 shadow-md shadow-amber-500/35',
+    label: '#1',
+    voteText: 'text-amber-600 dark:text-amber-400',
+  },
+  2: {
+    card: 'border-2 border-slate-300 dark:border-slate-400/80 shadow-[0_0_22px_-6px_rgba(148,163,184,0.55)] dark:shadow-[0_0_26px_-6px_rgba(203,213,225,0.34)]',
+    badge: 'bg-gradient-to-r from-slate-200 via-slate-100 to-slate-300 text-slate-900 shadow-md shadow-slate-400/35',
+    label: '#2',
+    voteText: 'text-slate-600 dark:text-slate-300',
+  },
+  3: {
+    card: 'border-2 border-orange-500/80 dark:border-orange-400/75 shadow-[0_0_22px_-6px_rgba(234,88,12,0.44)] dark:shadow-[0_0_26px_-6px_rgba(251,146,60,0.34)]',
+    badge: 'bg-gradient-to-r from-orange-400 via-amber-600 to-orange-700 text-white shadow-md shadow-orange-600/35',
+    label: '#3',
+    voteText: 'text-orange-600 dark:text-orange-400',
+  },
+};
+
+function isDcExcludedFromTop3(item: DiscordRequestItem): boolean {
+  return item.tags.some((tag) => tag.category === 'dropped' || tag.category === 'translated');
+}
+
+function detectGenreFromDiscordTags(tags: DiscordRequestTag[]): string {
+  const hasRpg = tags.some((tag) => tag.name.toLowerCase().includes('rpg'));
+  return hasRpg ? 'RPG' : 'VN';
+}
+
+function isProjectDoneStatus(status: string): boolean {
+  return status === 'released' || status === 'completed' || status === 'updated';
+}
+
+function RankBadge({ rank }: { rank: TopRank }) {
+  const style = TOP3_FRAME_STYLES[rank];
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-num font-extrabold text-[11px] leading-tight shrink-0 ${style.badge}`}
+    >
+      {rank === 1 ? (
+        <Crown className="w-3 h-3 shrink-0" />
+      ) : (
+        <Trophy className="w-3 h-3 shrink-0" />
+      )}
+      <span>{style.label}</span>
+    </span>
+  );
+}
 
 export function VoteWishPage() {
   const {
@@ -40,14 +102,17 @@ export function VoteWishPage() {
     projects,
     voteWish,
     voteDiscordRequest,
+    adminSaveProject,
     setWishModalOpen,
     openLoginInfo,
     setPage,
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
   const [activeTab, setActiveTab] = useState<'discord' | 'web'>('discord');
   const [search, setSearch] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
+  const [promoteCandidate, setPromoteCandidate] = useState<PromoteCandidate | null>(null);
 
   // Synced Discord Forum (# [request] · เสนอเกม) state
   const [dcItems, setDcItems] = useState<DiscordRequestItem[]>([]);
@@ -77,9 +142,33 @@ export function VoteWishPage() {
     void loadDiscordRequests(false);
   }, [loadDiscordRequests]);
 
+  const getDcTotalVotes = useCallback(
+    (item: DiscordRequestItem) => (Number(item.reactionsCount) || 0) + (Number(discordRequestVotes[item.id]) || 0),
+    [discordRequestVotes]
+  );
+
+  // Global Top 3 across eligible Discord posts (exclude dropped & translated)
+  const dcTop3RankMap = useMemo(() => {
+    const map = new Map<string, TopRank>();
+    const eligible = dcItems
+      .filter((item) => !isDcExcludedFromTop3(item) && getDcTotalVotes(item) > 0)
+      .sort((a, b) => {
+        const diff = getDcTotalVotes(b) - getDcTotalVotes(a);
+        if (diff !== 0) return diff;
+        const msgDiff = (b.messageCount || 0) - (a.messageCount || 0);
+        if (msgDiff !== 0) return msgDiff;
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
+      })
+      .slice(0, 3);
+    eligible.forEach((item, idx) => {
+      map.set(item.id, (idx + 1) as TopRank);
+    });
+    return map;
+  }, [dcItems, getDcTotalVotes]);
+
   const filteredDcItems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return dcItems.filter((item) => {
+    const list = dcItems.filter((item) => {
       const matchTag =
         dcActiveTag === 'all' || item.tags.some((tag) => tag.name === dcActiveTag || tag.id === dcActiveTag);
       if (!matchTag) return false;
@@ -91,7 +180,20 @@ export function VoteWishPage() {
         item.tags.some((tag) => tag.name.toLowerCase().includes(q))
       );
     });
-  }, [dcActiveTag, dcItems, search]);
+
+    return list.sort((a, b) => {
+      if (dcActiveTag === 'all') {
+        const aEx = isDcExcludedFromTop3(a) ? 1 : 0;
+        const bEx = isDcExcludedFromTop3(b) ? 1 : 0;
+        if (aEx !== bEx) return aEx - bEx;
+      }
+      const voteDiff = getDcTotalVotes(b) - getDcTotalVotes(a);
+      if (voteDiff !== 0) return voteDiff;
+      const msgDiff = (b.messageCount || 0) - (a.messageCount || 0);
+      if (msgDiff !== 0) return msgDiff;
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    });
+  }, [dcActiveTag, dcItems, getDcTotalVotes, search]);
 
   const handleOpenWishModal = () => {
     if (!currentUser) {
@@ -109,11 +211,22 @@ export function VoteWishPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return q ? wishes.filter((w) => w.title.toLowerCase().includes(q) || (w.note || '').toLowerCase().includes(q)) : wishes;
+    const list = q
+      ? wishes.filter((w) => w.title.toLowerCase().includes(q) || (w.note || '').toLowerCase().includes(q))
+      : wishes;
+    return [...list].sort((a, b) => (b.votes || 0) - (a.votes || 0) || (b.createdAt || 0) - (a.createdAt || 0));
   }, [search, wishes]);
 
-  const top3 = filtered.slice(0, 3);
-  const rest = filtered.slice(3);
+  const top3 = useMemo(() => {
+    const eligible = filtered.filter((w) => {
+      const matched = findMatchingProject(w.title, projects);
+      return !(matched && isProjectDoneStatus(matched.status));
+    });
+    return eligible.slice(0, 3);
+  }, [filtered, projects]);
+
+  const top3IdSet = useMemo(() => new Set(top3.map((w) => w.id)), [top3]);
+  const rest = useMemo(() => filtered.filter((w) => !top3IdSet.has(w.id)), [filtered, top3IdSet]);
   const PER_PAGE = 9;
   const totalPages = Math.max(1, Math.ceil(rest.length / PER_PAGE));
   const pagedRest = rest.slice(pageIdx * PER_PAGE, pageIdx * PER_PAGE + PER_PAGE);
@@ -373,10 +486,17 @@ export function VoteWishPage() {
               const isBlurred = item.isNsfw && !revealedNsfw[item.id];
               const webVotes = Number(discordRequestVotes[item.id]) || 0;
               const totalVotes = (Number(item.reactionsCount) || 0) + webVotes;
+              const topRank = dcTop3RankMap.get(item.id) || null;
+              const rankStyle = topRank ? TOP3_FRAME_STYLES[topRank] : null;
+              const matched = findMatchingProject(item.title, projects);
+              const mMeta = matched ? PROJECT_STATUS_META[matched.status] || PROJECT_STATUS_META.translating : null;
+              const isInProgress = Boolean(matched && !isProjectDoneStatus(matched.status));
               return (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col"
+                  className={`rounded-2xl bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col min-w-0 transition-shadow ${
+                    rankStyle ? rankStyle.card : 'border border-slate-200 dark:border-slate-800'
+                  }`}
                 >
                   {item.imageUrl ? (
                     <div className="aspect-[16/9] relative overflow-hidden bg-slate-900">
@@ -387,6 +507,11 @@ export function VoteWishPage() {
                           isBlurred ? 'blur-xl scale-110 brightness-50' : ''
                         }`}
                       />
+                      {topRank && (
+                        <div className="absolute top-2.5 left-2.5 z-10">
+                          <RankBadge rank={topRank} />
+                        </div>
+                      )}
                       {isBlurred && (
                         <button
                           type="button"
@@ -411,7 +536,33 @@ export function VoteWishPage() {
                     </div>
                   ) : null}
 
-                  <div className="p-4 flex-1 flex flex-col gap-2.5">
+                  <div className="p-4 flex-1 flex flex-col gap-2.5 min-w-0">
+                    {(!item.imageUrl && topRank) || matched ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {!item.imageUrl && topRank && <RankBadge rank={topRank} />}
+                        {matched && mMeta && (
+                          <button
+                            type="button"
+                            onClick={() => setPage('projects')}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer hover:opacity-90 max-w-full ${mMeta.badgeCls}`}
+                          >
+                            {isActivelyWorkingStatus(matched.status) && (
+                              <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${STATUS_DOT_COLORS[matched.status]}`} />
+                            )}
+                            <span className="truncate">
+                              {isInProgress
+                                ? t({
+                                    th: `กำลังดำเนินการอยู่ • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                                    en: `In Progress • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                                    ja: `進行中 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                                  })
+                                : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    ) : null}
+
                     {item.tags.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {item.tags.map((tag) => (
@@ -426,8 +577,8 @@ export function VoteWishPage() {
                       </div>
                     )}
 
-                    <div className="space-y-1">
-                      <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white line-clamp-2">
+                    <div className="space-y-1 min-w-0">
+                      <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white line-clamp-2 break-words">
                         {item.title}
                       </h3>
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -437,7 +588,7 @@ export function VoteWishPage() {
                             alt=""
                             aria-hidden="true"
                             referrerPolicy="no-referrer"
-                            className="w-4 h-4 rounded-full object-cover"
+                            className="w-4 h-4 rounded-full object-cover shrink-0"
                           />
                         ) : (
                           <User className="w-3.5 h-3.5 shrink-0" />
@@ -472,7 +623,7 @@ export function VoteWishPage() {
                             </span>
                           )}
                         </div>
-                        <span className="font-num text-[10.5px] text-slate-400 shrink-0">
+                        <span className={`font-num text-[10.5px] shrink-0 ${rankStyle ? `font-bold ${rankStyle.voteText}` : 'text-slate-400'}`}>
                           {t({
                             th: `รวม ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + เว็บ ${formatNum(webVotes)})`,
                             en: `Total ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + Web ${formatNum(webVotes)})`,
@@ -485,9 +636,9 @@ export function VoteWishPage() {
                         <button
                           type="button"
                           onClick={() => void voteDiscordRequest(item.id, item.title)}
-                          className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer transition-colors"
+                          className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer transition-colors"
                         >
-                          <Heart className="w-3.5 h-3.5" />
+                          <Heart className="w-3.5 h-3.5 shrink-0" />
                           <span>{t({ th: 'กดใจโหวต', en: 'Heart Vote', ja: '投票' })}</span>
                           <span className="font-num font-bold">{formatNum(totalVotes)}</span>
                         </button>
@@ -503,6 +654,51 @@ export function VoteWishPage() {
                           </a>
                         )}
                       </div>
+
+                      {isAdmin && (
+                        matched ? (
+                          <button
+                            type="button"
+                            onClick={() => setPage('projects')}
+                            className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">
+                              {t({
+                                th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                                en: 'Already in Tracker (View)',
+                                ja: 'トラッカー登録済み（表示）',
+                              })}
+                            </span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPromoteCandidate({
+                                source: 'discord',
+                                title: item.title,
+                                cover: item.imageUrl || '',
+                                url: item.threadUrl || '',
+                                genre: detectGenreFromDiscordTags(item.tags),
+                                note: item.excerpt
+                                  ? `ย้ายจาก Discord: ${item.excerpt}`.slice(0, 500)
+                                  : `ย้ายจากโพสต์เสนอเกมใน Discord โดย ${item.authorName}`.slice(0, 500),
+                              })
+                            }
+                            className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">
+                              {t({
+                                th: '+ ย้ายไปกำลังแปล',
+                                en: '+ Move to Tracker',
+                                ja: '+ 翻訳中へ追加',
+                              })}
+                            </span>
+                          </button>
+                        )
+                      )}
                     </div>
                   </div>
                 </article>
@@ -523,62 +719,117 @@ export function VoteWishPage() {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {top3.map((w, i) => {
+              const rank = (i + 1) as TopRank;
+              const rankStyle = TOP3_FRAME_STYLES[rank];
               const matched = findMatchingProject(w.title, projects);
               const mMeta = matched ? PROJECT_STATUS_META[matched.status] || PROJECT_STATUS_META.translating : null;
+              const isInProgress = Boolean(matched && !isProjectDoneStatus(matched.status));
               return (
               <div
                 key={w.id}
-                className="rounded-2xl border border-amber-500/35 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col"
+                className={`rounded-2xl bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col min-w-0 transition-shadow ${rankStyle.card}`}
               >
-                <div className="aspect-[16/9] relative overflow-hidden">
+                <div className="aspect-[16/9] relative overflow-hidden bg-slate-900">
                   <SmartImage src={w.cover} alt={w.title} className="w-full h-full object-cover" />
-                  <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-num font-bold text-xs">
-                    #{i + 1}
-                  </span>
+                  <div className="absolute top-2.5 left-2.5 z-10">
+                    <RankBadge rank={rank} />
+                  </div>
                   {matched && mMeta && (
                     <button
                       type="button"
                       onClick={() => setPage('projects')}
-                      className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-sm bg-white/90 dark:bg-slate-950/85 cursor-pointer hover:opacity-90 ${mMeta.badgeCls}`}
+                      className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-sm bg-white/90 dark:bg-slate-950/85 cursor-pointer hover:opacity-90 max-w-[65%] ${mMeta.badgeCls}`}
                     >
                       {isActivelyWorkingStatus(matched.status) && (
-                        <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${STATUS_DOT_COLORS[matched.status]}`} />
+                        <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${STATUS_DOT_COLORS[matched.status]}`} />
                       )}
-                      <span>
-                        {getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
-                        {matched.status !== 'released' && matched.status !== 'updated' ? ` ${matched.progress}%` : ''}
+                      <span className="truncate">
+                        {isInProgress
+                          ? t({
+                              th: `กำลังดำเนินการอยู่ ${matched.progress}%`,
+                              en: `In Progress ${matched.progress}%`,
+                              ja: `進行中 ${matched.progress}%`,
+                            })
+                          : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
                       </span>
                     </button>
                   )}
                 </div>
-                <div className="p-4 flex-1 flex flex-col">
-                  <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">{w.title}</h3>
-                  {w.note && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{w.note}</p>}
-                  <div className="mt-auto pt-4 flex items-center justify-between gap-2">
-                    <span className="font-num font-bold text-sm text-amber-600 dark:text-amber-400">
-                      {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {sanitizeSafeHref(w.url) && (
-                        <a
-                          href={sanitizeSafeHref(w.url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                          title={w.hostLabel || t({ th: 'เปิดลิงก์', en: 'Open link', ja: 'リンクを開く' })}
+                <div className="p-4 flex-1 flex flex-col gap-2 min-w-0">
+                  <h3 className="font-display font-bold text-base text-slate-900 dark:text-white break-words">{w.title}</h3>
+                  {w.note && <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{w.note}</p>}
+                  <div className="mt-auto pt-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={`font-num font-bold text-sm ${rankStyle.voteText}`}>
+                        {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {sanitizeSafeHref(w.url) && (
+                          <a
+                            href={sanitizeSafeHref(w.url)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            title={w.hostLabel || t({ th: 'เปิดลิงก์', en: 'Open link', ja: 'リンクを開く' })}
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => voteWish(w.id)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                         >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => voteWish(w.id)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
-                      >
-                        <Flame className="w-3.5 h-3.5" />
-                        <span>{t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}</span>
-                      </button>
+                          <Flame className="w-3.5 h-3.5" />
+                          <span>{t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}</span>
+                        </button>
+                      </div>
                     </div>
+
+                    {isAdmin && (
+                      matched ? (
+                        <button
+                          type="button"
+                          onClick={() => setPage('projects')}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">
+                            {t({
+                              th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                              en: 'Already in Tracker (View)',
+                              ja: 'トラッカー登録済み（表示）',
+                            })}
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPromoteCandidate({
+                              source: 'web',
+                              title: w.title,
+                              cover: w.cover || '',
+                              url: w.url || '',
+                              genre: w.genre || 'VN',
+                              note: w.note
+                                ? `ย้ายจากกระดานขอเกมบนเว็บ: ${w.note}`.slice(0, 500)
+                                : 'ย้ายจากกระดานขอเกมบนเว็บ',
+                            })
+                          }
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">
+                            {t({
+                              th: '+ ย้ายไปกำลังแปล',
+                              en: '+ Move to Tracker',
+                              ja: '+ 翻訳中へ追加',
+                            })}
+                          </span>
+                        </button>
+                      )
+                    )}
                   </div>
                 </div>
               </div>
@@ -626,48 +877,102 @@ export function VoteWishPage() {
             {pagedRest.map((w, i) => {
               const matched = findMatchingProject(w.title, projects);
               const mMeta = matched ? PROJECT_STATUS_META[matched.status] || PROJECT_STATUS_META.translating : null;
+              const isInProgress = Boolean(matched && !isProjectDoneStatus(matched.status));
               return (
                 <div
                   key={w.id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-3.5 flex gap-3 items-center min-w-0"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-3.5 flex flex-col gap-2.5 min-w-0"
                 >
-                  <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
-                    <SmartImage src={w.cover} alt={w.title} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-[11px] font-num text-slate-400 shrink-0">#{pageIdx * PER_PAGE + i + 4}</span>
-                      {matched && mMeta && (
+                  <div className="flex gap-3 items-center min-w-0">
+                    <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-slate-900">
+                      <SmartImage src={w.cover} alt={w.title} className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span className="text-[11px] font-num text-slate-400 shrink-0">#{top3.length + pageIdx * PER_PAGE + i + 1}</span>
+                        {matched && mMeta && (
+                          <button
+                            type="button"
+                            onClick={() => setPage('projects')}
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9.5px] font-bold max-w-full cursor-pointer ${mMeta.badgeCls}`}
+                          >
+                            {isActivelyWorkingStatus(matched.status) && (
+                              <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${STATUS_DOT_COLORS[matched.status]}`} />
+                            )}
+                            <span className="truncate">
+                              {isInProgress
+                                ? t({
+                                    th: 'กำลังดำเนินการอยู่',
+                                    en: 'In Progress',
+                                    ja: '進行中',
+                                  })
+                                : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                      <div className="font-display font-semibold text-sm text-slate-900 dark:text-white truncate mt-0.5">
+                        {w.title}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mt-1.5">
+                        <span className="font-num text-xs font-bold text-amber-600 dark:text-amber-400">
+                          {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
+                        </span>
                         <button
                           type="button"
-                          onClick={() => setPage('projects')}
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[9.5px] font-bold truncate cursor-pointer ${mMeta.badgeCls}`}
+                          onClick={() => voteWish(w.id)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer shrink-0"
                         >
-                          {isActivelyWorkingStatus(matched.status) && (
-                            <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${STATUS_DOT_COLORS[matched.status]}`} />
-                          )}
-                          <span className="truncate">
-                            {getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
-                          </span>
+                          {t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}
                         </button>
-                      )}
-                    </div>
-                    <div className="font-display font-semibold text-sm text-slate-900 dark:text-white truncate">
-                      {w.title}
-                    </div>
-                    <div className="flex items-center justify-between gap-2 mt-1.5">
-                      <span className="font-num text-xs font-bold text-amber-600 dark:text-amber-400">
-                        {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => voteWish(w.id)}
-                        className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer shrink-0"
-                      >
-                        {t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}
-                      </button>
+                      </div>
                     </div>
                   </div>
+
+                  {isAdmin && (
+                    matched ? (
+                      <button
+                        type="button"
+                        onClick={() => setPage('projects')}
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          {t({
+                            th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                            en: 'Already in Tracker (View)',
+                            ja: 'トラッカー登録済み（表示）',
+                          })}
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPromoteCandidate({
+                            source: 'web',
+                            title: w.title,
+                            cover: w.cover || '',
+                            url: w.url || '',
+                            genre: w.genre || 'VN',
+                            note: w.note
+                              ? `ย้ายจากกระดานขอเกมบนเว็บ: ${w.note}`.slice(0, 500)
+                              : 'ย้ายจากกระดานขอเกมบนเว็บ',
+                          })
+                        }
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
+                          {t({
+                            th: '+ ย้ายไปกำลังแปล',
+                            en: '+ Move to Tracker',
+                            ja: '+ 翻訳中へ追加',
+                          })}
+                        </span>
+                      </button>
+                    )
+                  )}
                 </div>
               );
             })}
@@ -696,6 +1001,15 @@ export function VoteWishPage() {
         )}
       </section>
       </>
+      )}
+
+      {isAdmin && (
+        <PromoteToTrackerModal
+          candidate={promoteCandidate}
+          siteLang={siteLang}
+          onClose={() => setPromoteCandidate(null)}
+          onConfirm={async (payload) => adminSaveProject(payload)}
+        />
       )}
     </div>
   );
