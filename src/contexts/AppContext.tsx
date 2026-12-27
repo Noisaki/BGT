@@ -33,6 +33,7 @@ import {
 import { audioEngine, type BgmStatus } from '../lib/audio';
 import { auth, db } from '../lib/firebase';
 import { sanitizeExternalImageUrl } from '../lib/imageUpload';
+import { fetchThaiModHubCatalog, type ThaiModHubGame } from '../lib/thaiModHubCatalog';
 import {
   getDocumentTitle,
   getNavLabel,
@@ -253,6 +254,12 @@ interface AppContextValue {
   developers: DeveloperItem[];
   donateSlips: DonateSlip[];
   thaiModHub: ThaiModHubConfig;
+  catalogGames: ThaiModHubGame[];
+  catalogLoading: boolean;
+  catalogError: string | null;
+  catalogStale: boolean;
+  catalogUpdatedAt: number | null;
+  refreshCatalog: (force?: boolean) => Promise<void>;
   evalGames: EvalGame[];
   customEvalGames: EvalGame[];
   posts: CommunityPost[];
@@ -539,6 +546,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [developers, setDevelopers] = useState<DeveloperItem[]>([]);
   const [donateSlips, setDonateSlips] = useState<DonateSlip[]>([]);
   const [thaiModHub, setThaiModHub] = useState<ThaiModHubConfig>({ ...DEFAULT_THAI_MOD_HUB });
+  const [catalogGames, setCatalogGames] = useState<ThaiModHubGame[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogStale, setCatalogStale] = useState(false);
+  const [catalogUpdatedAt, setCatalogUpdatedAt] = useState<number | null>(null);
   const [customEvalGames, setCustomEvalGames] = useState<EvalGame[]>([]);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>(() => {
@@ -2590,18 +2602,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, showToast, thaiModHub]
   );
 
+  const refreshCatalog = useCallback(async (force = false) => {
+    setCatalogLoading(true);
+    const result = await fetchThaiModHubCatalog({ forceRefresh: force });
+    setCatalogGames(result.games);
+    setCatalogError(result.error);
+    setCatalogStale(result.stale);
+    setCatalogUpdatedAt(result.cachedAt);
+    setCatalogLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void refreshCatalog(false);
+  }, [refreshCatalog]);
+
   const evalGames = useMemo<EvalGame[]>(() => {
     const seen = new Set<string>();
     const merged: EvalGame[] = [];
-    // Show custom admin-added games alongside built-in GAMES_LIST, deduplicated by name
-    for (const g of [...GAMES_LIST, ...customEvalGames]) {
-      const key = g.name.trim().toLowerCase();
+    const catalogEvalGames: EvalGame[] = catalogGames.map((g) => ({
+      name: `[${/rpg/i.test(g.category) ? 'RPG' : 'VN'}] ${g.name}`,
+      tag: /rpg/i.test(g.category) ? 'RPG' : 'VN',
+      img: g.bannerUrl || g.iconUrl || '',
+    }));
+    // Prioritize live Thai Mod Hub catalog games, then admin-added games, then fallback built-in list
+    for (const g of [...catalogEvalGames, ...customEvalGames, ...GAMES_LIST]) {
+      const key = g.name.replace(/^\[.*?\]\s*/, '').trim().toLowerCase();
       if (!key || seen.has(key)) continue;
       seen.add(key);
       merged.push(g);
     }
     return merged;
-  }, [customEvalGames]);
+  }, [catalogGames, customEvalGames]);
 
   const adminSaveEvalGame = useCallback(
     async (game: { id?: string; name: string; tag: 'VN' | 'RPG'; img: string }): Promise<boolean> => {
@@ -3430,6 +3461,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     developers,
     donateSlips,
     thaiModHub,
+    catalogGames,
+    catalogLoading,
+    catalogError,
+    catalogStale,
+    catalogUpdatedAt,
+    refreshCatalog,
     evalGames,
     customEvalGames,
     posts,

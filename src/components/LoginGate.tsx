@@ -102,6 +102,7 @@ export function LoginGate() {
     toggleDarkMode,
     siteLang,
     itchStats,
+    catalogGames,
   } = useApp();
 
   const [lineIdx, setLineIdx] = useState(0);
@@ -126,14 +127,21 @@ export function LoginGate() {
     []
   );
 
-  const carouselGames = GAMES_LIST.map((g) => {
-    const clean = g.name.replace(/^\[.*?\]\s*/, '').toLowerCase();
-    const matched = itchStats?.games?.find((ig) => {
-      const t = (ig.title || '').toLowerCase();
-      return t.includes(clean.slice(0, 8)) || clean.includes(t.slice(0, 8));
-    });
-    return { ...g, img: matched?.cover || g.img };
-  });
+  const carouselGames =
+    catalogGames.length > 0
+      ? catalogGames.map((g) => ({
+          name: `[${/rpg/i.test(g.category) ? 'RPG' : 'VN'}] ${g.name}`,
+          tag: (/rpg/i.test(g.category) ? 'RPG' : 'VN') as 'VN' | 'RPG',
+          img: g.bannerUrl || g.iconUrl || '',
+        }))
+      : GAMES_LIST.map((g) => {
+          const clean = g.name.replace(/^\[.*?\]\s*/, '').toLowerCase();
+          const matched = itchStats?.games?.find((ig) => {
+            const t = (ig.title || '').toLowerCase();
+            return t.includes(clean.slice(0, 8)) || clean.includes(t.slice(0, 8));
+          });
+          return { ...g, img: matched?.cover || g.img };
+        });
 
   useEffect(() => {
     if (!loginGateOpen) return;
@@ -314,7 +322,7 @@ export function LoginGate() {
                     </div>
                   </div>
                   <span className="font-num text-[11px] opacity-80">
-                    {slideIdx + 1}/{GAMES_LIST.length}
+                    {slideIdx + 1}/{carouselGames.length}
                   </span>
                 </div>
               </div>

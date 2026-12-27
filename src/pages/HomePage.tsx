@@ -30,9 +30,16 @@ import {
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
 } from '../lib/rules';
+import type { ThaiModHubGame } from '../lib/thaiModHubCatalog';
 import { ActiveTranslationSpotlight } from '../components/ActiveTranslationSpotlight';
 import { AvatarFrame } from '../components/AvatarFrame';
 import { SmartImage } from '../components/SmartImage';
+import {
+  CatalogErrorBanner,
+  CatalogSkeletonGrid,
+  ThaiModHubGameCard,
+  ThaiModHubGameModal,
+} from '../components/ThaiModHubCatalog';
 import { TitleBadge } from '../components/TitleBadge';
 
 const LEGACY_QUIZ_TITLES = new Set<string>(Object.values(QUIZ_FAN_TITLES));
@@ -46,6 +53,12 @@ export function HomePage() {
     globalHearts,
     itchStats,
     thaiModHub,
+    catalogGames,
+    catalogLoading,
+    catalogError,
+    catalogStale,
+    catalogUpdatedAt,
+    refreshCatalog,
     posts,
     clickCheerHeart,
     setEditProfileOpen,
@@ -58,6 +71,7 @@ export function HomePage() {
 
   const [heartPulse, setHeartPulse] = useState(false);
   const [floaters, setFloaters] = useState<{ id: number; text: string; x: number }[]>([]);
+  const [selectedCatalogGame, setSelectedCatalogGame] = useState<ThaiModHubGame | null>(null);
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
 
@@ -449,6 +463,56 @@ export function HomePage() {
         </div>
       </section>
 
+      {/* 3.5 Live Thai Mod Hub Ready-to-Install Games */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="text-[11px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">
+              THAI MOD HUB CATALOG
+            </span>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
+              {t({
+                th: `🎮 เกมแปลไทยพร้อมติดตั้ง (${catalogGames.length})`,
+                en: `🎮 Ready-to-Install Thai Games (${catalogGames.length})`,
+                ja: `🎮 インストール可能なタイ語ゲーム (${catalogGames.length})`,
+              })}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPage('projects')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer transition-colors"
+          >
+            <span>{t({ th: 'ดูคลังเกมทั้งหมด', en: 'View Full Catalog', ja: 'すべて見る' })}</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {catalogError && (
+          <CatalogErrorBanner
+            error={catalogError}
+            stale={catalogStale}
+            cachedAt={catalogUpdatedAt}
+            loading={catalogLoading}
+            onRetry={() => void refreshCatalog(true)}
+          />
+        )}
+
+        {catalogLoading && catalogGames.length === 0 ? (
+          <CatalogSkeletonGrid count={4} />
+        ) : catalogGames.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {catalogGames.slice(0, 4).map((game) => (
+              <ThaiModHubGameCard
+                key={game.id}
+                game={game}
+                onSelect={setSelectedCatalogGame}
+              />
+            ))}
+          </div>
+        ) : null}
+      </section>
+
       {/* 4. Community Posts & Updates Feed */}
       {(posts.length > 0 || isAdmin) && (
         <section className="space-y-4">
@@ -530,6 +594,11 @@ export function HomePage() {
           )}
         </section>
       )}
+
+      <ThaiModHubGameModal
+        game={selectedCatalogGame}
+        onClose={() => setSelectedCatalogGame(null)}
+      />
     </div>
   );
 }
