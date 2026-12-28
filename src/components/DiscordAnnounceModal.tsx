@@ -1,36 +1,38 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  BellRing,
   AlertTriangle,
+  BellRing,
   CheckCircle2,
   ExternalLink,
   Image as ImageIcon,
+  ImagePlus,
   Loader2,
   Megaphone,
-  PartyPopper,
-  Rocket,
+  Palette,
+  RotateCcw,
   Send,
-  TrendingUp,
   X,
 } from 'lucide-react';
 import {
   DEFAULT_BGT_LOGO_URL,
   DEFAULT_BGT_PROJECTS_URL,
-  DISCORD_ANNOUNCE_CHANNEL_ID,
   DISCORD_ANNOUNCE_TYPE_META,
   DISCORD_BOT_NAME,
   DISCORD_BRAND_NAME,
+  DISCORD_CHANNELS,
+  DISCORD_EMBED_COLORS,
   DISCORD_EMBED_STATUS_META,
-  buildDiscordProgressBar,
-  cleanDiscordNote,
+  buildDefaultDiscordDescription,
   formatDiscordEmbedTitle,
   isPublicHttpsUrl,
-  resolveDiscordProjectCategory,
+  isSnowflakeChannelId,
+  normalizeHexColor,
   sendDiscordAnnouncement,
   type DiscordAnnouncePing,
   type DiscordAnnounceType,
+  type DiscordChannelPresetKey,
 } from '../lib/discordAnnounce';
-import { sanitizeSafeHref } from '../lib/rules';
+import { sanitizeSafeHref, validateImageUploadFile } from '../lib/rules';
 import type { ProjectStatus } from '../lib/types';
 
 export interface DiscordAnnounceCandidate {
@@ -41,6 +43,9 @@ export interface DiscordAnnounceCandidate {
   coverUrl: string;
   linkUrl: string;
   genre?: string;
+  /** Optional pre-exported PNG card data URI (e.g. from ProgressCardExportModal) */
+  exportedPngDataUrl?: string;
+  defaultChannelKey?: DiscordChannelPresetKey;
 }
 
 interface DiscordAnnounceModalProps {
@@ -60,49 +65,26 @@ const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
   { value: 'updated', label: 'อัปเดตเสร็จแล้ว' },
 ];
 
-const ANNOUNCE_TYPE_BUTTONS: {
-  type: DiscordAnnounceType;
-  label: string;
-  activeClass: string;
-  icon: typeof Rocket;
-}[] = [
-  {
-    type: 'new_project',
-    label: 'เริ่มโปรเจกต์ใหม่',
-    activeClass: 'bg-sky-500/15 border-sky-500 text-sky-700 dark:text-sky-300 ring-2 ring-sky-500/20',
-    icon: Rocket,
-  },
-  {
-    type: 'progress_update',
-    label: 'อัปเดตความคืบหน้า',
-    activeClass: 'bg-yellow-400/20 border-yellow-500 text-yellow-800 dark:text-yellow-300 ring-2 ring-yellow-400/25',
-    icon: TrendingUp,
-  },
-  {
-    type: 'version_update',
-    label: 'อัปเดตเวอร์ชัน',
-    activeClass: 'bg-purple-500/15 border-purple-500 text-purple-700 dark:text-purple-300 ring-2 ring-purple-500/20',
-    icon: Megaphone,
-  },
-  {
-    type: 'released',
-    label: 'พร้อมเล่น / จบแล้ว',
-    activeClass: 'bg-emerald-500/15 border-emerald-500 text-emerald-700 dark:text-emerald-300 ring-2 ring-emerald-500/20',
-    icon: PartyPopper,
-  },
-];
-
 function getDefaultAnnounceType(status: ProjectStatus, progress: number): DiscordAnnounceType {
-  if (status === 'completed' || status === 'released' || status === 'updated') {
-    return 'released';
-  }
-  if (status === 'updating') {
-    return 'version_update';
-  }
+  if (status === 'completed' || status === 'released' || status === 'updated') return 'released';
+  if (status === 'updating') return 'version_update';
   if (status === 'qc' || status === 'testing' || (status === 'translating' && progress > 0)) {
     return 'progress_update';
   }
   return 'new_project';
+}
+
+function getDefaultChannelKey(status: ProjectStatus): DiscordChannelPresetKey {
+  if (status === 'updating' || status === 'updated') return 'updates';
+  if (status === 'translating' || status === 'qc' || status === 'testing') return 'news';
+  return 'news';
+}
+
+function getDefaultColorHex(status: ProjectStatus): string {
+  if (status === 'released' || status === 'completed' || status === 'updated') return '#14532D';
+  if (status === 'updating') return '#7C3AED';
+  if (status === 'qc' || status === 'testing') return '#D4AF37';
+  return '#38BDF8';
 }
 
 export function DiscordAnnounceModal({
@@ -110,45 +92,72 @@ export function DiscordAnnounceModal({
   onClose,
   onSuccess,
 }: DiscordAnnounceModalProps) {
-  const [announceType, setAnnounceType] = useState<DiscordAnnounceType>('new_project');
-  const [title, setTitle] = useState('');
-  const [version, setVersion] = useState('');
-  const [ping, setPing] = useState<DiscordAnnouncePing>('none');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [channelKey, setChannelKey] = useState<DiscordChannelPresetKey>('news');
+  const [announceType, setAnnounceType] = useState<DiscordAnnounceType>('progress_update');
+  const [colorHex, setColorHex] = useState('#38BDF8');
+  const [customHexInput, setCustomHexInput] = useState('#38BDF8');
+  const [mention, setMention] = useState<DiscordAnnouncePing>('none');
+
   const [status, setStatus] = useState<ProjectStatus>('translating');
   const [progress, setProgress] = useState(0);
-  const [note, setNote] = useState('');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [genre, setGenre] = useState('');
-  const [coverUrl, setCoverUrl] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+
+  const [imageMode, setImageMode] = useState<'cover' | 'png'>('cover');
+  const [coverUrl, setCoverUrl] = useState('');
+  const [pngDataUrl, setPngDataUrl] = useState('');
 
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [postedUrl, setPostedUrl] = useState<string>('');
 
   useEffect(() => {
     if (!candidate) return;
-    const clampedInitProgress = Math.max(0, Math.min(100, Math.round(Number(candidate.progress) || 0)));
-    setTitle(candidate.title || '');
-    setVersion('');
-    setPing('none');
-    setStatus(candidate.status || 'translating');
-    setProgress(clampedInitProgress);
-    setNote(candidate.note || '');
+    const initStatus = candidate.status || 'translating';
+    const initProgress = Math.max(0, Math.min(100, Math.round(Number(candidate.progress) || 0)));
+    const initType = getDefaultAnnounceType(initStatus, initProgress);
+    const statusLabel = (DISCORD_EMBED_STATUS_META[initStatus] || DISCORD_EMBED_STATUS_META.translating).label;
+    const initColor = getDefaultColorHex(initStatus);
+    const initTitle = formatDiscordEmbedTitle(initType, candidate.title || '');
+
+    setChannelKey(candidate.defaultChannelKey || getDefaultChannelKey(initStatus));
+    setAnnounceType(initType);
+    setStatus(initStatus);
+    setProgress(initProgress);
+    setColorHex(initColor);
+    setCustomHexInput(initColor);
+    setMention('none');
+    setTitle(initTitle);
+    setDescription(
+      buildDefaultDiscordDescription({
+        title: candidate.title || '',
+        note: candidate.note || '',
+        progress: initProgress,
+        statusLabel,
+        linkUrl: candidate.linkUrl || '',
+        bgtUrl: DEFAULT_BGT_PROJECTS_URL,
+      })
+    );
     setGenre(candidate.genre || '');
-    setCoverUrl(candidate.coverUrl || '');
     setLinkUrl(candidate.linkUrl || '');
-    setAnnounceType(getDefaultAnnounceType(candidate.status || 'translating', clampedInitProgress));
+    setCoverUrl(candidate.coverUrl || '');
+    setPngDataUrl(candidate.exportedPngDataUrl || '');
+    setImageMode(candidate.exportedPngDataUrl ? 'png' : 'cover');
+    setSending(false);
     setErrorMsg(null);
     setSuccessMsg(null);
-    setSending(false);
+    setPostedUrl('');
   }, [candidate]);
 
   useEffect(() => {
     if (!candidate) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !sending) {
-        onClose();
-      }
+      if (e.key === 'Escape' && !sending) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -156,21 +165,21 @@ export function DiscordAnnounceModal({
 
   if (!candidate) return null;
 
+  const selectedChannel =
+    DISCORD_CHANNELS.find((c) => c.key === channelKey) || DISCORD_CHANNELS[0];
+  const channelIdValid = isSnowflakeChannelId(selectedChannel.channelId);
+
   const cleanTitle = title.trim();
-  const cleanVersion = version.trim().slice(0, 32);
+  const cleanDescription = description.trim();
+  const activeColor = normalizeHexColor(colorHex, '#38BDF8');
   const clampedProgress = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
-  const typeMeta = DISCORD_ANNOUNCE_TYPE_META[announceType] || DISCORD_ANNOUNCE_TYPE_META.new_project;
   const statusMeta = DISCORD_EMBED_STATUS_META[status] || DISCORD_EMBED_STATUS_META.translating;
-  const progressBar = buildDiscordProgressBar(clampedProgress);
-  const cleanedNote = cleanDiscordNote(note);
-  const noteWasAutoCleaned = note.trim() !== '' && cleanedNote !== note.replace(/\r\n/g, '\n').trim();
-  const categoryLabel = resolveDiscordProjectCategory(genre, announceType);
-  const embedTitle = formatDiscordEmbedTitle(announceType, cleanTitle, cleanVersion);
   const footerIconValid = isPublicHttpsUrl(DEFAULT_BGT_LOGO_URL);
 
   const trimmedCover = coverUrl.trim();
   const validCoverHttps = isPublicHttpsUrl(trimmedCover);
-  const coverWarning = Boolean(trimmedCover && !validCoverHttps);
+  const coverWarning = imageMode === 'cover' && Boolean(trimmedCover && !validCoverHttps);
+  const pngMissing = imageMode === 'png' && !pngDataUrl;
 
   const trimmedLink = linkUrl.trim();
   const validLinkHttps = isPublicHttpsUrl(trimmedLink);
@@ -180,46 +189,114 @@ export function DiscordAnnounceModal({
     safeExternalLink && validLinkHttps && trimmedLink !== DEFAULT_BGT_PROJECTS_URL
   );
 
+  const previewImageSrc = imageMode === 'png' ? pngDataUrl : validCoverHttps ? trimmedCover : '';
+
+  const handleSelectColorPreset = (hex: string) => {
+    const normalized = normalizeHexColor(hex, '#38BDF8');
+    setColorHex(normalized);
+    setCustomHexInput(normalized);
+  };
+
+  const handleCustomHexChange = (val: string) => {
+    setCustomHexInput(val);
+    if (/^#?[0-9a-f]{6}$/i.test(val.trim())) {
+      setColorHex(normalizeHexColor(val, '#38BDF8'));
+    }
+  };
+
+  const handleResetTemplate = () => {
+    const type = getDefaultAnnounceType(status, clampedProgress);
+    setAnnounceType(type);
+    setTitle(formatDiscordEmbedTitle(type, candidate.title || ''));
+    setDescription(
+      buildDefaultDiscordDescription({
+        title: candidate.title || '',
+        note: candidate.note || '',
+        progress: clampedProgress,
+        statusLabel: statusMeta.label,
+        linkUrl: trimmedLink,
+        bgtUrl: DEFAULT_BGT_PROJECTS_URL,
+      })
+    );
+  };
+
+  const handlePickPng = (file?: File | null) => {
+    if (!file) return;
+    const check = validateImageUploadFile(file, 4 * 1024 * 1024);
+    if (!check.ok) {
+      setErrorMsg(check.reason || 'ไฟล์ภาพไม่รองรับ (รองรับ PNG/JPEG/WebP ไม่เกิน 4 MB)');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (result.startsWith('data:image/')) {
+        setPngDataUrl(result);
+        setImageMode('png');
+        setErrorMsg(null);
+      }
+    };
+    reader.readAsDataURL(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleSend = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
+    setPostedUrl('');
 
+    if (!channelIdValid) {
+      setErrorMsg(
+        `ห้อง "${selectedChannel.label}" ยังใช้ Placeholder ID (${selectedChannel.channelId}) — กรุณาใส่ Channel ID จริงใน src/lib/discordAnnounce.ts ก่อนครับ`
+      );
+      return;
+    }
     if (!cleanTitle) {
-      setErrorMsg('กรุณากรอกชื่อโปรเจกต์ก่อนกดส่งครับ');
+      setErrorMsg('กรุณากรอกหัวข้อก่อนกดส่งครับ');
       return;
     }
     if (coverWarning) {
-      setErrorMsg('รูปปกสำหรับ Discord ต้องเป็นลิงก์ https:// สาธารณะเท่านั้น (หรือเว้นว่างไว้หากยังไม่ใส่รูป)');
+      setErrorMsg('รูปปกต้องเป็นลิงก์ https:// สาธารณะเท่านั้น (หรือสลับไปโหมดแนบรูป PNG)');
+      return;
+    }
+    if (pngMissing) {
+      setErrorMsg('กรุณาเลือกรูปการ์ดความคืบหน้า PNG ก่อนกดส่ง (หรือสลับไปใช้รูปปกเกมเดิม)');
       return;
     }
     if (linkWarning) {
-      setErrorMsg('ลิงก์หน้าเกม/itch.io ต้องขึ้นต้นด้วย https:// เท่านั้น');
+      setErrorMsg('ลิงก์หน้าเกม/ดาวน์โหลดต้องขึ้นต้นด้วย https:// เท่านั้น');
       return;
     }
 
     setSending(true);
     const res = await sendDiscordAnnouncement({
       type: announceType,
+      channelId: selectedChannel.channelId,
       title: cleanTitle,
+      description: cleanDescription,
+      color: activeColor,
+      mention,
+      ping: mention,
       status,
       progress: clampedProgress,
-      note: cleanedNote,
-      coverUrl: validCoverHttps ? trimmedCover : '',
+      note: candidate.note || '',
+      coverUrl: imageMode === 'cover' && validCoverHttps ? trimmedCover : '',
+      imageUrl: imageMode === 'cover' && validCoverHttps ? trimmedCover : '',
+      imageBase64: imageMode === 'png' ? pngDataUrl : '',
       linkUrl: validLinkHttps ? trimmedLink : '',
       bgtUrl: DEFAULT_BGT_PROJECTS_URL,
       genre: genre.trim(),
-      version: cleanVersion,
-      ping,
     });
     setSending(false);
 
     if (!res.ok) {
-      setErrorMsg(res.error || 'ส่งประกาศไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+      setErrorMsg(res.error || 'ส่งโพสต์ลง Discord ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
       return;
     }
 
-    const msg = res.message || 'ประกาศลง Discord สำเร็จแล้ว!';
+    const msg = res.message || `โพสต์ไปยังห้อง ${selectedChannel.label} สำเร็จแล้ว!`;
     setSuccessMsg(msg);
+    setPostedUrl(sanitizeSafeHref(res.messageUrl));
     onSuccess?.(msg);
   };
 
@@ -234,7 +311,7 @@ export function DiscordAnnounceModal({
       }}
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#111A2E] shadow-2xl overflow-hidden"
+        className="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#111A2E] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -242,230 +319,294 @@ export function DiscordAnnounceModal({
           <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-indigo-600 dark:text-indigo-400">
               <Megaphone className="w-3.5 h-3.5 shrink-0" />
-              <span>DISCORD BOT ANNOUNCER</span>
+              <span>{DISCORD_BOT_NAME} • DISCORD PUBLISHER</span>
             </div>
             <h2
               id="discord-announce-title"
               className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white mt-0.5 leading-snug"
             >
-              📢 ประกาศลง Discord (ตรวจตัวอย่างก่อนส่ง)
+              📣 โพสต์ลง Discord ผ่านบอท {DISCORD_BOT_NAME}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              ห้องเป้าหมาย: <span className="font-num font-semibold text-slate-700 dark:text-slate-200">{DISCORD_ANNOUNCE_CHANNEL_ID}</span> • ระบบจะไม่ส่งอัตโนมัติจนกว่าจะกด &quot;ส่งจริงลง Discord&quot;
+              ตรวจตัวอย่าง Embed ทางขวาก่อนกดยืนยันส่ง — แสดงเฉพาะแอดมินเท่านั้น
             </p>
           </div>
           <button
             type="button"
             disabled={sending}
             onClick={onClose}
-            aria-label="ปิดหน้าต่างประกาศ Discord"
+            aria-label="ปิดหน้าต่างโพสต์ Discord"
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0 disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Body (Scrollable split on desktop, vertical stack on mobile) */}
+        {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bgt-scroll p-4 sm:p-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Left: Form Editor */}
+            {/* Left: Form */}
             <div className="lg:col-span-6 space-y-4">
-              {/* Announcement Type Switch (4 types) */}
+              {/* Channel Dropdown */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                  ประเภทประกาศ (เปลี่ยนสีแถบและหัวข้ออัตโนมัติ)
+                <label htmlFor="dc-ann-channel" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  เลือกห้องปลายทางในเซิร์ฟเวอร์ BGT
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {ANNOUNCE_TYPE_BUTTONS.map((btn) => {
-                    const Icon = btn.icon;
-                    const active = announceType === btn.type;
-                    const meta = DISCORD_ANNOUNCE_TYPE_META[btn.type];
+                <select
+                  id="dc-ann-channel"
+                  value={channelKey}
+                  onChange={(e) => setChannelKey(e.target.value as DiscordChannelPresetKey)}
+                  className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                >
+                  {DISCORD_CHANNELS.map((ch) => (
+                    <option key={ch.key} value={ch.key}>
+                      {ch.label} {ch.isPlaceholder ? `(รอใส่ ID: ${ch.channelId})` : `(${ch.channelId})`}
+                    </option>
+                  ))}
+                </select>
+                {!channelIdValid && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-1.5 leading-snug">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      ห้องนี้ยังใช้ placeholder ID ({selectedChannel.channelId}) — ใส่เลข Channel ID จริงใน <code className="font-mono">src/lib/discordAnnounce.ts</code> ก่อนส่งจริงครับ
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {/* Color Presets + Custom Hex */}
+              <div className="space-y-1.5">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <Palette className="w-3.5 h-3.5 text-indigo-500" />
+                  <span>สีแถบ Embed</span>
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {DISCORD_EMBED_COLORS.map((preset) => {
+                    const active = activeColor === preset.hex.toUpperCase();
                     return (
                       <button
-                        key={btn.type}
+                        key={preset.id}
                         type="button"
-                        onClick={() => setAnnounceType(btn.type)}
-                        className={`min-h-[44px] flex items-center justify-center sm:justify-start gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        onClick={() => handleSelectColorPreset(preset.hex)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-all cursor-pointer ${
                           active
-                            ? btn.activeClass
-                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                            ? 'border-indigo-500 bg-indigo-500/12 text-indigo-700 dark:text-indigo-200 ring-2 ring-indigo-500/20'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                         }`}
                       >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{btn.label}</span>
                         <span
-                          aria-hidden="true"
-                          className="ml-auto w-2.5 h-2.5 rounded-full shrink-0 hidden sm:inline-block"
-                          style={{ backgroundColor: meta.colorHex }}
+                          className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
+                          style={{ backgroundColor: preset.hex }}
                         />
+                        <span>{preset.label}</span>
                       </button>
                     );
                   })}
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="dc-ann-title" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                    ชื่อโปรเจกต์
-                  </label>
+                <div className="flex items-center gap-2 pt-0.5">
                   <input
-                    id="dc-ann-title"
-                    type="text"
-                    maxLength={120}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="เช่น The Smoke Room"
-                    className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    type="color"
+                    aria-label="เลือกสีแถบ Embed เอง"
+                    value={activeColor}
+                    onChange={(e) => handleSelectColorPreset(e.target.value)}
+                    className="w-10 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent cursor-pointer shrink-0"
                   />
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="dc-ann-version" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                    เวอร์ชัน (ไม่บังคับ)
-                  </label>
                   <input
-                    id="dc-ann-version"
                     type="text"
-                    maxLength={32}
-                    value={version}
-                    onChange={(e) => setVersion(e.target.value)}
-                    placeholder="เช่น v1.0"
-                    className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-num text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    maxLength={7}
+                    value={customHexInput}
+                    onChange={(e) => handleCustomHexChange(e.target.value)}
+                    placeholder="#D4AF37"
+                    className="w-32 min-h-[36px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono text-xs uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                   />
+                  <span className="text-[11px] text-slate-400">กรอกรหัสสี Hex เองได้</span>
                 </div>
               </div>
 
+              {/* Mention Options + Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label htmlFor="dc-ann-status" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                    สถานะที่แสดงในการ์ด
+                  <label className="flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <BellRing className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>แท็กแจ้งเตือน</span>
                   </label>
-                  <select
-                    id="dc-ann-status"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-                    className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                  >
-                    {STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'none', label: 'ไม่แท็ก' },
+                        { id: 'everyone', label: '@everyone' },
+                        { id: 'here', label: '@here' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setMention(opt.id)}
+                        className={`min-h-[38px] px-2 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
+                          mention === opt.id
+                            ? opt.id === 'none'
+                              ? 'border-slate-500 bg-slate-500/15 text-slate-800 dark:text-white'
+                              : 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-2 ring-amber-500/20'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
                         {opt.label}
-                      </option>
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label htmlFor="dc-ann-progress" className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      ความคืบหน้า (%)
-                    </label>
-                    <span className="font-num text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                      {clampedProgress}%
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
+                  <label htmlFor="dc-ann-status" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    สถานะ & ความคืบหน้า
+                  </label>
+                  <div className="flex gap-2">
+                    <select
+                      id="dc-ann-status"
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value as ProjectStatus)}
+                      className="flex-1 min-w-0 min-h-[38px] px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+                    >
+                      {STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                     <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={clampedProgress}
-                      onChange={(e) => setProgress(Number(e.target.value))}
-                      className="flex-1 accent-emerald-500 cursor-pointer"
-                    />
-                    <input
-                      id="dc-ann-progress"
                       type="number"
                       min={0}
                       max={100}
                       value={clampedProgress}
                       onChange={(e) => setProgress(Number(e.target.value))}
-                      className="w-16 min-h-[38px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-num text-center"
+                      aria-label="ความคืบหน้าเปอร์เซ็นต์"
+                      className="w-16 min-h-[38px] px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-num text-center"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label htmlFor="dc-ann-genre" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                    ประเภท / เอนจิ้น
+              {/* Editable Title & Description */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="dc-ann-title" className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    หัวข้อโพสต์ (Embed Title)
                   </label>
-                  <input
-                    id="dc-ann-genre"
-                    type="text"
-                    maxLength={60}
-                    value={genre}
-                    onChange={(e) => setGenre(e.target.value)}
-                    placeholder={announceType === 'version_update' ? 'ประกาศโปรเจกต์' : 'Visual Novel'}
-                    className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="dc-ann-ping" className="flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-200">
-                    <BellRing className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span>การแจ้งเตือน (Ping)</span>
-                  </label>
-                  <select
-                    id="dc-ann-ping"
-                    value={ping}
-                    onChange={(e) => setPing(e.target.value === 'everyone' ? 'everyone' : 'none')}
-                    className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  <button
+                    type="button"
+                    onClick={handleResetTemplate}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                   >
-                    <option value="none">ไม่แท็ก (ค่าเริ่มต้น)</option>
-                    <option value="everyone">แท็ก @everyone</option>
-                  </select>
+                    <RotateCcw className="w-3 h-3" />
+                    <span>ดึงข้อความเริ่มต้นใหม่</span>
+                  </button>
                 </div>
+                <input
+                  id="dc-ann-title"
+                  type="text"
+                  maxLength={256}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="เช่น 📈 อัปเดตความคืบหน้า: The Smoke Room Holiday Specials"
+                  className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="dc-ann-note" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                  ข้อความรายละเอียด / โน้ตอัปเดต
+                <label htmlFor="dc-ann-desc" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  ข้อความรายละเอียด (ดึงชื่อเกม / คำอธิบาย / % / ลิงก์ BGT อัตโนมัติ)
                 </label>
                 <textarea
-                  id="dc-ann-note"
-                  rows={3}
-                  maxLength={1000}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="เขียนสรุปความคืบหน้า หรือข้อความแจ้งข่าวให้สมาชิกในเซิร์ฟเวอร์..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 resize-none leading-relaxed"
+                  id="dc-ann-desc"
+                  rows={5}
+                  maxLength={4000}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-[13px] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 resize-y leading-relaxed"
                 />
-                {noteWasAutoCleaned && (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                    ระบบตัดคำนำหน้า &quot;ย้ายจาก Discord:&quot; และลิงก์ URL ดิบออกให้อัตโนมัติในข้อความจริง เพื่อให้การ์ดสะอาดไม่ซ้ำกับปุ่มด้านล่าง
-                  </p>
-                )}
               </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="dc-ann-cover" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                  ลิงก์รูปปก (ต้องเป็น https:// สาธารณะ)
+              {/* Image Attachment Choice */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  รูปภาพแนบในโพสต์
                 </label>
-                <input
-                  id="dc-ann-cover"
-                  type="url"
-                  value={coverUrl}
-                  onChange={(e) => setCoverUrl(e.target.value)}
-                  placeholder="https://..."
-                  className={`min-h-[42px] w-full px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
-                    coverWarning
-                      ? 'border-amber-500 focus:ring-amber-500/40'
-                      : 'border-slate-200 dark:border-slate-700 focus:ring-indigo-500/40'
-                  }`}
-                />
-                {coverWarning && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-1.5 leading-snug">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                    <span>
-                      Discord Embed รองรับเฉพาะลิงก์รูป https:// สาธารณะครับ (ไม่รองรับ data: หรือ images/...)
-                    </span>
-                  </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setImageMode('cover')}
+                    className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      imageMode === 'cover'
+                        ? 'border-indigo-500 bg-indigo-500/12 text-indigo-700 dark:text-indigo-200 ring-2 ring-indigo-500/20'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    🖼️ ใช้รูปปกเกมเดิม
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImageMode('png')}
+                    className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      imageMode === 'png'
+                        ? 'border-emerald-500 bg-emerald-500/12 text-emerald-700 dark:text-emerald-200 ring-2 ring-emerald-500/20'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    📸 การ์ดความคืบหน้า PNG
+                  </button>
+                </div>
+
+                {imageMode === 'cover' ? (
+                  <div className="space-y-1">
+                    <input
+                      type="url"
+                      value={coverUrl}
+                      onChange={(e) => setCoverUrl(e.target.value)}
+                      placeholder="https://img.itch.zone/..."
+                      className={`min-h-[40px] w-full px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                        coverWarning
+                          ? 'border-amber-500 focus:ring-amber-500/40'
+                          : 'border-slate-200 dark:border-slate-700 focus:ring-indigo-500/40'
+                      }`}
+                    />
+                    {coverWarning && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>ต้องเป็นลิงก์ https:// สาธารณะ หรือสลับไปแนบรูปการ์ด PNG แทนครับ</span>
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => handlePickPng(e.target.files?.[0])}
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-emerald-500/50 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer"
+                      >
+                        <ImagePlus className="w-3.5 h-3.5" />
+                        <span>{pngDataUrl ? 'เปลี่ยนไฟล์ PNG ที่แนบ' : 'เลือกไฟล์การ์ด PNG ที่ Export'}</span>
+                      </button>
+                      {pngDataUrl && (
+                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                          ✅ พร้อมส่งไฟล์ภาพแนบแล้ว
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="dc-ann-link" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                  ลิงก์ดาวน์โหลด / itch.io (ไม่บังคับ)
+                  ลิงก์หน้าเกม / ดาวน์โหลด (ไม่บังคับ)
                 </label>
                 <input
                   id="dc-ann-link"
@@ -473,35 +614,27 @@ export function DiscordAnnounceModal({
                   value={linkUrl}
                   onChange={(e) => setLinkUrl(e.target.value)}
                   placeholder="https://ben-the-game-translator.itch.io/..."
-                  className={`min-h-[42px] w-full px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
+                  className={`min-h-[40px] w-full px-3 py-2 rounded-xl border bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
                     linkWarning
                       ? 'border-amber-500 focus:ring-amber-500/40'
                       : 'border-slate-200 dark:border-slate-700 focus:ring-indigo-500/40'
                   }`}
                 />
-                {linkWarning && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>ลิงก์ต้องขึ้นต้นด้วย https:// เท่านั้น</span>
-                  </p>
-                )}
               </div>
             </div>
 
-            {/* Right: Authentic Discord Embed Live Preview */}
-            <div className="lg:col-span-6 space-y-2.5">
+            {/* Right: Authentic Discord Live Preview */}
+            <div className="lg:col-span-6 space-y-2.5 lg:sticky lg:top-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                  ตัวอย่างโพสต์ (Discord Embed Preview)
+                  Live Preview • {selectedChannel.label}
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  อัปเดตสดแบบเรียลไทม์
+                <span className="text-[11px] text-slate-400 font-mono">
+                  {activeColor}
                 </span>
               </div>
 
-              {/* Authentic Discord Dark Chat Container */}
               <div className="rounded-2xl bg-[#313338] text-[#DBDEE1] p-3.5 sm:p-4 border border-[#1E1F22] shadow-inner space-y-3 overflow-hidden">
-                {/* Bot Message Header */}
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-full overflow-hidden bg-indigo-600 shrink-0 flex items-center justify-center ring-1 ring-white/10">
                     <img
@@ -519,61 +652,38 @@ export function DiscordAnnounceModal({
                       <span className="text-[11px] text-[#949BA4]">วันนี้</span>
                     </div>
 
-                    {ping === 'everyone' && (
+                    {mention !== 'none' && (
                       <div className="text-[13px] leading-snug">
-                        <span className="inline-block px-1 py-0.5 rounded bg-[#5865F2]/30 text-[#C9CDFB] font-medium">
-                          @everyone
+                        <span className="inline-block px-1.5 py-0.5 rounded bg-[#5865F2]/30 text-[#C9CDFB] font-medium">
+                          @{mention}
                         </span>
                       </div>
                     )}
 
-                    {/* Embed Card */}
+                    {/* Embed */}
                     <div
                       className="rounded-md bg-[#2B2D31] p-3 sm:p-3.5 space-y-2.5 overflow-hidden max-w-full transition-colors"
-                      style={{ borderLeft: `4px solid ${typeMeta.colorHex}` }}
+                      style={{ borderLeft: `4px solid ${activeColor}` }}
                     >
-                      {/* Author */}
                       <div className="text-[12px] font-semibold text-white leading-tight">
                         {DISCORD_BRAND_NAME}
                       </div>
 
-                      {/* Title */}
                       <div className="font-bold text-[15px] text-[#00A8FC] leading-snug break-words">
-                        {embedTitle}
+                        {cleanTitle || 'หัวข้อประกาศ'}
                       </div>
 
-                      {/* Description + Clean Progress bar */}
-                      <div className="text-[13px] text-[#DBDEE1] leading-relaxed whitespace-pre-line break-words space-y-2.5">
-                        {cleanedNote && <p>{cleanedNote}</p>}
-                        <div>
-                          <div className="font-bold text-white text-[12.5px]">ความคืบหน้า</div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                            <code className="px-1.5 py-0.5 rounded bg-[#1E1F22] text-[#DBDEE1] font-mono text-[13px] tracking-[0.06em] leading-none">
-                              {progressBar}
-                            </code>
-                            <strong className="text-white font-num text-[13px]">{clampedProgress}%</strong>
-                          </div>
+                      {cleanDescription && (
+                        <div className="text-[13px] text-[#DBDEE1] leading-relaxed whitespace-pre-line break-words">
+                          {cleanDescription}
                         </div>
-                      </div>
+                      )}
 
-                      {/* Paired Inline Fields */}
-                      <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-1 text-[12.5px]">
-                        <div className="min-w-0">
-                          <div className="font-bold text-white text-[12px]">📌 สถานะ</div>
-                          <div className="text-[#DBDEE1] truncate">{statusMeta.label}</div>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-bold text-white text-[12px]">🏷️ ประเภท</div>
-                          <div className="text-[#DBDEE1] truncate">{categoryLabel}</div>
-                        </div>
-                      </div>
-
-                      {/* Large Cover Image Preview */}
-                      {validCoverHttps ? (
+                      {previewImageSrc ? (
                         <div className="rounded-lg overflow-hidden bg-[#1E1F22] aspect-[16/9] mt-1">
                           <img
-                            src={trimmedCover}
-                            alt={cleanTitle || 'Cover preview'}
+                            src={previewImageSrc}
+                            alt={cleanTitle || 'Preview'}
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
@@ -582,14 +692,13 @@ export function DiscordAnnounceModal({
                         <div className="rounded-lg border border-dashed border-[#4E5058] bg-[#1E1F22]/70 px-3 py-5 flex flex-col items-center justify-center gap-1 text-[#949BA4] text-[11px] text-center">
                           <ImageIcon className="w-5 h-5 opacity-70" />
                           <span>
-                            {coverWarning
-                              ? 'ลิงก์รูปต้องขึ้นต้นด้วย https:// จึงจะแสดงใน Discord ได้'
-                              : 'ยังไม่ใส่รูปปก (วางลิงก์ https:// เพื่อให้แสดงภาพขนาดใหญ่)'}
+                            {imageMode === 'png'
+                              ? 'ยังไม่ได้เลือกไฟล์การ์ด PNG — กด "เลือกไฟล์การ์ด PNG" ด้านซ้าย'
+                              : 'ยังไม่ใส่รูปปก (หรือสลับไปโหมดการ์ด PNG)'}
                           </span>
                         </div>
                       )}
 
-                      {/* Footer with verified public https BGT logo icon */}
                       <div className="text-[11px] text-[#949BA4] pt-1.5 border-t border-white/5 flex items-center gap-1.5 flex-wrap">
                         {footerIconValid && (
                           <img
@@ -604,7 +713,7 @@ export function DiscordAnnounceModal({
                       </div>
                     </div>
 
-                    {/* Simulated Discord Action Row Link Buttons */}
+                    {/* Discord Link Buttons */}
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <a
                         href={DEFAULT_BGT_PROJECTS_URL}
@@ -641,19 +750,32 @@ export function DiscordAnnounceModal({
               )}
 
               {successMsg && (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3.5 py-2.5 text-xs text-emerald-700 dark:text-emerald-200 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{successMsg}</span>
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/12 px-3.5 py-2.5 text-xs text-emerald-700 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>{successMsg}</span>
+                  </div>
+                  {postedUrl && (
+                    <a
+                      href={postedUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold"
+                    >
+                      <span>เปิดดูข้อความใน Discord</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
                 </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* Footer Actions */}
+        {/* Footer */}
         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 shrink-0">
           <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center sm:text-left">
-            ตรวจสอบตัวอย่างด้านขวาให้เรียบร้อยก่อนกดส่งจริง เพื่อป้องกันการสแปมห้องประกาศครับ
+            ระบบจะส่งผ่านเซิร์ฟเวอร์ฝั่งหลังบ้านอย่างปลอดภัย (ไม่เปิดเผย API Secret บนเบราว์เซอร์)
           </p>
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
@@ -666,7 +788,7 @@ export function DiscordAnnounceModal({
             </button>
             <button
               type="button"
-              disabled={sending || !cleanTitle || coverWarning || linkWarning}
+              disabled={sending || !cleanTitle || !channelIdValid || coverWarning || pngMissing || linkWarning}
               onClick={() => void handleSend()}
               className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
             >
@@ -675,7 +797,7 @@ export function DiscordAnnounceModal({
               ) : (
                 <Send className="w-4 h-4 shrink-0" />
               )}
-              <span>{sending ? 'กำลังส่งลง Discord...' : 'ส่งจริงลง Discord'}</span>
+              <span>{sending ? 'กำลังส่งผ่าน BGT-Core...' : '📣 ส่งจริงลง Discord'}</span>
             </button>
           </div>
         </div>

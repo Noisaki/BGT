@@ -9,6 +9,7 @@ import {
   Gamepad2,
   ImagePlus,
   Loader2,
+  Megaphone,
   RotateCcw,
   X,
 } from 'lucide-react';
@@ -53,6 +54,7 @@ interface ProgressCardExportModalProps {
   siteLang: SiteLang;
   onClose: () => void;
   showToast: (msg: string) => void;
+  onPostToDiscord?: (pngDataUrl: string) => void;
 }
 
 export function ProgressCardExportModal({
@@ -60,6 +62,7 @@ export function ProgressCardExportModal({
   siteLang,
   onClose,
   showToast,
+  onPostToDiscord,
 }: ProgressCardExportModalProps) {
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -150,26 +153,29 @@ export function ProgressCardExportModal({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleExportPng = async () => {
+  const renderCardPng = async (): Promise<string> => {
     const node = cardRef.current;
-    if (!node || exporting) return;
+    if (!node) throw new Error('Card element missing');
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+    const baseOptions = {
+      pixelRatio: 2,
+      cacheBust: true,
+      backgroundColor: '#0B1120',
+    };
+    try {
+      return await toPng(node, baseOptions);
+    } catch {
+      return await toPng(node, { ...baseOptions, skipFonts: true });
+    }
+  };
+
+  const handleExportPng = async () => {
+    if (!cardRef.current || exporting) return;
     setExporting(true);
     try {
-      if (typeof document !== 'undefined' && document.fonts?.ready) {
-        await document.fonts.ready;
-      }
-      const baseOptions = {
-        pixelRatio: 2,
-        cacheBust: true,
-        backgroundColor: '#0B1120',
-      };
-      let dataUrl = '';
-      try {
-        dataUrl = await toPng(node, baseOptions);
-      } catch {
-        // Fallback when cross-origin Google Fonts stylesheets block CSS rule serialization
-        dataUrl = await toPng(node, { ...baseOptions, skipFonts: true });
-      }
+      const dataUrl = await renderCardPng();
       const link = document.createElement('a');
       link.download = filename;
       link.href = dataUrl;
@@ -188,6 +194,20 @@ export function ProgressCardExportModal({
           zh: '⚠️ 导出 PNG 失败，请尝试选择本地封面图片后重试。',
         })
       );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleSendCardToDiscord = async () => {
+    if (!onPostToDiscord || !cardRef.current || exporting) return;
+    setExporting(true);
+    try {
+      const dataUrl = await renderCardPng();
+      onPostToDiscord(dataUrl);
+    } catch (err) {
+      console.error('[BGT] Failed to render PNG for Discord:', err);
+      showToast('⚠️ สร้างรูปการ์ดเพื่อส่งลง Discord ไม่สำเร็จ ลองเลือกรูปปกจากเครื่องครับ');
     } finally {
       setExporting(false);
     }
@@ -518,6 +538,17 @@ export function ProgressCardExportModal({
             >
               {t({ th: 'ปิด', en: 'Close', ja: '閉じる', ko: '닫기', zh: '关闭' })}
             </button>
+            {onPostToDiscord && (
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={() => void handleSendCardToDiscord()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60 transition-colors"
+              >
+                <Megaphone className="w-4 h-4" />
+                <span>{t({ th: 'โพสต์รูปนี้ลง Discord', en: 'Post to Discord', ja: 'Discordへ投稿', ko: 'Discord에 게시', zh: '发布到 Discord' })}</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={exporting}

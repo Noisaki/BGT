@@ -5,6 +5,7 @@ import {
   Clock,
   ExternalLink,
   Flame,
+  Megaphone,
   Pencil,
   Pin,
   Plus,
@@ -14,6 +15,10 @@ import { PROJECT_STATUS_META } from '../lib/constants';
 import { formatCompactLang, getProjectStatusLabel, pickLang, type SiteLang } from '../lib/i18n';
 import { findFallbackGameCover, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import type { ProjectStatus, TranslationProject } from '../lib/types';
+import {
+  DiscordAnnounceModal,
+  type DiscordAnnounceCandidate,
+} from './DiscordAnnounceModal';
 import { ProgressCardExportModal } from './ProgressCardExportModal';
 import { SmartImage } from './SmartImage';
 
@@ -136,6 +141,7 @@ export function ActiveTranslationSpotlight() {
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const [exportProject, setExportProject] = useState<TranslationProject | null>(null);
+  const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
 
   const sortedWip = useMemo(() => {
     return projects
@@ -430,6 +436,37 @@ export function ActiveTranslationSpotlight() {
                           <>
                             <button
                               type="button"
+                              onClick={() =>
+                                setAnnounceCandidate({
+                                  title: p.title,
+                                  status: p.status,
+                                  progress: clampedProgress,
+                                  note: p.note || '',
+                                  coverUrl: p.cover || '',
+                                  linkUrl: safeUrl,
+                                  genre: p.genre,
+                                })
+                              }
+                              title={t({
+                                th: 'โพสต์ลง Discord',
+                                en: 'Post to Discord',
+                                ja: 'Discordに投稿',
+                                ko: 'Discord에 게시',
+                                zh: '发布到 Discord',
+                              })}
+                              aria-label={t({
+                                th: 'โพสต์ลง Discord',
+                                en: 'Post to Discord',
+                                ja: 'Discordに投稿',
+                                ko: 'Discord에 게시',
+                                zh: '发布到 Discord',
+                              })}
+                              className="p-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 cursor-pointer transition-colors"
+                            >
+                              <Megaphone className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => setExportProject(p)}
                               title={t({
                                 th: 'ส่งออกรูปการ์ดความคืบหน้า (PNG)',
@@ -470,12 +507,34 @@ export function ActiveTranslationSpotlight() {
       </div>
 
       {isAdmin && (
-        <ProgressCardExportModal
-          project={exportProject}
-          siteLang={siteLang}
-          onClose={() => setExportProject(null)}
-          showToast={showToast}
-        />
+        <>
+          <ProgressCardExportModal
+            project={exportProject}
+            siteLang={siteLang}
+            onClose={() => setExportProject(null)}
+            showToast={showToast}
+            onPostToDiscord={(pngDataUrl) => {
+              if (!exportProject) return;
+              const current = exportProject;
+              setExportProject(null);
+              setAnnounceCandidate({
+                title: current.title,
+                status: current.status,
+                progress: Math.max(0, Math.min(100, Math.round(Number(current.progress) || 0))),
+                note: current.note || '',
+                coverUrl: current.cover || '',
+                linkUrl: sanitizeSafeHref(current.url),
+                genre: current.genre,
+                exportedPngDataUrl: pngDataUrl,
+              });
+            }}
+          />
+          <DiscordAnnounceModal
+            candidate={announceCandidate}
+            onClose={() => setAnnounceCandidate(null)}
+            onSuccess={(msg) => showToast(`✅ ${msg}`)}
+          />
+        </>
       )}
     </section>
   );

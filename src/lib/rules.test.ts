@@ -53,6 +53,14 @@ import {
 } from './thaiModHubCatalog.ts';
 import { classifyDiscordTag, sanitizeDiscordRequestUrl } from './discordRequests.ts';
 import { buildFacebookCaption, buildProgressExportFilename } from './progressCardExport.ts';
+import {
+  DISCORD_CHANNELS,
+  DISCORD_EMBED_COLORS,
+  buildDefaultDiscordDescription,
+  hexColorToInt,
+  isSnowflakeChannelId,
+  normalizeHexColor,
+} from './discordAnnounce.ts';
 
 describe('BGT Level & Rarity Math', () => {
   it('returns level 1 for zero or negative hearts', () => {
@@ -594,5 +602,34 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.match(caption, /กำลังแปล \(42%\)/);
     assert.match(caption, /106/);
     assert.match(caption, /https:\/\/bgt-duz\.pages\.dev\/#\/projects/);
+  });
+
+  it('validates BGT-Core Discord channels, embed colors, and default description builder', () => {
+    assert.equal(DISCORD_CHANNELS.length, 5);
+    assert.deepEqual(
+      DISCORD_EMBED_COLORS.map((c) => c.hex),
+      ['#D4AF37', '#8B1E3F', '#14532D', '#7C3AED', '#38BDF8']
+    );
+
+    assert.equal(normalizeHexColor('d4af37'), '#D4AF37');
+    assert.equal(normalizeHexColor('#8b1e3f'), '#8B1E3F');
+    assert.equal(normalizeHexColor('invalid', '#38BDF8'), '#38BDF8');
+    assert.equal(hexColorToInt('#D4AF37'), 0xd4af37);
+
+    assert.equal(isSnowflakeChannelId('1334788612763680849'), true);
+    assert.equal(isSnowflakeChannelId('CHANNEL_ID_WEB_HUB'), false);
+
+    const desc = buildDefaultDiscordDescription({
+      title: 'The Smoke Room Holiday Specials',
+      note: 'ย้ายจาก Discord: กำลังแปลบทพิเศษ',
+      progress: 55,
+      statusLabel: 'กำลังแปล',
+      linkUrl: 'https://thegoodnightfellowship.itch.io/the-smoke-room-holiday-specials',
+      bgtUrl: 'https://bgt-duz.pages.dev/#/projects',
+    });
+    assert.match(desc, /กำลังแปลบทพิเศษ/);
+    assert.doesNotMatch(desc, /ย้ายจาก Discord/);
+    assert.match(desc, /55%/);
+    assert.match(desc, /https:\/\/bgt-duz\.pages\.dev\/#\/projects/);
   });
 });

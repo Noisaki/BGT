@@ -1,11 +1,74 @@
 import { auth } from './firebase';
 import type { ProjectStatus } from './types';
 
+export const DISCORD_GUILD_ID = '561512623116386304';
 export const DISCORD_ANNOUNCE_CHANNEL_ID = '1334788612763680849';
 export const DEFAULT_BGT_PROJECTS_URL = 'https://bgt-duz.pages.dev/#/projects';
 export const DEFAULT_BGT_LOGO_URL = 'https://bgt-duz.pages.dev/images/logo.png';
 export const DISCORD_BRAND_NAME = 'BGT • Ben the Game Translator';
 export const DISCORD_BOT_NAME = 'BGT-Core';
+
+export type DiscordChannelPresetKey =
+  | 'news'
+  | 'webhub'
+  | 'progress'
+  | 'updates'
+  | 'general';
+
+export interface DiscordChannelPreset {
+  key: DiscordChannelPresetKey;
+  label: string;
+  /** Fill real 17–20 digit Discord Channel IDs here */
+  channelId: string;
+  isPlaceholder?: boolean;
+}
+
+export const DISCORD_CHANNELS: readonly DiscordChannelPreset[] = [
+  {
+    key: 'news',
+    label: '📣 ข่าวสารอัปเดต',
+    channelId: '1334788612763680849',
+    isPlaceholder: false,
+  },
+  {
+    key: 'webhub',
+    label: '🌐 เว็บฮับ',
+    channelId: 'CHANNEL_ID_WEB_HUB',
+    isPlaceholder: true,
+  },
+  {
+    key: 'progress',
+    label: '📈 ความคืบหน้า',
+    channelId: 'CHANNEL_ID_PROGRESS',
+    isPlaceholder: true,
+  },
+  {
+    key: 'updates',
+    label: '🔄 เกมอัปเดตเรื่อยๆ',
+    channelId: 'CHANNEL_ID_UPDATES',
+    isPlaceholder: true,
+  },
+  {
+    key: 'general',
+    label: '💭 พูดคุยทั่วไป',
+    channelId: 'CHANNEL_ID_GENERAL',
+    isPlaceholder: true,
+  },
+];
+
+export interface DiscordColorPreset {
+  id: string;
+  label: string;
+  hex: string;
+}
+
+export const DISCORD_EMBED_COLORS: readonly DiscordColorPreset[] = [
+  { id: 'champagne', label: 'ทองแชมเปญ', hex: '#D4AF37' },
+  { id: 'xmas_red', label: 'แดงคริสต์มาส', hex: '#8B1E3F' },
+  { id: 'pine_green', label: 'เขียวสน', hex: '#14532D' },
+  { id: 'bgt_purple', label: 'ม่วง BGT', hex: '#7C3AED' },
+  { id: 'ice_blue', label: 'ฟ้าน้ำแข็ง', hex: '#38BDF8' },
+];
 
 export type DiscordAnnounceType =
   | 'new_project'
@@ -13,7 +76,7 @@ export type DiscordAnnounceType =
   | 'version_update'
   | 'released';
 
-export type DiscordAnnouncePing = 'none' | 'everyone';
+export type DiscordAnnouncePing = 'none' | 'everyone' | 'here';
 
 export interface DiscordAnnounceTypeMeta {
   label: string;
@@ -30,35 +93,41 @@ export const DISCORD_ANNOUNCE_TYPE_META: Record<
     label: 'เริ่มโปรเจกต์ใหม่',
     emoji: '🚀',
     titlePrefix: '🚀 เริ่มโปรเจกต์',
-    colorHex: '#38bdf8',
+    colorHex: '#38BDF8',
   },
   progress_update: {
     label: 'อัปเดตความคืบหน้า',
     emoji: '📈',
     titlePrefix: '📈 อัปเดตความคืบหน้า',
-    colorHex: '#facc15',
+    colorHex: '#D4AF37',
   },
   version_update: {
     label: 'อัปเดตเวอร์ชัน',
     emoji: '📢',
     titlePrefix: '📢 อัปเดตเวอร์ชัน',
-    colorHex: '#a855f7',
+    colorHex: '#7C3AED',
   },
   released: {
     label: 'พร้อมเล่น / จบแล้ว',
     emoji: '🎉',
     titlePrefix: '🎉 พร้อมเล่นแล้ว',
-    colorHex: '#22c55e',
+    colorHex: '#14532D',
   },
 };
 
 export interface DiscordAnnouncePayload {
   type: DiscordAnnounceType;
+  channelId?: string;
   title: string;
+  description?: string;
+  color?: string;
+  mention?: DiscordAnnouncePing;
   status: ProjectStatus;
   progress: number;
   note: string;
   coverUrl: string;
+  imageUrl?: string;
+  imageBase64?: string;
   linkUrl: string;
   bgtUrl?: string;
   genre?: string;
@@ -71,6 +140,8 @@ export interface DiscordAnnounceResponse {
   message?: string;
   messageId?: string;
   channelId?: string;
+  messageUrl?: string;
+  via?: 'bgt-core' | 'discord-api';
   error?: string;
 }
 
@@ -78,15 +149,35 @@ export const DISCORD_EMBED_STATUS_META: Record<
   ProjectStatus,
   { label: string; colorHex: string }
 > = {
-  translating: { label: 'กำลังแปล', colorHex: '#38bdf8' },
-  qc: { label: 'กำลังตรวจทาน (QC)', colorHex: '#facc15' },
-  testing: { label: 'กำลังทดสอบบั๊ก', colorHex: '#facc15' },
-  updating: { label: 'กำลังอัปเดตเวอร์ชัน', colorHex: '#a855f7' },
-  paused: { label: 'พักโปรเจกต์ชั่วคราว', colorHex: '#64748b' },
-  completed: { label: 'แปลเสร็จแล้ว', colorHex: '#22c55e' },
-  released: { label: 'ปล่อยดาวน์โหลดแล้ว', colorHex: '#22c55e' },
-  updated: { label: 'อัปเดตเสร็จแล้ว', colorHex: '#22c55e' },
+  translating: { label: 'กำลังแปล', colorHex: '#38BDF8' },
+  qc: { label: 'กำลังตรวจทาน (QC)', colorHex: '#D4AF37' },
+  testing: { label: 'กำลังทดสอบบั๊ก', colorHex: '#D4AF37' },
+  updating: { label: 'กำลังอัปเดตเวอร์ชัน', colorHex: '#7C3AED' },
+  paused: { label: 'พักโปรเจกต์ชั่วคราว', colorHex: '#64748B' },
+  completed: { label: 'แปลเสร็จแล้ว', colorHex: '#14532D' },
+  released: { label: 'ปล่อยดาวน์โหลดแล้ว', colorHex: '#14532D' },
+  updated: { label: 'อัปเดตเสร็จแล้ว', colorHex: '#14532D' },
 };
+
+const HEX_COLOR_RE = /^#?([0-9a-f]{6})$/i;
+const SNOWFLAKE_RE = /^\d{15,22}$/;
+
+export function normalizeHexColor(raw: string | undefined | null, fallback = '#38BDF8'): string {
+  const s = String(raw || '').trim();
+  const match = s.match(HEX_COLOR_RE);
+  if (match) return `#${match[1].toUpperCase()}`;
+  return fallback.toUpperCase();
+}
+
+export function hexColorToInt(raw: string | undefined | null, fallback = 0x38bdf8): number {
+  const hex = normalizeHexColor(raw, '');
+  if (!hex || !HEX_COLOR_RE.test(hex)) return fallback;
+  return parseInt(hex.slice(1), 16);
+}
+
+export function isSnowflakeChannelId(raw: string | undefined | null): boolean {
+  return SNOWFLAKE_RE.test(String(raw || '').trim());
+}
 
 export function formatDiscordEmbedTitle(
   announceType: DiscordAnnounceType,
@@ -107,6 +198,39 @@ export function buildDiscordProgressBar(progress: number): string {
   const clamped = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
   const filledCount = Math.round(clamped / 10);
   return `${'▰'.repeat(filledCount)}${'▱'.repeat(10 - filledCount)}`;
+}
+
+export function buildDefaultDiscordDescription(opts: {
+  title: string;
+  note?: string;
+  progress: number;
+  statusLabel: string;
+  linkUrl?: string;
+  bgtUrl?: string;
+}): string {
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(opts.progress) || 0)));
+  const progressBar = buildDiscordProgressBar(clamped);
+  const cleanedNote = cleanDiscordNote(opts.note || '');
+  const parts: string[] = [];
+
+  if (cleanedNote) {
+    parts.push(cleanedNote);
+  } else if (opts.title.trim()) {
+    parts.push(`อัปเดตความคืบหน้าการแปลเกม **${opts.title.trim()}**`);
+  }
+
+  parts.push(`**สถานะ:** ${opts.statusLabel}\n**ความคืบหน้า:** \`${progressBar}\` **${clamped}%**`);
+
+  const targetLink = isPublicHttpsUrl(opts.bgtUrl || '')
+    ? String(opts.bgtUrl).trim()
+    : DEFAULT_BGT_PROJECTS_URL;
+  parts.push(`🌐 ติดตามและดาวน์โหลดได้ที่: ${targetLink}`);
+
+  if (isPublicHttpsUrl(opts.linkUrl || '') && opts.linkUrl !== targetLink) {
+    parts.push(`📥 ลิงก์เกม / ดาวน์โหลด: ${String(opts.linkUrl).trim()}`);
+  }
+
+  return parts.join('\n\n').slice(0, 3800);
 }
 
 export function resolveDiscordProjectCategory(
@@ -239,7 +363,7 @@ export async function sendDiscordAnnouncement(
   }
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 14_000);
+  const timer = window.setTimeout(() => controller.abort(), 20_000);
   try {
     const res = await fetch('/api/discord/announce', {
       method: 'POST',

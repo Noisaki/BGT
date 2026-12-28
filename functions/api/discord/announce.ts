@@ -1,5 +1,6 @@
 import {
   DISCORD_API,
+  DISCORD_GUILD_ID,
   EXPECTED_FIREBASE_PROJECT_ID,
   base64UrlDecodeBytes,
   isSameOriginRequest,
@@ -10,8 +11,11 @@ import {
 } from '../auth/discord/_shared';
 
 export interface DiscordAnnounceEnv extends DiscordAuthEnv {
+  BGT_CORE_API_URL?: string;
+  WEB_API_SECRET?: string;
   DISCORD_BOT_TOKEN?: string;
   DISCORD_ANNOUNCE_CHANNEL_ID?: string;
+  DISCORD_GUILD_ID?: string;
 }
 
 const DEFAULT_ANNOUNCE_CHANNEL_ID = '1334788612763680849';
@@ -20,9 +24,13 @@ const DEFAULT_BGT_LOGO_URL = 'https://bgt-duz.pages.dev/images/logo.png';
 const DISCORD_BRAND_NAME = 'BGT • Ben the Game Translator';
 const FIREBASE_ADMIN_UID = 'fXaNRuM6y8gaIEmd37bm4oHxcSe2';
 const SNOWFLAKE_RE = /^\d{15,22}$/;
+const HEX_COLOR_RE = /^#?([0-9a-f]{6})$/i;
+const IMAGE_DATA_URI_RE = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB decoded limit
+const MAX_BODY_CHARS = 6_000_000; // Allow base64-encoded PNG up to ~4 MB
 const GOOGLE_SECURETOKEN_JWK_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
-const DISCORD_FETCH_TIMEOUT_MS = 10_000;
+const DISCORD_FETCH_TIMEOUT_MS = 14_000;
 const JWK_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 type AnnounceType =
@@ -30,6 +38,8 @@ type AnnounceType =
   | 'progress_update'
   | 'version_update'
   | 'released';
+
+type MentionMode = 'none' | 'everyone' | 'here';
 
 type ProjectStatusKey =
   | 'translating'
@@ -41,29 +51,17 @@ type ProjectStatusKey =
   | 'released'
   | 'updated';
 
-interface StatusEmbedMeta {
-  label: string;
-}
-
 const ANNOUNCE_TYPE_META: Record<
   AnnounceType,
   { titlePrefix: string; color: number }
 > = {
   new_project: { titlePrefix: '🚀 เริ่มโปรเจกต์', color: 0x38bdf8 },
-  progress_update: { titlePrefix: '📈 อัปเดตความคืบหน้า', color: 0xfacc15 },
-  version_update: { titlePrefix: '📢 อัปเดตเวอร์ชัน', color: 0xa855f7 },
-  released: { titlePrefix: '🎉 พร้อมเล่นแล้ว', color: 0x22c55e },
+  progress_update: { titlePrefix: '📈 อัปเดตความคืบหน้า', color: 0xd4af37 },
+  version_update: { titlePrefix: '📢 อัปเดตเวอร์ชัน', color: 0x7c3aed },
+  released: { titlePrefix: '🎉 พร้อมเล่นแล้ว', color: 0x14532d },
 };
 
-function resolveAnnounceType(raw: unknown): AnnounceType {
-  if (raw === 'new_project' || raw === 'next_project') return 'new_project';
-  if (raw === 'progress_update') return 'progress_update';
-  if (raw === 'version_update' || raw === 'update') return 'version_update';
-  if (raw === 'released') return 'released';
-  return 'new_project';
-}
-
-const STATUS_META: Record<ProjectStatusKey, StatusEmbedMeta> = {
+const STATUS_META: Record<ProjectStatusKey, { label: string }> = {
   translating: { label: 'กำลังแปล' },
   qc: { label: 'กำลังตรวจทาน (QC)' },
   testing: { label: 'กำลังทดสอบบั๊ก' },
@@ -86,7 +84,53 @@ let cachedJwks: { expiresAt: number; keys: Map<string, CryptoKey> } | null = nul
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-function safeHttpsUrl(raw: unknown, maxLen = 500): string {
+function resolveAnnounceType(raw: unknown): AnnounceType {
+  if (raw === 'new_project' || raw === 'next_project') return 'new_project';
+  if (raw === 'progress_update') return 'progress_update';
+  if (raw === 'version_update' || raw === 'update') return 'version_update';
+  if (raw === 'released') return 'released';
+  return 'new_project';
+}
+
+function resolveMentionMode(rawMention: unknown, rawPing: unknown): MentionMode {
+  const val = rawMention ?? rawPing;
+  if (val === 'everyone' || val === '@everyone') return 'everyone';
+  if (val === 'here' || val === '@here') return 'here';
+  return 'none';
+}
+
+function parseColorInt(raw: unknown, fallback: number): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const n = Math.floor(raw);
+    if (n >= 0 && n <= 0xffffff) return n;
+  }
+  if (typeof raw === 'string') {
+    const m = raw.trim().match(HEX_COLOR_RE);
+    if (m) return parseInt(m[1], 16);
+  }
+  return fallback;
+}
+
+function isBlockedPrivateHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (
+    h === 'localhost' ||
+    h === '127.0.0.1' ||
+    h === '0.0.0.0' ||
+    h === '::1' ||
+    h === '169.254.169.254' ||
+    h.endsWith('.local') ||
+    h.endsWith('.internal')
+  ) {
+    return true;
+  }
+  if (/^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h)) {
+    return true;
+  }
+  return false;
+}
+
+function safeHttpsUrl(raw: unknown, maxLen = 800): string {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim().slice(0, maxLen);
   if (!trimmed) return '';
@@ -94,9 +138,40 @@ function safeHttpsUrl(raw: unknown, maxLen = 500): string {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:') return '';
     if (parsed.username || parsed.password) return '';
+    if (isBlockedPrivateHost(parsed.hostname)) return '';
     return parsed.href;
   } catch {
     return '';
+  }
+}
+
+function parseImageDataUri(raw: unknown): {
+  bytes: Uint8Array;
+  mime: string;
+  ext: string;
+  dataUri: string;
+} | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  const match = trimmed.match(IMAGE_DATA_URI_RE);
+  if (!match) return null;
+  const sub = match[1].toLowerCase() === 'jpg' ? 'jpeg' : match[1].toLowerCase();
+  const b64 = match[2].replace(/\s+/g, '');
+  try {
+    const binary = atob(b64);
+    if (binary.length === 0 || binary.length > MAX_IMAGE_BYTES) return null;
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return {
+      bytes,
+      mime: `image/${sub}`,
+      ext: sub === 'jpeg' ? 'jpg' : sub,
+      dataUri: `data:image/${sub};base64,${b64}`,
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -106,106 +181,15 @@ function buildProgressBar(progress: number): string {
   return `${'▰'.repeat(filledCount)}${'▱'.repeat(10 - filledCount)}`;
 }
 
-const MIGRATION_PREFIX_RE =
-  /^\s*(?:ย้าย(?:มา)?จาก|ดึง(?:มา)?จาก|นำเข้า(?:มา)?จาก|มาจาก|จาก|imported\s+from|migrated\s+from)\s+discord\s*[:：\-–—•|]?\s*/i;
-const MIGRATION_BRACKET_RE =
-  /[\(\[]\s*(?:ย้าย(?:มา)?จาก|ดึง(?:มา)?จาก|นำเข้า(?:มา)?จาก|imported\s+from|migrated\s+from)\s+discord[^\)\]]*[\)\]]/gi;
-const MARKDOWN_LINK_RE = /\[([^\]]*)\]\((?:https?:\/\/|www\.)[^)\s]+\)/gi;
-const RAW_URL_RE = /(?:https?:\/\/|www\.)[^\s<>()]+/gi;
-const LINK_LABEL_RE = /(?:^|[\s\-–—•|:,/(\[])(?:\blinks?\b|ลิง[ก์ค์]+)\s*[:：]\s*/gi;
-const BRACKETED_LINK_WORD_RE = /[\(\[]\s*(?:links?|ลิง[ก์ค์]+)\s*[\)\]]/gi;
-const TRAILING_LINK_WORD_RE = /[\s\-–—•|:,/]*(?:\blinks?\b|ลิง[ก์ค์]+)\s*[\])>]*\s*$/i;
-const LEADING_DANGLING_SEP_RE = /^[\s\-–—•|:,/]+/;
-const TRAILING_DANGLING_SEP_RE = /[\s\-–—•|:,/]+$/;
-
-function cleanDiscordNote(raw: string): string {
-  const normalized = String(raw || '').replace(/\r\n/g, '\n');
-  if (!normalized.trim()) return '';
-
-  const lines = normalized.split('\n').map((origLine) => {
-    let line = origLine;
-    let modified = false;
-
-    const afterPrefix = line.replace(MIGRATION_PREFIX_RE, '');
-    if (afterPrefix !== line) {
-      line = afterPrefix;
-      modified = true;
-    }
-
-    const afterBracket = line.replace(MIGRATION_BRACKET_RE, ' ');
-    if (afterBracket !== line) {
-      line = afterBracket;
-      modified = true;
-    }
-
-    const afterMd = line.replace(MARKDOWN_LINK_RE, (_m, label: string) => {
-      const cleanLabel = String(label || '').trim();
-      if (!cleanLabel || /^(?:links?|ลิง[ก์ค์]+)$/i.test(cleanLabel)) {
-        return ' ';
-      }
-      return cleanLabel;
-    });
-    if (afterMd !== line) {
-      line = afterMd;
-      modified = true;
-    }
-
-    const afterUrl = line.replace(RAW_URL_RE, ' ');
-    if (afterUrl !== line) {
-      line = afterUrl;
-      modified = true;
-    }
-
-    const afterBracketWord = line.replace(BRACKETED_LINK_WORD_RE, ' ');
-    if (afterBracketWord !== line) {
-      line = afterBracketWord;
-      modified = true;
-    }
-
-    const afterLabel = line.replace(LINK_LABEL_RE, ' ');
-    if (afterLabel !== line) {
-      line = afterLabel;
-      modified = true;
-    }
-
-    let prev = '';
-    while (prev !== line) {
-      prev = line;
-      const trimmedTail = line.replace(TRAILING_LINK_WORD_RE, '');
-      if (trimmedTail !== line) {
-        line = trimmedTail;
-        modified = true;
-      }
-    }
-
-    line = line.replace(/[ \t]{2,}/g, ' ').trim();
-    if (modified) {
-      line = line.replace(LEADING_DANGLING_SEP_RE, '').replace(TRAILING_DANGLING_SEP_RE, '').trim();
-    }
-    if (/^(?:links?|ลิง[ก์ค์]+|[\-–—•|:,/()]+)$/i.test(line)) {
-      return '';
-    }
-    return line;
-  });
-
-  return lines
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
 async function getGoogleSecureTokenKeys(): Promise<Map<string, CryptoKey>> {
   if (cachedJwks && Date.now() < cachedJwks.expiresAt && cachedJwks.keys.size > 0) {
     return cachedJwks.keys;
   }
-
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8_000);
   try {
     const res = await fetch(GOOGLE_SECURETOKEN_JWK_URL, { signal: controller.signal });
-    if (!res.ok) {
-      throw new Error(`JWK fetch failed: ${res.status}`);
-    }
+    if (!res.ok) throw new Error(`JWK fetch failed: ${res.status}`);
     const data = (await res.json()) as { keys?: JwkEntry[] };
     const map = new Map<string, CryptoKey>();
     for (const jwk of data.keys || []) {
@@ -236,14 +220,12 @@ interface VerifiedTokenPayload {
   iat?: number;
   admin?: unknown;
   voteAdmin?: unknown;
-  [key: string]: unknown;
 }
 
 async function verifyFirebaseAdminBearer(authHeader: string | null): Promise<{
   ok: boolean;
   status: number;
   error?: string;
-  uid?: string;
 }> {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return {
@@ -284,7 +266,6 @@ async function verifyFirebaseAdminBearer(authHeader: string | null): Promise<{
 
   let key = jwkMap.get(header.kid);
   if (!key) {
-    // Key may have rotated; force-refresh cache once
     cachedJwks = null;
     try {
       jwkMap = await getGoogleSecureTokenKeys();
@@ -337,7 +318,7 @@ async function verifyFirebaseAdminBearer(authHeader: string | null): Promise<{
     return { ok: false, status: 403, error: 'บัญชีนี้ไม่มีสิทธิ์แอดมินสำหรับส่งประกาศลง Discord' };
   }
 
-  return { ok: true, status: 200, uid: payload.sub };
+  return { ok: true, status: 200 };
 }
 
 export async function onRequestPost(
@@ -345,60 +326,52 @@ export async function onRequestPost(
 ): Promise<Response> {
   const { request, env } = context;
 
-  // Same-origin CSRF protection
+  // Same-origin CSRF check
   if (!isSameOriginRequest(request, env)) {
     return jsonResponse({ ok: false, error: 'ไม่อนุญาตให้ส่งคำขอจากเว็บไซต์ภายนอก' }, 403);
   }
 
-  // Verify admin identity cryptographically via Firebase ID Token
+  // Verify Firebase Admin Bearer token cryptographically
   const authCheck = await verifyFirebaseAdminBearer(request.headers.get('Authorization'));
   if (!authCheck.ok) {
     return jsonResponse({ ok: false, error: authCheck.error || 'ไม่มีสิทธิ์ใช้งาน' }, authCheck.status);
   }
 
-  const botToken = (env.DISCORD_BOT_TOKEN || '').trim();
-  if (!botToken) {
-    return jsonResponse(
-      {
-        ok: false,
-        error: 'ยังไม่ได้ตั้งค่า DISCORD_BOT_TOKEN บน Cloudflare Pages กรุณาเพิ่ม Secret ก่อนส่งประกาศ',
-      },
-      503
-    );
-  }
-
-  const channelId = (env.DISCORD_ANNOUNCE_CHANNEL_ID || DEFAULT_ANNOUNCE_CHANNEL_ID).trim();
-  if (!SNOWFLAKE_RE.test(channelId)) {
-    return jsonResponse(
-      { ok: false, error: 'ค่า DISCORD_ANNOUNCE_CHANNEL_ID ไม่ถูกต้อง' },
-      500
-    );
-  }
-
   const rawBodyText = await request.text();
-  if (!rawBodyText || rawBodyText.length > 16_384) {
+  if (!rawBodyText || rawBodyText.length > MAX_BODY_CHARS) {
     return jsonResponse({ ok: false, error: 'ข้อมูลคำขอไม่ถูกต้องหรือมีขนาดใหญ่เกินไป' }, 400);
   }
 
   let body: Record<string, unknown>;
   try {
     const parsed = JSON.parse(rawBodyText);
-    if (!parsed || typeof parsed !== 'object') {
-      throw new Error('Invalid JSON');
-    }
+    if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON');
     body = parsed as Record<string, unknown>;
   } catch {
     return jsonResponse({ ok: false, error: 'รูปแบบข้อมูล JSON ไม่ถูกต้อง' }, 400);
   }
 
-  const title = typeof body.title === 'string' ? body.title.trim().slice(0, 120) : '';
+  const requestedChannel =
+    typeof body.channelId === 'string' && body.channelId.trim()
+      ? body.channelId.trim()
+      : (env.DISCORD_ANNOUNCE_CHANNEL_ID || DEFAULT_ANNOUNCE_CHANNEL_ID).trim();
+
+  if (!SNOWFLAKE_RE.test(requestedChannel)) {
+    return jsonResponse(
+      { ok: false, error: 'กรุณาเลือกห้อง Discord ที่มี Channel ID ถูกต้อง (ตัวเลข 15–22 หลัก)' },
+      400
+    );
+  }
+
+  const title = typeof body.title === 'string' ? body.title.trim().slice(0, 256) : '';
   if (!title) {
-    return jsonResponse({ ok: false, error: 'กรุณาระบุชื่อโปรเจกต์ก่อนส่งประกาศ' }, 400);
+    return jsonResponse({ ok: false, error: 'กรุณาระบุหัวข้อประกาศก่อนส่งครับ' }, 400);
   }
 
   const announceType = resolveAnnounceType(body.type);
   const typeMeta = ANNOUNCE_TYPE_META[announceType];
-  const pingEveryone = body.ping === 'everyone';
+  const colorInt = parseColorInt(body.color, typeMeta.color);
+  const mentionMode = resolveMentionMode(body.mention, body.ping);
 
   const rawStatus = typeof body.status === 'string' ? body.status.trim() : 'translating';
   const statusKey: ProjectStatusKey =
@@ -410,46 +383,162 @@ export async function onRequestPost(
     ? Math.max(0, Math.min(100, Math.round(rawProgress)))
     : 0;
 
-  const rawNote = typeof body.note === 'string' ? body.note.slice(0, 1000) : '';
-  const cleanedNote = cleanDiscordNote(rawNote).slice(0, 1000);
-  const rawGenre = typeof body.genre === 'string' ? body.genre.trim().slice(0, 60) : '';
-  const categoryLabel =
-    rawGenre || (announceType === 'version_update' ? 'ประกาศโปรเจกต์' : 'Visual Novel');
-  const rawVersion = typeof body.version === 'string' ? body.version.trim().slice(0, 32) : '';
+  const customDesc =
+    typeof body.description === 'string' ? body.description.trim().slice(0, 4000) : '';
+  const fallbackNote = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : '';
+  const progressBar = buildProgressBar(progress);
+  const finalDescription =
+    customDesc ||
+    [fallbackNote, `**ความคืบหน้า**\n\`${progressBar}\` **${progress}%**`]
+      .filter(Boolean)
+      .join('\n\n')
+      .slice(0, 4096);
 
-  const rawCover = typeof body.coverUrl === 'string' ? body.coverUrl.trim() : '';
-  const safeCoverUrl = safeHttpsUrl(rawCover, 800);
-  if (rawCover && !safeCoverUrl) {
+  const rawCover = typeof body.imageUrl === 'string' && body.imageUrl.trim()
+    ? body.imageUrl.trim()
+    : typeof body.coverUrl === 'string'
+      ? body.coverUrl.trim()
+      : '';
+  const safeImageUrl = safeHttpsUrl(rawCover, 800);
+  if (rawCover && !safeImageUrl) {
+    return jsonResponse(
+      { ok: false, error: 'ลิงก์รูปภาพสำหรับ Discord ต้องขึ้นต้นด้วย https:// เท่านั้น' },
+      400
+    );
+  }
+
+  const parsedImageData = body.imageBase64 ? parseImageDataUri(body.imageBase64) : null;
+  if (body.imageBase64 && !parsedImageData) {
+    return jsonResponse(
+      { ok: false, error: 'ไฟล์ภาพแนบไม่ถูกต้องหรือมีขนาดเกิน 4 MB (รองรับ PNG / JPEG / WebP)' },
+      400
+    );
+  }
+
+  const safeLinkUrl = safeHttpsUrl(body.linkUrl, 500);
+  const safeBgtUrl = safeHttpsUrl(body.bgtUrl, 500) || DEFAULT_BGT_PROJECTS_URL;
+  const guildId = (env.DISCORD_GUILD_ID || DISCORD_GUILD_ID).trim();
+
+  // Preferred path: forward server-to-server to BGT-Core bot on Wispbyte (WEB_API_SECRET stays server-side)
+  const bgtCoreUrl = safeHttpsUrl(env.BGT_CORE_API_URL, 300).replace(/\/+$/, '');
+  const webApiSecret = (env.WEB_API_SECRET || '').trim();
+  if (bgtCoreUrl && webApiSecret) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), DISCORD_FETCH_TIMEOUT_MS);
+    try {
+      const botRes = await fetch(`${bgtCoreUrl}/api/post-discord`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': webApiSecret,
+        },
+        body: JSON.stringify({
+          channelId: requestedChannel,
+          title,
+          description: finalDescription,
+          color: `#${colorInt.toString(16).padStart(6, '0').toUpperCase()}`,
+          mention: mentionMode,
+          imageUrl: parsedImageData ? '' : safeImageUrl,
+          imageBase64: parsedImageData ? parsedImageData.dataUri : '',
+          linkUrl: safeLinkUrl,
+          bgtUrl: safeBgtUrl,
+        }),
+        signal: controller.signal,
+      });
+
+      interface BgtCorePostResponse {
+        ok?: boolean;
+        messageId?: string;
+        channelId?: string;
+        messageUrl?: string;
+        error?: string;
+      }
+      let botJson: BgtCorePostResponse | null = null;
+      try {
+        botJson = (await botRes.json()) as BgtCorePostResponse;
+      } catch {
+        botJson = null;
+      }
+
+      if (!botRes.ok || !botJson?.ok) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: botJson?.error || `BGT-Core ปฏิเสธคำขอ (HTTP ${botRes.status})`,
+          },
+          502
+        );
+      }
+
+      const msgId = botJson.messageId || '';
+      const msgUrl =
+        safeHttpsUrl(botJson.messageUrl, 300) ||
+        (msgId ? `https://discord.com/channels/${guildId}/${requestedChannel}/${msgId}` : '');
+
+      return jsonResponse({
+        ok: true,
+        via: 'bgt-core',
+        channelId: requestedChannel,
+        messageId: msgId,
+        messageUrl: msgUrl,
+        message: 'โพสต์ลง Discord ผ่านบอท BGT-Core สำเร็จแล้ว!',
+      });
+    } catch (err) {
+      const isAbort = err instanceof Error && err.name === 'AbortError';
+      return jsonResponse(
+        {
+          ok: false,
+          error: isAbort
+            ? 'เชื่อมต่อบอท BGT-Core หมดเวลา กรุณาลองอีกครั้ง'
+            : 'ไม่สามารถเชื่อมต่อบอท BGT-Core ได้ (ตรวจสอบ BGT_CORE_API_URL)',
+        },
+        504
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Fallback path: post directly via Discord REST API when DISCORD_BOT_TOKEN is configured
+  const botToken = (env.DISCORD_BOT_TOKEN || '').trim();
+  if (!botToken) {
     return jsonResponse(
       {
         ok: false,
-        error: 'รูปปกสำหรับ Discord Embed ต้องเป็นลิงก์ https:// สาธารณะเท่านั้น (ไม่รองรับ data: หรือ path ในเครื่อง)',
+        error:
+          'ยังไม่ได้ตั้งค่า BGT_CORE_API_URL + WEB_API_SECRET หรือ DISCORD_BOT_TOKEN บน Cloudflare Pages',
       },
-      400
+      503
     );
   }
 
-  const rawLink = typeof body.linkUrl === 'string' ? body.linkUrl.trim() : '';
-  const safeLinkUrl = safeHttpsUrl(rawLink, 500);
-  if (rawLink && !safeLinkUrl) {
-    return jsonResponse(
-      { ok: false, error: 'ลิงก์หน้าเกม/ดาวน์โหลดต้องขึ้นต้นด้วย https:// เท่านั้น' },
-      400
-    );
-  }
+  const rawGenre = typeof body.genre === 'string' ? body.genre.trim().slice(0, 60) : '';
+  const categoryLabel =
+    rawGenre || (announceType === 'version_update' ? 'ประกาศโปรเจกต์' : 'Visual Novel');
 
-  const safeBgtUrl = safeHttpsUrl(body.bgtUrl, 500) || DEFAULT_BGT_PROJECTS_URL;
   const safeFooterIconUrl = safeHttpsUrl(DEFAULT_BGT_LOGO_URL, 500);
-  const embedTitle = rawVersion
-    ? `${typeMeta.titlePrefix}: ${title} (${rawVersion})`
-    : `${typeMeta.titlePrefix}: ${title}`;
+  const footer: Record<string, string> = { text: DISCORD_BRAND_NAME };
+  if (safeFooterIconUrl) footer.icon_url = safeFooterIconUrl;
 
-  const progressBar = buildProgressBar(progress);
-  const descriptionParts: string[] = [];
-  if (cleanedNote) {
-    descriptionParts.push(cleanedNote);
+  const embed: Record<string, unknown> = {
+    author: { name: DISCORD_BRAND_NAME },
+    title: title.slice(0, 256),
+    description: finalDescription,
+    color: colorInt,
+    url: safeLinkUrl || safeBgtUrl,
+    fields: [
+      { name: '📌 สถานะ', value: statusMeta.label, inline: true },
+      { name: '🏷️ ประเภท', value: categoryLabel, inline: true },
+    ],
+    footer,
+    timestamp: new Date().toISOString(),
+  };
+
+  if (parsedImageData) {
+    embed.image = { url: `attachment://bgt-progress.${parsedImageData.ext}` };
+  } else if (safeImageUrl) {
+    embed.image = { url: safeImageUrl };
   }
-  descriptionParts.push(`**ความคืบหน้า**\n\`${progressBar}\` **${progress}%**`);
 
   const linkButtons: Record<string, unknown>[] = [
     {
@@ -470,83 +559,69 @@ export async function onRequestPost(
     });
   }
 
-  const footer: Record<string, string> = { text: DISCORD_BRAND_NAME };
-  if (safeFooterIconUrl) {
-    footer.icon_url = safeFooterIconUrl;
-  }
-
-  const embed: Record<string, unknown> = {
-    author: { name: DISCORD_BRAND_NAME },
-    title: embedTitle.slice(0, 256),
-    description: descriptionParts.join('\n\n').slice(0, 4096),
-    color: typeMeta.color,
-    url: safeLinkUrl || safeBgtUrl,
-    fields: [
-      { name: '📌 สถานะ', value: statusMeta.label, inline: true },
-      { name: '🏷️ ประเภท', value: categoryLabel, inline: true },
-    ],
-    footer,
-    timestamp: new Date().toISOString(),
-  };
-
-  if (safeCoverUrl) {
-    embed.image = { url: safeCoverUrl };
-  }
-
   const messagePayload: Record<string, unknown> = {
     embeds: [embed],
-    components: [
-      {
-        type: 1,
-        components: linkButtons,
-      },
-    ],
+    components: [{ type: 1, components: linkButtons }],
     allowed_mentions: {
-      parse: pingEveryone ? ['everyone'] : [],
+      parse: mentionMode === 'everyone' || mentionMode === 'here' ? ['everyone'] : [],
     },
   };
-  if (pingEveryone) {
-    messagePayload.content = '@everyone';
-  }
+  if (mentionMode === 'everyone') messagePayload.content = '@everyone';
+  if (mentionMode === 'here') messagePayload.content = '@here';
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DISCORD_FETCH_TIMEOUT_MS);
   try {
-    const discordRes = await fetch(`${DISCORD_API}/channels/${channelId}/messages`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bot ${botToken}`,
-        'Content-Type': 'application/json',
-        'User-Agent': 'BGT-Announcer/1.0 (+https://bgt-duz.pages.dev)',
-      },
-      body: JSON.stringify(messagePayload),
-      signal: controller.signal,
-    });
+    let fetchInit: RequestInit;
+    if (parsedImageData) {
+      const form = new FormData();
+      form.append('payload_json', JSON.stringify(messagePayload));
+      form.append(
+        'files[0]',
+        new Blob([toArrayBuffer(parsedImageData.bytes)], { type: parsedImageData.mime }),
+        `bgt-progress.${parsedImageData.ext}`
+      );
+      fetchInit = {
+        method: 'POST',
+        headers: {
+          Authorization: `Bot ${botToken}`,
+          'User-Agent': 'BGT-Announcer/1.0 (+https://bgt-duz.pages.dev)',
+        },
+        body: form,
+        signal: controller.signal,
+      };
+    } else {
+      fetchInit = {
+        method: 'POST',
+        headers: {
+          Authorization: `Bot ${botToken}`,
+          'Content-Type': 'application/json',
+          'User-Agent': 'BGT-Announcer/1.0 (+https://bgt-duz.pages.dev)',
+        },
+        body: JSON.stringify(messagePayload),
+        signal: controller.signal,
+      };
+    }
 
+    const discordRes = await fetch(`${DISCORD_API}/channels/${requestedChannel}/messages`, fetchInit);
     if (!discordRes.ok) {
       if (discordRes.status === 401) {
-        return jsonResponse(
-          { ok: false, error: 'DISCORD_BOT_TOKEN ไม่ถูกต้องหรือหมดอายุ กรุณาตรวจสอบบน Cloudflare Pages' },
-          502
-        );
+        return jsonResponse({ ok: false, error: 'DISCORD_BOT_TOKEN ไม่ถูกต้องหรือหมดอายุ' }, 502);
       }
       if (discordRes.status === 403) {
         return jsonResponse(
-          { ok: false, error: 'บอท BGT ไม่มีสิทธิ์ส่งข้อความหรือแนบ Embed ในห้องประกาศนี้ (กรุณาเช็กสิทธิ์ Send Messages & Embed Links)' },
+          { ok: false, error: 'บอท BGT-Core ไม่มีสิทธิ์ส่งข้อความ/แนบไฟล์ในห้องนี้' },
           502
         );
       }
       if (discordRes.status === 404) {
         return jsonResponse(
-          { ok: false, error: `ไม่พบห้องประกาศ Discord (ID: ${channelId}) กรุณาตรวจสอบว่าบอทอยู่ในเซิร์ฟเวอร์` },
+          { ok: false, error: `ไม่พบห้อง Discord (ID: ${requestedChannel})` },
           502
         );
       }
       if (discordRes.status === 429) {
-        return jsonResponse(
-          { ok: false, error: 'ส่งประกาศถี่เกินไป (Discord Rate Limit) กรุณารอสักครู่แล้วลองใหม่อีกครั้ง' },
-          429
-        );
+        return jsonResponse({ ok: false, error: 'ส่งข้อความถี่เกินไป (Rate Limit) กรุณารอสักครู่' }, 429);
       }
       return jsonResponse(
         { ok: false, error: `ส่งประกาศลง Discord ไม่สำเร็จ (HTTP ${discordRes.status})` },
@@ -555,10 +630,17 @@ export async function onRequestPost(
     }
 
     const created = (await discordRes.json()) as { id?: string };
+    const messageId = created.id || '';
+    const messageUrl = messageId
+      ? `https://discord.com/channels/${guildId}/${requestedChannel}/${messageId}`
+      : '';
+
     return jsonResponse({
       ok: true,
-      messageId: created.id || '',
-      channelId,
+      via: 'discord-api',
+      messageId,
+      channelId: requestedChannel,
+      messageUrl,
       message: 'ประกาศลง Discord สำเร็จแล้ว!',
     });
   } catch (err) {
