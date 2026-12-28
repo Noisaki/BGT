@@ -30,7 +30,7 @@ import {
 import { pickLang, type SiteLang } from '../lib/i18n';
 import {
   THAI_MOD_HUB_PLATFORM_DOWNLOADS,
-  THAI_MOD_HUB_RELEASE_URLS,
+  resolvePlatformDownloadUrl,
   type ThaiModHubGame,
   type ThaiModHubPlatform,
 } from '../lib/thaiModHubCatalog';
@@ -107,22 +107,25 @@ export function ThaiModHubDownloadButtons({
 }: {
   variant?: 'hero' | 'modal';
 }) {
+  const { hubVersionInfo } = useApp();
   return (
     <div className="grid grid-cols-2 gap-2">
       {THAI_MOD_HUB_PLATFORM_DOWNLOADS.map((item) => {
         const meta = PLATFORM_META[item.id];
         const Icon = meta.Icon;
         const tone = DOWNLOAD_BUTTON_STYLES[item.id][variant];
+        const href = resolvePlatformDownloadUrl(item.id, hubVersionInfo);
+        const filename = href.split('/').pop() || item.filename;
         return (
           <a
             key={item.id}
-            href={item.url}
+            href={href}
             target="_blank"
             rel="noopener noreferrer"
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-bold transition-colors ${
               variant === 'hero' ? 'px-3.5 py-2.5 text-xs sm:text-sm' : 'px-3 py-2.5 text-xs'
             } ${tone}`}
-            title={item.filename}
+            title={filename}
           >
             <Icon className="w-4 h-4 shrink-0" />
             <span>{item.label}</span>
@@ -355,7 +358,7 @@ interface GameDetailModalProps {
 }
 
 export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
-  const { siteLang, showToast } = useApp();
+  const { siteLang, showToast, hubVersionInfo } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [missingAppOpen, setMissingAppOpen] = useState(false);
   const [installProgress, setInstallProgress] = useState<InstallProgress>({
@@ -396,7 +399,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
   const sizeLabel = isThai ? game.size : game.sizeEn || game.size;
   const tags = isThai ? game.tags : game.tagsEn.length > 0 ? game.tagsEn : game.tags;
   const changelog = isThai ? game.changelog : game.changelogEn || game.changelog;
-  const pcHubUrl = THAI_MOD_HUB_RELEASE_URLS.windows;
+  const pcHubUrl = resolvePlatformDownloadUrl('windows', hubVersionInfo);
   const fsSupported = isFileSystemAccessSupported();
   const isZip = isZipArchiveUrl(game.downloadUrl);
   const isInstalling =

@@ -4,10 +4,10 @@
 
 | แพลตฟอร์ม | ชื่อไฟล์ที่ต้องตรงเป๊ะ | ลิงก์ถาวร |
 | :--- | :--- | :--- |
-| Windows | `Thai_Mod_Hub_Windows.exe` | `https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Windows.exe` |
+| Windows | `Thai_Mod_Hub.exe` | `https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub.exe` |
 | macOS | `Thai_Mod_Hub_macOS.zip` | `https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_macOS.zip` |
 | Linux | `Thai_Mod_Hub_Linux` | `https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Linux` |
-| Android | `Thai_Mod_Hub_Android_APK.apk` | `https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Android_APK.apk` |
+| Android | `Thai_Mod_Hub_Android.apk` | `https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Android.apk` |
 
 ---
 
@@ -52,7 +52,7 @@ jobs:
         include:
           - platform: windows
             os: windows-latest
-            asset_name: Thai_Mod_Hub_Windows.exe
+            asset_name: Thai_Mod_Hub.exe
           - platform: macos
             os: macos-latest
             asset_name: Thai_Mod_Hub_macOS.zip
@@ -74,12 +74,12 @@ jobs:
         run: |
           mkdir -p dist-release
           # ตัวอย่าง PyInstaller:
-          #   Windows: cp dist/*.exe dist-release/Thai_Mod_Hub_Windows.exe
+          #   Windows: cp dist/*.exe dist-release/Thai_Mod_Hub.exe
           #   macOS:   ditto -c -k --sequesterRsrc --keepParent dist/*.app dist-release/Thai_Mod_Hub_macOS.zip
           #   Linux:   cp dist/Thai_Mod_Hub dist-release/Thai_Mod_Hub_Linux
           #
           # ตัวอย่าง Electron Builder:
-          #   Windows: cp dist/*.exe dist-release/Thai_Mod_Hub_Windows.exe
+          #   Windows: cp dist/*.exe dist-release/Thai_Mod_Hub.exe
           #   macOS:   cp dist/*.zip dist-release/Thai_Mod_Hub_macOS.zip
           #   Linux:   cp dist/*.AppImage dist-release/Thai_Mod_Hub_Linux
 
@@ -160,14 +160,14 @@ jobs:
             echo "::error::ไม่พบไฟล์ .apk ใน app/build/outputs/apk/release"
             exit 1
           fi
-          cp "$APK_FILE" dist-release/Thai_Mod_Hub_Android_APK.apk
+          cp "$APK_FILE" dist-release/Thai_Mod_Hub_Android.apk
 
       - name: Ensure latest release exists & upload APK
         env:
           GH_TOKEN: ${{ secrets.ASSETS_REPO_TOKEN }}
           TARGET_REPO: Noisaki/thai-mod-hub-assets
           TAG: latest
-          ASSET_PATH: dist-release/Thai_Mod_Hub_Android_APK.apk
+          ASSET_PATH: dist-release/Thai_Mod_Hub_Android.apk
         run: |
           if ! gh release view "$TAG" --repo "$TARGET_REPO" >/dev/null 2>&1; then
             gh release create "$TAG" \

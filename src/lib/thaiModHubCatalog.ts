@@ -4,6 +4,10 @@ export const THAI_MOD_HUB_GAMES_JSON_URL =
   'https://raw.githubusercontent.com/Noisaki/thai-mod-hub-assets/main/games.json';
 export const THAI_MOD_HUB_VERSION_JSON_URL =
   'https://raw.githubusercontent.com/Noisaki/thai-mod-hub-assets/main/version.json';
+export const THAI_MOD_HUB_ANDROID_VERSION_JSON_URL =
+  'https://raw.githubusercontent.com/Noisaki/thai-mod-hub-assets/main/android_version.json';
+
+const TRUSTED_RELEASE_URL_PREFIX = 'https://github.com/Noisaki/thai-mod-hub-assets/releases/';
 
 export const THAI_MOD_HUB_CACHE_KEY = 'bgt_tmh_catalog_cache_v1';
 export const THAI_MOD_HUB_VERSION_CACHE_KEY = 'bgt_tmh_version_cache_v1';
@@ -14,13 +18,13 @@ export type ThaiModHubPlatform = 'windows' | 'android' | 'macos' | 'linux';
 
 export const THAI_MOD_HUB_RELEASE_URLS: Record<ThaiModHubPlatform, string> = {
   windows:
-    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Windows.exe',
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub.exe',
   macos:
     'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_macOS.zip',
   linux:
     'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Linux',
   android:
-    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Android_APK.apk',
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Android.apk',
 };
 
 export interface ThaiModHubPlatformDownload {
@@ -36,7 +40,7 @@ export const THAI_MOD_HUB_PLATFORM_DOWNLOADS: readonly ThaiModHubPlatformDownloa
     id: 'windows',
     label: 'Windows',
     extLabel: '.exe',
-    filename: 'Thai_Mod_Hub_Windows.exe',
+    filename: 'Thai_Mod_Hub.exe',
     url: THAI_MOD_HUB_RELEASE_URLS.windows,
   },
   {
@@ -57,7 +61,7 @@ export const THAI_MOD_HUB_PLATFORM_DOWNLOADS: readonly ThaiModHubPlatformDownloa
     id: 'android',
     label: 'Android',
     extLabel: '.apk',
-    filename: 'Thai_Mod_Hub_Android_APK.apk',
+    filename: 'Thai_Mod_Hub_Android.apk',
     url: THAI_MOD_HUB_RELEASE_URLS.android,
   },
 ];
@@ -67,8 +71,32 @@ export interface ThaiModHubVersionInfo {
   exeUrl: string;
   linuxUrl: string;
   macUrl: string;
+  androidVersion?: string;
+  androidUrl?: string;
   notes: string;
   fetchedAt: number;
+}
+
+function sanitizeTrustedReleaseUrl(raw: unknown): string {
+  const safe = sanitizeSafeHref(cleanStr(raw, 500));
+  if (!safe || !safe.startsWith(TRUSTED_RELEASE_URL_PREFIX)) return '';
+  return safe;
+}
+
+/** Prefer trusted GitHub Release URL from version.json / android_version.json, falling back to /releases/latest/download/... */
+export function resolvePlatformDownloadUrl(
+  platform: ThaiModHubPlatform,
+  versionInfo?: Pick<ThaiModHubVersionInfo, 'exeUrl' | 'linuxUrl' | 'macUrl' | 'androidUrl'> | null
+): string {
+  const candidate =
+    platform === 'windows'
+      ? versionInfo?.exeUrl
+      : platform === 'macos'
+        ? versionInfo?.macUrl
+        : platform === 'linux'
+          ? versionInfo?.linuxUrl
+          : versionInfo?.androidUrl;
+  return sanitizeTrustedReleaseUrl(candidate) || THAI_MOD_HUB_RELEASE_URLS[platform];
 }
 
 export interface RawThaiModHubGame {
@@ -491,13 +519,21 @@ export async function fetchThaiModHubVersion(opts?: {
   const timer = setTimeout(() => controller.abort(), THAI_MOD_HUB_FETCH_TIMEOUT_MS);
 
   try {
-    const res = await fetch(THAI_MOD_HUB_VERSION_JSON_URL, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-      cache: force ? 'no-store' : 'default',
-    });
-    if (!res.ok) return null;
-    const raw = (await res.json()) as {
+    const [pcRes, androidRes] = await Promise.allSettled([
+      fetch(THAI_MOD_HUB_VERSION_JSON_URL, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+        cache: force ? 'no-store' : 'default',
+      }),
+      fetch(THAI_MOD_HUB_ANDROID_VERSION_JSON_URL, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+        cache: force ? 'no-store' : 'default',
+      }),
+    ]);
+
+    if (pcRes.status !== 'fulfilled' || !pcRes.value.ok) return null;
+    const raw = (await pcRes.value.json()) as {
       version?: unknown;
       exe_url?: unknown;
       linux_url?: unknown;
@@ -507,11 +543,29 @@ export async function fetchThaiModHubVersion(opts?: {
     const version = formatVersionLabel(raw?.version);
     if (!version) return null;
 
+    let androidVersion = '';
+    let androidUrl = '';
+    if (androidRes.status === 'fulfilled' && androidRes.value.ok) {
+      try {
+        const androidRaw = (await androidRes.value.json()) as {
+          version_name?: unknown;
+          version?: unknown;
+          apk_url?: unknown;
+        };
+        androidVersion = formatVersionLabel(androidRaw?.version_name ?? androidRaw?.version);
+        androidUrl = sanitizeTrustedReleaseUrl(androidRaw?.apk_url);
+      } catch {
+        // Keep PC version info even if Android metadata fails to parse
+      }
+    }
+
     const info: ThaiModHubVersionInfo = {
       version,
-      exeUrl: sanitizeSafeHref(cleanStr(raw.exe_url, 500)),
-      linuxUrl: sanitizeSafeHref(cleanStr(raw.linux_url, 500)),
-      macUrl: sanitizeSafeHref(cleanStr(raw.mac_url, 500)),
+      exeUrl: sanitizeTrustedReleaseUrl(raw.exe_url),
+      linuxUrl: sanitizeTrustedReleaseUrl(raw.linux_url),
+      macUrl: sanitizeTrustedReleaseUrl(raw.mac_url),
+      androidVersion: androidVersion || undefined,
+      androidUrl: androidUrl || undefined,
       notes: cleanStr(raw.notes, 1000),
       fetchedAt: now,
     };

@@ -45,7 +45,12 @@ import {
   sanitizeTrustedGameUrl,
   validateImageUploadFile,
 } from './rules.ts';
-import { resolveLegacyItchUrl } from './thaiModHubCatalog.ts';
+import {
+  THAI_MOD_HUB_PLATFORM_DOWNLOADS,
+  THAI_MOD_HUB_RELEASE_URLS,
+  resolveLegacyItchUrl,
+  resolvePlatformDownloadUrl,
+} from './thaiModHubCatalog.ts';
 import { classifyDiscordTag, sanitizeDiscordRequestUrl } from './discordRequests.ts';
 
 describe('BGT Level & Rarity Math', () => {
@@ -504,5 +509,60 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.equal(findFallbackGameCover('The Smoke Room Holiday Specials'), 'images/smoke.jpg');
     assert.equal(findFallbackGameCover('Tavern of Spear v0.39.4 (Thai Ver.)'), 'images/tavern.jpg');
     assert.equal(findFallbackGameCover('Unknown Indie VN'), '');
+  });
+
+  it('matches Thai Mod Hub release asset filenames and resolves trusted live URLs', () => {
+    assert.equal(
+      THAI_MOD_HUB_RELEASE_URLS.windows,
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub.exe'
+    );
+    assert.equal(
+      THAI_MOD_HUB_RELEASE_URLS.android,
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Android.apk'
+    );
+    assert.equal(
+      THAI_MOD_HUB_RELEASE_URLS.linux,
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Linux'
+    );
+    assert.equal(
+      THAI_MOD_HUB_RELEASE_URLS.macos,
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_macOS.zip'
+    );
+
+    const names = Object.fromEntries(THAI_MOD_HUB_PLATFORM_DOWNLOADS.map((d) => [d.id, d.filename]));
+    assert.deepEqual(names, {
+      windows: 'Thai_Mod_Hub.exe',
+      macos: 'Thai_Mod_Hub_macOS.zip',
+      linux: 'Thai_Mod_Hub_Linux',
+      android: 'Thai_Mod_Hub_Android.apk',
+    });
+
+    // Prefers trusted version.json / android_version.json release URLs and rejects untrusted hosts
+    assert.equal(
+      resolvePlatformDownloadUrl('windows', {
+        exeUrl: 'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/2.4.1/Thai_Mod_Hub.exe',
+        linuxUrl: '',
+        macUrl: '',
+        androidUrl: 'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/2.4.1/Thai_Mod_Hub_Android.apk',
+      }),
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/2.4.1/Thai_Mod_Hub.exe'
+    );
+    assert.equal(
+      resolvePlatformDownloadUrl('android', {
+        exeUrl: '',
+        linuxUrl: '',
+        macUrl: '',
+        androidUrl: 'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/2.4.1/Thai_Mod_Hub_Android.apk',
+      }),
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/2.4.1/Thai_Mod_Hub_Android.apk'
+    );
+    assert.equal(
+      resolvePlatformDownloadUrl('windows', {
+        exeUrl: 'https://evil.example/Thai_Mod_Hub.exe',
+        linuxUrl: '',
+        macUrl: '',
+      }),
+      THAI_MOD_HUB_RELEASE_URLS.windows
+    );
   });
 });
