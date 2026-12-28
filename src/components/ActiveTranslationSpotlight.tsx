@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Camera,
   Clock,
   ExternalLink,
   Flame,
@@ -13,6 +14,7 @@ import { PROJECT_STATUS_META } from '../lib/constants';
 import { formatCompactLang, getProjectStatusLabel, pickLang, type SiteLang } from '../lib/i18n';
 import { findFallbackGameCover, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import type { ProjectStatus, TranslationProject } from '../lib/types';
+import { ProgressCardExportModal } from './ProgressCardExportModal';
 import { SmartImage } from './SmartImage';
 
 export const STATUS_BAR_COLORS: Record<ProjectStatus, string> = {
@@ -129,9 +131,11 @@ export function ActiveTranslationSpotlight() {
     hypeProject,
     openAdminEditor,
     setPage,
+    showToast,
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
+  const [exportProject, setExportProject] = useState<TranslationProject | null>(null);
 
   const sortedWip = useMemo(() => {
     return projects
@@ -423,14 +427,37 @@ export function ActiveTranslationSpotlight() {
                           </a>
                         )}
                         {isAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => openAdminEditor('projects', p.id)}
-                            aria-label={t({ th: 'แก้ไขโปรเจกต์', en: 'Edit project', ja: '編集', ko: '편집', zh: '编辑' })}
-                            className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer transition-colors"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setExportProject(p)}
+                              title={t({
+                                th: 'ส่งออกรูปการ์ดความคืบหน้า (PNG)',
+                                en: 'Export progress card (PNG)',
+                                ja: '進捗カードをPNG出力',
+                                ko: '진행률 카드 PNG 내보내기',
+                                zh: '导出进度卡片 (PNG)',
+                              })}
+                              aria-label={t({
+                                th: 'ส่งออกรูปการ์ดความคืบหน้า',
+                                en: 'Export progress card',
+                                ja: '進捗カードを出力',
+                                ko: '진행률 카드 내보내기',
+                                zh: '导出进度卡片',
+                              })}
+                              className="p-1.5 rounded-lg text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 cursor-pointer transition-colors"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openAdminEditor('projects', p.id)}
+                              aria-label={t({ th: 'แก้ไขโปรเจกต์', en: 'Edit project', ja: '編集', ko: '편집', zh: '编辑' })}
+                              className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -441,6 +468,15 @@ export function ActiveTranslationSpotlight() {
           </div>
         )}
       </div>
+
+      {isAdmin && (
+        <ProgressCardExportModal
+          project={exportProject}
+          siteLang={siteLang}
+          onClose={() => setExportProject(null)}
+          showToast={showToast}
+        />
+      )}
     </section>
   );
 }

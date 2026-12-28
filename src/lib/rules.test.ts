@@ -52,6 +52,7 @@ import {
   resolvePlatformDownloadUrl,
 } from './thaiModHubCatalog.ts';
 import { classifyDiscordTag, sanitizeDiscordRequestUrl } from './discordRequests.ts';
+import { buildFacebookCaption, buildProgressExportFilename } from './progressCardExport.ts';
 
 describe('BGT Level & Rarity Math', () => {
   it('returns level 1 for zero or negative hearts', () => {
@@ -564,5 +565,34 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
       }),
       THAI_MOD_HUB_RELEASE_URLS.windows
     );
+  });
+
+  it('builds safe progress card PNG filenames and Facebook captions', () => {
+    assert.equal(
+      buildProgressExportFilename('The Smoke Room Holiday Specials'),
+      'BGT-Progress-The-Smoke-Room-Holiday-Specials.png'
+    );
+    assert.equal(
+      buildProgressExportFilename('Tavern/of:Spear? *v0.39*'),
+      'BGT-Progress-Tavern-of-Spear-v0-39.png'
+    );
+    assert.equal(buildProgressExportFilename('   '), 'BGT-Progress-Project.png');
+
+    const caption = buildFacebookCaption(
+      {
+        title: 'The Smoke Room Holiday Specials',
+        status: 'translating',
+        progress: 42,
+        hypeCount: 106,
+        note: 'กำลังเร่งแปลบทคริสต์มาส',
+        devName: 'The Goodnight Fellowship',
+      },
+      'กำลังแปล',
+      'https://bgt-duz.pages.dev/'
+    );
+    assert.match(caption, /The Smoke Room Holiday Specials/);
+    assert.match(caption, /กำลังแปล \(42%\)/);
+    assert.match(caption, /106/);
+    assert.match(caption, /https:\/\/bgt-duz\.pages\.dev\/#\/projects/);
   });
 });
