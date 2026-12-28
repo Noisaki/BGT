@@ -637,6 +637,60 @@ export function sanitizeSafeImageSrc(raw: string | undefined | null, maxLen = 40
   return sanitizeSafeHref(s);
 }
 
+/** Detect temporary signed Discord CDN attachment URLs that expire after ~24h */
+export function isExpiringDiscordCdnUrl(raw: string | undefined | null): boolean {
+  const s = String(raw || '').trim();
+  if (!s) return false;
+  try {
+    const parsed = new URL(s);
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'cdn.discordapp.com' && host !== 'media.discordapp.net') return false;
+    const p = parsed.pathname.toLowerCase();
+    if (p.startsWith('/attachments/') || p.startsWith('/ephemeral-attachments/')) return true;
+    return parsed.searchParams.has('ex') && parsed.searchParams.has('hm');
+  } catch {
+    return false;
+  }
+}
+
+/** Check whether a signed Discord CDN attachment URL has already passed its hex `ex` expiry */
+export function isDiscordCdnUrlExpired(raw: string | undefined | null, nowMs = Date.now()): boolean {
+  if (!isExpiringDiscordCdnUrl(raw)) return false;
+  try {
+    const parsed = new URL(String(raw).trim());
+    const exHex = parsed.searchParams.get('ex') || '';
+    if (!/^[0-9a-f]+$/i.test(exHex)) return false;
+    const exSec = parseInt(exHex, 16);
+    if (!Number.isFinite(exSec) || exSec <= 0) return false;
+    return exSec * 1000 <= nowMs;
+  } catch {
+    return false;
+  }
+}
+
+const LOCAL_GAME_COVER_FALLBACKS: ReadonlyArray<{ pattern: RegExp; cover: string }> = [
+  { pattern: /\bsmoke\s*room\b/i, cover: 'images/smoke.jpg' },
+  { pattern: /\btavern\s*of\s*spear\b/i, cover: 'images/tavern.jpg' },
+  { pattern: /\bpromises\s*to\s*keep\b/i, cover: 'images/promises.jpg' },
+  { pattern: /\bdo\s*not\s*kill\s*me\s*jacob\b|\bjacob\b/i, cover: 'images/jacob.jpg' },
+  { pattern: /\bafter\s*class\b/i, cover: 'images/afterclass.jpg' },
+  { pattern: /\barches\b/i, cover: 'images/arches.jpg' },
+  { pattern: /\brepeat\b/i, cover: 'images/repeat.jpg' },
+  { pattern: /\becho\b/i, cover: 'images/echo.jpg' },
+  { pattern: /\b2\s*hours\b/i, cover: 'images/2hours.jpg' },
+  { pattern: /\bgrove\b/i, cover: 'images/grove.jpg' },
+  { pattern: /\bflagon\b/i, cover: 'images/flagon.jpg' },
+  { pattern: /\btemptation\b/i, cover: 'images/temptation.jpg' },
+];
+
+/** Match a project title to a bundled local fallback cover image under images/ */
+export function findFallbackGameCover(title: string | undefined | null): string {
+  const s = String(title || '').trim();
+  if (!s) return '';
+  const hit = LOCAL_GAME_COVER_FALLBACKS.find((entry) => entry.pattern.test(s));
+  return hit ? hit.cover : '';
+}
+
 /** Validate uploaded image File (blocks SVG and oversized files before compression) */
 export function validateImageUploadFile(file: { type: string; size: number }, maxBytes = 5 * 1024 * 1024): {
   ok: boolean;

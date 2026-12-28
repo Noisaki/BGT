@@ -78,6 +78,8 @@ import {
 } from '../lib/quiz';
 import { slugifyGameId } from '../lib/quizDatabase';
 import {
+  isDiscordCdnUrlExpired,
+  isExpiringDiscordCdnUrl,
   isVerifiedVoteAdmin,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
@@ -206,6 +208,16 @@ function ImageField({
           </>
         )}
       </div>
+      {isExpiringDiscordCdnUrl(value) && (
+        <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/35 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <span>
+            {isDiscordCdnUrlExpired(value)
+              ? 'ลิงก์รูปจาก Discord นี้หมดอายุแล้ว (โหลดไม่ขึ้น) — กรุณาเปลี่ยนเป็นลิงก์ถาวร เช่น รูปปกจาก itch.io, วางไฟล์ใน images/ หรืออัปโหลดรูปใหม่ครับ'
+              : 'ลิงก์รูปจาก Discord เป็นลิงก์ชั่วคราว (หมดอายุใน ~24 ชม.) — แนะนำให้เปลี่ยนเป็นลิงก์ถาวร เช่น รูปปกจาก itch.io, images/ หรืออัปโหลดรูปใหม่ครับ'}
+          </span>
+        </p>
+      )}
       {externalOnly && !externalReady && (
         <p className="text-[10px] text-slate-400">
           โหมดไม่เก็บ Base64 — วางลิงก์รูป https:// จาก ImgBB หรือ Cloudflare R2 (ตั้งค่า VITE_IMAGE_UPLOAD_ENDPOINT เพื่อเปิดปุ่มอัปโหลด)

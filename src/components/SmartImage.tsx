@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Gamepad2, Sparkles, User } from 'lucide-react';
-import { sanitizeSafeImageSrc } from '../lib/rules';
+import { isDiscordCdnUrlExpired, sanitizeSafeImageSrc } from '../lib/rules';
 
 interface SmartImageProps {
   src?: string;
+  fallbackSrc?: string;
   alt: string;
   className?: string;
   fallbackLabel?: string;
@@ -28,25 +29,43 @@ function pickGradient(text: string): string {
 
 export function SmartImage({
   src,
+  fallbackSrc,
   alt,
   className = '',
   fallbackLabel,
   variant = 'game',
 }: SmartImageProps) {
-  const safeSrc = sanitizeSafeImageSrc(src);
-  const [failed, setFailed] = useState(!safeSrc);
+  const safePrimary = sanitizeSafeImageSrc(src);
+  const safeFallback = sanitizeSafeImageSrc(fallbackSrc);
+  const primaryUsable = safePrimary && !isDiscordCdnUrlExpired(safePrimary) ? safePrimary : '';
+  const initialStage: 'primary' | 'fallback' | 'empty' = primaryUsable
+    ? 'primary'
+    : safeFallback
+      ? 'fallback'
+      : 'empty';
+
+  const [stage, setStage] = useState<'primary' | 'fallback' | 'empty'>(initialStage);
 
   useEffect(() => {
-    setFailed(!safeSrc);
-  }, [safeSrc]);
+    setStage(initialStage);
+  }, [initialStage]);
 
-  if (!failed && safeSrc) {
+  const activeSrc =
+    stage === 'primary' ? primaryUsable : stage === 'fallback' ? safeFallback : '';
+
+  if (activeSrc) {
     return (
       <img
-        src={safeSrc}
+        src={activeSrc}
         alt={alt}
         referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
+        onError={() => {
+          if (stage === 'primary' && safeFallback && safeFallback !== primaryUsable) {
+            setStage('fallback');
+          } else {
+            setStage('empty');
+          }
+        }}
         className={className}
       />
     );

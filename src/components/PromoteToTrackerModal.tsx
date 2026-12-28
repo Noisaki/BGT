@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ExternalLink, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ExternalLink, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
 import { pickLang, type SiteLang } from '../lib/i18n';
-import { sanitizeSafeHref, sanitizeSafeImageSrc } from '../lib/rules';
+import {
+  findFallbackGameCover,
+  isDiscordCdnUrlExpired,
+  isExpiringDiscordCdnUrl,
+  sanitizeSafeHref,
+  sanitizeSafeImageSrc,
+} from '../lib/rules';
 import type { ProjectStatus, TranslationProject } from '../lib/types';
 import { SmartImage } from './SmartImage';
 
@@ -27,7 +33,7 @@ export function PromoteToTrackerModal({
   onClose,
   onConfirm,
 }: PromoteToTrackerModalProps) {
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
   const [title, setTitle] = useState('');
   const [cover, setCover] = useState('');
@@ -62,6 +68,9 @@ export function PromoteToTrackerModal({
   if (!candidate) return null;
 
   const previewCover = sanitizeSafeImageSrc(cover);
+  const fallbackCover = findFallbackGameCover(title || candidate.title);
+  const isDiscordCover = isExpiringDiscordCdnUrl(cover);
+  const isDiscordCoverExpired = isDiscordCover && isDiscordCdnUrlExpired(cover);
   const safeUrl = sanitizeSafeHref(url);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -138,9 +147,14 @@ export function PromoteToTrackerModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          {previewCover && (
+          {(previewCover || fallbackCover) && (
             <div className="aspect-[16/9] w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900">
-              <SmartImage src={previewCover} alt={title || candidate.title} className="w-full h-full object-cover" />
+              <SmartImage
+                src={previewCover}
+                fallbackSrc={fallbackCover}
+                alt={title || candidate.title}
+                className="w-full h-full object-cover"
+              />
             </div>
           )}
 
@@ -223,6 +237,53 @@ export function PromoteToTrackerModal({
               </select>
             </div>
           </div>
+
+          {isDiscordCover && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div className="space-y-1 min-w-0 flex-1">
+                <p className="font-semibold">
+                  {isDiscordCoverExpired
+                    ? t({
+                        th: 'ลิงก์รูปจาก Discord นี้หมดอายุแล้ว',
+                        en: 'This Discord image link has already expired.',
+                        ja: 'このDiscord画像リンクは期限切れです。',
+                        ko: '이 Discord 이미지 링크는 이미 만료되었습니다.',
+                        zh: '此 Discord 图片链接已过期。',
+                      })
+                    : t({
+                        th: 'ลิงก์รูปจาก Discord เป็นลิงก์ชั่วคราว (หมดอายุใน ~24 ชม.)',
+                        en: 'Discord attachment links are temporary (~24h expiry).',
+                        ja: 'Discordの画像リンクは一時的です（約24時間で期限切れ）。',
+                        ko: 'Discord 첨부 이미지 링크는 임시입니다 (약 24시간 후 만료).',
+                        zh: 'Discord 附件图片链接为临时链接（约 24 小时后过期）。',
+                      })}
+                </p>
+                <p className="text-amber-700/90 dark:text-amber-200/80">
+                  {t({
+                    th: 'แนะนำให้เปลี่ยนเป็นลิงก์ถาวร เช่น รูปปกจาก itch.io หรือ images/... ก่อนบันทึกครับ',
+                    en: 'Replace it with a permanent URL (e.g., itch.io cover or images/...) to prevent broken images.',
+                    ja: '画像切れを防ぐため、itch.ioのURLや images/... などの恒久リンクへの変更をおすすめします。',
+                    ko: '이미지가 깨지지 않도록 itch.io 표지 URL이나 images/... 같은 영구 링크로 교체하는 것을 권장합니다.',
+                    zh: '建议替换为永久链接（如 itch.io 封面或 images/...）以防止图片失效。',
+                  })}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCover('')}
+                  className="inline-flex items-center gap-1 font-bold underline hover:opacity-80 cursor-pointer"
+                >
+                  {t({
+                    th: 'ล้างลิงก์ชั่วคราว',
+                    en: 'Clear temporary link',
+                    ja: '一時リンクを消去',
+                    ko: '임시 링크 지우기',
+                    zh: '清除临时链接',
+                  })}
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">

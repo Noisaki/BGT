@@ -11,7 +11,7 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { PROJECT_STATUS_META } from '../lib/constants';
 import { formatCompactLang, getProjectStatusLabel, pickLang, type SiteLang } from '../lib/i18n';
-import { isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
+import { findFallbackGameCover, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import type { ProjectStatus, TranslationProject } from '../lib/types';
 import { SmartImage } from './SmartImage';
 
@@ -321,6 +321,7 @@ export function ActiveTranslationSpotlight() {
                   <div className="relative rounded-xl overflow-hidden shrink-0 w-full sm:w-40 md:w-36 lg:w-44 aspect-[16/9] bg-slate-200 dark:bg-slate-800">
                     <SmartImage
                       src={p.cover}
+                      fallbackSrc={findFallbackGameCover(p.title)}
                       alt={p.title}
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                     />

@@ -26,6 +26,7 @@ import {
   type SiteLang,
 } from '../lib/i18n';
 import {
+  findFallbackGameCover,
   isVerifiedVoteAdmin,
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
@@ -561,10 +562,11 @@ export function ProjectsPage() {
                   className="group relative rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/80 text-white overflow-hidden flex flex-col min-h-[250px] shadow-md hover:border-emerald-400/60 hover:shadow-xl transition-all"
                 >
                   {/* Full-bleed cover background with dark readable overlay */}
-                  {sanitizeSafeImageSrc(p.cover) ? (
+                  {sanitizeSafeImageSrc(p.cover) || findFallbackGameCover(p.title) ? (
                     <div className="absolute inset-0 overflow-hidden pointer-events-none">
                       <SmartImage
                         src={p.cover}
+                        fallbackSrc={findFallbackGameCover(p.title)}
                         alt={p.title}
                         variant="banner"
                         className="w-full h-full object-cover scale-[1.01] group-hover:scale-105 transition-transform duration-500"

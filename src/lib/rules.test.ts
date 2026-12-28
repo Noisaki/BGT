@@ -6,6 +6,7 @@ import {
   checkHorrorEasterEggCondition,
   DAILY_SUPPORT_QUOTA_LIMIT,
   EVAL_COOLDOWN_MS,
+  findFallbackGameCover,
   formatCompact,
   getBangkokDateStr,
   getDailyQuotaState,
@@ -27,6 +28,8 @@ import {
   hasRepeatedSpamChars,
   isDecemberChristmasWindow,
   isDecorationUnlocked,
+  isDiscordCdnUrlExpired,
+  isExpiringDiscordCdnUrl,
   isLowEvaluationScore,
   isSafeDbKey,
   isVerifiedVoteAdmin,
@@ -477,5 +480,29 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
     assert.equal(reset.dateKey, '2026-12-28');
     assert.equal(reset.used, 0);
     assert.equal(reset.remaining, 5);
+  });
+
+  it('detects expiring Discord CDN links and resolves local fallback covers', () => {
+    const expiredDiscord =
+      'https://cdn.discordapp.com/attachments/1490772562869882890/1490772563062685767/acgoyr.png?ex=6b31fa64&is=6b30a8e4&hm=abc123&';
+    const mediaDiscord =
+      'https://media.discordapp.net/attachments/1/2/pic.png?ex=ffffffff&is=6b30a8e4&hm=abc123';
+    const itchUrl = 'https://img.itch.zone/aW1nLzMyNjAxNDU0LnBuZw==/315x250%23c/r%2Fm5ya.png';
+    const avatarUrl = 'https://cdn.discordapp.com/avatars/123456/abcdef.png?size=64';
+
+    assert.equal(isExpiringDiscordCdnUrl(expiredDiscord), true);
+    assert.equal(isExpiringDiscordCdnUrl(mediaDiscord), true);
+    assert.equal(isExpiringDiscordCdnUrl(itchUrl), false);
+    assert.equal(isExpiringDiscordCdnUrl(avatarUrl), false);
+    assert.equal(isExpiringDiscordCdnUrl('images/smoke.jpg'), false);
+
+    // 0x6b31fa64 == 2026-12-28T05:57:56Z
+    assert.equal(isDiscordCdnUrlExpired(expiredDiscord, Date.UTC(2026, 11, 28, 6, 0, 0)), true);
+    assert.equal(isDiscordCdnUrlExpired(expiredDiscord, Date.UTC(2026, 11, 28, 5, 0, 0)), false);
+    assert.equal(isDiscordCdnUrlExpired(itchUrl, Date.UTC(2026, 11, 28, 6, 0, 0)), false);
+
+    assert.equal(findFallbackGameCover('The Smoke Room Holiday Specials'), 'images/smoke.jpg');
+    assert.equal(findFallbackGameCover('Tavern of Spear v0.39.4 (Thai Ver.)'), 'images/tavern.jpg');
+    assert.equal(findFallbackGameCover('Unknown Indie VN'), '');
   });
 });
