@@ -134,20 +134,22 @@ export interface CommunityTitleOption {
   minRank: CommunityRankKey;
   en: string;
   ja: string;
+  ko: string;
+  zh: string;
 }
 
 export const COMMUNITY_TITLES: CommunityTitleOption[] = [
   // สมาชิก BGT (ใช้ได้ฟรีทุกคน)
-  { id: 'member_bgt', title: '✨ สมาชิก BGT', minRank: 'member', en: '✨ BGT Member', ja: '✨ BGTメンバー' },
-  { id: 'member_reader', title: '📖 นักอ่านเกมแปลไทย', minRank: 'member', en: '📖 Thai Game Reader', ja: '📖 タイ語ゲーム読者' },
-  { id: 'member_fox', title: '🦊 ลูกจิ้งจอก BGT', minRank: 'member', en: '🦊 BGT Fox Cub', ja: '🦊 BGT子狐' },
+  { id: 'member_bgt', title: '✨ สมาชิก BGT', minRank: 'member', en: '✨ BGT Member', ja: '✨ BGTメンバー', ko: '✨ BGT 멤버', zh: '✨ BGT 成员' },
+  { id: 'member_reader', title: '📖 นักอ่านเกมแปลไทย', minRank: 'member', en: '📖 Thai Game Reader', ja: '📖 タイ語ゲーム読者', ko: '📖 태국어 게임 독자', zh: '📖 泰语游戏读者' },
+  { id: 'member_fox', title: '🦊 ลูกจิ้งจอก BGT', minRank: 'member', en: '🦊 BGT Fox Cub', ja: '🦊 BGT子狐', ko: '🦊 BGT 아기 여우', zh: '🦊 BGT 小狐狸' },
   // ผู้สนับสนุน (VIP / Donator)
-  { id: 'vip_supporter', title: '💖 ผู้สนับสนุน BGT', minRank: 'vip', en: '💖 BGT Supporter', ja: '💖 BGTサポーター' },
-  { id: 'vip_guardian', title: '👑 ผู้พิทักษ์ VIP', minRank: 'vip', en: '👑 VIP Guardian', ja: '👑 VIPガーディアン' },
-  { id: 'vip_gold', title: '🌟 ผู้ร่วมจารึกทองคำ', minRank: 'vip', en: '🌟 Golden Patron', ja: '🌟 ゴールド支援者' },
+  { id: 'vip_supporter', title: '💖 ผู้สนับสนุน BGT', minRank: 'vip', en: '💖 BGT Supporter', ja: '💖 BGTサポーター', ko: '💖 BGT 서포터', zh: '💖 BGT 支持者' },
+  { id: 'vip_guardian', title: '👑 ผู้พิทักษ์ VIP', minRank: 'vip', en: '👑 VIP Guardian', ja: '👑 VIPガーディアン', ko: '👑 VIP 가디언', zh: '👑 VIP 守护者' },
+  { id: 'vip_gold', title: '🌟 ผู้ร่วมจารึกทองคำ', minRank: 'vip', en: '🌟 Golden Patron', ja: '🌟 ゴールド支援者', ko: '🌟 골든 후원자', zh: '🌟 黄金赞助者' },
   // แอดมิน / ผู้แปล (Admin / Translator)
-  { id: 'admin_translator', title: '✍️ นักแปล BGT', minRank: 'admin', en: '✍️ BGT Translator', ja: '✍️ BGT翻訳者' },
-  { id: 'admin_creator', title: '🌌👑 ผู้สร้างจักรวาล BGT', minRank: 'admin', en: '🌌👑 BGT Creator', ja: '🌌👑 BGTクリエイター' },
+  { id: 'admin_translator', title: '✍️ นักแปล BGT', minRank: 'admin', en: '✍️ BGT Translator', ja: '✍️ BGT翻訳者', ko: '✍️ BGT 번역가', zh: '✍️ BGT 译者' },
+  { id: 'admin_creator', title: '🌌👑 ผู้สร้างจักรวาล BGT', minRank: 'admin', en: '🌌👑 BGT Creator', ja: '🌌👑 BGTクリエイター', ko: '🌌👑 BGT 크리에이터', zh: '🌌👑 BGT 创作者' },
 ];
 
 export const ROLE_TIERS: RoleTier[] = [

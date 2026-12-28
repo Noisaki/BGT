@@ -22,6 +22,16 @@ const MASCOT_LINES: Record<SiteLang, string[]> = {
     'すべての翻訳ゲームは原作開発者の許可を得た100%無料作品です ✨',
     'DiscordでログインするとVIPや管理者ロールが自動で同期されます！',
   ],
+  ko: [
+    'BGT 태국어 게임 허브에 오신 걸 환영해요! 로그인해서 프로필을 꾸미고 등급을 받아보세요 🦊',
+    '모든 태국어 번역 게임은 원작 개발자의 허락을 받은 100% 무료 작품입니다 ✨',
+    'Discord로 로그인하면 VIP와 관리자 역할이 자동으로 동기화돼요!',
+  ],
+  zh: [
+    '欢迎来到 BGT 泰语游戏社区！登录后即可设置个人资料并领取会员等级 🦊',
+    '所有泰语翻译游戏均获得原作开发者授权，100% 免费游玩 ✨',
+    '使用 Discord 登录即可自动同步您的 VIP 与管理员身份组！',
+  ],
 };
 
 function MascotGraphic({ talking, blinking }: { talking: boolean; blinking: boolean }) {
@@ -170,7 +180,7 @@ export function LoginGate() {
 
   const currentSlide = carouselGames[slideIdx % carouselGames.length];
   const marqueeGames = [...carouselGames, ...carouselGames];
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
   return (
     <div
@@ -237,7 +247,7 @@ export function LoginGate() {
           <div>
             <div className="font-display font-bold text-sm leading-none">Ben the Game Translator</div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              {t({ th: 'ชุมชนเกมแปลไทยฟรี', en: 'BGT Community Hub', ja: 'BGTコミュニティハブ' })}
+              {t({ th: 'ชุมชนเกมแปลไทยฟรี', en: 'BGT Community Hub', ja: 'BGTコミュニティハブ', ko: 'BGT 커뮤니티 허브', zh: 'BGT 社区中心' })}
             </div>
           </div>
         </div>
@@ -246,7 +256,7 @@ export function LoginGate() {
           <button
             type="button"
             onClick={toggleDarkMode}
-            aria-label={t({ th: 'สลับโหมดสว่าง/มืด', en: 'Toggle theme', ja: 'テーマ切替' })}
+            aria-label={t({ th: 'สลับโหมดสว่าง/มืด', en: 'Toggle theme', ja: 'テーマ切替', ko: '테마 전환', zh: '切换主题' })}
             className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer"
           >
             {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
@@ -265,6 +275,8 @@ export function LoginGate() {
                 th: 'คลังเกมแปลไทยลิขสิทธิ์แท้ ฟรี 100%',
                 en: '100% Free Licensed Thai Translations',
                 ja: '公式許諾・100%無料のタイ語翻訳ゲーム',
+                ko: '공식 허가 · 100% 무료 태국어 번역 게임',
+                zh: '官方授权 · 100% 免费泰语汉化游戏',
               })}
             </span>
           </div>
@@ -284,6 +296,21 @@ export function LoginGate() {
                 <br />
                 All in one place
               </>
+            ) : siteLang === 'ko' ? (
+              <>
+                <span className="text-emerald-600 dark:text-emerald-400">태국어 번역 게임</span>
+                을 사랑하는
+                <br />
+                팬들의 커뮤니티 아지트
+              </>
+            ) : siteLang === 'zh' ? (
+              <>
+                热爱
+                <span className="text-emerald-600 dark:text-emerald-400">泰语汉化游戏</span>
+                的
+                <br />
+                一站式玩家社区
+              </>
             ) : (
               <>
                 <span className="text-emerald-600 dark:text-emerald-400">タイ語翻訳ゲーム</span>
@@ -299,6 +326,8 @@ export function LoginGate() {
               th: 'ติดตามสถานะงานแปลเกม โหวตขอเกมที่อยากเล่น ประเมินคุณภาพงานแปล สนับสนุนทีมแปล และพูดคุยกับผู้ช่วย PROTO-AI ประจำเว็บ',
               en: 'Track translation progress, vote on requested games, review translations, support the team, and chat with PROTO-AI.',
               ja: '翻訳の進捗確認、ゲームのリクエスト投票、翻訳レビュー、チーム支援、PROTO-AIとの交流がここで楽しめます。',
+              ko: '번역 진행 상황 확인, 게임 요청 투표, 번역 리뷰, 팀 후원, PROTO-AI와의 대화를 한곳에서 즐기세요.',
+              zh: '实时追踪翻译进度、投票求汉化、评价翻译品质、支持团队，并随时与 PROTO-AI 互动。',
             })}
           </p>
 
@@ -342,16 +371,18 @@ export function LoginGate() {
           <div className="rounded-3xl border border-white/60 dark:border-slate-700/70 bg-white/88 dark:bg-[#0F172A]/86 backdrop-blur-xl p-6 sm:p-8 shadow-2xl shadow-slate-950/20 dark:shadow-black/50">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2">
               <ShieldCheck className="w-4 h-4" />
-              <span>{t({ th: 'เข้าสู่ระบบอย่างปลอดภัย', en: 'Secure Sign In', ja: '安全なログイン' })}</span>
+              <span>{t({ th: 'เข้าสู่ระบบอย่างปลอดภัย', en: 'Secure Sign In', ja: '安全なログイン', ko: '안전한 로그인', zh: '安全登录' })}</span>
             </div>
             <h2 className="font-display font-bold text-2xl text-slate-900 dark:text-white">
-              {t({ th: 'ยินดีต้อนรับสู่ BGT', en: 'Welcome to BGT', ja: 'BGTへようこそ' })}
+              {t({ th: 'ยินดีต้อนรับสู่ BGT', en: 'Welcome to BGT', ja: 'BGTへようこそ', ko: 'BGT에 오신 것을 환영합니다', zh: '欢迎来到 BGT' })}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 mb-5">
               {t({
                 th: 'เลือกช่องทางเข้าสู่ระบบเพื่อตั้งค่าการ์ดโปรไฟล์ กรอบรูป และแสดงยศสมาชิก/VIP ของคุณ',
                 en: 'Choose a sign-in method to customize your profile card, avatar frame, and member/VIP rank.',
                 ja: 'ログイン方法を選択して、プロフィールカード・フレーム・メンバー/VIPランクを設定しましょう。',
+                ko: '로그인 방법을 선택해 프로필 카드, 아바타 프레임, 멤버/VIP 등급을 설정하세요.',
+                zh: '选择登录方式即可自定义个人资料卡、头像框并展示成员 / VIP 等级。',
               })}
             </p>
 
@@ -362,7 +393,7 @@ export function LoginGate() {
                 <button
                   type="button"
                   onClick={clearLoginError}
-                  aria-label={t({ th: 'ปิดข้อความแจ้งเตือน', en: 'Dismiss error', ja: '通知を閉じる' })}
+                  aria-label={t({ th: 'ปิดข้อความแจ้งเตือน', en: 'Dismiss error', ja: '通知を閉じる', ko: '오류 알림 닫기', zh: '关闭提示' })}
                   className="p-0.5 rounded hover:bg-rose-500/20 cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -386,6 +417,8 @@ export function LoginGate() {
                     th: 'เข้าสู่ระบบด้วย Discord (ซิงค์ยศอัตโนมัติ)',
                     en: 'Sign in with Discord (Auto-sync Roles)',
                     ja: 'Discordでログイン（ロール自動同期）',
+                    ko: 'Discord로 로그인 (역할 자동 동기화)',
+                    zh: '使用 Discord 登录（自动同步身份组）',
                   })}
                 </span>
               </button>
@@ -405,8 +438,8 @@ export function LoginGate() {
                 <span className="font-bold text-base text-rose-500">G</span>
                 <span>
                   {busyProvider === 'google'
-                    ? t({ th: 'กำลังเชื่อมต่อ...', en: 'Connecting...', ja: '接続中...' })
-                    : t({ th: 'เข้าสู่ระบบด้วย Google', en: 'Sign in with Google', ja: 'Googleでログイン' })}
+                    ? t({ th: 'กำลังเชื่อมต่อ...', en: 'Connecting...', ja: '接続中...', ko: '연결 중...', zh: '正在连接...' })
+                    : t({ th: 'เข้าสู่ระบบด้วย Google', en: 'Sign in with Google', ja: 'Googleでログイン', ko: 'Google로 로그인', zh: '使用 Google 登录' })}
                 </span>
               </button>
 
@@ -425,8 +458,8 @@ export function LoginGate() {
                 <span className="font-bold text-base">f</span>
                 <span>
                   {busyProvider === 'facebook'
-                    ? t({ th: 'กำลังเชื่อมต่อ...', en: 'Connecting...', ja: '接続中...' })
-                    : t({ th: 'เข้าสู่ระบบด้วย Facebook', en: 'Sign in with Facebook', ja: 'Facebookでログイン' })}
+                    ? t({ th: 'กำลังเชื่อมต่อ...', en: 'Connecting...', ja: '接続中...', ko: '연결 중...', zh: '正在连接...' })
+                    : t({ th: 'เข้าสู่ระบบด้วย Facebook', en: 'Sign in with Facebook', ja: 'Facebookでログイン', ko: 'Facebook으로 로그인', zh: '使用 Facebook 登录' })}
                 </span>
               </button>
 
@@ -436,7 +469,7 @@ export function LoginGate() {
                 </div>
                 <div className="relative flex justify-center text-[11px]">
                   <span className="bg-white dark:bg-[#111A2E] px-2 text-slate-400">
-                    {t({ th: 'หรือ', en: 'or', ja: 'または' })}
+                    {t({ th: 'หรือ', en: 'or', ja: 'または', ko: '또는', zh: '或' })}
                   </span>
                 </div>
               </div>
@@ -453,6 +486,8 @@ export function LoginGate() {
                     th: 'เข้าชมเว็บไซต์แบบผู้เยี่ยมชม (Guest)',
                     en: 'Continue as Guest',
                     ja: 'ゲストとして閲覧する',
+                    ko: '게스트로 둘러보기',
+                    zh: '以访客身份浏览',
                   })}
                 </span>
                 <ArrowRight className="w-4 h-4" />
@@ -464,6 +499,8 @@ export function LoginGate() {
                 th: 'ระบบใช้ OAuth2 ของ Discord / Firebase Auth โดยไม่จัดเก็บรหัสผ่านของคุณไว้บนเซิร์ฟเวอร์ BGT',
                 en: 'Powered by Discord OAuth2 & Firebase Auth. Your password is never stored on BGT servers.',
                 ja: 'Discord OAuth2 / Firebase Auth を使用しており、パスワードはBGTサーバーに保存されません。',
+                ko: 'Discord OAuth2 / Firebase Auth로 안전하게 연동되며, 비밀번호는 BGT 서버에 저장되지 않습니다.',
+                zh: '采用 Discord OAuth2 与 Firebase Auth 安全验证，BGT 服务器不会存储您的密码。',
               })}
             </p>
           </div>

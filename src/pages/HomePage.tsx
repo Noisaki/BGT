@@ -71,7 +71,7 @@ export function HomePage() {
     showToast,
   } = useApp();
 
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
   const [heartPulse, setHeartPulse] = useState(false);
   const [floaters, setFloaters] = useState<{ id: number; text: string; x: number }[]>([]);
@@ -83,7 +83,7 @@ export function HomePage() {
   const displayName =
     myUserRecord.customName ||
     currentUser?.name ||
-    t({ th: 'ผู้เยี่ยมชม BGT', en: 'BGT Guest', ja: 'BGTゲスト' });
+    t({ th: 'ผู้เยี่ยมชม BGT', en: 'BGT Guest', ja: 'BGTゲスト', ko: 'BGT 게스트', zh: 'BGT 访客' });
   const displayAvatar = myUserRecord.customAvatar || currentUser?.avatar || '';
   const safeCosmetics = resolveSafeCommunityCosmetics(myUserRecord, {
     isVoteAdmin: isAdmin,
@@ -130,6 +130,8 @@ export function HomePage() {
                 th: 'ศูนย์รวมเกมแปลไทยคุณภาพจากนักแปลอิสระ เปิดให้เล่นฟรี 100% พร้อมระบบติดตามงานแปล กระดานโหวตขอเกม และอัปเดตโปรแกรมติดตั้ง',
                 en: 'A community hub for quality indie Thai game translations—100% free to play, with translation progress tracking, a game request board, and installer updates.',
                 ja: '独立系タイ語ゲーム翻訳のコミュニティ拠点。すべて100%無料で、翻訳進捗・リクエスト投票・インストーラー更新を確認できます。',
+                ko: '인디 개발자 및 독립 번역가의 고품질 태국어 게임 번역 커뮤니티 허브입니다. 100% 무료로 플레이하며 번역 진행 상황, 게임 요청 투표, 설치 프로그램 업데이트를 확인할 수 있습니다.',
+                zh: '汇聚独立译者高质量泰语游戏汉化作品的社区中心，100% 免费游玩，支持追踪翻译进度、投票求汉化及获取安装器更新。',
               })}
             </p>
             <div className="flex flex-wrap gap-2.5 mt-5">
@@ -139,14 +141,14 @@ export function HomePage() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 <Gamepad2 className="w-4 h-4" />
-                <span>{t({ th: 'ดูโปรเจกต์ทั้งหมด', en: 'Browse Projects', ja: 'プロジェクト一覧' })}</span>
+                <span>{t({ th: 'ดูโปรเจกต์ทั้งหมด', en: 'Browse Projects', ja: 'プロジェクト一覧', ko: '전체 프로젝트 보기', zh: '浏览全部项目' })}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setPage('vote')}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-semibold transition-colors cursor-pointer"
               >
-                <span>{t({ th: 'โหวตขอเกมใหม่', en: 'Request a Game', ja: 'ゲームをリクエスト' })}</span>
+                <span>{t({ th: 'โหวตขอเกมใหม่', en: 'Request a Game', ja: 'ゲームをリクエスト', ko: '게임 번역 요청', zh: '投票求汉化' })}</span>
               </button>
               <a
                 href={OFFICIAL_LINKS.itch}
@@ -165,7 +167,7 @@ export function HomePage() {
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <Gamepad2 className="w-3.5 h-3.5 text-emerald-500" />{' '}
-                {t({ th: 'เกมที่แปล', en: 'Translated', ja: '翻訳ゲーム数' })}
+                {t({ th: 'เกมที่แปล', en: 'Translated', ja: '翻訳ゲーム数', ko: '번역 게임', zh: '已汉化游戏' })}
               </div>
               <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
                 {formatNum(totalGames)}
@@ -174,7 +176,7 @@ export function HomePage() {
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <Download className="w-3.5 h-3.5 text-sky-500" />{' '}
-                {t({ th: 'ดาวน์โหลด', en: 'Downloads', ja: 'ダウンロード' })}
+                {t({ th: 'ดาวน์โหลด', en: 'Downloads', ja: 'ダウンロード', ko: '다운로드', zh: '下载量' })}
               </div>
               <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
                 {itchStats?.totalDownloads ? formatCompactLang(itchStats.totalDownloads, siteLang) : '—'}
@@ -183,7 +185,7 @@ export function HomePage() {
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <Eye className="w-3.5 h-3.5 text-indigo-400" />{' '}
-                {t({ th: 'ยอดเข้าชม', en: 'Views', ja: '閲覧数' })}
+                {t({ th: 'ยอดเข้าชม', en: 'Views', ja: '閲覧数', ko: '조회수', zh: '浏览量' })}
               </div>
               <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
                 {itchStats?.totalViews ? formatCompactLang(itchStats.totalViews, siteLang) : '—'}
@@ -192,7 +194,7 @@ export function HomePage() {
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <Users className="w-3.5 h-3.5 text-amber-500" />{' '}
-                {t({ th: 'สมาชิกเว็บ', en: 'Members', ja: 'メンバー数' })}
+                {t({ th: 'สมาชิกเว็บ', en: 'Members', ja: 'メンバー数', ko: '멤버 수', zh: '社区成员' })}
               </div>
               <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
                 {memberCount > 0 ? formatNum(memberCount) : '—'}
@@ -244,7 +246,7 @@ export function HomePage() {
                 className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950/65 hover:bg-slate-950/85 text-white text-xs font-medium backdrop-blur-sm cursor-pointer"
               >
                 <UserCog className="w-3.5 h-3.5" />
-                <span>{t({ th: 'แก้ไขโปรไฟล์', en: 'Edit Profile', ja: 'プロフィール編集' })}</span>
+                <span>{t({ th: 'แก้ไขโปรไฟล์', en: 'Edit Profile', ja: 'プロフィール編集', ko: '프로필 편집', zh: '编辑资料' })}</span>
               </button>
             )}
           </div>
@@ -271,6 +273,8 @@ export function HomePage() {
                           th: 'เข้าสู่ระบบเพื่อตั้งค่าการ์ดโปรไฟล์และกรอบรูปของคุณ',
                           en: 'Sign in to customize your profile card and avatar frame',
                           ja: 'ログインしてプロフィールカードやフレームを設定しよう',
+                          ko: '로그인하여 프로필 카드와 프레임 꾸미기',
+                          zh: '登录即可自定义个人资料卡与头像框',
                         })}
                   </p>
                 </div>
@@ -298,6 +302,8 @@ export function HomePage() {
                       th: 'ยังไม่มีคำแนะนำตัว — กด "แก้ไขโปรไฟล์" เพื่อเพิ่มฉายา Bio และลิงก์รูปภาพ https://',
                       en: 'No bio yet — click "Edit Profile" to add your title, bio, and https:// image links.',
                       ja: '自己紹介が未設定です。「プロフィール編集」から称号・自己紹介・https://画像リンクを設定できます。',
+                      ko: '아직 소개가 없습니다. "프로필 편집"에서 칭호, 소개, https:// 이미지 링크를 추가하세요.',
+                      zh: '暂无简介——点击“编辑资料”添加称号、简介与 https:// 图片链接。',
                     })}
                 </p>
 
@@ -307,6 +313,8 @@ export function HomePage() {
                       th: 'การ์ดโปรไฟล์แบบเบา (CSS/SVG + ลิงก์ https://)',
                       en: 'Lightweight profile card (CSS/SVG + https:// URLs)',
                       ja: '軽量プロフィールカード (CSS/SVG + https:// URL)',
+                      ko: '경량 프로필 카드 (CSS/SVG + https:// URL)',
+                      zh: '轻量资料卡 (CSS/SVG + https:// 链接)',
                     })}
                   </span>
                   <button
@@ -315,7 +323,7 @@ export function HomePage() {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 cursor-pointer"
                   >
                     <UserCog className="w-3.5 h-3.5" />
-                    <span>{t({ th: 'ปรับแต่งการ์ด', en: 'Customize', ja: '編集' })}</span>
+                    <span>{t({ th: 'ปรับแต่งการ์ด', en: 'Customize', ja: '編集', ko: '꾸미기', zh: '自定义' })}</span>
                   </button>
                 </div>
               </div>
@@ -326,6 +334,8 @@ export function HomePage() {
                     th: 'ล็อกอินด้วย Discord, Google หรือ Facebook เพื่อตั้งชื่อ ฉายา Bio และเลือกกรอบรูปสุดเท่',
                     en: 'Sign in with Discord, Google, or Facebook to customize your name, title, bio, and profile frame.',
                     ja: 'Discord / Google / Facebook でログインして名前・称号・自己紹介・フレームを設定しよう。',
+                    ko: 'Discord, Google 또는 Facebook으로 로그인하여 이름, 칭호, 소개, 프로필 프레임을 설정하세요.',
+                    zh: '使用 Discord、Google 或 Facebook 登录即可自定义昵称、称号、简介和头像框。',
                   })}
                 </p>
                 <button
@@ -333,7 +343,7 @@ export function HomePage() {
                   onClick={openLoginGate}
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 cursor-pointer"
                 >
-                  {t({ th: 'เข้าสู่ระบบทันที', en: 'Sign In Now', ja: '今すぐログイン' })}
+                  {t({ th: 'เข้าสู่ระบบทันที', en: 'Sign In Now', ja: '今すぐログイン', ko: '지금 로그인', zh: '立即登录' })}
                 </button>
               </div>
             )}
@@ -349,6 +359,8 @@ export function HomePage() {
                 th: 'ส่งหัวใจให้กำลังใจทีมแปล',
                 en: 'Send Hearts to Support the Team',
                 ja: '翻訳チームにハートを送ろう',
+                ko: '번역 팀에 응원 하트 보내기',
+                zh: '为翻译团队送出爱心应援',
               })}
             </span>
           </div>
@@ -360,6 +372,8 @@ export function HomePage() {
               th: 'หัวใจรวมจากสมาชิกทั่วประเทศ',
               en: 'Total hearts sent by the community',
               ja: 'コミュニティ累計ハート数',
+              ko: '커뮤니티 누적 하트 수',
+              zh: '社区累计爱心数',
             })}
           </div>
 
@@ -383,7 +397,7 @@ export function HomePage() {
             >
               <Heart className="w-10 h-10 fill-current" />
               <span className="font-display text-xs font-bold">
-                {t({ th: 'กดส่งใจ', en: 'Send Heart', ja: 'ハート送信' })}
+                {t({ th: 'กดส่งใจ', en: 'Send Heart', ja: 'ハート送信', ko: '하트 보내기', zh: '送出爱心' })}
               </span>
             </button>
           </div>
@@ -393,6 +407,8 @@ export function HomePage() {
               th: 'กดรัวๆ ได้เลยครับ ระบบจะรวมยอดฝั่งหน้าเว็บก่อนแล้วค่อยส่งขึ้น Firebase อัตโนมัติเพื่อประหยัดโควตา',
               en: 'Tap as many times as you like — clicks are batched locally before syncing to Firebase.',
               ja: '連打OKです。クリック数はブラウザ側でまとめてからFirebaseへ送信されます。',
+              ko: '마음껏 연타하세요! 클릭 수는 브라우저에서 모은 뒤 Firebase에 자동으로 동기화됩니다.',
+              zh: '可以尽情连点！点击次数会在本地汇总后自动同步至 Firebase。',
             })}
           </p>
         </div>
@@ -430,7 +446,7 @@ export function HomePage() {
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[11px] font-bold hover:bg-amber-500/35 cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
-                  {t({ th: 'แก้ไข', en: 'Edit', ja: '編集' })}
+                  {t({ th: 'แก้ไข', en: 'Edit', ja: '編集', ko: '편집', zh: '编辑' })}
                 </button>
               )}
             </div>
@@ -450,15 +466,31 @@ export function HomePage() {
                 onClick={async () => {
                   const info = await refreshHubVersion(true);
                   if (info) {
-                    showToast(`✅ Thai Mod Hub ล่าสุดคือ ${info.version}`);
+                    showToast(
+                      t({
+                        th: `✅ Thai Mod Hub ล่าสุดคือ ${info.version}`,
+                        en: `✅ Latest Thai Mod Hub is ${info.version}`,
+                        ja: `✅ 最新の Thai Mod Hub は ${info.version} です`,
+                        ko: `✅ 최신 Thai Mod Hub 버전은 ${info.version}입니다`,
+                        zh: `✅ 最新版 Thai Mod Hub 为 ${info.version}`,
+                      })
+                    );
                   } else {
-                    showToast('⚠️ ตรวจสอบเวอร์ชันล่าสุดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+                    showToast(
+                      t({
+                        th: '⚠️ ตรวจสอบเวอร์ชันล่าสุดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+                        en: '⚠️ Failed to check the latest version. Please try again.',
+                        ja: '⚠️ 最新バージョンの確認に失敗しました。もう一度お試しください。',
+                        ko: '⚠️ 최신 버전을 확인하지 못했습니다. 다시 시도해 주세요.',
+                        zh: '⚠️ 检查最新版本失败，请重试。',
+                      })
+                    );
                   }
                 }}
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${hubVersionLoading ? 'animate-spin' : ''}`} />
-                <span>{t({ th: 'เช็กอัปเดต', en: 'Check for Updates', ja: '更新を確認' })}</span>
+                <span>{t({ th: 'เช็กอัปเดต', en: 'Check for Updates', ja: '更新を確認', ko: '업데이트 확인', zh: '检查更新' })}</span>
               </button>
             ) : (
               <div className="space-y-2">
@@ -467,6 +499,8 @@ export function HomePage() {
                     th: 'ดาวน์โหลดตัวติดตั้ง Thai Mod Hub',
                     en: 'Download Thai Mod Hub',
                     ja: 'Thai Mod Hub をダウンロード',
+                    ko: 'Thai Mod Hub 설치 프로그램 다운로드',
+                    zh: '下载 Thai Mod Hub 安装器',
                   })}
                 </p>
                 <ThaiModHubDownloadButtons variant="hero" />
@@ -488,6 +522,8 @@ export function HomePage() {
                 th: `🎮 เกมแปลไทยพร้อมติดตั้ง (${catalogGames.length})`,
                 en: `🎮 Ready-to-Install Thai Games (${catalogGames.length})`,
                 ja: `🎮 インストール可能なタイ語ゲーム (${catalogGames.length})`,
+                ko: `🎮 바로 설치 가능한 태국어 게임 (${catalogGames.length})`,
+                zh: `🎮 一键安装的泰语游戏 (${catalogGames.length})`,
               })}
             </h2>
           </div>
@@ -496,7 +532,7 @@ export function HomePage() {
             onClick={() => setPage('projects')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer transition-colors"
           >
-            <span>{t({ th: 'ดูคลังเกมทั้งหมด', en: 'View Full Catalog', ja: 'すべて見る' })}</span>
+            <span>{t({ th: 'ดูคลังเกมทั้งหมด', en: 'View Full Catalog', ja: 'すべて見る', ko: '전체 카탈로그 보기', zh: '查看完整目录' })}</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -532,7 +568,7 @@ export function HomePage() {
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
               <Megaphone className="w-5 h-5 text-emerald-500" />
-              <span>{t({ th: 'ข่าวสาร & โพสต์อัปเดตจากทีมแปล', en: 'News & Team Updates', ja: 'ニュース・翻訳チーム更新情報' })}</span>
+              <span>{t({ th: 'ข่าวสาร & โพสต์อัปเดตจากทีมแปล', en: 'News & Team Updates', ja: 'ニュース・翻訳チーム更新情報', ko: '소식 및 번역 팀 업데이트', zh: '新闻与翻译团队动态' })}</span>
             </h2>
             {isAdmin && (
               <button
@@ -541,7 +577,7 @@ export function HomePage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{t({ th: 'เพิ่มโพสต์', en: 'New Post', ja: '新規投稿' })}</span>
+                <span>{t({ th: 'เพิ่มโพสต์', en: 'New Post', ja: '新規投稿', ko: '새 게시물', zh: '发布动态' })}</span>
               </button>
             )}
           </div>
@@ -551,6 +587,8 @@ export function HomePage() {
                 th: 'ยังไม่มีโพสต์ข่าวสาร — แอดมินสามารถกดปุ่ม "เพิ่มโพสต์" เพื่อใส่ลิงก์และรูปภาพได้เลย',
                 en: 'No announcements yet—Admins can click "New Post" to share updates.',
                 ja: 'まだお知らせはありません。管理者は「新規投稿」から追加できます。',
+                ko: '아직 공지 게시물이 없습니다. 관리자는 "새 게시물" 버튼으로 소식을 올릴 수 있습니다.',
+                zh: '暂无公告动态——管理员可点击“发布动态”分享最新消息。',
               })}
             </div>
           ) : (
@@ -575,7 +613,7 @@ export function HomePage() {
                         <button
                           type="button"
                           onClick={() => openAdminEditor('posts', post.id)}
-                          aria-label={t({ th: 'แก้ไขโพสต์', en: 'Edit post', ja: '投稿を編集' })}
+                          aria-label={t({ th: 'แก้ไขโพสต์', en: 'Edit post', ja: '投稿を編集', ko: '게시물 편집', zh: '编辑动态' })}
                           className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer shrink-0"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -595,7 +633,7 @@ export function HomePage() {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
                         >
-                          <span>{post.linkLabel || t({ th: 'เปิดลิงก์', en: 'Open Link', ja: 'リンクを開く' })}</span>
+                          <span>{post.linkLabel || t({ th: 'เปิดลิงก์', en: 'Open Link', ja: 'リンクを開く', ko: '링크 열기', zh: '打开链接' })}</span>
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       </div>

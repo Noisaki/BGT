@@ -5,7 +5,7 @@ import { useApp } from '../contexts/AppContext';
 
 export function Footer() {
   const { setPage, siteLang } = useApp();
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
   return (
     <footer className="mt-16 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]">
@@ -19,13 +19,15 @@ export function Footer() {
               th: 'ชุมชนแปลเกมอิสระเป็นภาษาไทยที่ได้รับอนุญาตจากผู้พัฒนาต้นฉบับ เปิดให้ดาวน์โหลดและเล่นฟรี 100%',
               en: 'Independent Thai game translation community licensed by original creators. 100% free to download and play.',
               ja: '原作開発者から正式許諾を受けた独立系タイ語ゲーム翻訳コミュニティ。すべて完全無料でダウンロード・プレイ可能です。',
+              ko: '원작 개발자의 공식 허락을 받은 독립 태국어 게임 번역 커뮤니티입니다. 100% 무료로 다운로드하고 플레이할 수 있습니다.',
+              zh: '获原作开发者授权的独立泰语游戏汉化社区，所有作品 100% 免费下载与游玩。',
             })}
           </p>
         </div>
 
         <div>
           <div className="font-semibold text-xs uppercase tracking-wider text-slate-400 mb-3">
-            {t({ th: 'เมนูหลัก', en: 'Main Menu', ja: 'メインメニュー' })}
+            {t({ th: 'เมนูหลัก', en: 'Main Menu', ja: 'メインメニュー', ko: '메인 메뉴', zh: '主菜单' })}
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-300">
             <button type="button" onClick={() => setPage('home')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('home', siteLang)}</button>
@@ -39,15 +41,15 @@ export function Footer() {
 
         <div>
           <div className="font-semibold text-xs uppercase tracking-wider text-slate-400 mb-3">
-            {t({ th: 'ช่องทางทางการ', en: 'Official Channels', ja: '公式チャンネル' })}
+            {t({ th: 'ช่องทางทางการ', en: 'Official Channels', ja: '公式チャンネル', ko: '공식 채널', zh: '官方渠道' })}
           </div>
           <div className="flex flex-col gap-2 text-xs text-slate-600 dark:text-slate-300">
             <a href={OFFICIAL_LINKS.itch} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-emerald-500">
-              <span>{t({ th: 'itch.io • คลังเกมทั้งหมด', en: 'itch.io • All Games', ja: 'itch.io • 公開ゲーム一覧' })}</span>
+              <span>{t({ th: 'itch.io • คลังเกมทั้งหมด', en: 'itch.io • All Games', ja: 'itch.io • 公開ゲーム一覧', ko: 'itch.io • 전체 게임 목록', zh: 'itch.io • 全部游戏' })}</span>
               <ExternalLink className="w-3 h-3" />
             </a>
             <a href={OFFICIAL_LINKS.discord} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-emerald-500">
-              <span>{t({ th: 'Discord • ชุมชน BGT', en: 'Discord • BGT Community', ja: 'Discord • BGTコミュニティ' })}</span>
+              <span>{t({ th: 'Discord • ชุมชน BGT', en: 'Discord • BGT Community', ja: 'Discord • BGTコミュニティ', ko: 'Discord • BGT 커뮤니티', zh: 'Discord • BGT 社区' })}</span>
               <ExternalLink className="w-3 h-3" />
             </a>
             <a href={OFFICIAL_LINKS.x} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-emerald-500">
@@ -65,6 +67,8 @@ export function Footer() {
             th: 'for the Thai VN & Indie Game Community',
             en: 'for the VN & Indie Game Community',
             ja: 'for the VN & Indie Game Community',
+            ko: 'for the VN & Indie Game Community',
+            zh: 'for the VN & Indie Game Community',
           })}
         </span>
       </div>

@@ -27,7 +27,7 @@ import {
   isZipArchiveUrl,
   type InstallProgress,
 } from '../lib/browserModInstaller';
-import { pickLang } from '../lib/i18n';
+import { pickLang, type SiteLang } from '../lib/i18n';
 import {
   THAI_MOD_HUB_PLATFORM_DOWNLOADS,
   THAI_MOD_HUB_RELEASE_URLS,
@@ -136,10 +136,20 @@ export function ThaiModHubDownloadButtons({
   );
 }
 
-function formatCachedTime(ts: number | null, lang: 'th' | 'en' | 'ja'): string {
+function formatCachedTime(ts: number | null, lang: SiteLang): string {
   if (!ts) return '';
   try {
-    return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : lang === 'ja' ? 'ja-JP' : 'en-US', {
+    const locale =
+      lang === 'th'
+        ? 'th-TH'
+        : lang === 'ja'
+          ? 'ja-JP'
+          : lang === 'ko'
+            ? 'ko-KR'
+            : lang === 'zh'
+              ? 'zh-CN'
+              : 'en-US';
+    return new Intl.DateTimeFormat(locale, {
       hour: '2-digit',
       minute: '2-digit',
       day: 'numeric',

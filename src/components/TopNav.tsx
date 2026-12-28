@@ -85,7 +85,7 @@ export function TopNav() {
       ? myUserRecord.decoration
       : 'none';
   const isAdmin = isVerifiedVoteAdmin(currentUser);
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-[#0B1120]/85 backdrop-blur-md">
@@ -121,7 +121,7 @@ export function TopNav() {
               Ben Translator
             </div>
             <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
-              {t({ th: 'ชุมชนเกมแปลไทยฟรี', en: 'Thai Game Hub', ja: 'タイ語ゲーム翻訳ハブ' })}
+              {t({ th: 'ชุมชนเกมแปลไทยฟรี', en: 'Thai Game Hub', ja: 'タイ語ゲーム翻訳ハブ', ko: '태국어 게임 번역 허브', zh: '泰语游戏汉化中心' })}
             </div>
           </div>
         </button>
@@ -153,6 +153,8 @@ export function TopNav() {
                         th: `กำลังแปล/อัปเดต ${activeWipCount} โปรเจกต์`,
                         en: `${activeWipCount} active translation project(s)`,
                         ja: `${activeWipCount}件の翻訳・更新プロジェクト進行中`,
+                        ko: `번역/업데이트 진행 중 ${activeWipCount}개`,
+                        zh: `${activeWipCount} 个进行中的翻译/更新项目`,
                       })
                     : undefined
                 }
@@ -180,8 +182,8 @@ export function TopNav() {
           <button
             type="button"
             onClick={() => copyCurrentPageLink()}
-            aria-label={t({ th: 'คัดลอกลิงก์หน้านี้', en: 'Copy page link', ja: 'リンクをコピー' })}
-            title={t({ th: 'คัดลอกลิงก์หน้านี้ไปแชร์', en: 'Copy shareable page link', ja: 'このページのリンクをコピー' })}
+            aria-label={t({ th: 'คัดลอกลิงก์หน้านี้', en: 'Copy page link', ja: 'リンクをコピー', ko: '페이지 링크 복사', zh: '复制页面链接' })}
+            title={t({ th: 'คัดลอกลิงก์หน้านี้ไปแชร์', en: 'Copy shareable page link', ja: 'このページのリンクをコピー', ko: '이 페이지 공유 링크 복사', zh: '复制可分享的页面链接' })}
             className="hidden sm:inline-flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <Link2 className="w-4 h-4" />
@@ -190,8 +192,8 @@ export function TopNav() {
           <button
             type="button"
             onClick={toggleBgm}
-            aria-label={bgmEnabled ? t({ th: 'ปิดเพลงประกอบ', en: 'Mute BGM', ja: 'BGMをオフ' }) : t({ th: 'เปิดเพลงประกอบ', en: 'Play BGM', ja: 'BGMをオン' })}
-            title={bgmEnabled ? t({ th: 'ปิดเพลงประกอบ', en: 'Mute BGM', ja: 'BGMをオフ' }) : t({ th: 'เปิดเพลงประกอบ', en: 'Play BGM', ja: 'BGMをオン' })}
+            aria-label={bgmEnabled ? t({ th: 'ปิดเพลงประกอบ', en: 'Mute BGM', ja: 'BGMをオフ', ko: '배경음악 끄기', zh: '静音背景音乐' }) : t({ th: 'เปิดเพลงประกอบ', en: 'Play BGM', ja: 'BGMをオン', ko: '배경음악 켜기', zh: '播放背景音乐' })}
+            title={bgmEnabled ? t({ th: 'ปิดเพลงประกอบ', en: 'Mute BGM', ja: 'BGMをオフ', ko: '배경음악 끄기', zh: '静音背景音乐' }) : t({ th: 'เปิดเพลงประกอบ', en: 'Play BGM', ja: 'BGMをオン', ko: '배경음악 켜기', zh: '播放背景音乐' })}
             className={`inline-flex p-2 rounded-lg transition-colors cursor-pointer ${
               bgmEnabled
                 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
@@ -204,8 +206,8 @@ export function TopNav() {
           <button
             type="button"
             onClick={toggleXmasTheme}
-            aria-label={t({ th: 'สลับโหมดหิมะคริสต์มาส', en: 'Toggle snow theme', ja: '雪エフェクト切替' })}
-            title={xmasThemeEnabled ? t({ th: 'ปิดธีมหิมะคริสต์มาส', en: 'Disable snow effect', ja: '雪エフェクトをオフ' }) : t({ th: 'เปิดธีมหิมะคริสต์มาส', en: 'Enable snow effect', ja: '雪エフェクトをオン' })}
+            aria-label={t({ th: 'สลับโหมดหิมะคริสต์มาส', en: 'Toggle snow theme', ja: '雪エフェクト切替', ko: '눈 효과 전환', zh: '切换雪花效果' })}
+            title={xmasThemeEnabled ? t({ th: 'ปิดธีมหิมะคริสต์มาส', en: 'Disable snow effect', ja: '雪エフェクトをオフ', ko: '눈 효과 끄기', zh: '关闭雪花效果' }) : t({ th: 'เปิดธีมหิมะคริสต์มาส', en: 'Enable snow effect', ja: '雪エフェクトをオン', ko: '눈 효과 켜기', zh: '开启雪花效果' })}
             className={`hidden sm:inline-flex p-2 rounded-lg transition-colors cursor-pointer ${
               xmasThemeEnabled
                 ? 'bg-sky-500/15 text-sky-500 dark:text-sky-300'
@@ -220,7 +222,7 @@ export function TopNav() {
           <button
             type="button"
             onClick={toggleDarkMode}
-            aria-label={t({ th: 'สลับธีมสว่าง/มืด', en: 'Toggle theme', ja: 'テーマ切替' })}
+            aria-label={t({ th: 'สลับธีมสว่าง/มืด', en: 'Toggle theme', ja: 'テーマ切替', ko: '테마 전환', zh: '切换主题' })}
             className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
@@ -231,11 +233,11 @@ export function TopNav() {
               type="button"
               id="standaloneAdminBtn"
               onClick={() => openAdminEditor('hub')}
-              title={t({ th: 'ศูนย์จัดการแอดมิน', en: 'Admin Center', ja: '管理センター' })}
+              title={t({ th: 'ศูนย์จัดการแอดมิน', en: 'Admin Center', ja: '管理センター', ko: '관리자 센터', zh: '管理中心' })}
               className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{t({ th: 'แอดมิน', en: 'Admin', ja: '管理' })}</span>
+              <span>{t({ th: 'แอดมิน', en: 'Admin', ja: '管理', ko: '관리', zh: '管理' })}</span>
             </button>
           )}
 
@@ -274,14 +276,14 @@ export function TopNav() {
                       {firebaseAdminAuth ? (
                         <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
                           {isAdmin
-                            ? t({ th: 'เชื่อม Firebase แล้ว', en: 'Firebase Linked', ja: 'Firebase連携済' })
-                            : t({ th: 'ซิงก์ออนไลน์ปกติ', en: 'Cloud Sync Active', ja: 'オンライン同期中' })}
+                            ? t({ th: 'เชื่อม Firebase แล้ว', en: 'Firebase Linked', ja: 'Firebase連携済', ko: 'Firebase 연동됨', zh: '已连接 Firebase' })
+                            : t({ th: 'ซิงก์ออนไลน์ปกติ', en: 'Cloud Sync Active', ja: 'オンライン同期中', ko: '온라인 동기화 중', zh: '云端同步正常' })}
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">
                           {isAdmin
-                            ? t({ th: 'แอดมิน: ต้องเชื่อม Google', en: 'Admin: Link Google', ja: '管理: Google連携要' })
-                            : t({ th: 'บันทึกออนไลน์จำกัด', en: 'Limited Sync', ja: '同期制限あり' })}
+                            ? t({ th: 'แอดมิน: ต้องเชื่อม Google', en: 'Admin: Link Google', ja: '管理: Google連携要', ko: '관리자: Google 연동 필요', zh: '管理员：需绑定 Google' })
+                            : t({ th: 'บันทึกออนไลน์จำกัด', en: 'Limited Sync', ja: '同期制限あり', ko: '동기화 제한됨', zh: '同步受限' })}
                         </span>
                       )}
                     </div>
@@ -298,6 +300,8 @@ export function TopNav() {
                           th: '→ ไปเชื่อมสิทธิ์ Google ในหน้าแอดมิน',
                           en: '→ Link Google in Admin Center',
                           ja: '→ 管理センターでGoogle連携',
+                          ko: '→ 관리자 센터에서 Google 연동',
+                          zh: '→ 前往管理中心绑定 Google',
                         })}
                       </button>
                     )}
@@ -312,7 +316,7 @@ export function TopNav() {
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <UserCog className="w-4 h-4 text-sky-500" />
-                    <span>{t({ th: 'แก้ไขโปรไฟล์ & กรอบรูป', en: 'Edit Profile & Frames', ja: 'プロフィール・フレーム編集' })}</span>
+                    <span>{t({ th: 'แก้ไขโปรไฟล์ & กรอบรูป', en: 'Edit Profile & Frames', ja: 'プロフィール・フレーム編集', ko: '프로필 및 프레임 편집', zh: '编辑资料与头像框' })}</span>
                   </button>
 
                   <button
@@ -326,8 +330,8 @@ export function TopNav() {
                     <RefreshCw className="w-4 h-4 text-indigo-400" />
                     <span>
                       {currentUser.provider === 'discord'
-                        ? t({ th: 'รีเฟรชยศ Discord', en: 'Refresh Discord Roles', ja: 'Discordロール更新' })
-                        : t({ th: 'เช็กยศปัจจุบัน', en: 'Check Current Role', ja: '現在のロール確認' })}
+                        ? t({ th: 'รีเฟรชยศ Discord', en: 'Refresh Discord Roles', ja: 'Discordロール更新', ko: 'Discord 역할 새로고침', zh: '刷新 Discord 身份组' })
+                        : t({ th: 'เช็กยศปัจจุบัน', en: 'Check Current Role', ja: '現在のロール確認', ko: '현재 등급 확인', zh: '查看当前等级' })}
                     </span>
                   </button>
 
@@ -341,7 +345,7 @@ export function TopNav() {
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>{t({ th: 'ออกจากระบบ', en: 'Sign Out', ja: 'ログアウト' })}</span>
+                    <span>{t({ th: 'ออกจากระบบ', en: 'Sign Out', ja: 'ログアウト', ko: '로그아웃', zh: '退出登录' })}</span>
                   </button>
                 </div>
               )}
@@ -353,7 +357,7 @@ export function TopNav() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <LogIn className="w-3.5 h-3.5" />
-              <span>{t({ th: 'เข้าสู่ระบบ', en: 'Sign In', ja: 'ログイン' })}</span>
+              <span>{t({ th: 'เข้าสู่ระบบ', en: 'Sign In', ja: 'ログイン', ko: '로그인', zh: '登录' })}</span>
             </button>
           )}
 
@@ -361,7 +365,7 @@ export function TopNav() {
           <button
             type="button"
             onClick={() => setMobileDrawer((v) => !v)}
-            aria-label={t({ th: 'เปิดเมนู', en: 'Open menu', ja: 'メニューを開く' })}
+            aria-label={t({ th: 'เปิดเมนู', en: 'Open menu', ja: 'メニューを開く', ko: '메뉴 열기', zh: '打开菜单' })}
             className="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             {mobileDrawer ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -428,7 +432,7 @@ export function TopNav() {
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
             >
               <Link2 className="w-3.5 h-3.5" />
-              <span>{t({ th: 'คัดลอกลิงก์หน้านี้', en: 'Copy Link', ja: 'リンクをコピー' })}</span>
+              <span>{t({ th: 'คัดลอกลิงก์หน้านี้', en: 'Copy Link', ja: 'リンクをコピー', ko: '링크 복사', zh: '复制链接' })}</span>
             </button>
             <button
               type="button"
@@ -442,8 +446,8 @@ export function TopNav() {
               <Snowflake className="w-3.5 h-3.5" />
               <span>
                 {xmasThemeEnabled
-                  ? t({ th: 'หิมะ: เปิด', en: 'Snow: ON', ja: '雪: ON' })
-                  : t({ th: 'หิมะ: ปิด', en: 'Snow: OFF', ja: '雪: OFF' })}
+                  ? t({ th: 'หิมะ: เปิด', en: 'Snow: ON', ja: '雪: ON', ko: '눈: 켜짐', zh: '雪花：开' })
+                  : t({ th: 'หิมะ: ปิด', en: 'Snow: OFF', ja: '雪: OFF', ko: '눈: 꺼짐', zh: '雪花：关' })}
               </span>
             </button>
             {isAdmin && (
@@ -456,7 +460,7 @@ export function TopNav() {
                 className="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>{t({ th: 'ศูนย์จัดการแอดมิน', en: 'Admin Center', ja: '管理センター' })}</span>
+                <span>{t({ th: 'ศูนย์จัดการแอดมิน', en: 'Admin Center', ja: '管理センター', ko: '관리자 센터', zh: '管理中心' })}</span>
               </button>
             )}
           </div>

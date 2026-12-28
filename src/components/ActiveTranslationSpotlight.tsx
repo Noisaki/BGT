@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { PROJECT_STATUS_META } from '../lib/constants';
-import { formatCompactLang, getProjectStatusLabel, pickLang } from '../lib/i18n';
+import { formatCompactLang, getProjectStatusLabel, pickLang, type SiteLang } from '../lib/i18n';
 import { isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import type { ProjectStatus, TranslationProject } from '../lib/types';
 import { SmartImage } from './SmartImage';
@@ -56,16 +56,18 @@ export function isActivelyWorkingStatus(status: ProjectStatus): boolean {
   return status === 'translating' || status === 'qc' || status === 'testing' || status === 'updating';
 }
 
-export function formatRelativeUpdate(updatedAt: number | undefined, lang: 'th' | 'en' | 'ja'): string {
+export function formatRelativeUpdate(updatedAt: number | undefined, lang: SiteLang): string {
   if (!updatedAt || !Number.isFinite(updatedAt)) return '';
   const diffMs = Math.max(0, Date.now() - updatedAt);
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return pickLang(lang, { th: 'เมื่อสักครู่', en: 'Just now', ja: 'たった今' });
+  if (mins < 1) return pickLang(lang, { th: 'เมื่อสักครู่', en: 'Just now', ja: 'たった今', ko: '방금 전', zh: '刚刚' });
   if (mins < 60) {
     return pickLang(lang, {
       th: `${mins} นาทีที่แล้ว`,
       en: `${mins}m ago`,
       ja: `${mins}分前`,
+      ko: `${mins}분 전`,
+      zh: `${mins} 分钟前`,
     });
   }
   const hours = Math.floor(mins / 60);
@@ -74,6 +76,8 @@ export function formatRelativeUpdate(updatedAt: number | undefined, lang: 'th' |
       th: `${hours} ชม. ที่แล้ว`,
       en: `${hours}h ago`,
       ja: `${hours}時間前`,
+      ko: `${hours}시간 전`,
+      zh: `${hours} 小时前`,
     });
   }
   const days = Math.floor(hours / 24);
@@ -82,6 +86,8 @@ export function formatRelativeUpdate(updatedAt: number | undefined, lang: 'th' |
       th: `${days} วันที่แล้ว`,
       en: `${days}d ago`,
       ja: `${days}日前`,
+      ko: `${days}일 전`,
+      zh: `${days} 天前`,
     });
   }
   const months = Math.floor(days / 30);
@@ -89,6 +95,8 @@ export function formatRelativeUpdate(updatedAt: number | undefined, lang: 'th' |
     th: `${months} เดือนที่แล้ว`,
     en: `${months}mo ago`,
     ja: `${months}か月前`,
+    ko: `${months}개월 전`,
+    zh: `${months} 个月前`,
   });
 }
 
@@ -122,7 +130,7 @@ export function ActiveTranslationSpotlight() {
     openAdminEditor,
     setPage,
   } = useApp();
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
 
   const sortedWip = useMemo(() => {
@@ -163,6 +171,8 @@ export function ActiveTranslationSpotlight() {
         th: 'โปรเจกต์ที่กำลังแปลตอนนี้',
         en: 'Currently Translating Projects',
         ja: '現在翻訳中のプロジェクト',
+        ko: '현재 번역 중인 프로젝트',
+        zh: '正在翻译中的项目',
       })}
       className="rounded-3xl border border-sky-500/25 dark:border-sky-400/20 bg-white dark:bg-[#111A2E] overflow-hidden shadow-sm"
     >
@@ -193,6 +203,8 @@ export function ActiveTranslationSpotlight() {
                     th: 'LIVE TRANSLATION TRACKER',
                     en: 'LIVE TRANSLATION TRACKER',
                     ja: 'LIVE TRANSLATION TRACKER',
+                    ko: 'LIVE TRANSLATION TRACKER',
+                    zh: 'LIVE TRANSLATION TRACKER',
                   })}
                 </span>
               </span>
@@ -230,6 +242,8 @@ export function ActiveTranslationSpotlight() {
                 th: `กำลังแปล & อัปเดตตอนนี้ (${sortedWip.length})`,
                 en: `Translating & Updating Now (${sortedWip.length})`,
                 ja: `現在翻訳・更新中の作品 (${sortedWip.length})`,
+                ko: `현재 번역 및 업데이트 중 (${sortedWip.length})`,
+                zh: `当前翻译与更新中 (${sortedWip.length})`,
               })}
             </h2>
           </div>
@@ -242,7 +256,7 @@ export function ActiveTranslationSpotlight() {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 text-xs font-bold cursor-pointer transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{t({ th: 'จัดการ', en: 'Manage', ja: '管理' })}</span>
+                <span>{t({ th: 'จัดการ', en: 'Manage', ja: '管理', ko: '관리', zh: '管理' })}</span>
               </button>
             )}
             <button
@@ -256,11 +270,15 @@ export function ActiveTranslationSpotlight() {
                       th: `ดูทั้งหมด (${sortedWip.length})`,
                       en: `View All (${sortedWip.length})`,
                       ja: `すべて見る (${sortedWip.length})`,
+                      ko: `전체 보기 (${sortedWip.length})`,
+                      zh: `查看全部 (${sortedWip.length})`,
                     })
                   : t({
                       th: 'หน้าโปรเจกต์',
                       en: 'Projects Page',
                       ja: 'プロジェクトへ',
+                      ko: '프로젝트 페이지',
+                      zh: '项目页面',
                     })}
               </span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -275,6 +293,8 @@ export function ActiveTranslationSpotlight() {
               th: 'ยังไม่มีโปรเจกต์ที่กำลังแปล — กด "จัดการ" เพื่อเพิ่มเกมที่กำลังทำอยู่ให้คนหน้าเว็บเห็นครับ',
               en: 'No active projects yet — click "Manage" to showcase what you are translating.',
               ja: '現在翻訳中のプロジェクトはありません。「管理」から追加できます。',
+              ko: '현재 번역 중인 프로젝트가 없습니다. "관리"를 눌러 진행 중인 게임을 추가하세요.',
+              zh: '暂无进行中的翻译项目——点击“管理”添加正在汉化的游戏。',
             })}
           </div>
         ) : (
@@ -307,7 +327,7 @@ export function ActiveTranslationSpotlight() {
                     {p.pinned && (
                       <span className="absolute top-2 left-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-bold shadow-sm">
                         <Pin className="w-2.5 h-2.5" />
-                        <span>{t({ th: 'ปักหมุด', en: 'Pinned', ja: '固定' })}</span>
+                        <span>{t({ th: 'ปักหมุด', en: 'Pinned', ja: '固定', ko: '고정됨', zh: '已置顶' })}</span>
                       </span>
                     )}
                     <span
@@ -343,7 +363,7 @@ export function ActiveTranslationSpotlight() {
                         </p>
                       ) : p.devName ? (
                         <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {t({ th: 'โดย', en: 'By', ja: '制作:' })} {p.devName}
+                          {t({ th: 'โดย', en: 'By', ja: '制作:', ko: '제작:', zh: '作者：' })} {p.devName}
                         </p>
                       ) : null}
 
@@ -351,7 +371,7 @@ export function ActiveTranslationSpotlight() {
                         <div className="inline-flex items-center gap-1 text-[10.5px] text-slate-400 dark:text-slate-500">
                           <Clock className="w-3 h-3" />
                           <span>
-                            {t({ th: 'อัปเดต', en: 'Updated', ja: '更新' })} {relTime}
+                            {t({ th: 'อัปเดต', en: 'Updated', ja: '更新', ko: '업데이트', zh: '更新于' })} {relTime}
                           </span>
                         </div>
                       )}
@@ -362,8 +382,8 @@ export function ActiveTranslationSpotlight() {
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-slate-500 dark:text-slate-400">
                           {clampedProgress === 100 && p.status === 'translating'
-                            ? t({ th: 'แปลครบแล้ว รอปล่อย!', en: 'Ready to release!', ja: '公開準備中!' })
-                            : t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗' })}
+                            ? t({ th: 'แปลครบแล้ว รอปล่อย!', en: 'Ready to release!', ja: '公開準備中!', ko: '공개 준비 중!', zh: '即将发布！' })
+                            : t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗', ko: '진행률', zh: '进度' })}
                         </span>
                         <span className="font-num font-bold text-slate-800 dark:text-slate-100">
                           {clampedProgress}%
@@ -386,7 +406,7 @@ export function ActiveTranslationSpotlight() {
                       >
                         <Flame className="w-3.5 h-3.5" />
                         <span>
-                          {t({ th: 'รอเล่น!', en: 'Hype!', ja: '楽しみ!' })} ({formatCompactLang(p.hypeCount || 0, siteLang)})
+                          {t({ th: 'รอเล่น!', en: 'Hype!', ja: '楽しみ!', ko: '기대돼요!', zh: '期待！' })} ({formatCompactLang(p.hypeCount || 0, siteLang)})
                         </span>
                       </button>
                       <div className="flex items-center gap-1">
@@ -395,7 +415,7 @@ export function ActiveTranslationSpotlight() {
                             href={safeUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            aria-label={t({ th: 'เปิดลิงก์ต้นฉบับ', en: 'Open source link', ja: 'リンクを開く' })}
+                            aria-label={t({ th: 'เปิดลิงก์ต้นฉบับ', en: 'Open source link', ja: 'リンクを開く', ko: '원본 링크 열기', zh: '打开原链接' })}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -405,7 +425,7 @@ export function ActiveTranslationSpotlight() {
                           <button
                             type="button"
                             onClick={() => openAdminEditor('projects', p.id)}
-                            aria-label={t({ th: 'แก้ไขโปรเจกต์', en: 'Edit project', ja: '編集' })}
+                            aria-label={t({ th: 'แก้ไขโปรเจกต์', en: 'Edit project', ja: '編集', ko: '편집', zh: '编辑' })}
                             className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer transition-colors"
                           >
                             <Pencil className="w-3.5 h-3.5" />

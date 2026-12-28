@@ -33,7 +33,7 @@ export function AudioToolbar() {
   } = useApp();
   const [expanded, setExpanded] = useState(false);
 
-  const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
+  const t = (th: string, en: string, ja: string, ko?: string, zh?: string) => pickLang(siteLang, { th, en, ja, ko, zh });
 
   if (loginGateOpen || isHorrorTriggered) return null;
 
@@ -47,12 +47,12 @@ export function AudioToolbar() {
           <div className="flex items-center justify-between">
             <span className="font-display font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
               <Music className="w-3.5 h-3.5 text-emerald-500" />
-              <span>{t('เพลงประกอบ & ปรับเสียง', 'Music & Audio', 'BGM・音量設定')}</span>
+              <span>{t('เพลงประกอบ & ปรับเสียง', 'Music & Audio', 'BGM・音量設定', '음악 및 오디오 설정', '背景音乐与音效')}</span>
             </span>
             <button
               type="button"
               onClick={() => setExpanded(false)}
-              aria-label={t('ปิดแถบเพลง', 'Close audio panel', 'オーディオパネルを閉じる')}
+              aria-label={t('ปิดแถบเพลง', 'Close audio panel', 'オーディオパネルを閉じる', '오디오 패널 닫기', '关闭音频面板')}
               className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
@@ -74,19 +74,19 @@ export function AudioToolbar() {
                 {bgmEnabled ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                 <span>
                   {bgmEnabled
-                    ? t('หยุดเพลง', 'Pause', '一時停止')
-                    : t('เปิดเพลง', 'Play Music', '再生')}
+                    ? t('หยุดเพลง', 'Pause', '一時停止', '일시정지', '暂停')
+                    : t('เปิดเพลง', 'Play Music', '再生', '재생', '播放音乐')}
                 </span>
               </button>
               <span className="font-num font-bold text-emerald-600 dark:text-emerald-400">
-                {t(`เสียง ${volPct}%`, `Vol ${volPct}%`, `音量 ${volPct}%`)}
+                {t(`เสียง ${volPct}%`, `Vol ${volPct}%`, `音量 ${volPct}%`, `음량 ${volPct}%`, `音量 ${volPct}%`)}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setBgmVolume(Math.max(0, +(bgmVolume - 0.1).toFixed(2)))}
-                aria-label={t('ลดเสียง', 'Decrease volume', '音量を下げる')}
+                aria-label={t('ลดเสียง', 'Decrease volume', '音量を下げる', '음량 줄이기', '降低音量')}
                 className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <Minus className="w-3 h-3" />
@@ -97,14 +97,14 @@ export function AudioToolbar() {
                 max={1}
                 step={0.05}
                 value={bgmVolume}
-                aria-label={t('ระดับเสียงเพลง', 'Music volume', 'BGM音量')}
+                aria-label={t('ระดับเสียงเพลง', 'Music volume', 'BGM音量', '배경음악 음량', '背景音乐音量')}
                 onChange={(e) => setBgmVolume(Number(e.target.value))}
                 className="w-full accent-emerald-500 cursor-pointer"
               />
               <button
                 type="button"
                 onClick={() => setBgmVolume(Math.min(1, +(bgmVolume + 0.1).toFixed(2)))}
-                aria-label={t('เพิ่มเสียง', 'Increase volume', '音量を上げる')}
+                aria-label={t('เพิ่มเสียง', 'Increase volume', '音量を上げる', '음량 높이기', '提高音量')}
                 className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
@@ -158,7 +158,7 @@ export function AudioToolbar() {
               }`}
             >
               <Snowflake className="w-3.5 h-3.5 mb-0.5" />
-              <span>{t('หิมะ', 'Snow', '雪')}</span>
+              <span>{t('หิมะ', 'Snow', '雪', '눈', '雪花')}</span>
             </button>
           </div>
 
@@ -168,7 +168,9 @@ export function AudioToolbar() {
               {t(
                 'ยังไม่พบไฟล์เสียงนี้ในหน้าทดสอบปัจจุบัน — บนเว็บจริงที่มีไฟล์ในโฟลเดอร์ images/ เพลงจะเล่นอัตโนมัติ (ไม่มีเสียงสังเคราะห์ซ้อนครับ)',
                 'Audio file not found in this preview. On the live site with files in images/, playback starts automatically.',
-                'このプレビューでは音声ファイルが見つかりません。images/ フォルダにファイルがある本番環境では自動再生されます。'
+                'このプレビューでは音声ファイルが見つかりません。images/ フォルダにファイルがある本番環境では自動再生されます。',
+                '현재 미리보기에서 오디오 파일을 찾을 수 없습니다. images/ 폴더에 파일이 있는 실제 사이트에서는 자동 재생됩니다.',
+                '当前预览中未找到音频文件。在包含 images/ 音频文件的正式站点中会自动播放。'
               )}
             </div>
           )}
@@ -177,7 +179,9 @@ export function AudioToolbar() {
               {t(
                 'เบราว์เซอร์รอบนี้บล็อกการเล่นอัตโนมัติ — กดปุ่มหยุดแล้วกดเปิดเพลงอีกครั้งได้เลยครับ',
                 'Autoplay was blocked by your browser — click Pause and Play again to start audio.',
-                'ブラウザが自動再生をブロックしました。一度停止して再度再生ボタンを押してください。'
+                'ブラウザが自動再生をブロックしました。一度停止して再度再生ボタンを押してください。',
+                '브라우저가 자동 재생을 차단했습니다. 일시정지 후 다시 재생 버튼을 눌러주세요.',
+                '浏览器阻止了自动播放，请点击暂停后再次点击播放。'
               )}
             </div>
           )}
@@ -185,12 +189,14 @@ export function AudioToolbar() {
           {/* Concise Guide */}
           <div className="rounded-xl bg-slate-100 dark:bg-slate-800/70 p-2 text-[10.5px] leading-relaxed text-slate-600 dark:text-slate-300">
             <strong>
-              {t('ใช้เพลงจริงของคุณเท่านั้น:', 'Real audio files only:', '実ファイルのみ使用：')}
+              {t('ใช้เพลงจริงของคุณเท่านั้น:', 'Real audio files only:', '実ファイルのみ使用：', '실제 오디오 파일만 사용:', '仅使用真实音频文件：')}
             </strong>{' '}
             {t(
               'เพลงหลักคริสต์มาสชี้ไปที่ images/bgm1.mp3 หากจะเพิ่มเพลงใหม่ในอนาคต วางไฟล์ .mp3 ใน images/ แล้วเพิ่มรายการใน src/lib/musicConfig.ts',
               'The main Christmas track points to images/bgm1.mp3. Add future .mp3 files in images/ and register them in src/lib/musicConfig.ts.',
-              'メインのクリスマス曲は images/bgm1.mp3 です。新しい曲は images/ に .mp3 を追加し、src/lib/musicConfig.ts に登録してください。'
+              'メインのクリスマス曲は images/bgm1.mp3 です。新しい曲は images/ に .mp3 を追加し、src/lib/musicConfig.ts に登録してください。',
+              '메인 크리스마스 트랙은 images/bgm1.mp3입니다. 새 곡은 images/에 .mp3 파일을 추가하고 src/lib/musicConfig.ts에 등록하세요.',
+              '圣诞主曲目位于 images/bgm1.mp3。如需新增曲目，请将 .mp3 放入 images/ 并在 src/lib/musicConfig.ts 中登记。'
             )}
           </div>
         </div>
@@ -201,8 +207,8 @@ export function AudioToolbar() {
         type="button"
         id="musicToolbarBtn"
         onClick={() => setExpanded((v) => !v)}
-        aria-label={t('เปิดตั้งค่าเพลงและเสียง', 'Open music & audio settings', 'BGM・音量設定を開く')}
-        title={t('ตั้งค่าเพลงคริสต์มาส เสียง & เอฟเฟกต์', 'Christmas music, audio & effects', 'クリスマスBGM・効果音・演出設定')}
+        aria-label={t('เปิดตั้งค่าเพลงและเสียง', 'Open music & audio settings', 'BGM・音量設定を開く', '음악 및 오디오 설정 열기', '打开音乐与音频设置')}
+        title={t('ตั้งค่าเพลงคริสต์มาส เสียง & เอฟเฟกต์', 'Christmas music, audio & effects', 'クリスマスBGM・効果音・演出設定', '크리스마스 음악, 오디오 및 효과 설정', '圣诞音乐、音效与特效设置')}
         className={`h-10 px-3.5 rounded-full border backdrop-blur-md shadow-lg flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
           bgmEnabled
             ? 'border-emerald-400/80 bg-emerald-600 hover:bg-emerald-500 text-white'
@@ -218,8 +224,8 @@ export function AudioToolbar() {
         )}
         <span>
           {bgmEnabled
-            ? t(`เพลง ${volPct}%`, `Music ${volPct}%`, `BGM ${volPct}%`)
-            : t('เปิดเพลง', 'Play Music', 'BGM再生')}
+            ? t(`เพลง ${volPct}%`, `Music ${volPct}%`, `BGM ${volPct}%`, `음악 ${volPct}%`, `音乐 ${volPct}%`)
+            : t('เปิดเพลง', 'Play Music', 'BGM再生', '음악 재생', '播放音乐')}
         </span>
       </button>
     </div>

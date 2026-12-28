@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ExternalLink, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
-import { pickLang } from '../lib/i18n';
+import { pickLang, type SiteLang } from '../lib/i18n';
 import { sanitizeSafeHref, sanitizeSafeImageSrc } from '../lib/rules';
 import type { ProjectStatus, TranslationProject } from '../lib/types';
 import { SmartImage } from './SmartImage';
@@ -16,7 +16,7 @@ export interface PromoteCandidate {
 
 interface PromoteToTrackerModalProps {
   candidate: PromoteCandidate | null;
-  siteLang: 'th' | 'en' | 'ja';
+  siteLang: SiteLang;
   onClose: () => void;
   onConfirm: (payload: Partial<TranslationProject>) => Promise<boolean>;
 }

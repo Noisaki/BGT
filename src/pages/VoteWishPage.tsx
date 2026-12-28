@@ -25,7 +25,7 @@ import {
   type DiscordRequestItem,
   type DiscordRequestTag,
 } from '../lib/discordRequests';
-import { getProjectStatusLabel, pickLang } from '../lib/i18n';
+import { getProjectStatusLabel, pickLang, type SiteLang } from '../lib/i18n';
 import { formatNum, isVerifiedVoteAdmin, sanitizeSafeHref } from '../lib/rules';
 import type { GameWishItem } from '../lib/types';
 import {
@@ -124,7 +124,7 @@ function SourceBadge({
   siteLang,
 }: {
   source: 'discord' | 'web';
-  siteLang: 'th' | 'en' | 'ja';
+  siteLang: SiteLang;
 }) {
   if (source === 'discord') {
     return (

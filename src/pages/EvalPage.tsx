@@ -94,7 +94,7 @@ const RATING_OPTIONS: {
   {
     val: 1,
     emoji: '😞',
-    label: { th: 'แย่มาก', en: 'Poor', ja: '不満' },
+    label: { th: 'แย่มาก', en: 'Poor', ja: '不満', ko: '매우 아쉬움', zh: '很差' },
     activeCls: 'border-rose-500 bg-rose-500/20 text-rose-800 dark:text-rose-100',
     glowCls: 'shadow-[0_0_20px_-6px_rgba(244,63,94,0.6)]',
     textCls: 'text-rose-600 dark:text-rose-400',
@@ -102,7 +102,7 @@ const RATING_OPTIONS: {
   {
     val: 2,
     emoji: '😕',
-    label: { th: 'พอใช้ได้', en: 'Fair', ja: 'いまいち' },
+    label: { th: 'พอใช้ได้', en: 'Fair', ja: 'いまいち', ko: '조금 아쉬움', zh: '一般' },
     activeCls: 'border-orange-500 bg-orange-500/20 text-orange-800 dark:text-orange-100',
     glowCls: 'shadow-[0_0_20px_-6px_rgba(249,115,22,0.55)]',
     textCls: 'text-orange-600 dark:text-orange-400',
@@ -110,7 +110,7 @@ const RATING_OPTIONS: {
   {
     val: 3,
     emoji: '🙂',
-    label: { th: 'ดีพอใช้', en: 'Good', ja: '普通' },
+    label: { th: 'ดีพอใช้', en: 'Good', ja: '普通', ko: '보통', zh: '不错' },
     activeCls: 'border-amber-400 bg-amber-400/20 text-amber-900 dark:text-amber-100',
     glowCls: 'shadow-[0_0_20px_-6px_rgba(251,191,36,0.55)]',
     textCls: 'text-amber-600 dark:text-amber-400',
@@ -118,7 +118,7 @@ const RATING_OPTIONS: {
   {
     val: 4,
     emoji: '😄',
-    label: { th: 'ดีมาก', en: 'Great', ja: '良い' },
+    label: { th: 'ดีมาก', en: 'Great', ja: '良い', ko: '좋음', zh: '很棒' },
     activeCls: 'border-sky-400 bg-sky-500/20 text-sky-900 dark:text-sky-100',
     glowCls: 'shadow-[0_0_20px_-6px_rgba(56,189,248,0.55)]',
     textCls: 'text-sky-600 dark:text-sky-400',
@@ -126,7 +126,7 @@ const RATING_OPTIONS: {
   {
     val: 5,
     emoji: '🤩',
-    label: { th: 'ยอดเยี่ยม', en: 'Amazing', ja: '最高' },
+    label: { th: 'ยอดเยี่ยม', en: 'Amazing', ja: '最高', ko: '최고예요', zh: '极佳' },
     activeCls: 'border-emerald-400 bg-emerald-500/20 text-emerald-900 dark:text-emerald-100',
     glowCls: 'shadow-[0_0_22px_-6px_rgba(52,211,153,0.65)]',
     textCls: 'text-emerald-600 dark:text-emerald-400',
@@ -146,11 +146,15 @@ const RATING_QUESTIONS: {
       th: '1. ความลื่นไหลและเป็นธรรมชาติของภาษาไทย',
       en: '1. Fluency & naturalness of the translation',
       ja: '1. 翻訳の自然さ・読みやすさ',
+      ko: '1. 번역의 자연스러움과 가독성',
+      zh: '1. 译文流畅度与自然度',
     },
     hint: {
       th: 'บทพูดอ่านเพลิน เข้าใจง่าย ไม่แข็งทื่อ',
       en: 'Dialogue flows naturally and feels pleasant to read',
       ja: 'セリフが自然で読みやすいか',
+      ko: '대사가 자연스럽고 읽기 편한지 평가해 주세요',
+      zh: '对白自然通顺、易于阅读',
     },
   },
   {
@@ -160,11 +164,15 @@ const RATING_QUESTIONS: {
       th: '2. ความถูกต้องของคำศัพท์ / ชื่อตัวละคร / บริบท',
       en: '2. Accuracy of terms, names & context',
       ja: '2. 用語・キャラ名・文脈の正確さ',
+      ko: '2. 용어 · 캐릭터 이름 · 문맥의 정확성',
+      zh: '2. 术语、角色名与语境准确度',
     },
     hint: {
       th: 'แปลตรงอารมณ์เรื่อง ชื่อตัวละครสม่ำเสมอ',
       en: 'Consistent names and faithful tone to the original story',
       ja: '作品の世界観や名前の一貫性',
+      ko: '원작의 분위기와 이름 일관성',
+      zh: '译名统一、语气贴合原作氛围',
     },
   },
   {
@@ -174,11 +182,15 @@ const RATING_QUESTIONS: {
       th: '3. การจัดวางฟอนต์ สระลอย และ UI ภายในเกม',
       en: '3. Font readability, spacing & in-game UI',
       ja: '3. フォント表示・レイアウト・UI',
+      ko: '3. 폰트 가독성 · 배치 · 게임 내 UI',
+      zh: '3. 字体排版与游戏内 UI 表现',
     },
     hint: {
       th: 'ตัวอักษรคมชัด อ่านสบายตา ไม่มีข้อความล้นกรอบ',
       en: 'Crisp Thai font with no clipped text or floating vowels',
       ja: '文字の見やすさとUIの整い具合',
+      ko: '글자가 또렷하고 잘림이나 겹침이 없는지',
+      zh: '文字清晰易读，无裁切或溢出框外',
     },
   },
   {
@@ -188,11 +200,15 @@ const RATING_QUESTIONS: {
       th: '4. ความประทับใจโดยรวมต่อคุณภาพงานแปล',
       en: '4. Overall satisfaction with the translation',
       ja: '4. 翻訳品質の総合満足度',
+      ko: '4. 번역 품질 전반적인 만족도',
+      zh: '4. 翻译品质整体满意度',
     },
     hint: {
       th: 'ความสนุกและความประทับใจเมื่อเล่นจบเกมนี้',
       en: 'How much you enjoyed playing the translated version',
       ja: '全体的な満足度・楽しさ',
+      ko: '번역본을 플레이하며 느낀 전체적인 재미와 만족도',
+      zh: '游玩汉化版本后的整体体验与满意度',
     },
   },
 ];
@@ -222,7 +238,7 @@ function getSourceBadge(source: EvalSource, siteLang: SiteLang) {
     };
   }
   return {
-    label: pickLang(siteLang, { th: 'BGT พิเศษ', en: 'Featured', ja: '注目' }),
+    label: pickLang(siteLang, { th: 'BGT พิเศษ', en: 'Featured', ja: '注目', ko: '추천', zh: '精选' }),
     cls: 'bg-sky-500/85 text-white border border-sky-300/40',
   };
 }
