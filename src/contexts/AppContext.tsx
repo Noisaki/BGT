@@ -448,6 +448,7 @@ interface AppContextValue {
   adminSaveDeveloper: (dev: Partial<DeveloperItem> & { id?: string }) => Promise<boolean>;
   adminDeleteDeveloper: (id: string) => Promise<void>;
   adminAddWish: (wish: { title: string; url?: string; hostLabel?: string; cover?: string; note?: string; genre?: string }) => Promise<boolean>;
+  adminDeleteWish: (id: string) => Promise<void>;
   voteWish: (wishId: string) => Promise<boolean>;
   voteDiscordRequest: (threadId: string, title: string) => Promise<boolean>;
   sendDevHeart: (devId: string) => Promise<boolean>;
@@ -3335,6 +3336,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser, myUserRecord.customName, showToast]
   );
 
+  const adminDeleteWish = useCallback(
+    async (id: string) => {
+      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return;
+      try {
+        await remove(ref(db, `game_requests/${id}`));
+        setWishes((prev) => prev.filter((w) => w.id !== id));
+        showToast('🗑️ ลบคำขอเกมออกจากกระดานเรียบร้อยแล้ว');
+      } catch (err) {
+        showToast(`⚠️ ลบคำขอเกมไม่สำเร็จ: ${formatFirebaseError(err)}`);
+      }
+    },
+    [currentUser, showToast]
+  );
+
   const dailyQuotaState = useMemo(
     () => getDailyQuotaState(myUserRecord, Date.now(), DAILY_SUPPORT_QUOTA_LIMIT),
     [myUserRecord]
@@ -3853,6 +3868,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminSaveDeveloper,
     adminDeleteDeveloper,
     adminAddWish,
+    adminDeleteWish,
     voteWish,
     voteDiscordRequest,
     sendDevHeart,

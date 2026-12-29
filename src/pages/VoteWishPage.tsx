@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   Trophy,
   User,
 } from 'lucide-react';
@@ -154,8 +155,10 @@ export function VoteWishPage() {
     voteWish,
     voteDiscordRequest,
     adminSaveProject,
+    adminDeleteWish,
     setWishModalOpen,
     openLoginInfo,
+    openConfirm,
     setPage,
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
@@ -258,6 +261,26 @@ export function VoteWishPage() {
       return;
     }
     setWishModalOpen(true);
+  };
+
+  const handleConfirmDeleteWish = (wish: GameWishItem) => {
+    openConfirm({
+      title: t({
+        th: 'ลบคำขอเกมออกจากกระดาน',
+        en: 'Delete Game Request',
+        ja: 'リクエストを削除',
+      }),
+      message: t({
+        th: `ต้องการลบ "${wish.title}" (${formatNum(wish.votes || 0)} โหวต) ออกจากกระดานขอเกมหน้าเว็บใช่ไหม?\n\nโปรเจกต์ในหน้า Tracker และรายการเกมแปลแล้วจะไม่ถูกลบไปด้วยครับ`,
+        en: `Remove "${wish.title}" (${formatNum(wish.votes || 0)} votes) from the web Wish Board?\n\nYour Tracker project and released games will NOT be deleted.`,
+        ja: `「${wish.title}」（${formatNum(wish.votes || 0)} 票）をリクエストボードから削除しますか？\n\nトラッカーや公開済みプロジェクトは削除されません。`,
+      }),
+      danger: true,
+      confirmText: t({ th: 'ลบคำขอเกม', en: 'Delete', ja: '削除' }),
+      onConfirm: () => {
+        void adminDeleteWish(wish.id);
+      },
+    });
   };
 
   const filtered = useMemo(() => {
@@ -536,19 +559,33 @@ export function VoteWishPage() {
             </div>
 
             {isAdmin && (
-              matched && isActivelyWorkingStatus(matched.status) ? (
+              matched && (isActivelyWorkingStatus(matched.status) || isProjectDoneStatus(matched.status)) ? (
                 <button
                   type="button"
                   onClick={() => setPage('projects')}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                  className={`w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                    isProjectDoneStatus(matched.status)
+                      ? 'border-amber-400/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                      : 'border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  }`}
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  {isProjectDoneStatus(matched.status) ? (
+                    <Trophy className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  )}
                   <span className="truncate">
-                    {t({
-                      th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
-                      en: 'Already in Tracker (View)',
-                      ja: 'トラッカー登録済み（表示）',
-                    })}
+                    {isProjectDoneStatus(matched.status)
+                      ? t({
+                          th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
+                          en: 'Completed (View Project)',
+                          ja: '翻訳完了（表示）',
+                        })
+                      : t({
+                          th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                          en: 'Already in Tracker (View)',
+                          ja: 'トラッカー登録済み（表示）',
+                        })}
                   </span>
                 </button>
               ) : (
@@ -698,48 +735,73 @@ export function VoteWishPage() {
             </div>
 
             {isAdmin && (
-              matched && isActivelyWorkingStatus(matched.status) ? (
+              <div className="flex items-center gap-1.5">
+                {matched && (isActivelyWorkingStatus(matched.status) || isProjectDoneStatus(matched.status)) ? (
+                  <button
+                    type="button"
+                    onClick={() => setPage('projects')}
+                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                      isProjectDoneStatus(matched.status)
+                        ? 'border-amber-400/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                        : 'border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
+                    {isProjectDoneStatus(matched.status) ? (
+                      <Trophy className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {isProjectDoneStatus(matched.status)
+                        ? t({
+                            th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
+                            en: 'Completed (View Project)',
+                            ja: '翻訳完了（表示）',
+                          })
+                        : t({
+                            th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                            en: 'Already in Tracker (View)',
+                            ja: 'トラッカー登録済み（表示）',
+                          })}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPromoteCandidate({
+                        source: 'web',
+                        title: w.title,
+                        cover: w.cover || '',
+                        url: w.url || '',
+                        genre: w.genre || 'VN',
+                        note: w.note
+                          ? `ย้ายจากกระดานขอเกมบนเว็บ: ${w.note}`.slice(0, 500)
+                          : 'ย้ายจากกระดานขอเกมบนเว็บ',
+                      })
+                    }
+                    className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {t({
+                        th: '+ ย้ายไปกำลังแปล',
+                        en: '+ Move to Tracker',
+                        ja: '+ 翻訳中へ追加',
+                      })}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setPage('projects')}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                  onClick={() => handleConfirmDeleteWish(w)}
+                  title={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
+                  aria-label={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
+                  className="p-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 cursor-pointer shrink-0 transition-colors"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {t({
-                      th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
-                      en: 'Already in Tracker (View)',
-                      ja: 'トラッカー登録済み（表示）',
-                    })}
-                  </span>
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPromoteCandidate({
-                      source: 'web',
-                      title: w.title,
-                      cover: w.cover || '',
-                      url: w.url || '',
-                      genre: w.genre || 'VN',
-                      note: w.note
-                        ? `ย้ายจากกระดานขอเกมบนเว็บ: ${w.note}`.slice(0, 500)
-                        : 'ย้ายจากกระดานขอเกมบนเว็บ',
-                    })
-                  }
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
-                >
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {t({
-                      th: '+ ย้ายไปกำลังแปล',
-                      en: '+ Move to Tracker',
-                      ja: '+ 翻訳中へ追加',
-                    })}
-                  </span>
-                </button>
-              )
+              </div>
             )}
           </div>
         </div>
@@ -1198,48 +1260,73 @@ export function VoteWishPage() {
                     </div>
 
                     {isAdmin && (
-                      matched && isActivelyWorkingStatus(matched.status) ? (
+                      <div className="flex items-center gap-1.5">
+                        {matched && (isActivelyWorkingStatus(matched.status) || isProjectDoneStatus(matched.status)) ? (
+                          <button
+                            type="button"
+                            onClick={() => setPage('projects')}
+                            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                              isProjectDoneStatus(matched.status)
+                                ? 'border-amber-400/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                                : 'border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            }`}
+                          >
+                            {isProjectDoneStatus(matched.status) ? (
+                              <Trophy className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span className="truncate">
+                              {isProjectDoneStatus(matched.status)
+                                ? t({
+                                    th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
+                                    en: 'Completed (View Project)',
+                                    ja: '翻訳完了（表示）',
+                                  })
+                                : t({
+                                    th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                                    en: 'Already in Tracker (View)',
+                                    ja: 'トラッカー登録済み（表示）',
+                                  })}
+                            </span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPromoteCandidate({
+                                source: 'web',
+                                title: w.title,
+                                cover: w.cover || '',
+                                url: w.url || '',
+                                genre: w.genre || 'VN',
+                                note: w.note
+                                  ? `ย้ายจากกระดานขอเกมบนเว็บ: ${w.note}`.slice(0, 500)
+                                  : 'ย้ายจากกระดานขอเกมบนเว็บ',
+                              })
+                            }
+                            className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">
+                              {t({
+                                th: '+ ย้ายไปกำลังแปล',
+                                en: '+ Move to Tracker',
+                                ja: '+ 翻訳中へ追加',
+                              })}
+                            </span>
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => setPage('projects')}
-                          className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                          onClick={() => handleConfirmDeleteWish(w)}
+                          title={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
+                          aria-label={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
+                          className="p-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 cursor-pointer shrink-0 transition-colors"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">
-                            {t({
-                              th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
-                              en: 'Already in Tracker (View)',
-                              ja: 'トラッカー登録済み（表示）',
-                            })}
-                          </span>
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPromoteCandidate({
-                              source: 'web',
-                              title: w.title,
-                              cover: w.cover || '',
-                              url: w.url || '',
-                              genre: w.genre || 'VN',
-                              note: w.note
-                                ? `ย้ายจากกระดานขอเกมบนเว็บ: ${w.note}`.slice(0, 500)
-                                : 'ย้ายจากกระดานขอเกมบนเว็บ',
-                            })
-                          }
-                          className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
-                        >
-                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">
-                            {t({
-                              th: '+ ย้ายไปกำลังแปล',
-                              en: '+ Move to Tracker',
-                              ja: '+ 翻訳中へ追加',
-                            })}
-                          </span>
-                        </button>
-                      )
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1341,48 +1428,73 @@ export function VoteWishPage() {
                   </div>
 
                   {isAdmin && (
-                    matched && isActivelyWorkingStatus(matched.status) ? (
+                    <div className="flex items-center gap-1.5">
+                      {matched && (isActivelyWorkingStatus(matched.status) || isProjectDoneStatus(matched.status)) ? (
+                        <button
+                          type="button"
+                          onClick={() => setPage('projects')}
+                          className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                            isProjectDoneStatus(matched.status)
+                              ? 'border-amber-400/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                              : 'border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          }`}
+                        >
+                          {isProjectDoneStatus(matched.status) ? (
+                            <Trophy className="w-3.5 h-3.5 shrink-0" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                          <span className="truncate">
+                            {isProjectDoneStatus(matched.status)
+                              ? t({
+                                  th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
+                                  en: 'Completed (View Project)',
+                                  ja: '翻訳完了（表示）',
+                                })
+                              : t({
+                                  th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                                  en: 'Already in Tracker (View)',
+                                  ja: 'トラッカー登録済み（表示）',
+                                })}
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPromoteCandidate({
+                              source: 'web',
+                              title: w.title,
+                              cover: w.cover || '',
+                              url: w.url || '',
+                              genre: w.genre || 'VN',
+                              note: w.note
+                                ? `ย้ายจากกระดานขอเกมบนเว็บ: ${w.note}`.slice(0, 500)
+                                : 'ย้ายจากกระดานขอเกมบนเว็บ',
+                            })
+                          }
+                          className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">
+                            {t({
+                              th: '+ ย้ายไปกำลังแปล',
+                              en: '+ Move to Tracker',
+                              ja: '+ 翻訳中へ追加',
+                            })}
+                          </span>
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => setPage('projects')}
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                        onClick={() => handleConfirmDeleteWish(w)}
+                        title={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
+                        aria-label={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
+                        className="p-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 cursor-pointer shrink-0 transition-colors"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">
-                          {t({
-                            th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
-                            en: 'Already in Tracker (View)',
-                            ja: 'トラッカー登録済み（表示）',
-                          })}
-                        </span>
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPromoteCandidate({
-                            source: 'web',
-                            title: w.title,
-                            cover: w.cover || '',
-                            url: w.url || '',
-                            genre: w.genre || 'VN',
-                            note: w.note
-                              ? `ย้ายจากกระดานขอเกมบนเว็บ: ${w.note}`.slice(0, 500)
-                              : 'ย้ายจากกระดานขอเกมบนเว็บ',
-                          })
-                        }
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
-                      >
-                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">
-                          {t({
-                            th: '+ ย้ายไปกำลังแปล',
-                            en: '+ Move to Tracker',
-                            ja: '+ 翻訳中へ追加',
-                          })}
-                        </span>
-                      </button>
-                    )
+                    </div>
                   )}
                 </div>
               );
