@@ -44,6 +44,7 @@ import {
   ThaiModHubGameModal,
 } from '../components/ThaiModHubCatalog';
 import { TitleBadge } from '../components/TitleBadge';
+import { resolveSupporterTier, useRecentSupporters } from '../lib/supporters';
 import {
   formatDevlogDate,
   getRecentDevlogsAcrossGames,
@@ -238,6 +239,7 @@ export function HomePage() {
   const [selectedCatalogGame, setSelectedCatalogGame] = useState<ThaiModHubGame | null>(null);
 
   const { items: updateItems } = useGameUpdates();
+  const { supporters: recentSupporters } = useRecentSupporters(5);
   const recentDevlogs = useMemo(() => getRecentDevlogsAcrossGames(updateItems, 4), [updateItems]);
   const railDevlogs = useMemo(() => recentDevlogs.slice(0, 3), [recentDevlogs]);
 
@@ -1092,15 +1094,48 @@ export function HomePage() {
               })}
             </span>
           </h2>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-            {t({
-              th: 'บอร์ดผู้สนับสนุนกำลังเปิดใช้งาน — ร่วมสนับสนุนทีมแปลเพื่อปลดล็อกยศและกรอบโปรไฟล์พิเศษ',
-              en: 'The supporter board is active — support the team to unlock special roles and profile frames.',
-              ja: 'サポーターボードは稼働中です。チームを支援して特別なロールやフレームを獲得できます。',
-              ko: '후원자 보드가 운영 중입니다. 번역 팀을 응원하고 특별 등급과 프로필 프레임을 받아보세요.',
-              zh: '支持者榜单已开放，支持翻译团队即可解锁专属身份与头像框。',
-            })}
-          </p>
+          {recentSupporters.length > 0 ? (
+            <div className="space-y-1.5">
+              {recentSupporters.map((s) => {
+                const tierMeta = resolveSupporterTier(s.tier);
+                return (
+                  <div
+                    key={s.id}
+                    className="rounded-xl border border-slate-200/75 dark:border-slate-700/60 bg-slate-50/75 dark:bg-slate-900/55 px-2.5 py-2 space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+                        {tierMeta.emoji} {s.name}
+                      </span>
+                      {!s.hideAmount && typeof s.amount === 'number' && s.amount > 0 && (
+                        <span className="text-[10px] font-num font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                          {formatNum(s.amount)} ฿
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                      {tierMeta.label[siteLang]}
+                    </div>
+                    {s.note && (
+                      <p className="text-[10px] text-slate-600 dark:text-slate-300 line-clamp-2 leading-snug">
+                        {s.note}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              {t({
+                th: 'บอร์ดผู้สนับสนุนกำลังเปิดใช้งาน — ร่วมสนับสนุนทีมแปลเพื่อปลดล็อกยศและกรอบโปรไฟล์พิเศษ',
+                en: 'The supporter board is active — support the team to unlock special roles and profile frames.',
+                ja: 'サポーターボードは稼働中です。チームを支援して特別なロールやフレームを獲得できます。',
+                ko: '후원자 보드가 운영 중입니다. 번역 팀을 응원하고 특별 등급과 프로필 프레임을 받아보세요.',
+                zh: '支持者榜单已开放，支持翻译团队即可解锁专属身份与头像框。',
+              })}
+            </p>
+          )}
           <button
             type="button"
             onClick={() => setPage('donate')}

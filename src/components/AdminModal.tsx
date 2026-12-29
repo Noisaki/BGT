@@ -104,6 +104,7 @@ import {
 import type { ProjectStatus, TranslationProject } from '../lib/types';
 import { FirebaseAdminLinkCard } from './FirebaseAdminLinkCard';
 import { SmartImage } from './SmartImage';
+import { SupporterAdminForm } from './SupporterAdminForm';
 
 function compressAdminImg(file: File, maxDim = 960, quality = 0.8): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -4213,6 +4214,7 @@ export function AdminModal() {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </button>
               </div>
+              <SupporterAdminForm />
             </div>
           )}
 
