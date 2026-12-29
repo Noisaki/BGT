@@ -29,7 +29,7 @@ import {
   type GameUpdateRecord,
 } from '../lib/updates';
 
-const INITIAL_VISIBLE_DEVLOGS = 3;
+const INITIAL_VISIBLE_DEVLOGS = 5;
 const LONG_TEXT_THRESHOLD = 320;
 
 function FileIcon({ filename }: { filename: string }) {
@@ -145,14 +145,10 @@ function DevlogRow({ entry }: { entry: DevlogEntry }) {
   );
 }
 
-function GameUpdateCard({ record, defaultExpanded }: { record: GameUpdateRecord; defaultExpanded: boolean }) {
+function GameUpdateCard({ record }: { record: GameUpdateRecord }) {
   const { siteLang } = useApp();
-  const [showAllLogs, setShowAllLogs] = useState(defaultExpanded);
+  const [showAllLogs, setShowAllLogs] = useState(false);
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
-
-  useEffect(() => {
-    setShowAllLogs(defaultExpanded);
-  }, [defaultExpanded]);
 
   const visibleLogs = showAllLogs ? record.devlogs : record.devlogs.slice(0, INITIAL_VISIBLE_DEVLOGS);
   const hiddenCount = Math.max(0, record.devlogs.length - visibleLogs.length);
@@ -247,7 +243,7 @@ function GameUpdateCard({ record, defaultExpanded }: { record: GameUpdateRecord;
 
       {/* Devlogs body */}
       <div className="p-5 sm:p-6 space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
             <FileText className="w-4 h-4 shrink-0" />
             <span>
@@ -260,6 +256,17 @@ function GameUpdateCard({ record, defaultExpanded }: { record: GameUpdateRecord;
               })}
             </span>
           </div>
+          {record.devlogs.length > 0 && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-sky-400/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[11px] font-num font-semibold">
+              {t({
+                th: `แสดง ${visibleLogs.length} / ${record.devlogs.length} รายการ`,
+                en: `Showing ${visibleLogs.length} / ${record.devlogs.length}`,
+                ja: `表示 ${visibleLogs.length} / ${record.devlogs.length} 件`,
+                ko: `${visibleLogs.length} / ${record.devlogs.length}건 표시`,
+                zh: `显示 ${visibleLogs.length} / ${record.devlogs.length} 条`,
+              })}
+            </span>
+          )}
         </div>
 
         {record.devlogs.length === 0 ? (
@@ -285,31 +292,35 @@ function GameUpdateCard({ record, defaultExpanded }: { record: GameUpdateRecord;
             <button
               type="button"
               onClick={() => setShowAllLogs((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-300 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                showAllLogs
+                  ? 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/70 hover:border-sky-400/50 hover:text-sky-600 dark:hover:text-sky-300 text-slate-700 dark:text-slate-200'
+                  : 'border-emerald-500/40 bg-emerald-500/12 hover:bg-emerald-500/22 text-emerald-700 dark:text-emerald-300'
+              }`}
             >
               {showAllLogs ? (
                 <>
-                  <ChevronUp className="w-3.5 h-3.5" />
+                  <ChevronUp className="w-4 h-4 shrink-0" />
                   <span>
                     {t({
-                      th: 'ซ่อนบันทึกเก่า',
-                      en: 'Show fewer devlogs',
-                      ja: '折りたたむ',
-                      ko: '간략히 보기',
-                      zh: '收起旧日志',
+                      th: 'ย่อรายการ',
+                      en: 'Collapse list',
+                      ja: 'リストを折りたたむ',
+                      ko: '목록 접기',
+                      zh: '收起列表',
                     })}
                   </span>
                 </>
               ) : (
                 <>
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className="w-4 h-4 shrink-0" />
                   <span>
                     {t({
-                      th: `ดูบันทึกก่อนหน้าอีก ${hiddenCount} โพสต์`,
-                      en: `Show ${hiddenCount} older post(s)`,
-                      ja: `過去の投稿をさらに ${hiddenCount} 件表示`,
-                      ko: `이전 게시물 ${hiddenCount}건 더 보기`,
-                      zh: `展开其余 ${hiddenCount} 条旧日志`,
+                      th: `ดูเพิ่มเติม (อีก ${hiddenCount} รายการ)`,
+                      en: `Show more (${hiddenCount} more)`,
+                      ja: `もっと見る（あと ${hiddenCount} 件）`,
+                      ko: `더 보기 (${hiddenCount}건 더)`,
+                      zh: `查看更多（还有 ${hiddenCount} 条）`,
                     })}
                   </span>
                 </>
@@ -682,11 +693,7 @@ export function UpdatesPage() {
       ) : (
         <div className="space-y-5 sm:space-y-6">
           {visibleItems.map((record) => (
-            <GameUpdateCard
-              key={record.slug}
-              record={record}
-              defaultExpanded={selectedSlug !== 'all' || visibleItems.length === 1}
-            />
+            <GameUpdateCard key={record.slug} record={record} />
           ))}
         </div>
       )}
