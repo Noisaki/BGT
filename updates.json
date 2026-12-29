@@ -199,5 +199,1551 @@
         "text": "Phellos Stellos They are personal servants and cart pullers of the local lord, they can pull heavy carriages as well as elegantly services 2nd and 3rd horse character? Well, Flaming Flagon is going to..."
       }
     ]
+  },
+  "tavern-of-spear": {
+    "name": "Tavern of Spear",
+    "dev": "fd-caro",
+    "url": "https://fd-caro.itch.io/tavern-of-spear",
+    "files": [
+      "Tavern_of_Spear-0.39f-pc.zip",
+      "Tavern_of_Spear-0.39f-mac.zip",
+      "Tavern_of_Spear-0.39f-Android.apk"
+    ],
+    "devlogs": [
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1784319/tavern-of-spear-v39f-italian-spanish-translations-improvements",
+        "title": "【Tavern of Spear】 –v.39f Italian & Spanish Translations improvements",
+        "date": "Mon, 16 Nov 2026 15:57:39 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1784319/tavern-of-spear-v39f-italian-spanish-translations-improvements",
+        "text": "Original post : 【Tavern of Spear】 – Italian & Spanish Translations has been released Thanks so much to everyone for your support and feedback! We've made a bunch of fixes and improvements to the..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1777181/tavern-of-spear-italian-spanish-translations-has-been-released",
+        "title": "【Tavern of Spear】 – Italian & Spanish Translations has been released",
+        "date": "Sat, 14 Nov 2026 11:22:06 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1777181/tavern-of-spear-italian-spanish-translations-has-been-released",
+        "text": "Thanks to @ VulpxVenandi25 for his help, Tavern of Spear now supports Italian and Spanish in both v0.40c and v0.39e ! Also, a special thanks to * @rainbowyoshi * for their feedback and suggestions on..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1743311/tavern-of-spear-v040a-for-patreonv039d-for-public-now-are-available",
+        "title": "【Tavern of Spear】 -v0.40a for Patreon/v0.39d for Public now are available",
+        "date": "Sat, 31 Oct 2026 21:10:40 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1743311/tavern-of-spear-v040a-for-patreonv039d-for-public-now-are-available",
+        "text": "【Tavern of Spear】 -v0.40a for Patreon/v0.39d for Public now are available -v0.40a(Patreon): https://www.patreon.com/CaroZalt/posts/tavern-of-spear-173995660 -v0.39d(Public) : https://fd-caro.itch..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1653771/tavern-of-spear-questionnaire-result",
+        "title": "Tavern of Spear Questionnaire Result",
+        "date": "Sat, 05 Sep 2026 22:14:19 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1653771/tavern-of-spear-questionnaire-result",
+        "text": "========================= Original Post on Patreon: https://www.patreon.com/CaroZalt/posts/tavern-of-spear-168717514 ========================= Hi, Caro here! Sorry it took me so long to finally share..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1649883/some-upcoming-ui-features",
+        "title": "Some upcoming UI features.",
+        "date": "Wed, 02 Sep 2026 15:28:16 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1649883/some-upcoming-ui-features",
+        "text": "========================= Original Post on Patreon: https://www.patreon.com/CaroZalt/posts/some-upcoming-ui-168342119 中文翻译版(Chinese): https://www.bilibili.com/opus/1243257027799547912 ======..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1639644/tavern-of-spear-v039d-update-log",
+        "title": "【Tavern of Spear】 -v0.39d update log",
+        "date": "Mon, 24 Aug 2026 19:04:01 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1639644/tavern-of-spear-v039d-update-log",
+        "text": "====New Things==== 【Random encounter events】 Added an explore button (magnifying glass icon) to locations like the village and tavern, allowing players to explore these maps and trigger certain ev..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1560991/closedtavern-of-spear-is-looking-for-new-writers",
+        "title": "【Closed】【Tavern of Spear is Looking for New Writers】",
+        "date": "Mon, 22 Jun 2026 12:08:52 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1560991/closedtavern-of-spear-is-looking-for-new-writers",
+        "text": "Hello everyone, In the past few weeks Tavern of Spear opened up applications for new writers. We've received numerous responses and enjoyed reading all of your example works. The process was challengi..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1545666/tavern-of-spear-v038c-update-log",
+        "title": "【Tavern of Spear】 -v0.38c update log",
+        "date": "Sat, 06 Jun 2026 07:18:04 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1545666/tavern-of-spear-v038c-update-log",
+        "text": "====New Things==== 【The Wind Gorge - Part 2】 After you and Einar return from the new dungeon mentioned above, and after completing the Gloom event in the tavern area, two more days later you can t..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1534644/the-fan-translated-thai-version-of-tavern-of-spear-has-been-released",
+        "title": "The fan-translated Thai version of Tavern of Spear has been released",
+        "date": "Tue, 26 May 2026 11:34:24 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1534644/the-fan-translated-thai-version-of-tavern-of-spear-has-been-released",
+        "text": "“Tavern of Spear” ฉบับแปลภาษาไทยโดยแฟน ๆ ได้เปิดตัวแล้ว กรุณาตรวจสอบลิงก์ด้านล่..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1486457/what-happened-to-me-over-the-past-few-months",
+        "title": "【What happened to me over the past few months】",
+        "date": "Sat, 11 Apr 2026 07:15:27 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1486457/what-happened-to-me-over-the-past-few-months",
+        "text": "Hello, Caro here. Thank you all so much for your well wishes. I've now settled into the new home. Many of you may have noticed that I've been completely inactive on social media for the past few month..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1466992/tavern-of-spear-v037f-update-log",
+        "title": "【Tavern of Spear】 -v0.37f update log",
+        "date": "Mon, 23 Mar 2026 08:21:51 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1466992/tavern-of-spear-v037f-update-log",
+        "text": "Sorry there aren't any sex scenes in this update— ====New Things==== 【Dungeon: Snow Temple】 Once you've encountered the mysterious white wolf (which means you first need to complete the Guden Vi..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/1089082/tavern-of-spear-v036d-update-log",
+        "title": "【Tavern of Spear】 -v0.36d update log",
+        "date": "Mon, 20 Oct 2025 16:14:09 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/1089082/tavern-of-spear-v036d-update-log",
+        "text": "-v0.37a for Patreon/v0.36d for Public now are available -v0.37a(Patreon): https://www.patreon.com/posts/153712708 v0.36d update log ====New Scene==== 【Bad Ending: Bull】 To trigger this bad ending..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/972722/tos-questionnaire-for-v034v035",
+        "title": "ToS Questionnaire (For v0.34/v0.35)",
+        "date": "Tue, 24 Jun 2025 08:41:09 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/972722/tos-questionnaire-for-v034v035",
+        "text": "Hello Caro here, here is a small questionnaire, if you have the time, pls let me know your thoughts. It's almost the same contents as I did in 2021, but let's do it again since the game has grown more..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/949358/tavern-of-spear-v035b-update-log",
+        "title": "【Tavern of Spear】  -v0.35b update log",
+        "date": "Wed, 21 May 2025 00:39:46 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/949358/tavern-of-spear-v035b-update-log",
+        "text": "====New Things==== 【Bread's Weapons】 -After returning to the Snow Mountain, and have met Bread in the bathhouse, you should be able to trigger this event outside the tavern. This event also requir..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/878461/tavern-of-spear-v034c-update-log",
+        "title": "【Tavern of Spear】 -v0.34c update log",
+        "date": "Fri, 31 Jan 2025 18:09:57 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/878461/tavern-of-spear-v034c-update-log",
+        "text": "====New Things==== 【Chet's Writing Time】 -After returning to the Snow Mountain, Chet will start selling some books. Some books can be clicked in the inventory to start reading. 【Chet's Inspirati..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/810982/tavern-of-spear-v033b-update-log",
+        "title": "【Tavern of Spear】 -v0.33b update log",
+        "date": "Sun, 06 Oct 2024 06:03:15 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/810982/tavern-of-spear-v033b-update-log",
+        "text": "====New Storyline==== 【Chet's advertising time】 -You can trigger this event in the campside one day later after the 【Chet's big plan】 (mould-Collection quest) -Depending on the conditions you..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/810980/tavern-of-spear-v032-update-log",
+        "title": "【Tavern of Spear】 -v0.32 update log",
+        "date": "Sun, 06 Oct 2024 06:00:58 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/810980/tavern-of-spear-v032-update-log",
+        "text": "====New Storyline==== 【Gloomy Crack】 This event will be unlocked after you successfully brought back the horse for Horace (meaning after escaping from the mole dungeon). ====New Scene==== 【Three..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/769919/-v031f-japanese-version-bug-fix",
+        "title": "-v0.31f Japanese version bug fix",
+        "date": "Tue, 23 Jul 2024 16:55:20 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/769919/-v031f-japanese-version-bug-fix",
+        "text": "-Fixed some typos. -Replaced missing Chinese and Japanese translations back -Fixed the bug where Japanese text could not be displayed correctly..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/766727/tavern-of-spear-v032a-for-patreonv031e-for-public-now-are-available",
+        "title": "【Tavern of Spear】  -v0.32a for Patreon/v0.31e for Public now are available",
+        "date": "Wed, 17 Jul 2024 14:55:52 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/766727/tavern-of-spear-v032a-for-patreonv031e-for-public-now-are-available",
+        "text": "-v0.32a(Patreon): https://www.patreon.com/posts/tavern-of-spear-108307459 -v0.31e update log (Public) : https://fd-caro.itch.io/tavern-of-spear/devlog/722238/tavern-of-spear-v031-updat..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/751321/tavern-of-spear-we-have-merch-now",
+        "title": "【Tavern of Spear】 We have merch now!",
+        "date": "Tue, 18 Jun 2024 19:40:27 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/751321/tavern-of-spear-we-have-merch-now",
+        "text": "Hello, this is Caro here, it’s a pleasure to work with Wild UwU Studio to make the Cooperation Merchandise Project Eyvind Personal Special It's in the pre-sale phase right now, It's going to end on..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/722238/tavern-of-spear-v031-update-log",
+        "title": "【Tavern of Spear】  -v0.31 update log",
+        "date": "Sun, 28 Apr 2024 11:55:13 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/722238/tavern-of-spear-v031-update-log",
+        "text": "-v0.31 update log ====New Storyline==== 【Parif's Ingredient Hunting】 This quest will be unlocked once you've completed a total types of 10 different dishes for Parif and successfully brought back..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/665429/tavern-of-spear-v030f-update-log-update-may14th",
+        "title": "【Tavern of Spear】 -v0.30f update log (update May/14th",
+        "date": "Sun, 14 Jan 2024 12:48:39 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/665429/tavern-of-spear-v030f-update-log-update-may14th",
+        "text": "v0.30f update (2024/05/14) -The game engine has been upgraded to version 8.2.1. -Fixed issues with abnormal lag and low frame rates in the game. -Fixed the issue where the gallery would be cleared aft..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/583772/tavern-of-spear-v029d-update-log",
+        "title": "【Tavern of Spear】 -v0.29d update log",
+        "date": "Sat, 02 Sep 2023 18:53:30 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/583772/tavern-of-spear-v029d-update-log",
+        "text": "Hello Caro here, this update basically focuses on rebuilding the combat system, so maybe there will be a lot of bugs... Save files that are saved during battles will not continue to work. But others w..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/548917/tavern-of-spear-v028c-update-log",
+        "title": "【Tavern of Spear】 -v0.28c update log",
+        "date": "Wed, 21 Jun 2023 06:30:52 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/548917/tavern-of-spear-v028c-update-log",
+        "text": "====0.28 Update log==== ====New event==== 【Snow Village's election】 -You can trigger this event 3 days later after have asked Jorgen about the missing horse and helped Einar with the final organiz..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/520063/tavern-of-spear-v027d-update-log",
+        "title": "【Tavern of Spear】 -v0.27d update log",
+        "date": "Sat, 22 Apr 2023 07:39:19 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/520063/tavern-of-spear-v027d-update-log",
+        "text": "【Tavern of Spear】 -v0.28a for Patreon/v0.27d for Public now are available V0.28 on Patreon ====0.27 New event==== 【 A strange goo 】 -You can trigger this event in the the place where slimes ar..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/488871/tavern-of-spear-v026c-update-log",
+        "title": "【Tavern of Spear】 -v0.26c update log",
+        "date": "Sun, 12 Feb 2023 02:57:48 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/488871/tavern-of-spear-v026c-update-log",
+        "text": "Get early acess to V0.27 on Patreon : https://www.patreon.com/posts/81877512 V0. 26 update log: ↓ ====New location==== 【Campsite】 -Depending on your previous route choice, there are different wa..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/459388/tavern-of-spear-v025e-update-log",
+        "title": "【Tavern of Spear】 -v0.25e update log",
+        "date": "Sun, 04 Dec 2022 01:49:13 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/459388/tavern-of-spear-v025e-update-log",
+        "text": "Get early acess to V0.26 on Patreon : https://www.patreon.com/posts/78568286 V0. 25 update log: ↓ ====New event==== 【As a leader】 -You can trigger this event in the Einar's room at night after y..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/436123/tavern-of-spear-v024a-update-log",
+        "title": "【Tavern of Spear】 -v0.24a update log",
+        "date": "Wed, 05 Oct 2022 18:18:34 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/436123/tavern-of-spear-v024a-update-log",
+        "text": "【Tavern of Spear】-v0.25a for Patreon/v0.24c for Public now are available -v0.25(Patreon): https://www.patreon.com/posts/75474021 v0.24 Update log ====New Main event==== 【Meet Frode】 -You can m..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/415596/v023f-update-log",
+        "title": "v0.23f update log",
+        "date": "Fri, 12 Aug 2022 20:31:26 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/415596/v023f-update-log",
+        "text": "V0.23f update log: 1-Fixed a lot of typos 2-Fixed the bug that the game does not \"game over\" normally when the COR reaches 100 in the snowy dungeon 3 -Fixed a bug that the game cannot continue normall..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/410848/tavern-of-spear-v023e-for-publicbonus-patch-v03-for-patreoner-only-now-are-available",
+        "title": "【Tavern of Spear】 -\"v0.23e for Public/Bonus patch v0.3 for Patreoner only\" now are available",
+        "date": "Sun, 31 Jul 2022 15:30:25 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/410848/tavern-of-spear-v023e-for-publicbonus-patch-v03-for-patreoner-only-now-are-available",
+        "text": "Bonus patch v0.3 for Patreoner only : https://www.patreon.com/posts/69837486 The 3rd bonus patch【Thane＆Nauxus】for Patreoner only now available on Patreon, you can get it on Patreon for $1. Yes..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/389073/tavern-of-spear-v023a-for-patreonv022d-for-public-now-are-available",
+        "title": "【Tavern of Spear】 -v0.23a for Patreon/v0.22d for Public  now are available",
+        "date": "Sat, 04 Jun 2022 04:49:00 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/389073/tavern-of-spear-v023a-for-patreonv022d-for-public-now-are-available",
+        "text": "-v0.23a(Patreon): https://www.patreon.com/posts/67326444 -v0.22d(Public) : https://fd-caro.itch.io/tavern-of-spear/devlog/370429/v022a-update-log..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/370429/v022a-update-log",
+        "title": "v0.22a update log",
+        "date": "Sat, 16 Apr 2022 15:35:20 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/370429/v022a-update-log",
+        "text": "【Tavern of Spear v0.22a】 ====New Main quest==== 【Dungeon : Rasmus's trial】 - Talk to Einar after you helped Kin slove【 the Yeti problem】 and finished Rasmus's 【Reading book】plot. -The..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/341761/v021a-update-log",
+        "title": "v0.21a update log",
+        "date": "Tue, 01 Feb 2022 06:51:01 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/341761/v021a-update-log",
+        "text": "【Tavern of Spear v0.21】 ====New Main quest==== 【Kin's Test】 - Kin has a test for you, better talk to Kith to start the test. New Sprites: Kith & Kin 【Rasmus's book】 -Talk to Rasmus, see if..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/336334/tavern-of-spear-ost-volume-two-now-is-available-on-bandcamp-and-youtube",
+        "title": "Tavern of Spear OST - Volume Two now is available on Bandcamp and Youtube!",
+        "date": "Mon, 17 Jan 2022 20:56:55 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/336334/tavern-of-spear-ost-volume-two-now-is-available-on-bandcamp-and-youtube",
+        "text": "Tavern of Spear OST - Volume Two now is available on Bandcamp and Youtube! -Made by Kindwyrm / HelloAnonMyOldFriend. -Youtube: https://www.youtube.com/watch?v=Hv9BpMdCDB0 You can also download it free..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/330337/v020c-update-log",
+        "title": "v0.20c update log",
+        "date": "Fri, 31 Dec 2021 18:38:33 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/330337/v020c-update-log",
+        "text": "【Tavern of Spear v0.20】 Happy New Year !!! Hello, Caro here. Thank you for all your support this past year. We hope you will look forward to the new TOS arc. This time the update is mainly focused..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/312618/v0195-update-log",
+        "title": "v0.195 update log",
+        "date": "Mon, 08 Nov 2021 17:19:10 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/312618/v0195-update-log",
+        "text": "【Tavern of Spear v0.195】 ====New Quest==== 【Tribe war - Another possibility】 -Add the 4th route of the Tribe War, -To trigger this route, you need to lose to the slimes in the fight when you f..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/300707/the-guide-already-be-updated-to-v019",
+        "title": "The guide already be updated to v0.19",
+        "date": "Mon, 04 Oct 2021 19:24:20 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/300707/the-guide-already-be-updated-to-v019",
+        "text": "Thx to @rainbowyoshi https://docs.google.com/document/d/1HjgBoSAq4659ANHfDyhqaSqqgL9fdVHKBp3hZ2-auUE/..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/299849/v019c-bug-fixed",
+        "title": "V0.19c Bug fixed",
+        "date": "Sat, 02 Oct 2021 08:59:26 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/299849/v019c-bug-fixed",
+        "text": "Fix the bug that you can't level up to higher-level after you finished the 【???'s event】 And here is a small questionnaire, if you have the time, pls let me know your thoughts. (If you haven't pla..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/299560/v019b-for-public-now-are-available",
+        "title": "v0.19b for Public now are available",
+        "date": "Fri, 01 Oct 2021 15:49:30 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/299560/v019b-for-public-now-are-available",
+        "text": "The next Patreon version will be updated at the end of this month (October). The next Public version will be updated at the end of next month(November). ===============================================..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/292536/v019a-for-patreonv018b-for-public-now-are-available",
+        "title": "v0.19a for Patreon/v0.18b for Public now are available",
+        "date": "Wed, 08 Sep 2021 23:16:54 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/292536/v019a-for-patreonv018b-for-public-now-are-available",
+        "text": "v0.19a for Patreon : https://www.patreon.com/posts/55933811 v0.18b update log: https://www.patreon.com/posts/tavern-of-spear-54310615..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/278929/v018a-for-patreonv017b-for-public-now-are-available",
+        "title": "v0.18a for Patreon/v0.17b for Public now are available",
+        "date": "Fri, 30 Jul 2021 19:46:33 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/278929/v018a-for-patreonv017b-for-public-now-are-available",
+        "text": "v0.18a for Patreon : https://www.patreon.com/posts/tavern-of-spear-54310615 v0.17b update log: https://www.patreon.com/posts/53124998..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/269193/v017a-for-patreonv016c-for-public-now-are-available",
+        "title": "v0.17a for Patreon/v0.16c for Public now are available",
+        "date": "Wed, 30 Jun 2021 17:33:04 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/269193/v017a-for-patreonv016c-for-public-now-are-available",
+        "text": "v0.17a for Patreon /v0.16c for Public now are available V0.17 update log : https://www.patreon.com/posts/53124998..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/254004/v015-bug-fixed",
+        "title": "V0.15 BUG fixed",
+        "date": "Sun, 16 May 2021 09:25:07 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/254004/v015-bug-fixed",
+        "text": "V0.15 has a BUG that load the game will make your hp become 0, I already upload the bug-fixed version , pls download it again..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/253979/v016-update-log",
+        "title": "v0.16 update log",
+        "date": "Sun, 16 May 2021 07:11:28 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/253979/v016-update-log",
+        "text": "====New Quest==== 【Thane event】: -After The 【Tribe war】ends and you are in the \"Thane route\", talk to Thane in the tribe 【Witer event】: -After Parif returns and Bath house is completed, ta..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/242780/v015-update-log",
+        "title": "v0.15 Update log",
+        "date": "Wed, 14 Apr 2021 22:36:23 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/242780/v015-update-log",
+        "text": "Sorry for the delay. Because I think it will be spoiler, I will not give tips in the update log for now. = = = = N e w Quest = = = = 【 Tribe quest 】 part 5 (final part : - This event can be trigge..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/227330/v014d-update-log",
+        "title": "v0.14d Update log",
+        "date": "Mon, 01 Mar 2021 19:28:14 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/227330/v014d-update-log",
+        "text": "Hello , Caro here. Sorry for the one-day delay. As I said here : https://www.patreon.com/posts/important-about-46479210 February is the month of the Chinese New Year, so Libra and I have to spend time..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/225226/android-version-v013d-now-is-available-for-patreon",
+        "title": "【Android version】 v0.13d now is available for Patreon",
+        "date": "Tue, 23 Feb 2021 14:28:39 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/225226/android-version-v013d-now-is-available-for-patreon",
+        "text": "【Android version】 v0.13d now is available on Patreon This version also will be publicly released at the end of the month with the PC version too. https://patreon.com/posts/47904618..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/217247/v013a-update-log",
+        "title": "v0.13a update log",
+        "date": "Sat, 30 Jan 2021 01:34:39 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/217247/v013a-update-log",
+        "text": "Tavern of Spear v0.13a now available on Patreon https://www.patreon.com/posts/46844956 Sorry but this version will have lots of placeholder backgrounds. I will add them in future versions. ====New N..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/201471/v012a-part12-update-log",
+        "title": "【v0.12a (Part1+2) 】 Update log",
+        "date": "Fri, 04 Dec 2020 01:24:01 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/201471/v012a-part12-update-log",
+        "text": "https://www.patreon.com/posts/tavern-of-spear-44641930 ====New Map==== 【The underground city】: -Unlocked after the castle dungeon -You need more than 15 Cor to enter. ====New Event==== 【Auction..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/191607/v012a-part1-now-available-on-patreon",
+        "title": "【V0.12a-part1】 now Available on Patreon",
+        "date": "Fri, 30 Oct 2020 22:03:59 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/191607/v012a-part1-now-available-on-patreon",
+        "text": "https://www.patreon.com/posts/43343821 v0.12b update -add more checkpoint to let the new event becomes easier to be triggered. (If you can't trigger the event in v0.12a, try this version -add more..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/191078/v011fpublic-version-update-log",
+        "title": "【v0.11f】public version update log",
+        "date": "Thu, 29 Oct 2020 13:17:14 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/191078/v011fpublic-version-update-log",
+        "text": "======================================================== ======================================================== 【V0.12a - part 1】 for Patreon will be released on Oct 30th -----------------------..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/182199/bonus-scene-v02now-are-available-on-patreon",
+        "title": "【Bonus scene v0.2】Now are available on Patreon.",
+        "date": "Sun, 27 Sep 2020 19:09:19 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/182199/bonus-scene-v02now-are-available-on-patreon",
+        "text": "The second \"Bonus scene\" for Patreon supporters only. Now are available on Patreon. https://www.patreon.com/posts/bonus-patch-b0-2-42081335 (Bonus scene won't appear in Public version.)..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/175194/v011a-now-available-on-patreon",
+        "title": "【V0.11a】  now Available on Patreon",
+        "date": "Tue, 01 Sep 2020 04:20:48 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/175194/v011a-now-available-on-patreon",
+        "text": "https://www.patreon.com/posts/tavern-of-spear-41092317/edit (All save files before v0.11 are unusable in V0.11 anymore. You have to restart the game from the beginning.) （因为代码重构，所有..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/165665/1st-anniversaryv010d-update-log",
+        "title": "【1st anniversary!】v0.10d update log",
+        "date": "Tue, 28 Jul 2020 13:30:14 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/165665/1st-anniversaryv010d-update-log",
+        "text": "Today is tavern of spear's first anniversary! Thx for everyone! art by @Traver009 on twitter =================================================== ===================================================..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/150618/tavern-of-spear-ost-now-is-available-on-bandcamp-and-youtube",
+        "title": "【Tavern of Spear OST】 now is available on Bandcamp and Youtube",
+        "date": "Sun, 31 May 2020 02:14:34 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/150618/tavern-of-spear-ost-now-is-available-on-bandcamp-and-youtube",
+        "text": "Tavern of Spear OST now is available on Bandcamp and Youtube. -Made by Kindwyrm / HelloAnonMyOldFriend Enjoy Bandcamp: https://kindwyrm.bandcamp.com/album/tavern-of-spear-volume-one Youtube: https://w..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/147617/v010-now-availble-on-patreon",
+        "title": "V0.10 now availble on Patreon",
+        "date": "Tue, 19 May 2020 12:28:24 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/147617/v010-now-availble-on-patreon",
+        "text": "a crossover with \"Lustful Desires\" https://www.patreon.com/posts/37289510..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/146434/v092-update-log",
+        "title": "v0.92 update log",
+        "date": "Fri, 15 May 2020 09:44:51 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/146434/v092-update-log",
+        "text": "V0.10a for Patreon will be released this week. （Subsequent updates will use a, b, c..etc instead of 0.0x to indicate minor updates of the version. ====New Event==== 【Nauxus's test】: - After..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/135967/sticker-pack-for-discord-and-telegram",
+        "title": "Sticker-pack (For Discord and Telegram)",
+        "date": "Tue, 07 Apr 2020 18:05:31 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/135967/sticker-pack-for-discord-and-telegram",
+        "text": "So there are new stickers for Discord now! You can also use them in Telegram. Click the link and add them: ↓↓↓↓↓↓↓↓↓↓↓↓↓↓ https://t.me/addstickers/Tavern_of_Spear Our Dis..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/135805/v083-update-log",
+        "title": "v0.83 update log",
+        "date": "Mon, 06 Apr 2020 23:21:43 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/135805/v083-update-log",
+        "text": "March was a rest month for me ,so V0.8 is just a small update ====New Foe==== 【 Gargoyle 】: -- You can see a button under the tavern in the forst map in the night,click it. ====New Sex Scene..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/128979/v073-update-log",
+        "title": "v0.73 update log",
+        "date": "Sat, 07 Mar 2020 23:54:35 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/128979/v073-update-log",
+        "text": "-Add the Chinese version.(加入了中文) v0.73: ====New Event==== 【celebration and advisors】: -After you 【get the lizard hut】 and 【come back from the temple with Thane】 Nauxus will..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/121922/v063-update-log",
+        "title": "v0.63 update log",
+        "date": "Thu, 30 Jan 2020 13:52:52 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/121922/v063-update-log",
+        "text": "____________________________ v0.63: ====New Quest==== 【Fish with Snow】: --This quest will able to be triggered since day 6 when you talk to Snow. 【Witer vs Chet】: --This quest will able to be..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/113376/importantv051-post-for-new-player",
+        "title": "【important】V0.51 post for new player",
+        "date": "Fri, 06 Dec 2019 14:57:35 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/113376/importantv051-post-for-new-player",
+        "text": "There is a bug in v0.52 that if you start a new game, you can't find the bull tribe. Since I lose the v0.52 orignal code,I can't fix it now. So I post both v0.51 and v0.52 download link here, If you h..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/113144/tavern-of-spear-v052",
+        "title": "Tavern of Spear v0.52",
+        "date": "Wed, 04 Dec 2019 21:56:23 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/113144/tavern-of-spear-v052",
+        "text": "There is a bug in v0.52 that if you start a new game, you can't find the bull tribe. Since I lose the v0.52 orignal code,I can't fix it now. So I post both v0.51 and v0.52 download link here, If you h..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/109291/tavern-of-spear-v041",
+        "title": "Tavern of Spear v0.41",
+        "date": "Sun, 10 Nov 2019 22:44:13 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/109291/tavern-of-spear-v041",
+        "text": "Download: https://drive.google.com/drive/folders/1NAZvx2W_kXCWkkttkp7iTr-amS9kugPX?usp=sha... ====New System==== 【Gallery】： -Now you can review the CGs after you watch once before. -(IF you use..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/97926/v03-for-patreonv02-for-public-now-available",
+        "title": "v0.3 for Patreon/v0.2 for Public now available",
+        "date": "Sun, 01 Sep 2019 21:38:12 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/97926/v03-for-patreonv02-for-public-now-available",
+        "text": "v0.3 for Patreon/v0.2 for Public now available on Patreon. https://www. patreon.com/CaroZalt v0.3 Update log： ====New System==== 【Flirt】： -You can unlock the system from Nauxus. -When you us..."
+      },
+      {
+        "id": "https://fd-caro.itch.io/tavern-of-spear/devlog/95241/tavern-of-spear-v02-now-on-patreon",
+        "title": "Tavern of Spear v0.2 now on Patreon",
+        "date": "Fri, 16 Aug 2019 05:43:26 GMT",
+        "link": "https://fd-caro.itch.io/tavern-of-spear/devlog/95241/tavern-of-spear-v02-now-on-patreon",
+        "text": "https://www.patreon.com/posts/29204008/edit New NPC: Thane -You can find him in the foggy forest near the bull tribe. New Foes: Bull warrior -Appear at foggy forest and bull tribe. New place: Bridge..."
+      }
+    ]
+  },
+  "after-class": {
+    "name": "After Class",
+    "dev": "andehp",
+    "url": "https://andehp.itch.io/afterclass",
+    "files": [],
+    "devlogs": [
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1828041/november-2026-monthly-report-01349i-update",
+        "title": "November 2026 Monthly Report | 0.13.49i Update",
+        "date": "Thu, 03 Dec 2026 12:27:25 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1828041/november-2026-monthly-report-01349i-update",
+        "text": "tl;dr, this update is mostly housekeeping and early days rework, the day 13 error when picking Anders and Gil's option has been fixed and can be accessed now. L13 CG has been added to the game. Hello,..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1561589/parker-day-13-released-for-public",
+        "title": "Parker Day 13 Released For Public!",
+        "date": "Tue, 23 Jun 2026 02:26:23 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1561589/parker-day-13-released-for-public",
+        "text": "You may read the Monthly Report here ! There's a slight issue where I forgot to disable the option to visit G13 and A13 during D13 choices. If you pick those, it'll give you an error. This will be res..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1540654/8th-anniversary-events",
+        "title": "8th Anniversary Events!",
+        "date": "Mon, 01 Jun 2026 09:11:50 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1540654/8th-anniversary-events",
+        "text": "Hello, everyone! To celebrate the 8th anniversary, we have prepared a few events! Here's some of the ongoing events: Annual Discount and Lifetime Access Fan Art Entry Dev's Queries Erebus' Finest Even..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1535136/8th-anniversary",
+        "title": "8th Anniversary!",
+        "date": "Tue, 26 May 2026 16:15:26 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1535136/8th-anniversary",
+        "text": "Hello, everyone, I hope everyone is doing well! With the 8th Anniversary of After Class approaching fast, I have collaborated with @disco_gator to create a few artworks to share with all of you. Here'..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1511462/version-01329i-uploaded",
+        "title": "version 0.13.29i uploaded!",
+        "date": "Mon, 04 May 2026 12:03:13 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1511462/version-01329i-uploaded",
+        "text": "Good timezone, everyone, andeh here! Surprise! What initially planned for v.0.13.30i arrives early. Now v.0.13.29i include L13! Full changelog here ! Help us by liking and commenting the Monthly Repor..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1508211/april-2026-monthly-report",
+        "title": "April 2026 Monthly Report!",
+        "date": "Sat, 02 May 2026 18:16:47 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1508211/april-2026-monthly-report",
+        "text": "Hello, everyone, andeh here! April 2026 Monthly Report is now ready! I only realized now that I didn't post March 2026 Monthly Report in the devlog, and I apologize for that. For those who don't want..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1455687/february-2026-monthly-report-20262-",
+        "title": "February 2026 Monthly Report / 2026年2月 月更汇报",
+        "date": "Thu, 12 Mar 2026 04:41:37 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1455687/february-2026-monthly-report-20262-",
+        "text": "[English] February 2026 Monthly Report is now available! Please check it out! [CN] 2026年2月 月更汇报已发布！请大家查看！..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1386232/happy-spring-festival-",
+        "title": "Happy Spring Festival! / 春节快乐！",
+        "date": "Mon, 16 Feb 2026 18:21:50 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1386232/happy-spring-festival-",
+        "text": "Good timezone, everyone. Hope everyone has been having a good year! Today marks the start of the year 4724, which is the year of the horse! We don’t have a horse character in AFCL, perhaps I’ll in..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1340943/january-2026-monthly-report",
+        "title": "January 2026 Monthly Report",
+        "date": "Sun, 01 Feb 2026 15:02:49 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1340943/january-2026-monthly-report",
+        "text": "Hello everyone! andeh here! January 2026 Monthly Report is here! There is no major update this time, but I've made minor changes to the game. Details in Monthly report! Go check it out. With love, Tha..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/1314875/gil-day-12-public-and-parker-and-anders-day-13-patreon",
+        "title": "Gil Day 12 (Public) and Parker and Anders Day 13 (Patreon)",
+        "date": "Tue, 13 Jan 2026 08:51:52 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/1314875/gil-day-12-public-and-parker-and-anders-day-13-patreon",
+        "text": "Hello everyone! andeh here! Gil Day 12 (Public Build) and [Phase 2] Day 13 //Anders//Parker and Housekeeping Update Part 3 (Patreon build) have been updated. Check the updated monthly report here ! Wi..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/974130/after-class-patreon-page-reopening-were-looking-for-translators",
+        "title": "After Class Patreon Page reopening. We're looking for translators!",
+        "date": "Thu, 26 Jun 2025 13:56:52 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/974130/after-class-patreon-page-reopening-were-looking-for-translators",
+        "text": "Hello, everyone, Andy here. I made an announcement, so please check the Patreon post for more info. Thanks for reading!..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/956735/after-class-turns-7",
+        "title": "After Class Turns 7!",
+        "date": "Sat, 31 May 2025 13:18:33 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/956735/after-class-turns-7",
+        "text": "We've created an anniversary post on Patreon , feel free to check it out. There's a wallpaper pack at the end of the post as well. Enjoy!..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/848805/last-update-of-2024",
+        "title": "Last Update of 2024!",
+        "date": "Wed, 11 Dec 2024 04:20:36 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/848805/last-update-of-2024",
+        "text": "Hello, everyone, andeh here! It's December! It means we're nearing the end of 2024... Time sure flies fast, huh? It just felt like the start of 2024 for me, to be honest. Either way, I'm bringing a ne..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/816657/version-01201i-gil-day-11-part-1-3",
+        "title": "Version 0.12.01i / Gil Day 11 Part 1 -3",
+        "date": "Wed, 16 Oct 2024 11:15:10 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/816657/version-01201i-gil-day-11-part-1-3",
+        "text": "Hey everyone, Andy here! It's been a while since I posted anything here, but here I am again. This time, we have Gil Day 11 Part 1 up to Part 3. It's another three months' worth of update within a sin..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/752408/important-regarding-backgrounds-in-next-update",
+        "title": "Important: Regarding backgrounds in next update.",
+        "date": "Thu, 20 Jun 2024 16:39:32 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/752408/important-regarding-backgrounds-in-next-update",
+        "text": "Hey everyone, andeh here! I need your guys' opinion on this, and it's super important so I'd really appreciate it if you could let me know your thoughts! Important: Regarding backgrounds in next updat..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/749333/monthly-report-2024-may",
+        "title": "Monthly Report 2024: May",
+        "date": "Sat, 15 Jun 2024 08:56:00 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/749333/monthly-report-2024-may",
+        "text": "Hey everyone, andeh here! Didn't realize I haven't updated this post for a whole 5 months! I've updated the public version to reflect the recent Patreon build change. I proudly present to you: ver. 0..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/408693/monthly-report-junejuly-2022",
+        "title": "Monthly Report June/July 2022",
+        "date": "Tue, 26 Jul 2022 03:07:09 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/408693/monthly-report-junejuly-2022",
+        "text": "Hey, everyone! andeh here. Patreon version has been updated, so we'll get a public update soon. While waiting for the update, feel free to read the Monthly Report: June/July 2022 . If you're wondering..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/391462/anders-episode-1-v0920i",
+        "title": "Anders Episode 1 | v.0.9.20i",
+        "date": "Fri, 10 Jun 2022 14:28:10 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/391462/anders-episode-1-v0920i",
+        "text": "Hello, everyone, andeh here. It's been a while since we got a public update. We have Episode Anders 1 now available for public, and the next update for July will be Episode Gil 1. This time, the build..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/348865/special-episode-lars-available-on-itch-for-a-limited-time",
+        "title": "Special Episode Lars: Available on itch for a limited time.",
+        "date": "Sat, 19 Feb 2022 05:39:00 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/348865/special-episode-lars-available-on-itch-for-a-limited-time",
+        "text": "Hey everyone, andeh here! Since some peeps can't pledge to my Patreon, either from rejected credit card or because it's subscription based, Special Episode build is out for a limited time on itch (unt..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/348639/public-version-anders-day-8",
+        "title": "Public version: Anders Day 8",
+        "date": "Fri, 18 Feb 2022 16:05:07 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/348639/public-version-anders-day-8",
+        "text": "Good timezone, everyone, andeh here! Hope everyone is doing alright! The long awaited update is here, I present to you: After Class ver. 0.8.50! Changes can be seen on After Class' Monthly Report with..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/346993/hey-ho-sea-dwellers",
+        "title": "Hey-ho, sea-dwellers!",
+        "date": "Mon, 14 Feb 2022 06:14:43 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/346993/hey-ho-sea-dwellers",
+        "text": "Har, har, good timezone everyone, andeh here! It's been a while since I posted something on itch.io, and I wish you guys a good and enjoyable Valentine's day. Don't worry, I haven't neglected this pro..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/318304/gil-day-8-public-update",
+        "title": "Gil Day 8 Public Update!",
+        "date": "Fri, 26 Nov 2021 09:45:46 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/318304/gil-day-8-public-update",
+        "text": "Hello friends, andeh here! Did you have a nice Thanksgiving or a nice Thursday in general? Because I didn't! Anyway, apparently I just realized that I forgot to put up a devlog last month, and I'm sor..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/297251/parker-day-8-update-monthly-report",
+        "title": "Parker Day 8 Update / Monthly Report",
+        "date": "Fri, 24 Sep 2021 10:06:30 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/297251/parker-day-8-update-monthly-report",
+        "text": "Hey, everyone, andeh here! It's been a little bit late since the last devlog, we're dealing with massive backlogs right now, sadly. Well, that aside, just gonna post that Parker's day 8 update (0.8.20..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/282418/lars-day-8-update-monthly-report",
+        "title": "Lars Day 8 Update / Monthly Report",
+        "date": "Tue, 10 Aug 2021 14:10:29 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/282418/lars-day-8-update-monthly-report",
+        "text": "Hello everyone, andeh here! First of all, I apologize for the lack of update last month, I had to balance the builds between Patreon and Public version. Without further ado, the build has been updated..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/260986/anders-day-7-update-june-2021-monthly-report",
+        "title": "Anders' day 7 update / June 2021 Monthly Report",
+        "date": "Sat, 05 Jun 2021 23:35:03 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/260986/anders-day-7-update-june-2021-monthly-report",
+        "text": "Hey, everyone, andeh here! A new build has been added for public, and here's a somewhat detailed monthly report !..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/250206/update-report-android-builds-delays",
+        "title": "Update Report + Android Builds Delays",
+        "date": "Wed, 05 May 2021 11:59:48 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/250206/update-report-android-builds-delays",
+        "text": "Hey everyone, andeh here! Been a while, isn't it? This update brings you what we left off, if I wasn't remember wrong, it should be Mark's update along with his Episode. Here's a somewhat detailed cha..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/196430/public-version-fix-and-limited-time-purchase",
+        "title": "Public version fix and limited time purchase.",
+        "date": "Mon, 16 Nov 2020 13:38:24 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/196430/public-version-fix-and-limited-time-purchase",
+        "text": "Greetings, everyone, andeh here! Dropping some news here: As I wrote in the game page, we're going on a hiatus starting the end of November, indefinitely, due to personal reasons. What happens then?..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/177137/lars-day-7-update-is-up",
+        "title": "Lars Day 7 Update is Up!",
+        "date": "Tue, 08 Sep 2020 04:10:19 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/177137/lars-day-7-update-is-up",
+        "text": "Greetings, everyone, andeh here! First of all, I'm sorry for the lack of announcement and update last month. But now that I've updated the game, I decided to release 2 updates at once. Instead of gett..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/162419/itch-v0640-gil-day-6-brief-report",
+        "title": "Itch v.0.6.40 | Gil Day 6 | Brief report",
+        "date": "Thu, 16 Jul 2020 12:45:29 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/162419/itch-v0640-gil-day-6-brief-report",
+        "text": "Gooooood day, everyone, andeh here! It has been a while since I wrote anything like this for the devlog due to how busy I've gotten lately, and that I'm prioritizing on my Patreon posts (I'm sorry) ..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/156200/itch-v0630-mark-day-6-monthly-report",
+        "title": "Itch v.0.6.30 | Mark Day 6 / Monthly Report",
+        "date": "Sun, 21 Jun 2020 13:14:35 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/156200/itch-v0630-mark-day-6-monthly-report",
+        "text": "Greetings everyone, andeh here. I apologize for the lack of update, but in the end, here we are. And with the release of Mark day 6, I'll show you what's new for this update. It's almost the same as t..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/123419/itch-0610-update-lars-day-6",
+        "title": "Itch 0.6.10 Update | Lars Day 6",
+        "date": "Fri, 07 Feb 2020 09:02:28 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/123419/itch-0610-update-lars-day-6",
+        "text": "Hey guys, andeh here! A new update just has been dropped, there are a lot of changes in this update, go check it out!..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/117673/itch-ver-0551-is-up",
+        "title": "Itch ver. 0.5.51 is up.",
+        "date": "Fri, 03 Jan 2020 13:50:10 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/117673/itch-ver-0551-is-up",
+        "text": "Hey everyone, andeh here. Android build is really weird lately but somehow, I managed to fix it (at least on my phone), please give it a try and let me know if the cafeteria error is gone..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/117477/itch-ver-0550-is-out",
+        "title": "Itch ver. 0.5.50 is out!",
+        "date": "Thu, 02 Jan 2020 06:34:44 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/117477/itch-ver-0550-is-out",
+        "text": "Ho-ho-ho! Greetings, everyone! ...Wait, it's already 2020?! Well, Happy New Year, everyone! There's a lot of things I wanted to do for After Class in 2019, but most of them aren't possible. I hope we'..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/111740/limited-build-purchase",
+        "title": "Limited build purchase!",
+        "date": "Tue, 26 Nov 2019 08:22:26 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/111740/limited-build-purchase",
+        "text": "Hey everyone, andeh here. A lot of people on Twitter asked me if there's a way to support me other than Patreon; unfortunately, my answer is \"not really\". But here's a good news for all of you: Afte..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/108450/itch-0530-update-mark-day-5",
+        "title": "Itch 0.5.30 Update | Mark Day 5",
+        "date": "Tue, 05 Nov 2019 17:56:03 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/108450/itch-0530-update-mark-day-5",
+        "text": "Greetings, everyone, andeh here! It's a new month, and that means new update! There are some changes in this update. Go check it out and give Mark some love! Here are some new stuff: We got a new BG..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/103608/version-0521-is-out-bg-fix",
+        "title": "version 0.5.21 is out | BG fix",
+        "date": "Tue, 08 Oct 2019 18:55:24 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/103608/version-0521-is-out-bg-fix",
+        "text": "Hey everyone, andeh here. We have updated the game to v.0.5.21, there's nothing new other than the BG error fix and misc fix here and there but it's better to download this one than dealing with the s..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/103246/parkers-day-5",
+        "title": "Parker's day 5.",
+        "date": "Sun, 06 Oct 2019 16:59:46 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/103246/parkers-day-5",
+        "text": "Hey everyone, andeh here! Just dropping in to say that we've updated the game to 0.5.20. This update is a big one compared to previous ones as we made a lot of changes to the UI. Version 1 of the Andr..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/97591/lars-day-5-update",
+        "title": "Lars' Day 5 Update.",
+        "date": "Fri, 30 Aug 2019 22:09:49 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/97591/lars-day-5-update",
+        "text": "Hey everyone, andeh here! It's been a while since I posted any real progress here, huh? But here I am, back with a new update! This one took us a while to finish because he had sooooo many things we c..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/95075/monthly-report-mid-augustpatreon",
+        "title": "Monthly Report: Mid-August/Patreon",
+        "date": "Thu, 15 Aug 2019 07:40:17 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/95075/monthly-report-mid-augustpatreon",
+        "text": "Hey everyone, Andy here! To keep things in track, we've decided to release a monthly report at least once a month. And with that, here it is, our first monthly report. Report version: 0.5.52/Patreon |..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/91204/v2-android-build-released",
+        "title": "V2 Android Build Released",
+        "date": "Mon, 22 Jul 2019 19:53:46 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/91204/v2-android-build-released",
+        "text": "Hey everyone, andeh here again. We just released a new Android build, hopefully this one will solve the weird font glitch. The only downside of the v2 build is that you can't see any Japanese words in..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/91191/day-1-fix",
+        "title": "Day 1 Fix",
+        "date": "Mon, 22 Jul 2019 18:17:37 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/91191/day-1-fix",
+        "text": "Hey everyone, andeh here. I just got back from overseas! Actually, it took me almost a month to realize that I made a major hiccup that renders the game unplayable after you've played day 2. Some of..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/87336/v-0501-is-up-android-ver-relaunch",
+        "title": "v. 0.5.01 is up | Android ver. relaunch!",
+        "date": "Wed, 26 Jun 2019 07:27:39 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/87336/v-0501-is-up-android-ver-relaunch",
+        "text": "Hey everyone, andeh here! It's been a while since I updated anything in here because I spent some time taking a long rest (that was really needed, whew!) And now I'm here to tell you that v. 0.5.01 is..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/80899/android-version-is-disabled-until-further-notice",
+        "title": "Android version is disabled until further notice.",
+        "date": "Mon, 13 May 2019 03:53:35 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/80899/android-version-is-disabled-until-further-notice",
+        "text": "Hey everyone, andeh's here. After the release of 0.4.55, I've noticed a lot of errors in the Android version, one being the very unreadable text. It seemed like it's a phone related issue rather than..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/80178/new-after-class-build-is-up",
+        "title": "New After Class build is up!",
+        "date": "Wed, 08 May 2019 08:07:25 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/80178/new-after-class-build-is-up",
+        "text": "Hey everyone, andeh here. It's been a while since I posted anything here, not really! My internet had been dead for the past week and I couldn't upload anything on time, I apologize for that. Well, w..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/78196/version-0515-bg-artists-found-kind-of",
+        "title": "Version 0.5.15 | BG artists found, kind of.",
+        "date": "Thu, 25 Apr 2019 19:54:00 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/78196/version-0515-bg-artists-found-kind-of",
+        "text": "Hey guys, andeh here! We've released ver. 0.5.15 for patrons. Details here (the Patreon post is available for public)..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/74944/parkers-day-4-is-free",
+        "title": "Parker's day 4 is free.",
+        "date": "Fri, 05 Apr 2019 19:02:11 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/74944/parkers-day-4-is-free",
+        "text": "Hey guys, Parker's day 4 is out on itch.io! There's something to read on my Patreon page. Thanks for reading!..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/71781/major-announcement",
+        "title": "Major Announcement!",
+        "date": "Thu, 14 Mar 2019 18:15:32 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/71781/major-announcement",
+        "text": "After I decided that I won't be able to draw the characters for After Class, I went on a search for artists who wanted to draw it for me. Thankfully, I managed to strike a deal with Wolgen Sim ! This..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/60059/gils-day-3",
+        "title": "Gil's day 3",
+        "date": "Fri, 14 Dec 2018 14:35:27 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/60059/gils-day-3",
+        "text": "So... I accidentally uploaded v0.3.40 and Gil's route is playable (even tho it shows 0.3.30) Well, it happened, and I don't want to re-upload files, so enjoy Gil's day 3! That also means no update nex..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/59480/mark-day-3-update-announcement",
+        "title": "Mark Day 3 Update / Announcement",
+        "date": "Sun, 09 Dec 2018 14:19:07 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/59480/mark-day-3-update-announcement",
+        "text": "Hello~ It's andeh here. Sorry I'm a bit late! tl;dr: play the game, and start a new file if there's any errors in the game (recommended). I change the script often so it can get incompatible with the..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/55029/parkers-day-3-update",
+        "title": "Parker's Day 3 Update",
+        "date": "Tue, 06 Nov 2018 09:27:03 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/55029/parkers-day-3-update",
+        "text": "Hey guys, andeh here. Mark's day 3 update is up on Patreon , that means, a new route is added on itch.io I was desperate to change Mark's design so I couldn't wait for the next update and changed his..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/54384/check-this-one-out",
+        "title": "Check this one out.",
+        "date": "Thu, 01 Nov 2018 15:42:53 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/54384/check-this-one-out",
+        "text": "Hey everyone, it's me! I know I'm late, but there's something I want to share with you guys, I'm not sure if it's working as intended, but feel free to check it out! (Android version is on free on Pat..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/51607/lars-day-3",
+        "title": "Lars Day 3",
+        "date": "Thu, 11 Oct 2018 17:07:27 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/51607/lars-day-3",
+        "text": "Hey guys, I'm here~ And here's what I changed and added in the game: Font change. Lars got a new character sprite. Lars sideview got a makeover Another bonus! I contacted the author of Lagoon Lounge..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/48837/anders-day-2-is-here",
+        "title": "Anders' day 2 is here.",
+        "date": "Mon, 17 Sep 2018 04:46:51 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/48837/anders-day-2-is-here",
+        "text": "Hey guys, I'm here. For you guys who read my post on Patreon: I'm still recovering but overall better now. This upload is from Patreon version because I lost my public demo files. Lesson learned, alw..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/43834/gils-update-is-here-heh-heh",
+        "title": "Gil's update is here. Heh heh.",
+        "date": "Tue, 07 Aug 2018 10:04:40 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/43834/gils-update-is-here-heh-heh",
+        "text": "Hey guys! Gil's day 2 update is finally here. Here's what changed since the last update: A lot of changes were made to the previous route. Grammar mistakes are fixed! Android version is here! You can..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/42009/about-android-version",
+        "title": "About android version.",
+        "date": "Mon, 23 Jul 2018 15:42:23 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/42009/about-android-version",
+        "text": "Several people mentioned about Android version. I got it, well, at least working on Android. Should I include Android version for the next update?..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/41761/mark-day-2-update",
+        "title": "Mark day 2 update.",
+        "date": "Sat, 21 Jul 2018 18:23:47 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/41761/mark-day-2-update",
+        "text": "Hey guys, it's me, Andy Peng. I've survived my finals! So in this update, we're going through a major change: All characters are in V3 now. Side views are in V3 (Except MC). MC has his own V3 also, yo..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/40267/changes-in-the-next-update",
+        "title": "Changes in the next update.",
+        "date": "Mon, 09 Jul 2018 19:03:47 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/40267/changes-in-the-next-update",
+        "text": "My finals started so I'm getting busier. Here's what to expect for the next update in several weeks (It's already applied to the Patreon version.) I changed the title screen, instead of heading straig..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/38292/parker-day-2-is-up",
+        "title": "Parker Day 2 is up!",
+        "date": "Thu, 21 Jun 2018 12:57:02 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/38292/parker-day-2-is-up",
+        "text": "Hey guys, so Parker's update is here earlier than expected thanks to the finals I'm gonna have next two weeks. This demo will feature the new GUI change, main menu, character screen, etc. Thanks for r..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/37495/some-big-changes",
+        "title": "Some big changes.",
+        "date": "Fri, 15 Jun 2018 03:20:28 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/37495/some-big-changes",
+        "text": "Hey guys! I had days off from school so I got a lot of stuff done. We're going to have a major GUI changes. Text box, day indicator, game menu, etc. Quick menu is now a part of text box now, and I ad..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/36937/working-on-update-again",
+        "title": "Working on update, again.",
+        "date": "Sat, 09 Jun 2018 22:02:40 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/36937/working-on-update-again",
+        "text": "Hey guys, I just realized I've spent almost 12 hours working on the update again. It was really tiring but really worth it. I learned a lot of stuff and now we're going to have Character screen in the..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/36657/a-major-ish-progress",
+        "title": "A major-ish progress.",
+        "date": "Thu, 07 Jun 2018 18:46:18 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/36657/a-major-ish-progress",
+        "text": "Hey guys! I did some quick sketching, and we'll have main character's side view in the next update!..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/36494/017-demo-is-here",
+        "title": "0.1.7 Demo is here.",
+        "date": "Wed, 06 Jun 2018 07:13:45 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/36494/017-demo-is-here",
+        "text": "There's no new route in this update but I changed the title screen and Coach Gil has front view images now..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/36426/game-logo-change",
+        "title": "Game logo change.",
+        "date": "Tue, 05 Jun 2018 16:28:37 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/36426/game-logo-change",
+        "text": "Hey guys! I learned how to paint yesterday so I'm changing the logo game's. It might not suit the game's theme, but this tree is a big part of the story. Also I'm going to animate the title screen, a..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/36147/working-on-update",
+        "title": "Working on update.",
+        "date": "Sun, 03 Jun 2018 06:58:58 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/36147/working-on-update",
+        "text": "June 3rd, 2018 devlog. It's finally Sunday! I have a lot of free time to spend. I decided to write Mark's day 2 route. I'm also trying to have Coach Gil colored so I can at least put the placeholder i..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/35965/coach-gil",
+        "title": "Coach Gil",
+        "date": "Fri, 01 Jun 2018 20:02:20 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/35965/coach-gil",
+        "text": "Trying to draw Gil's character image since I have free time. He might appear in game sooner than I planned to..."
+      },
+      {
+        "id": "https://andehp.itch.io/afterclass/devlog/35937/demo-updated",
+        "title": "Demo updated!",
+        "date": "Fri, 01 Jun 2018 14:37:16 GMT",
+        "link": "https://andehp.itch.io/afterclass/devlog/35937/demo-updated",
+        "text": "Hello everyone! I've updated the Demo today. Since it's a major update the demo jumped from v0.1.1 to v0.1.5. Here's what changed from last demo: Added splash screen Updated Mark's character images (..."
+      }
+    ]
+  },
+  "promises-to-keep": {
+    "name": "Promises to Keep",
+    "dev": "promises-to-keep-vn",
+    "url": "https://promises-to-keep-vn.itch.io/promises-to-keep",
+    "files": [],
+    "devlogs": [
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1908948/college-days-side-story-release-free-ep-announcement",
+        "title": "'College Days' Side Story Release & Free EP Announcement",
+        "date": "Fri, 25 Dec 2026 10:01:50 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1908948/college-days-side-story-release-free-ep-announcement",
+        "text": "Hi everyone! Merry Christmas! We hope you enjoyed our first side story, 'Christmas Past' (very on-topic, we know), and are happy to announce that our second side story, 'College Days' is now available..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1876354/christmas-past-side-story-release",
+        "title": "'Christmas Past' Side Story Release",
+        "date": "Fri, 18 Dec 2026 04:50:17 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1876354/christmas-past-side-story-release",
+        "text": "Hi everyone! We're happy to announce that our first side story is now available to play for $1+ Patreon members. We appreciate everyone's support as we worked on this project, and hope that everyone e..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1841749/ptk-side-story-announcement",
+        "title": "PTK Side Story Announcement",
+        "date": "Tue, 08 Dec 2026 04:21:35 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1841749/ptk-side-story-announcement",
+        "text": "Hey everyone! As our previous post announced, we're hard at work on two different side stories and are excited to share the story names: 'Christmas Past' and 'College Days'. Christmas Past, as the nam..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1758359/rofi-day-5-delay-bonus-content-announcement",
+        "title": "Rofi Day 5 Delay & Bonus Content Announcement",
+        "date": "Fri, 06 Nov 2026 17:03:17 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1758359/rofi-day-5-delay-bonus-content-announcement",
+        "text": "Hello, everyone, this is Noh (one of the writers and creative leads) here with a special announcement. So, let’s get right down to it. Yes, I’m afraid you read the title correctly. After much deli..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1696902/v012-rough-timeline",
+        "title": "v0.12 Rough Timeline",
+        "date": "Thu, 08 Oct 2026 05:13:35 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1696902/v012-rough-timeline",
+        "text": "Hi everyone! Our v0.12 Patreon route poll has concluded (it was very close this time) and our patrons have selected Rofi to be the first Day 5 update! Here's the rough timeline for the v0.12 update: v..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1658533/v011-release-public",
+        "title": "v0.11 Release (Public)",
+        "date": "Thu, 10 Sep 2026 04:37:12 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1658533/v011-release-public",
+        "text": "Hi everyone! We're happy to announce that PTK v0.11 (Ollie Day 4) is now publicly available here on itch for everyone to play. This update wraps up the last of our day 4 updates, and we're really exci..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1642921/v011-release-patreon",
+        "title": "v0.11 Release (Patreon)",
+        "date": "Thu, 27 Aug 2026 23:33:14 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1642921/v011-release-patreon",
+        "text": "Hi everyone! The last of the Day 4 updates, featuring Ollie, is now available for $5+ Patreon members to download. The day has a significant amount of new art, new lore, and music for you all to enjoy..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1625071/v011-timeline-update",
+        "title": "v0.11 Timeline Update",
+        "date": "Tue, 11 Aug 2026 23:26:34 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1625071/v011-timeline-update",
+        "text": "Hi all! We're here to provide you with a more specific timeline for our v0.11 release (Ollie Day 4). Please find the release dates below: NEW PTK v0.11 Update Release ($5+ Patreon-Only): August 28th N..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1535218/v011-rough-timeline",
+        "title": "v0.11 Rough Timeline",
+        "date": "Tue, 26 May 2026 17:53:48 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1535218/v011-rough-timeline",
+        "text": "Hey everyone! Our team met over the weekend to discuss the last Day 4 update (Ollie), and we now have a rough release timeline for v0.11. We have a lot of art planned for this update (and a couple of..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1492654/v010-release-public",
+        "title": "v0.10 Release (Public)",
+        "date": "Sat, 18 Apr 2026 00:14:03 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1492654/v010-release-public",
+        "text": "Hi everyone! PTK v0.10 (Artemis Day 4) is now publicly available here on itch for the public to play. This update features ~50% more text than our normal update length - this is one we've been plannin..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1479576/v010-release-patreon",
+        "title": "v0.10 Release (Patreon)",
+        "date": "Sat, 04 Apr 2026 03:15:53 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1479576/v010-release-patreon",
+        "text": "Hi everyone! We're happy to announce that Artemis Day 4 is available for $5+ Patreon members to download! This day is packed-full of new content, featuring several new CGs, music pieces, and backgroun..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1460095/v010-timeline-update",
+        "title": "v0.10 Timeline Update",
+        "date": "Mon, 16 Mar 2026 00:58:58 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1460095/v010-timeline-update",
+        "text": "Hi all! We're here to provide you with a more specific timeline for our v0.10 release (Artemis Day 4). Please find the release dates below: NEW PTK v0.10 Update Release ($5+ Patreon-Only): April 3rd N..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1399126/v010-rough-timeline",
+        "title": "v0.10 Rough Timeline",
+        "date": "Fri, 20 Feb 2026 19:24:05 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1399126/v010-rough-timeline",
+        "text": "Hi everyone! We decided to run with v0.10 after v0.9 - thanks for your patience as we figured it out! Without further ado... Our v0.10 route poll has concluded and our patrons have decided that Artemi..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1386591/100000-downloads",
+        "title": "100,000 downloads!",
+        "date": "Mon, 16 Feb 2026 20:32:55 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1386591/100000-downloads",
+        "text": "Hey all! We're so excited to share with you all that PTK has officially hit 100,000 lifetime downloads here on itch.io! This is such an exciting milestone for us and we truly didn't believe we'd hit t..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1326912/v09-release-public",
+        "title": "v0.9 Release (Public)",
+        "date": "Sat, 24 Jan 2026 00:01:38 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1326912/v09-release-public",
+        "text": "Hi everyone! We're happy to announce that PTK v0.9 (Hunter Day 4) is now publicly available here on itch. As we shared in our previous post, we returned to Hunter's Day 3 to bulk up some of the lore a..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1319603/two-years-of-ptk-and-v09-patreon-release",
+        "title": "Two years of PTK... (and v0.9 Patreon Release)!",
+        "date": "Sat, 17 Jan 2026 18:34:47 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1319603/two-years-of-ptk-and-v09-patreon-release",
+        "text": "We can't believe this milestone has come so quickly, but it has been two whole years since our first PTK release! This year of PTK passed by so quickly for us, but you have all made it so rewarding an..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1284888/v09-timeline-update",
+        "title": "v0.9 Timeline Update",
+        "date": "Thu, 01 Jan 2026 21:55:45 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1284888/v09-timeline-update",
+        "text": "Happy New Year, everyone! We hope 2026 brings you lots of happiness and success <3 We're posting to provide an update on the upcoming PTK v0.9 release. Our timeline has been pushed back a bit from our..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1106015/happy-autumn-from-the-ptk-cast-and-dev-team",
+        "title": "Happy Autumn from the PTK Cast (and Dev team)!",
+        "date": "Fri, 07 Nov 2025 02:28:18 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1106015/happy-autumn-from-the-ptk-cast-and-dev-team",
+        "text": "Wishing everyone smooth sailing towards the end of the year! 💙..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1085523/v09-rough-timeline",
+        "title": "v0.9 Rough Timeline",
+        "date": "Wed, 15 Oct 2025 16:51:33 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1085523/v09-rough-timeline",
+        "text": "Hi everyone! Our v0.9 route poll has concluded and our patrons have decided that Hunter will be feature of our next Day 4 update! Without further ado, here's the timeline for the v0.9 update: v0.9 Rel..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1038516/v09-route-poll-ama-open",
+        "title": "v0.9 Route Poll & AMA Open!",
+        "date": "Mon, 22 Sep 2025 18:25:38 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1038516/v09-route-poll-ama-open",
+        "text": "Hi everyone! Thank you so much for all of the kind words and feedback on the v0.8 update (Theo Day 4). We're happy to announce that the route poll for v0.9 is now available over on our Patreon for $10..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1035075/v08-release-public",
+        "title": "v0.8 Release (Public)",
+        "date": "Fri, 19 Sep 2025 00:35:28 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1035075/v08-release-public",
+        "text": "Hi everyone! PTK v0.8 (Theo Day 4) is now publicly available here on itch! We're happy to share that in addition to Theo's Day 4, we've added a bit of extra content towards the end of Theo's Day 3 - b..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1025085/v08-release-patreon",
+        "title": "v0.8 Release (Patreon)",
+        "date": "Fri, 05 Sep 2025 15:42:13 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1025085/v08-release-patreon",
+        "text": "Hi everyone! Theo Day 4 is available for $5+ Patreon members to download! Thank you all, as always, for your patience and support as we worked hard on pushing this update out! In addition to the Theo..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1012911/v08-timeline-update",
+        "title": "v0.8 Timeline Update",
+        "date": "Tue, 19 Aug 2025 19:37:12 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/1012911/v08-timeline-update",
+        "text": "Hi everyone! Thank you so much for your patience, as always, as our team works to put together and polish our v0.8 release (Theo Day 4). We want to share that our timeline has been pushed back slightl..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/969222/v08-rough-timeline",
+        "title": "v0.8 Rough Timeline",
+        "date": "Wed, 18 Jun 2025 18:30:54 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/969222/v08-rough-timeline",
+        "text": "Hi everyone! The results of the poll are in, and Theo will be the next Day 4 update that we release! Without further ado, here's the timeline for the v0.8 update: v0.8 Release (Patreon-only): mid-late..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/958684/v08-route-poll-ama-open",
+        "title": "v0.8 Route Poll & AMA Open!",
+        "date": "Mon, 02 Jun 2025 20:33:52 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/958684/v08-route-poll-ama-open",
+        "text": "Hi everyone! We hope you've all been enjoying the v0.7 update (Rofi Day 4). We're excited to share that with this update, we crushed our previous one-day download record by nearly 60% -- for which, we..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/955690/v07-release-public",
+        "title": "v0.7 Release (Public)",
+        "date": "Fri, 30 May 2025 00:21:34 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/955690/v07-release-public",
+        "text": "Hi all! PTK v0.7 is now publicly available here on itch! This day 4 update - our longest one to-date - features a variety of new art, music, and lore on Rofi's route. To access this route, make sure y..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/945891/v07-release-patreon",
+        "title": "v0.7 Release (Patreon)",
+        "date": "Fri, 16 May 2025 00:23:03 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/945891/v07-release-patreon",
+        "text": "Hey everyone! It's finally time... Rofi Day 4 is available for $5+ Patreon members to download! We wanted to thank everyone once again for your patience; this update was the biggest one we've put toge..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/939139/v07-timeline-update",
+        "title": "v0.7 Timeline Update",
+        "date": "Mon, 05 May 2025 21:45:12 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/939139/v07-timeline-update",
+        "text": "Hi everyone! We're excited to make an announcement regarding v0.7 release (Rofi Day 4). Please see below: NEW PTK v0.7 Update Release ($5+ Patreon-Only): May 16th NEW PTK v0.7 Update Release (Public):..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/890757/v07-rough-timeline",
+        "title": "v0.7 Rough Timeline",
+        "date": "Wed, 19 Feb 2025 20:40:38 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/890757/v07-rough-timeline",
+        "text": "Hi everyone! We want to thank y'all for your patience as our team discussed the next PTK update. The results of the Patreon poll are in, and Rofi was selected to be the first focus for the Day 4 updat..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/884468/first-day-4-route-poll-available-v07-update",
+        "title": "First Day 4 Route Poll Available! (v0.7 update)",
+        "date": "Sun, 09 Feb 2025 20:56:37 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/884468/first-day-4-route-poll-available-v07-update",
+        "text": "Hi all! Following the release of v0.6 (Day 3 - Ollie), we're planning for our next update! We've decided to proceed to Day 4 of the PTK story timeline, and need your help deciding whose route we'll ta..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/874226/v06-release-public",
+        "title": "v0.6 Release (Public)",
+        "date": "Sat, 25 Jan 2025 00:20:31 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/874226/v06-release-public",
+        "text": "Hey everyone! PTK v0.6 is now publicly available here on itch.io. This version features ~1 hour of new gameplay on Ollie's character route (day 3). As previously mentioned, this update was our most ar..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/869972/its-been-one-year-and-v06-patreon-release",
+        "title": "It's been one year... (and v0.6 Patreon release)",
+        "date": "Fri, 17 Jan 2025 16:38:07 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/869972/its-been-one-year-and-v06-patreon-release",
+        "text": "It's been one year since the very first PTK release... we won't take a ton of time to be sappy and boring, but as a team, we just want to express our deepest, warmest gratitude to everyone that has gi..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/863480/v06-timeline-update",
+        "title": "v0.6 Timeline Update",
+        "date": "Sun, 05 Jan 2025 22:01:21 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/863480/v06-timeline-update",
+        "text": "Hi everyone! Just a quick announcement regarding v0.6 release (Ollie day 3). Please see below: NEW PTK v0.6 Update Release ($5+ Patreon-Only): January 17th NEW PTK v0.6 Update Release (Public): Januar..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/835058/v06-rough-timeline",
+        "title": "v0.6 Rough Timeline",
+        "date": "Sun, 17 Nov 2024 00:39:36 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/835058/v06-rough-timeline",
+        "text": "Hi everyone! We all hope you've enjoyed the v0.5 update -- we've seen a lot of love for Artemis across our community and are so grateful his route has been so well-received. We like to share that we'v..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/825889/happy-halloween",
+        "title": "Happy Halloween!!",
+        "date": "Thu, 31 Oct 2024 19:51:49 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/825889/happy-halloween",
+        "text": "Wishing everyone a spooky, fun-filled Halloween! 🎃 - The PTK devteam (and cast members)..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/822243/v05-release-public",
+        "title": "v0.5 Release (Public)",
+        "date": "Sat, 26 Oct 2024 00:12:05 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/822243/v05-release-public",
+        "text": "Hi everyone! We’re so excited to announce that PTK v0.5 is now publicly available here on itch.io! This version features about 1 hour of new gameplay on Artemis' character route, featuring additions..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/814271/v05-release-patreon",
+        "title": "v0.5 Release (Patreon)",
+        "date": "Sat, 12 Oct 2024 03:14:34 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/814271/v05-release-patreon",
+        "text": "Hi everyone! We want to thank y'all for your patience as we cranked out some last minute finishing-touches to the v0.5 update. We're happy to share that v0.5 is now available to play for our $5+ Patre..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/808558/v05-timeline-update",
+        "title": "v0.5 Timeline Update",
+        "date": "Wed, 02 Oct 2024 00:31:53 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/808558/v05-timeline-update",
+        "text": "Hi everyone! Just a quick announcement regarding v0.5 release (Artemis day 3). Please see below: NEW PTK v0.5 Update Release ($5+ Patreon-Only): October 11th NEW PTK v0.5 Update Release (Public): Octo..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/792705/v05-rough-timeline",
+        "title": "v0.5 Rough Timeline",
+        "date": "Mon, 02 Sep 2024 17:29:11 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/792705/v05-rough-timeline",
+        "text": "Hi everyone! We hope that you've all been enjoying the double-feature v0.4 update on Hunter's & Theo's routes. We've seen such a huge wave of support with the release of v0.4, and in the past two week..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/782549/v04-release-public",
+        "title": "v0.4 Release (Public)",
+        "date": "Fri, 16 Aug 2024 00:33:31 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/782549/v04-release-public",
+        "text": "Hi everyone! We’re so excited to announce that PTK v0.4 is now publicly available here on itch.io! This version features about 1.5-2 hours of new gameplay on Theo's & Hunter's character route, with..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/775361/v04-release-patreon",
+        "title": "v0.4 Release (Patreon)",
+        "date": "Fri, 02 Aug 2024 08:28:28 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/775361/v04-release-patreon",
+        "text": "Hi everyone! Once again, we want to thank everyone for your patience as we worked hard on this double-release special of Promises to Keep! The update is now available for everyone in our $5+ Patreon t..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/770292/v04-timeline-update",
+        "title": "v0.4 Timeline Update",
+        "date": "Wed, 24 Jul 2024 08:09:47 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/770292/v04-timeline-update",
+        "text": "Hi everyone! Just a quick announcement regarding v0.4 release. Please see below: NEW PTK v0.4 Update Release ($5+ Patreon-Only): August 2nd NEW PTK v0.4 Update Release (Public): August 16th As always,..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/765134/want-a-free-in-game-cameo-7500-download-thank-you-announcement",
+        "title": "Want a free in-game cameo? (7500 Download Thank-You Announcement)",
+        "date": "Sun, 14 Jul 2024 16:41:44 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/765134/want-a-free-in-game-cameo-7500-download-thank-you-announcement",
+        "text": "Hey everyone! We're so excited to announce that we hit 7,500 downloads on itch.io, a huge milestone for our development team! To celebrate, we're offering you a chance to win a FREE in-game cameo! Joi..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/744682/v04-rough-timeline",
+        "title": "v0.4 Rough Timeline",
+        "date": "Thu, 06 Jun 2024 17:17:32 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/744682/v04-rough-timeline",
+        "text": "Hey all! Just a few exciting things on the horizon. Firstly, we've seen the biggest surge of downloads in our game's history following the v0.3 release, crushing our previous one-day and one-week down..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/740752/v03-release-public",
+        "title": "v0.3 Release (Public)",
+        "date": "Fri, 31 May 2024 08:05:50 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/740752/v03-release-public",
+        "text": "Hi everyone! We’re so excited to announce that PTK v0.3 is now publicly available here on itch.io! This version features about 1 hour of new gameplay on Rofi's character route, with two new CGs, one..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/733359/v03-release-patreon",
+        "title": "v0.3 Release (Patreon)",
+        "date": "Fri, 17 May 2024 21:48:37 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/733359/v03-release-patreon",
+        "text": "Hey all! Thank you so much for all of your patience as we worked on v0.3. The new update is now available to download for $5+ patrons ( https://www.patreon.com/PromisesToKeep ), and features about 1 h..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/728171/v03-timeline-update",
+        "title": "v0.3 Timeline Update",
+        "date": "Wed, 08 May 2024 20:53:48 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/728171/v03-timeline-update",
+        "text": "Hey all! Just a quick announcement regarding v0.3 release. Please see below: NEW PTK v0.3 Update Release ($5+ Patreon-Only): May 17th NEW PTK v0.3 Update Release (Public): May 31st As always, please n..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/709650/v03-rough-timeline",
+        "title": "v0.3 Rough Timeline",
+        "date": "Thu, 04 Apr 2024 22:21:06 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/709650/v03-rough-timeline",
+        "text": "Hey all! After two rounds of voting, Rofi ended up winning our Patreon poll, so his route will be the focus of the v0.3 update. After v0.3, we'll be holding another poll between the remaining four cas..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/708367/2000-downloads-patreon-poll-updates",
+        "title": "2000 Downloads & Patreon Poll Updates",
+        "date": "Tue, 02 Apr 2024 15:20:51 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/708367/2000-downloads-patreon-poll-updates",
+        "text": "Hey all! We're super excited to share that we just crossed the 2,000 download mark here on itch.io. We're really excited about reaching this milestone and are grateful for all of your support. We also..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/706704/official-art-collage-discord-bump",
+        "title": "Official Art Collage & Discord Bump!",
+        "date": "Sat, 30 Mar 2024 21:35:44 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/706704/official-art-collage-discord-bump",
+        "text": "Hi all! Thank you for all of the support on v0.2! On release day, it more than doubled our previous record for daily downloads, which has us stoked, and it's still picking up momentum as the weekend c..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/705714/v02-release-public",
+        "title": "v0.2 Release (Public)",
+        "date": "Fri, 29 Mar 2024 07:03:54 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/705714/v02-release-public",
+        "text": "Hi everyone! We’re so excited to announce that PTK v0.2 is now publicly available here on itch.io. This version features about 1-1.5 hours of new gameplay, depending on the routes you pick, and is p..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/699937/v02-release-patreon",
+        "title": "v0.2 Release (Patreon)",
+        "date": "Mon, 18 Mar 2024 14:55:25 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/699937/v02-release-patreon",
+        "text": "Hi everyone! Thank you so much for your patience as our team worked to produce our first game update following our pilot release! We’re happy to share that PTK v0.2 is available to download over on..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/687261/v01-android-release",
+        "title": "v0.1 Android Release",
+        "date": "Sat, 24 Feb 2024 01:35:09 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/687261/v01-android-release",
+        "text": "We're happy to share that the Android version of the PTK pilot chapter is now available on Itch.io (on our game page) and on Patreon. However, there is a known audio bug with renpy android builds; on..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/686500/v02-timeline-update",
+        "title": "v0.2 Timeline Update",
+        "date": "Thu, 22 Feb 2024 17:11:10 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/686500/v02-timeline-update",
+        "text": "Hey folks!! A couple of exciting announcements for y’all. First, we just crossed the 1,000 download mark on Itch.io! We’re so, so grateful for all of you who have given our game a chance, and to t..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/670824/public-discord-announcement",
+        "title": "Public Discord Announcement",
+        "date": "Wed, 24 Jan 2024 23:17:12 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/670824/public-discord-announcement",
+        "text": "Hi everyone! We're happy to share that we've created a little public Discord community for Promises to Keep. This server also doubles as our Patreon Discord server, and joining our Patreon will grant..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/670326/vn-playthroughs-streams",
+        "title": "VN Playthroughs & Streams!",
+        "date": "Tue, 23 Jan 2024 22:32:31 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/670326/vn-playthroughs-streams",
+        "text": "Hey all! A few questions came in regarding streaming and creating YouTube videos covering Promises to Keep. We wanted to make it clear that we're totally cool with anyone creating playthrough-type con..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/668212/v02-rough-timeline-post-release-announcements",
+        "title": "v0.2 Rough Timeline & Post-Release Announcements",
+        "date": "Fri, 19 Jan 2024 20:49:55 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/668212/v02-rough-timeline-post-release-announcements",
+        "text": "Hey everyone! The support the last few days has been CRAZY – we’re so deeply appreciative of everyone who downloaded, played, and reviewed Promises to Keep. As promised, we’d like to provide you..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/667681/thank-you",
+        "title": "Thank you!!",
+        "date": "Thu, 18 Jan 2024 19:53:19 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/667681/thank-you",
+        "text": "Hey everyone!! Oh gosh, thank you so much for the support over the last two days! We just passed 240 downloads here on itch, and combined with our Patreon downloads, are nearing 300! We're also sittin..."
+      },
+      {
+        "id": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/666578/promises-to-keep-pilot-release",
+        "title": "Promises to Keep Pilot Release",
+        "date": "Tue, 16 Jan 2024 15:06:07 GMT",
+        "link": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog/666578/promises-to-keep-pilot-release",
+        "text": "It's finally release day! Please find the PC & Mac versions for Promises to Keep pilot attached below. There are about 2 hours of playtime, depending on how fast you read. If you like what you see, pl..."
+      }
+    ]
+  },
+  "temptations-ballad": {
+    "name": "Temptation's Ballad",
+    "dev": "shirokoi",
+    "url": "https://shirokoi.itch.io/temptations-ballad",
+    "files": [
+      "TemptationsBallad-0.2.9-pc.zip",
+      "TemptationsBallad-0.2.9-mac.zip",
+      "TemptationsBallad-0.2.9-linux.tar.bz2",
+      "temptationsballad.vn-0.2.9-1780299943-release.apk"
+    ],
+    "devlogs": [
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/1727108/temptations-ballad-version-029",
+        "title": "Temptation's Ballad - Version 0.2.9",
+        "date": "Sat, 24 Oct 2026 17:55:50 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/1727108/temptations-ballad-version-029",
+        "text": "Hey folks, sorry it's taken so long for this update and thank you for your patience! Chapter 4 has a lot of scenes that were challenging to write but I hope you guys enjoy how they turned out. The pas..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/1541109/temptations-ballad-version-028",
+        "title": "Temptation's Ballad - Version 0.2.8",
+        "date": "Mon, 01 Jun 2026 18:05:43 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/1541109/temptations-ballad-version-028",
+        "text": "Hello everyone! Sorry for the long wait, I unfortunately got hit with two back-to-back respiratory infections and have the constitution of a coughing Victorian child. But I finally got the update done..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/1322974/temptations-ballad-version-027",
+        "title": "Temptation's Ballad - Version 0.2.7",
+        "date": "Wed, 21 Jan 2026 00:45:48 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/1322974/temptations-ballad-version-027",
+        "text": "Hey folks! I'm finally back with another TB update, this time featuring Artemi and Maeve's fun times at the 14th Laboratory. Thank you all again for your patience and I hope you guys enjoy! ;w;/ Chang..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/1066212/temptations-ballad-version-026",
+        "title": "Temptation's Ballad - Version 0.2.6",
+        "date": "Sat, 04 Oct 2025 14:28:54 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/1066212/temptations-ballad-version-026",
+        "text": "Hello everyone, thank you for your patience! The next update of Temptation's Ballad is out, now focusing on Sidd and Calder's time in the 14th Laboratory. There's quite a few new animations and visual..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/979332/temptations-ballad-version-0256",
+        "title": "Temptation's Ballad - Version 0.2.5.6",
+        "date": "Thu, 03 Jul 2025 23:06:15 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/979332/temptations-ballad-version-0256",
+        "text": "Hello everyone! I'm so sorry for the long wait for this one, but it turned into a pretty big update so hopefully it was worth the wait. Again, thank you all so much for your patience and support from..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/956495/quick-devblog-5302025",
+        "title": "Quick Devblog - 5/30/2025",
+        "date": "Sat, 31 May 2025 03:01:01 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/956495/quick-devblog-5302025",
+        "text": "Hey guys, so here's the situation right now: Right after I returned from FWA, my family sprung sudden travel plans on me to travel to China between June 4th - 16th because my grandparents' health is f..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/917079/temptations-ballad-version-02541",
+        "title": "Temptation's Ballad - Version 0.2.5.4.1",
+        "date": "Tue, 01 Apr 2025 21:08:28 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/917079/temptations-ballad-version-02541",
+        "text": "Hello everyone! Hope you all had a good start to the new year! Apologies for the delay in getting this update out, my work schedule ended up getting a bit hectic over the holidays. Now I'm ready to ho..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/865826/temptations-ballad-version-0253",
+        "title": "Temptation's Ballad - Version 0.2.5.3",
+        "date": "Thu, 09 Jan 2025 18:04:38 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/865826/temptations-ballad-version-0253",
+        "text": "Heyo, hope everyone's new year is off to a good start! I unfortunately came down with the sickness ;;;w;; Anywho, hopefully I can spice up your new year with the next part of Chapter 4 of Temptation's..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/826458/temptations-ballad-version-0252",
+        "title": "Temptation's Ballad - Version 0.2.5.2",
+        "date": "Fri, 01 Nov 2024 15:40:35 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/826458/temptations-ballad-version-0252",
+        "text": "Hi guys! I'm sorry for the delay again, job and family obligations kinda popped up at the same time and grounded me into a fine paste. But in any case, I'm back home and ready to roll out more TB upda..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/799143/temptations-ballad-version-0251-quality-of-life-update",
+        "title": "Temptation's Ballad - Version 0.2.5.1 Quality of Life Update!",
+        "date": "Sat, 14 Sep 2024 16:58:47 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/799143/temptations-ballad-version-0251-quality-of-life-update",
+        "text": "Heyo folks! Aaaaaand finally, here's our first Temptation's Ballad update in a long while. This is more of a maintenance update where I freshen up the game UI for the VN and other quality of life addi..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/477626/sticker-merch-available",
+        "title": "Sticker Merch Available!",
+        "date": "Tue, 17 Jan 2023 18:25:05 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/477626/sticker-merch-available",
+        "text": "Heyo! I've finally restocked my merch store with some new stickers! If you're interested in grabbing something of your favorite Repeat or Temptation's Ballad character, go check out my store here: htt..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/424288/temptations-ballad-version-024",
+        "title": "Temptation's Ballad - Version 0.2.4",
+        "date": "Sun, 04 Sep 2022 19:40:33 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/424288/temptations-ballad-version-024",
+        "text": "Aaaand as of this update, Chapter 3 of Temptation's Ballad is complete! Thank you everyone for sticking with me throughout this whole thing! I've been trying to keep all my scenes in TB feel less fill..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/405782/temptations-ballad-version-023",
+        "title": "Temptation's Ballad - Version 0.2.3",
+        "date": "Mon, 18 Jul 2022 18:56:50 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/405782/temptations-ballad-version-023",
+        "text": "This update is tiny since I just did this on the side while working on Repeat's art overhaul. There are a ton of new art scenes for this one since it's a big moment in Cole's character arc. I hope thi..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/386206/temptations-ballad-version-022",
+        "title": "Temptation's Ballad - Version 0.2.2",
+        "date": "Sat, 28 May 2022 13:35:27 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/386206/temptations-ballad-version-022",
+        "text": "Aaaand here's the new update! Thank you all for your patience throughout all this time, I can't express how much I appreciate y'all QWQ As some of you already know, I'm currently shifting my developme..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/319927/temptations-ballad-version-021",
+        "title": "Temptation's Ballad - Version 0.2.1",
+        "date": "Tue, 30 Nov 2021 19:40:16 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/319927/temptations-ballad-version-021",
+        "text": "Aaaaaand it's finally here! That goddamn 30-part fight scene that I've been slaving over is finally out aaaaaaaaaaaaaaAAAAAAAAAAAAAAAAAAAAAAAAAAAHHH This update is short length-wise but it's easily th..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/298045/temptations-ballad-version-02",
+        "title": "Temptation's Ballad - Version 0.2",
+        "date": "Sun, 26 Sep 2021 21:01:00 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/298045/temptations-ballad-version-02",
+        "text": "Howdy y'alls! This update is probably my biggest artwise, with the most new art assets in a single update. These new animations really took a lot out of me, but I hope you enjoy it! There's a lot of a..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/279735/temptations-ballad-version-019",
+        "title": "Temptation's Ballad - Version 0.1.9",
+        "date": "Mon, 02 Aug 2021 02:37:35 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/279735/temptations-ballad-version-019",
+        "text": "Aaaaaah sorry for the delay! Hopefully, the big flood of new art in this update makes up for it! ;;w;; The crew meets up with many new and old faces and makes their way towards the Firefly Festival to..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/263914/temptations-ballad-version-018",
+        "title": "Temptation's Ballad - Version 0.1.8",
+        "date": "Mon, 14 Jun 2021 20:55:17 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/263914/temptations-ballad-version-018",
+        "text": "Hello everyone! I just want to thank you all again for your unending patience with me. Most of my VN development plans kinda fell into a pit along with my mental health these past few months, but I'm..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/248826/temptations-ballad-version-017",
+        "title": "Temptation's Ballad - Version 0.1.7",
+        "date": "Sat, 01 May 2021 16:16:17 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/248826/temptations-ballad-version-017",
+        "text": "EDIT: All platforms are now available for download. This is what I get for updating stuff at 5AM ;w; Okay, I'd feel a lot worse about how long this took if it weren't for the fact that this update is..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/224778/temptations-ballad-version-016",
+        "title": "Temptation's Ballad - Version 0.1.6",
+        "date": "Mon, 22 Feb 2021 05:41:34 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/224778/temptations-ballad-version-016",
+        "text": "Happy New Year y'all! Here's to hoping it'll be a better one. Thank you all so much for waiting patiently through the delay. December has hit me with the most emotionally draining IRL problems I've ex..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/209410/temptations-ballad-version-015",
+        "title": "Temptation's Ballad - Version 0.1.5",
+        "date": "Fri, 01 Jan 2021 19:09:19 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/209410/temptations-ballad-version-015",
+        "text": "Howdy y'alls, thank you for remaining patient this past week! A lot rough IRL stuff popped up last month that caused the delay but I'm glad I'm finally back on track. This month's update is a little c..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/194358/temptations-ballad-version-014",
+        "title": "Temptation's Ballad - Version 0.1.4",
+        "date": "Mon, 09 Nov 2020 07:43:22 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/194358/temptations-ballad-version-014",
+        "text": "Yeehaw! As of this update, Chapter 1 of Temptation's Ballad is complete! At 45 pages, this is also my biggest update I've ever worked on. The fight scenes and sprite animations have been super fun to..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/181717/temptations-ballad-version-013",
+        "title": "Temptation's Ballad - Version 0.1.3",
+        "date": "Sat, 26 Sep 2020 04:06:33 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/181717/temptations-ballad-version-013",
+        "text": "Helloooo! Update 0.1.3 of Temptation's Ballad is here, along with this visual novel's first lewd scene~! Besides the fun lewd bits, there are a few nice tender moments between a few of the characters..."
+      },
+      {
+        "id": "https://shirokoi.itch.io/temptations-ballad/devlog/171739/temptations-ballad-version-012",
+        "title": "Temptation's Ballad - Version 0.1.2",
+        "date": "Thu, 20 Aug 2020 19:43:49 GMT",
+        "link": "https://shirokoi.itch.io/temptations-ballad/devlog/171739/temptations-ballad-version-012",
+        "text": "Y'all ready for Temptation's Ballad's second update? I've been having a blast writing for this and it's really been fueling me as an artist and writer haha~ This update sees our 3 heroes finally meeti..."
+      }
+    ]
   }
 }
