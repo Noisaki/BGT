@@ -60,6 +60,7 @@ import {
   isProjectCompleteOrReleased,
 } from '../components/ProjectCompleteModal';
 import { ProgressCardExportModal } from '../components/ProgressCardExportModal';
+import { CatalogAdminControls } from '../components/CatalogAdminControls';
 import type { TranslationProject } from '../lib/types';
 
 type FilterStatus = 'all' | 'translating' | 'updating' | 'qc' | 'testing' | 'paused' | 'completed' | 'hidden';
@@ -486,6 +487,7 @@ export function ProjectsPage() {
             ))}
           </div>
         )}
+        <CatalogAdminControls />
       </section>
 
       {/* Active WIP Translation Tracker */}
