@@ -39,8 +39,8 @@ export const DISCORD_CHANNELS: readonly DiscordChannelPreset[] = [
   {
     key: 'progress',
     label: '📈 ความคืบหน้า',
-    channelId: 'CHANNEL_ID_PROGRESS',
-    isPlaceholder: true,
+    channelId: '1586804305690632333',
+    isPlaceholder: false,
   },
   {
     key: 'updates',
