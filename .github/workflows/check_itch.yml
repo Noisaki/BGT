@@ -25,6 +25,9 @@ jobs:
           python-version: '3.12'
 
       - name: Fetch itch.io devlogs
+        # ลบ 2 บรรทัด env ด้านล่างนี้ได้ถ้ายังไม่ได้เชื่อม Discord Webhook
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python3 check_itch.py
 
       - name: Commit and push updates.json if changed
