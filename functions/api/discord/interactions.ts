@@ -8,6 +8,8 @@ interface Env {
 const DEFAULT_DB_URL =
   'https://bgt-temp-default-rtdb.asia-southeast1.firebasedatabase.app';
 
+const DAILY_VOTE_LIMIT = 3; // โควตาโหวต 3 ครั้ง/คน/วัน
+
 // ---------------- Helpers: Discord Signature (Ed25519) ----------------
 function hexToUint8Array(hex: string): Uint8Array {
   const clean = hex.trim();
@@ -156,7 +158,7 @@ function buildVoteBoardPayload(requestsMap: Record<string, any>) {
         : 'ยังไม่มีรายการเกมที่เปิดโหวต',
     color: 0xf1c40f,
     footer: {
-      text: `รวมทั้งหมด ${totalVotes.toLocaleString()} โหวต • โควตา 1 โหวต/คน/วัน • bgt-duz.pages.dev`,
+      text: `รวมทั้งหมด ${totalVotes.toLocaleString()} โหวต • โควตา ${DAILY_VOTE_LIMIT} โหวต/คน/วัน • bgt-duz.pages.dev`,
     },
     timestamp: new Date().toISOString(),
   };
@@ -261,24 +263,34 @@ export const onRequestPost = async (context: {
         );
         const todayKey = getTodayKey();
 
-        // 1. เช็กโควตาโหวตรายวันของ Discord user คนนี้
+        // 1. เช็กโควตาโหวตรายวันของ Discord user คนนี้ (3 ครั้ง/วัน)
         const quotaUrl = `${dbUrl}/discord_vote_quota/${todayKey}/${userId}.json?access_token=${accessToken}`;
         const quotaRes = await fetch(quotaUrl);
-        const alreadyVoted = await quotaRes.json();
+        const quotaData: any = await quotaRes.json();
 
-        if (alreadyVoted) {
+        // รองรับทั้งรูปแบบเก่า (มีข้อมูลแค่ 1 ครั้ง) และรูปแบบใหม่ (เก็บเป็น count)
+        const usedVotes =
+          typeof quotaData?.count === 'number'
+            ? quotaData.count
+            : quotaData
+            ? 1
+            : 0;
+
+        if (usedVotes >= DAILY_VOTE_LIMIT) {
           return new Response(
             JSON.stringify({
               type: 4,
               data: {
-                content:
-                  '⚠️ วันนี้คุณใช้โควตาโหวตไปแล้วครับ (1 โหวต/คน/วัน) กลับมาโหวตใหม่ได้พรุ่งนี้นะ!',
+                content: `⚠️ วันนี้คุณใช้โควตาโหวตครบ **${DAILY_VOTE_LIMIT}/${DAILY_VOTE_LIMIT}** ครั้งแล้วครับ กลับมาโหวตใหม่ได้พรุ่งนี้นะ!`,
                 flags: 64,
               },
             }),
             { headers: { 'Content-Type': 'application/json' } }
           );
         }
+
+        const nextUsedVotes = usedVotes + 1;
+        const remainingVotes = DAILY_VOTE_LIMIT - nextUsedVotes;
 
         // 2. อ่านข้อมูลเกมทั้งหมดใน game_requests
         const reqUrl = `${dbUrl}/game_requests.json?access_token=${accessToken}`;
@@ -315,7 +327,11 @@ export const onRequestPost = async (context: {
           fetch(quotaUrl, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gameId, at: Date.now() }),
+            body: JSON.stringify({
+              count: nextUsedVotes,
+              lastGameId: gameId,
+              at: Date.now(),
+            }),
           }),
         ]);
 
@@ -344,7 +360,7 @@ export const onRequestPost = async (context: {
           JSON.stringify({
             type: 4,
             data: {
-              content: `✅ คุณได้โหวตให้ **${gameTitle}** สำเร็จแล้ว! (คะแนนล่าสุด: **${newVotes.toLocaleString()}** โหวต • โควตาวันนี้: 0/1)`,
+              content: `✅ คุณได้โหวตให้ **${gameTitle}** สำเร็จแล้ว! (คะแนนล่าสุด: **${newVotes.toLocaleString()}** โหวต • โควตาวันนี้เหลือ: **${remainingVotes}/${DAILY_VOTE_LIMIT}**)`,
               flags: 64,
             },
           }),
