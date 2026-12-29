@@ -392,7 +392,7 @@ export function ActiveTranslationSpotlight() {
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-slate-500 dark:text-slate-400">
-                          {clampedProgress === 100 && p.status === 'translating'
+                          {clampedProgress === 100 && isActiveWipStatus(p.status)
                             ? t({ th: 'แปลครบแล้ว รอปล่อย!', en: 'Ready to release!', ja: '公開準備中!', ko: '공개 준비 중!', zh: '即将发布！' })
                             : t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗', ko: '진행률', zh: '进度' })}
                         </span>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Camera,
   ChevronDown,
   Clock,
   Download,
@@ -9,12 +10,14 @@ import {
   Flame,
   Megaphone,
   MessageCircle,
+  PartyPopper,
   Pencil,
   Pin,
   Plus,
   RefreshCw,
   Search,
   Trash2,
+  Trophy,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { OFFICIAL_LINKS, PROJECT_STATUS_META } from '../lib/constants';
@@ -52,6 +55,12 @@ import {
   DiscordAnnounceModal,
   type DiscordAnnounceCandidate,
 } from '../components/DiscordAnnounceModal';
+import {
+  ProjectCompleteModal,
+  isProjectCompleteOrReleased,
+} from '../components/ProjectCompleteModal';
+import { ProgressCardExportModal } from '../components/ProgressCardExportModal';
+import type { TranslationProject } from '../lib/types';
 
 type FilterStatus = 'all' | 'translating' | 'updating' | 'qc' | 'testing' | 'paused' | 'completed' | 'hidden';
 
@@ -162,6 +171,8 @@ export function ProjectsPage() {
   const [openAcc, setOpenAcc] = useState<number | null>(0);
   const [selectedCatalogGame, setSelectedCatalogGame] = useState<ThaiModHubGame | null>(null);
   const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
+  const [celebrateProject, setCelebrateProject] = useState<TranslationProject | null>(null);
+  const [exportProject, setExportProject] = useState<TranslationProject | null>(null);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const localizedHub = getThaiModHubText(thaiModHub, siteLang);
 
@@ -229,7 +240,9 @@ export function ProjectsPage() {
   const statusCounts = useMemo(() => {
     const visibleWip = projects.filter((p) => !p.hidden && isActiveWipStatus(p.status));
     const visibleCompleted = projects.filter(
-      (p) => !p.hidden && (p.status === 'completed' || p.status === 'released')
+      (p) =>
+        !p.hidden &&
+        (p.status === 'completed' || p.status === 'released' || p.status === 'updated')
     );
     const hiddenProjects = projects.filter((p) => Boolean(p.hidden));
     return {
@@ -254,12 +267,15 @@ export function ProjectsPage() {
       paused: 4,
       completed: 5,
       released: 6,
+      updated: 7,
     };
     return projects
       .filter((p) => {
         if (filter === 'hidden') return Boolean(p.hidden);
         if (p.hidden) return false;
-        if (filter === 'completed') return p.status === 'completed' || p.status === 'released';
+        if (filter === 'completed') {
+          return p.status === 'completed' || p.status === 'released' || p.status === 'updated';
+        }
         if (!isActiveWipStatus(p.status)) return false;
         return filter === 'all' ? true : p.status === filter;
       })
@@ -555,12 +571,26 @@ export function ProjectsPage() {
               const meta = PROJECT_STATUS_META[p.status] || PROJECT_STATUS_META.translating;
               const isWorking = isActivelyWorkingStatus(p.status);
               const clampedProgress = Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0)));
+              const isComplete = isProjectCompleteOrReleased({ status: p.status, progress: clampedProgress });
               const relTime = formatRelativeUpdate(p.updatedAt, siteLang);
               return (
                 <article
                   key={p.id}
-                  className="group relative rounded-2xl border border-slate-700/70 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/80 text-white overflow-hidden flex flex-col min-h-[250px] shadow-md hover:border-emerald-400/60 hover:shadow-xl transition-all"
+                  className={`group relative rounded-2xl border bg-gradient-to-br from-slate-900 via-slate-900 text-white overflow-hidden flex flex-col min-h-[250px] shadow-md hover:shadow-xl transition-all ${
+                    isComplete
+                      ? 'border-amber-400/55 to-amber-950/55 hover:border-amber-300/80 shadow-amber-500/10'
+                      : 'border-slate-700/70 to-emerald-950/80 hover:border-emerald-400/60'
+                  }`}
                 >
+                  {isComplete && (
+                    <div
+                      aria-hidden="true"
+                      className="relative z-20 h-1 w-full overflow-hidden bgt-gold-sheen"
+                      style={{
+                        background: 'linear-gradient(90deg, #D4AF37 0%, #FDE047 45%, #10B981 100%)',
+                      }}
+                    />
+                  )}
                   {/* Full-bleed cover background with dark readable overlay */}
                   {sanitizeSafeImageSrc(p.cover) || findFallbackGameCover(p.title) ? (
                     <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -575,7 +605,11 @@ export function ProjectsPage() {
                   ) : (
                     <div
                       aria-hidden="true"
-                      className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.28),transparent_55%),radial-gradient(circle_at_bottom_left,rgba(56,189,248,0.22),transparent_55%)] pointer-events-none"
+                      className={`absolute inset-0 pointer-events-none ${
+                        isComplete
+                          ? 'bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.32),transparent_55%),radial-gradient(circle_at_bottom_left,rgba(16,185,129,0.28),transparent_55%)]'
+                          : 'bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.28),transparent_55%),radial-gradient(circle_at_bottom_left,rgba(56,189,248,0.22),transparent_55%)]'
+                      }`}
                     />
                   )}
                   <div
@@ -587,6 +621,12 @@ export function ProjectsPage() {
                   <div className="relative z-10 p-4 sm:p-5 flex-1 flex flex-col">
                     <div className="flex items-start justify-between gap-2 mb-3">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {isComplete && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[10px] font-bold backdrop-blur-md">
+                            <Trophy className="w-3 h-3 text-amber-300" />
+                            <span>{t({ th: 'สมบูรณ์', en: 'Complete', ja: '完了' })}</span>
+                          </span>
+                        )}
                         {p.pinned && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-bold shadow-sm">
                             <Pin className="w-3 h-3" /> {t({ th: 'ปักหมุด', en: 'Pinned', ja: '固定' })}
@@ -599,7 +639,7 @@ export function ProjectsPage() {
                         )}
                       </div>
                       <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[10px] font-bold backdrop-blur-md bg-slate-950/75 shrink-0 ${meta.badgeCls}`}>
-                        {isWorking && (
+                        {isWorking && !isComplete && (
                           <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${STATUS_DOT_COLORS[p.status]}`} />
                         )}
                         <span>{getProjectStatusLabel(p.status, meta.label, siteLang)}</span>
@@ -637,17 +677,35 @@ export function ProjectsPage() {
 
                       <div>
                         <div className="flex justify-between text-[11px] font-num mb-1">
-                          <span className="text-slate-200/90">
-                            {clampedProgress === 100 && p.status === 'translating'
-                              ? t({ th: 'แปลครบแล้ว รอปล่อย!', en: 'Ready to release!', ja: '公開準備中!' })
-                              : t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗' })}
+                          <span className={isComplete ? 'text-amber-200 font-semibold' : 'text-slate-200/90'}>
+                            {p.status === 'released'
+                              ? t({ th: 'ปล่อยดาวน์โหลดแล้ว!', en: 'Released & playable!', ja: '公開済み!' })
+                              : p.status === 'updated'
+                                ? t({ th: 'อัปเดตเสร็จแล้ว!', en: 'Update complete!', ja: '更新完了!' })
+                                : clampedProgress === 100 && isActiveWipStatus(p.status)
+                                  ? t({ th: 'แปลครบแล้ว รอปล่อย!', en: 'Ready to release!', ja: '公開準備中!' })
+                                  : isComplete
+                                    ? t({ th: 'แปลเสร็จสมบูรณ์!', en: 'Translation complete!', ja: '翻訳完了!' })
+                                    : t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗' })}
                           </span>
-                          <span className="font-bold text-emerald-300">{clampedProgress}%</span>
+                          <span className={`font-bold ${isComplete ? 'text-amber-300' : 'text-emerald-300'}`}>
+                            {clampedProgress}%
+                          </span>
                         </div>
                         <div className="h-2 rounded-full bg-white/15 backdrop-blur-sm overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all duration-500 ${STATUS_BAR_COLORS[p.status] || STATUS_BAR_COLORS.translating}`}
-                            style={{ width: `${Math.max(clampedProgress > 0 ? 3 : 0, clampedProgress)}%` }}
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              isComplete ? '' : STATUS_BAR_COLORS[p.status] || STATUS_BAR_COLORS.translating
+                            }`}
+                            style={{
+                              width: `${Math.max(clampedProgress > 0 ? 3 : 0, clampedProgress)}%`,
+                              ...(isComplete
+                                ? {
+                                    background:
+                                      'linear-gradient(90deg, #D4AF37 0%, #FACC15 45%, #10B981 100%)',
+                                  }
+                                : {}),
+                            }}
                           />
                         </div>
                       </div>
@@ -739,24 +797,54 @@ export function ProjectsPage() {
                         </div>
                       </div>
                       {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setAnnounceCandidate({
-                              title: p.title,
-                              status: p.status,
-                              progress: clampedProgress,
-                              note: p.note || '',
-                              coverUrl: p.cover || '',
-                              linkUrl: p.url || '',
-                              genre: p.genre || '',
-                            })
-                          }
-                          className="mt-2.5 w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-400/40 bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100 text-xs font-bold cursor-pointer backdrop-blur-sm transition-colors"
-                        >
-                          <Megaphone className="w-3.5 h-3.5 text-indigo-200" />
-                          <span>{t({ th: 'ประกาศลง Discord', en: 'Announce to Discord', ja: 'Discordへ告知' })}</span>
-                        </button>
+                        <div className="mt-2.5 flex items-center gap-1.5">
+                          {isComplete && (
+                            <button
+                              type="button"
+                              onClick={() => setCelebrateProject(p)}
+                              title={t({ th: 'เปิดหน้าต่างฉลอง 100%', en: 'Celebrate 100%', ja: 'お祝い表示' })}
+                              aria-label={t({ th: 'เปิดหน้าต่างฉลอง 100%', en: 'Celebrate 100%', ja: 'お祝い表示' })}
+                              className="min-h-[38px] px-2.5 rounded-xl border border-amber-400/45 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 cursor-pointer backdrop-blur-sm transition-colors shrink-0"
+                            >
+                              <PartyPopper className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setExportProject(p)}
+                            title={t({ th: 'ส่งออกการ์ด PNG', en: 'Export Card PNG', ja: 'PNG出力' })}
+                            aria-label={t({ th: 'ส่งออกการ์ด PNG', en: 'Export Card PNG', ja: 'PNG出力' })}
+                            className="min-h-[38px] px-2.5 rounded-xl border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 cursor-pointer backdrop-blur-sm transition-colors shrink-0"
+                          >
+                            <Camera className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAnnounceCandidate({
+                                title: p.title,
+                                status: p.status,
+                                progress: clampedProgress,
+                                note: p.note || '',
+                                coverUrl: p.cover || '',
+                                linkUrl: p.url || '',
+                                genre: p.genre || '',
+                              })
+                            }
+                            className={`flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer backdrop-blur-sm transition-colors ${
+                              isComplete
+                                ? 'border-amber-400/45 bg-gradient-to-r from-amber-500/25 to-emerald-500/25 hover:from-amber-500/40 hover:to-emerald-500/40 text-amber-100'
+                                : 'border-indigo-400/40 bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-100'
+                            }`}
+                          >
+                            <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">
+                              {isComplete
+                                ? t({ th: 'ประกาศฉลองลง Discord', en: 'Celebrate on Discord', ja: 'Discordで祝う' })
+                                : t({ th: 'ประกาศลง Discord', en: 'Announce to Discord', ja: 'Discordへ告知' })}
+                            </span>
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -800,11 +888,55 @@ export function ProjectsPage() {
         onClose={() => setSelectedCatalogGame(null)}
       />
       {isAdmin && (
-        <DiscordAnnounceModal
-          candidate={announceCandidate}
-          onClose={() => setAnnounceCandidate(null)}
-          onSuccess={(msg) => showToast(msg)}
-        />
+        <>
+          <ProjectCompleteModal
+            project={celebrateProject}
+            siteLang={siteLang}
+            onClose={() => setCelebrateProject(null)}
+            onExportCard={(p) => {
+              setCelebrateProject(null);
+              setExportProject(p);
+            }}
+            onAnnounceDiscord={(p) => {
+              setCelebrateProject(null);
+              setAnnounceCandidate({
+                title: p.title,
+                status: p.status,
+                progress: Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0))),
+                note: p.note || '',
+                coverUrl: p.cover || '',
+                linkUrl: p.url || '',
+                genre: p.genre || '',
+              });
+            }}
+          />
+          <ProgressCardExportModal
+            project={exportProject}
+            siteLang={siteLang}
+            onClose={() => setExportProject(null)}
+            showToast={showToast}
+            onPostToDiscord={(pngDataUrl) => {
+              const target = exportProject;
+              setExportProject(null);
+              if (!target) return;
+              setAnnounceCandidate({
+                title: target.title,
+                status: target.status,
+                progress: Math.max(0, Math.min(100, Math.round(Number(target.progress) || 0))),
+                note: target.note || '',
+                coverUrl: target.cover || '',
+                linkUrl: target.url || '',
+                genre: target.genre || '',
+                exportedPngDataUrl: pngDataUrl,
+              });
+            }}
+          />
+          <DiscordAnnounceModal
+            candidate={announceCandidate}
+            onClose={() => setAnnounceCandidate(null)}
+            onSuccess={(msg) => showToast(msg)}
+          />
+        </>
       )}
     </div>
   );

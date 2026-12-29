@@ -11,6 +11,8 @@ import {
   Palette,
   RotateCcw,
   Send,
+  Sparkles,
+  Trophy,
   X,
 } from 'lucide-react';
 import {
@@ -66,7 +68,14 @@ const STATUS_OPTIONS: { value: ProjectStatus; label: string }[] = [
 ];
 
 function getDefaultAnnounceType(status: ProjectStatus, progress: number): DiscordAnnounceType {
-  if (status === 'completed' || status === 'released' || status === 'updated') return 'released';
+  if (
+    status === 'completed' ||
+    status === 'released' ||
+    status === 'updated' ||
+    progress >= 100
+  ) {
+    return 'released';
+  }
   if (status === 'updating') return 'version_update';
   if (status === 'qc' || status === 'testing' || (status === 'translating' && progress > 0)) {
     return 'progress_update';
@@ -75,16 +84,52 @@ function getDefaultAnnounceType(status: ProjectStatus, progress: number): Discor
 }
 
 function getDefaultChannelKey(status: ProjectStatus): DiscordChannelPresetKey {
-  if (status === 'updating' || status === 'updated') return 'updates';
-  if (status === 'translating' || status === 'qc' || status === 'testing') return 'news';
-  return 'news';
+  const preferred: DiscordChannelPresetKey =
+    status === 'updating' || status === 'updated' ? 'updates' : 'news';
+  const preset = DISCORD_CHANNELS.find((c) => c.key === preferred);
+  if (preset && isSnowflakeChannelId(preset.channelId)) return preset.key;
+  const firstValid = DISCORD_CHANNELS.find((c) => isSnowflakeChannelId(c.channelId));
+  return firstValid ? firstValid.key : 'news';
 }
 
-function getDefaultColorHex(status: ProjectStatus): string {
-  if (status === 'released' || status === 'completed' || status === 'updated') return '#14532D';
-  if (status === 'updating') return '#7C3AED';
-  if (status === 'qc' || status === 'testing') return '#D4AF37';
+function getDefaultColorHex(
+  status: ProjectStatus,
+  progress = 0,
+  announceType?: DiscordAnnounceType
+): string {
+  if (
+    announceType === 'released' ||
+    status === 'released' ||
+    status === 'completed' ||
+    status === 'updated' ||
+    progress >= 100
+  ) {
+    return '#D4AF37';
+  }
+  if (announceType === 'version_update' || status === 'updating') return '#7C3AED';
+  if (announceType === 'progress_update' || status === 'qc' || status === 'testing') return '#D4AF37';
   return '#38BDF8';
+}
+
+const ANNOUNCE_TYPE_ORDER: readonly DiscordAnnounceType[] = [
+  'new_project',
+  'progress_update',
+  'version_update',
+  'released',
+];
+
+function buildCelebrationDescription(opts: {
+  title: string;
+  note?: string;
+  progress: number;
+  statusLabel: string;
+  linkUrl?: string;
+  bgtUrl?: string;
+}): string {
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(opts.progress) || 0)));
+  const base = buildDefaultDiscordDescription(opts);
+  if (clamped < 100) return base;
+  return `🎉 **ยินดีด้วย! โปรเจกต์แปลไทย "${opts.title.trim() || 'เกม'}" เสร็จสมบูรณ์ 100% แล้ว!**\n\n${base}`;
 }
 
 export function DiscordAnnounceModal({
@@ -102,8 +147,11 @@ export function DiscordAnnounceModal({
 
   const [status, setStatus] = useState<ProjectStatus>('translating');
   const [progress, setProgress] = useState(0);
+  const [progressText, setProgressText] = useState('0');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [isTextEdited, setIsTextEdited] = useState(false);
+  const [syncPending, setSyncPending] = useState(false);
   const [genre, setGenre] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
 
@@ -119,30 +167,54 @@ export function DiscordAnnounceModal({
   useEffect(() => {
     if (!candidate) return;
     const initStatus = candidate.status || 'translating';
-    const initProgress = Math.max(0, Math.min(100, Math.round(Number(candidate.progress) || 0)));
+    const rawProgress = Math.max(0, Math.min(100, Math.round(Number(candidate.progress) || 0)));
+    const initProgress =
+      (initStatus === 'completed' || initStatus === 'released' || initStatus === 'updated') &&
+      rawProgress === 0
+        ? 100
+        : rawProgress;
     const initType = getDefaultAnnounceType(initStatus, initProgress);
     const statusLabel = (DISCORD_EMBED_STATUS_META[initStatus] || DISCORD_EMBED_STATUS_META.translating).label;
-    const initColor = getDefaultColorHex(initStatus);
+    const initColor = getDefaultColorHex(initStatus, initProgress, initType);
     const initTitle = formatDiscordEmbedTitle(initType, candidate.title || '');
+    const resolvedChannelKey =
+      candidate.defaultChannelKey &&
+      isSnowflakeChannelId(
+        DISCORD_CHANNELS.find((c) => c.key === candidate.defaultChannelKey)?.channelId
+      )
+        ? candidate.defaultChannelKey
+        : getDefaultChannelKey(initStatus);
 
-    setChannelKey(candidate.defaultChannelKey || getDefaultChannelKey(initStatus));
+    setChannelKey(resolvedChannelKey);
     setAnnounceType(initType);
     setStatus(initStatus);
     setProgress(initProgress);
+    setProgressText(String(initProgress));
     setColorHex(initColor);
     setCustomHexInput(initColor);
     setMention('none');
     setTitle(initTitle);
     setDescription(
-      buildDefaultDiscordDescription({
-        title: candidate.title || '',
-        note: candidate.note || '',
-        progress: initProgress,
-        statusLabel,
-        linkUrl: candidate.linkUrl || '',
-        bgtUrl: DEFAULT_BGT_PROJECTS_URL,
-      })
+      initType === 'released'
+        ? buildCelebrationDescription({
+            title: candidate.title || '',
+            note: candidate.note || '',
+            progress: initProgress,
+            statusLabel,
+            linkUrl: candidate.linkUrl || '',
+            bgtUrl: DEFAULT_BGT_PROJECTS_URL,
+          })
+        : buildDefaultDiscordDescription({
+            title: candidate.title || '',
+            note: candidate.note || '',
+            progress: initProgress,
+            statusLabel,
+            linkUrl: candidate.linkUrl || '',
+            bgtUrl: DEFAULT_BGT_PROJECTS_URL,
+          })
     );
+    setIsTextEdited(false);
+    setSyncPending(false);
     setGenre(candidate.genre || '');
     setLinkUrl(candidate.linkUrl || '');
     setCoverUrl(candidate.coverUrl || '');
@@ -157,7 +229,10 @@ export function DiscordAnnounceModal({
   useEffect(() => {
     if (!candidate) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !sending) onClose();
+      if (e.key === 'Escape' && !sending) {
+        e.stopPropagation();
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -204,20 +279,103 @@ export function DiscordAnnounceModal({
     }
   };
 
-  const handleResetTemplate = () => {
-    const type = getDefaultAnnounceType(status, clampedProgress);
-    setAnnounceType(type);
-    setTitle(formatDiscordEmbedTitle(type, candidate.title || ''));
+  const isCelebrationMode =
+    announceType === 'released' ||
+    clampedProgress >= 100 ||
+    status === 'completed' ||
+    status === 'released' ||
+    status === 'updated';
+
+  const applyTemplateSync = (
+    nextType: DiscordAnnounceType,
+    nextStatus: ProjectStatus,
+    nextProgress: number
+  ) => {
+    const nextMeta = DISCORD_EMBED_STATUS_META[nextStatus] || DISCORD_EMBED_STATUS_META.translating;
+    const nextColor = getDefaultColorHex(nextStatus, nextProgress, nextType);
+    setAnnounceType(nextType);
+    setColorHex(nextColor);
+    setCustomHexInput(nextColor);
+    setTitle(formatDiscordEmbedTitle(nextType, candidate.title || ''));
+    const builder = nextType === 'released' ? buildCelebrationDescription : buildDefaultDiscordDescription;
     setDescription(
-      buildDefaultDiscordDescription({
+      builder({
         title: candidate.title || '',
         note: candidate.note || '',
-        progress: clampedProgress,
-        statusLabel: statusMeta.label,
+        progress: nextProgress,
+        statusLabel: nextMeta.label,
         linkUrl: trimmedLink,
         bgtUrl: DEFAULT_BGT_PROJECTS_URL,
       })
     );
+    setIsTextEdited(false);
+    setSyncPending(false);
+  };
+
+  const handleSelectAnnounceType = (nextType: DiscordAnnounceType) => {
+    let nextStatus = status;
+    let nextProgress = clampedProgress;
+    if (nextType === 'released') {
+      if (status !== 'completed' && status !== 'released' && status !== 'updated') {
+        nextStatus = 'released';
+        setStatus(nextStatus);
+      }
+      if (nextProgress < 100) {
+        nextProgress = 100;
+        setProgress(100);
+        setProgressText('100');
+      }
+    } else if (nextType === 'new_project' && status === 'released') {
+      nextStatus = 'translating';
+      setStatus(nextStatus);
+    } else if (nextType === 'version_update' && status !== 'updating' && status !== 'updated') {
+      nextStatus = 'updating';
+      setStatus(nextStatus);
+    }
+    applyTemplateSync(nextType, nextStatus, nextProgress);
+  };
+
+  const handleStatusChange = (nextStatus: ProjectStatus) => {
+    setStatus(nextStatus);
+    const shouldComplete =
+      nextStatus === 'completed' || nextStatus === 'released' || nextStatus === 'updated';
+    const nextProgress = shouldComplete && clampedProgress < 100 ? 100 : clampedProgress;
+    if (nextProgress !== clampedProgress) {
+      setProgress(nextProgress);
+      setProgressText(String(nextProgress));
+    }
+    const nextType = getDefaultAnnounceType(nextStatus, nextProgress);
+    if (!isTextEdited) {
+      applyTemplateSync(nextType, nextStatus, nextProgress);
+    } else {
+      setAnnounceType(nextType);
+      setSyncPending(true);
+    }
+  };
+
+  const handleProgressTextChange = (raw: string) => {
+    const cleaned = raw.replace(/[^\d]/g, '').slice(0, 3);
+    setProgressText(cleaned);
+    if (cleaned === '') return;
+    const parsed = Math.max(0, Math.min(100, parseInt(cleaned, 10) || 0));
+    setProgress(parsed);
+    const nextType = getDefaultAnnounceType(status, parsed);
+    if (!isTextEdited) {
+      applyTemplateSync(nextType, status, parsed);
+    } else {
+      setSyncPending(true);
+    }
+  };
+
+  const handleProgressBlur = () => {
+    const parsed = progressText === '' ? 0 : Math.max(0, Math.min(100, parseInt(progressText, 10) || 0));
+    setProgress(parsed);
+    setProgressText(String(parsed));
+  };
+
+  const handleResetTemplate = () => {
+    const type = getDefaultAnnounceType(status, clampedProgress);
+    applyTemplateSync(type, status, clampedProgress);
   };
 
   const handlePickPng = (file?: File | null) => {
@@ -302,7 +460,7 @@ export function DiscordAnnounceModal({
 
   return (
     <div
-      className="fixed inset-0 z-[95] flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[96] flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/78 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="discord-announce-title"
@@ -311,21 +469,54 @@ export function DiscordAnnounceModal({
       }}
     >
       <div
-        className="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#111A2E] shadow-2xl overflow-hidden"
+        className={`w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl border bg-white dark:bg-[#111A2E] shadow-2xl overflow-hidden ${
+          isCelebrationMode
+            ? 'border-amber-400/55 shadow-amber-500/15'
+            : 'border-slate-200 dark:border-slate-700/80'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
+        {isCelebrationMode && (
+          <div
+            className="relative h-1.5 w-full shrink-0 overflow-hidden bgt-gold-sheen"
+            style={{
+              background: 'linear-gradient(90deg, #D4AF37 0%, #FDE047 45%, #10B981 100%)',
+            }}
+          />
+        )}
+
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
+        <div
+          className={`flex items-start justify-between gap-3 px-4 sm:px-6 py-4 border-b shrink-0 ${
+            isCelebrationMode
+              ? 'border-amber-400/25 bg-gradient-to-r from-amber-500/10 via-transparent to-emerald-500/10'
+              : 'border-slate-100 dark:border-slate-800'
+          }`}
+        >
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-indigo-600 dark:text-indigo-400">
-              <Megaphone className="w-3.5 h-3.5 shrink-0" />
-              <span>{DISCORD_BOT_NAME} • DISCORD PUBLISHER</span>
+            <div
+              className={`inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide ${
+                isCelebrationMode
+                  ? 'text-amber-600 dark:text-amber-300'
+                  : 'text-indigo-600 dark:text-indigo-400'
+              }`}
+            >
+              {isCelebrationMode ? (
+                <Trophy className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <Megaphone className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>
+                {DISCORD_BOT_NAME} • {isCelebrationMode ? 'CELEBRATION PUBLISHER 100%' : 'DISCORD PUBLISHER'}
+              </span>
             </div>
             <h2
               id="discord-announce-title"
               className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white mt-0.5 leading-snug"
             >
-              📣 โพสต์ลง Discord ผ่านบอท {DISCORD_BOT_NAME}
+              {isCelebrationMode
+                ? `🎉 ประกาศฉลองโปรเจกต์ 100% ลง Discord ผ่าน ${DISCORD_BOT_NAME}`
+                : `📣 โพสต์ลง Discord ผ่านบอท ${DISCORD_BOT_NAME}`}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               ตรวจตัวอย่าง Embed ทางขวาก่อนกดยืนยันส่ง — แสดงเฉพาะแอดมินเท่านั้น
@@ -347,6 +538,45 @@ export function DiscordAnnounceModal({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left: Form */}
             <div className="lg:col-span-6 space-y-4">
+              {/* Quick Announce Type Presets */}
+              <div className="space-y-1.5">
+                <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  รูปแบบประกาศ (กดเพื่อซิงก์หัวข้อ สี และข้อความอัตโนมัติ)
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {ANNOUNCE_TYPE_ORDER.map((typeKey) => {
+                    const meta = DISCORD_ANNOUNCE_TYPE_META[typeKey];
+                    const active = announceType === typeKey;
+                    const isReleaseTab = typeKey === 'released';
+                    return (
+                      <button
+                        key={typeKey}
+                        type="button"
+                        onClick={() => handleSelectAnnounceType(typeKey)}
+                        className={`min-h-[40px] px-2 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer leading-tight ${
+                          active
+                            ? isReleaseTab
+                              ? 'border-amber-400 bg-gradient-to-br from-amber-500/20 to-emerald-500/15 text-amber-800 dark:text-amber-200 ring-2 ring-amber-400/25'
+                              : 'border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 ring-2 ring-indigo-500/20'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+                        }`}
+                      >
+                        <span className="block text-xs leading-none mb-0.5">{meta.emoji}</span>
+                        <span className="block truncate">
+                          {typeKey === 'new_project'
+                            ? 'เริ่มโปรเจกต์'
+                            : typeKey === 'progress_update'
+                              ? 'ความคืบหน้า'
+                              : typeKey === 'version_update'
+                                ? 'อัปเดตเวอร์ชัน'
+                                : 'ฉลอง 100%'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Channel Dropdown */}
               <div className="space-y-1.5">
                 <label htmlFor="dc-ann-channel" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -460,11 +690,11 @@ export function DiscordAnnounceModal({
                   <label htmlFor="dc-ann-status" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                     สถานะ & ความคืบหน้า
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex gap-1.5">
                     <select
                       id="dc-ann-status"
                       value={status}
-                      onChange={(e) => setStatus(e.target.value as ProjectStatus)}
+                      onChange={(e) => handleStatusChange(e.target.value as ProjectStatus)}
                       className="flex-1 min-w-0 min-h-[38px] px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
                     >
                       {STATUS_OPTIONS.map((opt) => (
@@ -474,17 +704,49 @@ export function DiscordAnnounceModal({
                       ))}
                     </select>
                     <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={clampedProgress}
-                      onChange={(e) => setProgress(Number(e.target.value))}
+                      type="text"
+                      inputMode="numeric"
+                      value={progressText}
+                      onChange={(e) => handleProgressTextChange(e.target.value)}
+                      onBlur={handleProgressBlur}
                       aria-label="ความคืบหน้าเปอร์เซ็นต์"
-                      className="w-16 min-h-[38px] px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-num text-center"
+                      className="w-14 min-h-[38px] px-1.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-num text-center"
                     />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProgress(100);
+                        setProgressText('100');
+                        if (!isTextEdited) {
+                          applyTemplateSync('released', status === 'updating' ? 'updated' : 'released', 100);
+                        } else {
+                          setSyncPending(true);
+                        }
+                      }}
+                      title="ตั้งเป็น 100%"
+                      className="min-h-[38px] px-2 rounded-xl border border-amber-400/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold font-num cursor-pointer shrink-0"
+                    >
+                      100%
+                    </button>
                   </div>
                 </div>
               </div>
+
+              {syncPending && (
+                <div className="rounded-xl border border-amber-400/45 bg-amber-500/12 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-200">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>คุณแก้ไขสถานะหรือ % แล้ว แต่ข้อความเดิมยังไม่ได้อัปเดตตาม</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetTemplate}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer shrink-0"
+                  >
+                    ซิงก์หัวข้อ & สีตามสถานะใหม่
+                  </button>
+                </div>
+              )}
 
               {/* Editable Title & Description */}
               <div className="space-y-1.5">
@@ -506,8 +768,11 @@ export function DiscordAnnounceModal({
                   type="text"
                   maxLength={256}
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="เช่น 📈 อัปเดตความคืบหน้า: The Smoke Room Holiday Specials"
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    setIsTextEdited(true);
+                  }}
+                  placeholder="เช่น 🎉 พร้อมเล่นแล้ว: The Smoke Room Holiday Specials"
                   className="min-h-[42px] w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                 />
               </div>
@@ -521,7 +786,10 @@ export function DiscordAnnounceModal({
                   rows={5}
                   maxLength={4000}
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={(e) => {
+                    setDescription(e.target.value);
+                    setIsTextEdited(true);
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs sm:text-[13px] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 resize-y leading-relaxed"
                 />
               </div>
@@ -634,7 +902,18 @@ export function DiscordAnnounceModal({
                 </span>
               </div>
 
-              <div className="rounded-2xl bg-[#313338] text-[#DBDEE1] p-3.5 sm:p-4 border border-[#1E1F22] shadow-inner space-y-3 overflow-hidden">
+              {isCelebrationMode && (
+                <div className="rounded-xl border border-amber-400/40 bg-gradient-to-r from-amber-500/12 to-emerald-500/12 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200 flex items-center gap-2">
+                  <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-amber-300 shrink-0" />
+                  <span>โหมดฉลอง 100% — แถบสีทองแชมเปญและข้อความพร้อมโพสต์ให้สมาชิกเห็นทันที</span>
+                </div>
+              )}
+
+              <div
+                className={`rounded-2xl bg-[#313338] text-[#DBDEE1] p-3.5 sm:p-4 border shadow-inner space-y-3 overflow-hidden ${
+                  isCelebrationMode ? 'border-amber-400/45 ring-1 ring-amber-400/20' : 'border-[#1E1F22]'
+                }`}
+              >
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-full overflow-hidden bg-indigo-600 shrink-0 flex items-center justify-center ring-1 ring-white/10">
                     <img
@@ -790,14 +1069,24 @@ export function DiscordAnnounceModal({
               type="button"
               disabled={sending || !cleanTitle || !channelIdValid || coverWarning || pngMissing || linkWarning}
               onClick={() => void handleSend()}
-              className="flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-500/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              className={`flex-1 sm:flex-none min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-colors ${
+                isCelebrationMode
+                  ? 'bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-slate-950 shadow-amber-500/20'
+                  : 'bg-[#5865F2] hover:bg-[#4752C4] text-white shadow-indigo-500/25'
+              }`}
             >
               {sending ? (
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               ) : (
                 <Send className="w-4 h-4 shrink-0" />
               )}
-              <span>{sending ? 'กำลังส่งผ่าน BGT-Core...' : '📣 ส่งจริงลง Discord'}</span>
+              <span>
+                {sending
+                  ? 'กำลังส่งผ่าน BGT-Core...'
+                  : isCelebrationMode
+                    ? '🎉 ส่งประกาศฉลองลง Discord'
+                    : '📣 ส่งจริงลง Discord'}
+              </span>
             </button>
           </div>
         </div>

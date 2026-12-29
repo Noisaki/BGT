@@ -11,6 +11,8 @@ import {
   Loader2,
   Megaphone,
   RotateCcw,
+  Sparkles,
+  Trophy,
   X,
 } from 'lucide-react';
 import { PROJECT_STATUS_META, SITE_URL } from '../lib/constants';
@@ -75,6 +77,7 @@ export function ProgressCardExportModal({
   const [coverStage, setCoverStage] = useState<'primary' | 'fallback' | 'empty'>('primary');
   const [corsFallbackTriggered, setCorsFallbackTriggered] = useState(false);
   const [logoOk, setLogoOk] = useState(true);
+  const [cardTheme, setCardTheme] = useState<'celebration' | 'standard'>('celebration');
 
   const meta = project ? PROJECT_STATUS_META[project.status] || PROJECT_STATUS_META.translating : null;
   const statusLabel =
@@ -82,6 +85,17 @@ export function ProgressCardExportModal({
   const safePrimary = project ? sanitizeSafeImageSrc(project.cover) : '';
   const fallbackCover = project ? findFallbackGameCover(project.title) : '';
   const primaryUsable = safePrimary && !isDiscordCdnUrlExpired(safePrimary) ? safePrimary : '';
+
+  const rawClampedProgress = project
+    ? Math.max(0, Math.min(100, Math.round(Number(project.progress) || 0)))
+    : 0;
+  const isCelebrationEligible = Boolean(
+    project &&
+      (rawClampedProgress >= 100 ||
+        project.status === 'completed' ||
+        project.status === 'released' ||
+        project.status === 'updated')
+  );
 
   useEffect(() => {
     if (!project || !meta) return;
@@ -91,13 +105,24 @@ export function ProgressCardExportModal({
     setCustomCoverDataUrl('');
     setCorsFallbackTriggered(false);
     setLogoOk(true);
+    setCardTheme(
+      Math.max(0, Math.min(100, Math.round(Number(project.progress) || 0))) >= 100 ||
+        project.status === 'completed' ||
+        project.status === 'released' ||
+        project.status === 'updated'
+        ? 'celebration'
+        : 'standard'
+    );
     setCoverStage(primaryUsable ? 'primary' : fallbackCover ? 'fallback' : 'empty');
   }, [project, meta, siteLang, primaryUsable, fallbackCover]);
 
   useEffect(() => {
     if (!project) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !exporting) onClose();
+      if (e.key === 'Escape' && !exporting) {
+        e.stopPropagation();
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -105,8 +130,49 @@ export function ProgressCardExportModal({
 
   if (!project || !meta) return null;
 
-  const clampedProgress = Math.max(0, Math.min(100, Math.round(Number(project.progress) || 0)));
+  const clampedProgress = rawClampedProgress;
+  const useCelebrationTheme = isCelebrationEligible && cardTheme === 'celebration';
   const filename = buildProgressExportFilename(project.title);
+  const progressSubtitle =
+    project.status === 'released'
+      ? t({
+          th: 'ปล่อยดาวน์โหลดแล้ว • สนุกกับภาษาไทยได้เลย!',
+          en: 'Released & ready to play in Thai!',
+          ja: '公開中・タイ語版で今すぐプレイ！',
+          ko: '배포 완료 • 태국어 버전을 지금 즐기세요!',
+          zh: '已正式发布 • 立即体验泰语版！',
+        })
+      : project.status === 'updated'
+        ? t({
+            th: 'อัปเดตเวอร์ชันใหม่เสร็จสมบูรณ์แล้ว!',
+            en: 'Latest version update complete!',
+            ja: '最新バージョン更新完了！',
+            ko: '최신 버전 업데이트 완료!',
+            zh: '最新版本更新已完成！',
+          })
+        : project.status === 'completed'
+          ? t({
+              th: 'แปลเสร็จสมบูรณ์ 100% แล้ว!',
+              en: 'Translation 100% complete!',
+              ja: '翻訳100%完了！',
+              ko: '번역 100% 완료!',
+              zh: '翻译已100%完成！',
+            })
+          : clampedProgress === 100
+            ? t({
+                th: 'แปลครบแล้ว พร้อมปล่อยเร็วๆ นี้!',
+                en: 'Complete — releasing soon!',
+                ja: '翻訳完了・まもなく公開！',
+                ko: '번역 완료 — 곧 공개!',
+                zh: '已完成 — 即将发布！',
+              })
+            : t({
+                th: 'กำลังเดินหน้าแปลภาษาไทยอย่างต่อเนื่อง',
+                en: 'Thai localization in active progress',
+                ja: 'タイ語ローカライズ進行中',
+                ko: '태국어 현지화 진행 중',
+                zh: '泰语本地化持续推进中',
+              });
   const activeCoverSrc = customCoverDataUrl
     ? customCoverDataUrl
     : coverStage === 'primary'
@@ -226,7 +292,7 @@ export function ProgressCardExportModal({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[94] flex items-center justify-center p-3 sm:p-4 bg-slate-950/78 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-card-title"
@@ -235,20 +301,39 @@ export function ProgressCardExportModal({
       }}
     >
       <div
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bgt-scroll rounded-3xl border border-slate-700/80 bg-[#0F172A] text-slate-100 shadow-2xl"
+        className={`w-full max-w-2xl max-h-[92vh] overflow-y-auto bgt-scroll rounded-3xl border bg-[#0F172A] text-slate-100 shadow-2xl ${
+          useCelebrationTheme ? 'border-amber-400/50 shadow-amber-500/15' : 'border-slate-700/80'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header (NOT included in exported PNG) */}
-        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-800">
+        <div
+          className={`flex items-start justify-between gap-3 px-5 py-4 border-b ${
+            useCelebrationTheme
+              ? 'border-amber-400/25 bg-gradient-to-r from-amber-500/10 via-transparent to-emerald-500/10'
+              : 'border-slate-800'
+          }`}
+        >
           <div className="min-w-0">
-            <h3 id="export-card-title" className="font-display font-bold text-lg text-white">
-              {t({
-                th: 'ส่งออกการ์ดความคืบหน้า (PNG 2x)',
-                en: 'Export Progress Card (PNG 2x)',
-                ja: '進捗カードをPNG出力 (2x)',
-                ko: '진행률 카드 내보내기 (PNG 2x)',
-                zh: '导出进度卡片 (PNG 2x)',
-              })}
+            <h3 id="export-card-title" className="font-display font-bold text-lg text-white flex items-center gap-2">
+              {useCelebrationTheme && <Trophy className="w-4 h-4 text-amber-300 shrink-0" />}
+              <span className="truncate">
+                {useCelebrationTheme
+                  ? t({
+                      th: 'ส่งออกการ์ดฉลอง 100% (PNG 2x)',
+                      en: 'Export 100% Celebration Card (PNG 2x)',
+                      ja: '100%達成お祝いカード出力 (PNG 2x)',
+                      ko: '100% 기념 카드 내보내기 (PNG 2x)',
+                      zh: '导出100%庆祝卡片 (PNG 2x)',
+                    })
+                  : t({
+                      th: 'ส่งออกการ์ดความคืบหน้า (PNG 2x)',
+                      en: 'Export Progress Card (PNG 2x)',
+                      ja: '進捗カードをPNG出力 (2x)',
+                      ko: '진행률 카드 내보내기 (PNG 2x)',
+                      zh: '导出进度卡片 (PNG 2x)',
+                    })}
+              </span>
             </h3>
             <p className="text-xs text-slate-400 mt-0.5 truncate">
               {filename}
@@ -266,30 +351,108 @@ export function ProgressCardExportModal({
         </div>
 
         <div className="p-5 space-y-5">
+          {/* Card Theme Switcher (only shown for 100% / completed / released / updated) */}
+          {isCelebrationEligible && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-amber-200 inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>{t({ th: 'เลือกรูปแบบการ์ด:', en: 'Card Edition:', ja: 'カードテーマ:' })}</span>
+              </span>
+              <div className="inline-flex rounded-xl border border-slate-700 bg-slate-900 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setCardTheme('celebration')}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                    useCelebrationTheme
+                      ? 'bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  🏆 {t({ th: 'ฉลอง 100% ทอง-มรกต', en: 'Gold & Emerald', ja: '記念ゴールド' })}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCardTheme('standard')}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                    !useCelebrationTheme
+                      ? 'bg-slate-700 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {t({ th: 'มาตรฐาน', en: 'Standard', ja: '標準' })}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Export Preview Frame — scrolls horizontally only on very narrow phones */}
           <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-3 overflow-x-auto bgt-scroll">
             {/* DEDICATED EXPORT NODE (no edit/action buttons inside!) */}
             <div
               ref={cardRef}
-              className="mx-auto relative overflow-hidden rounded-2xl border border-slate-700/80 text-white"
+              className="mx-auto relative overflow-hidden rounded-2xl text-white"
               style={{
                 width: '600px',
-                backgroundColor: '#0B1120',
-                backgroundImage:
-                  'radial-gradient(circle at 12% 10%, rgba(14,165,233,0.18), transparent 46%), radial-gradient(circle at 90% 90%, rgba(16,185,129,0.16), transparent 48%)',
+                backgroundColor: useCelebrationTheme ? '#0B0F1A' : '#0B1120',
+                border: useCelebrationTheme
+                  ? '1.5px solid rgba(212, 175, 55, 0.55)'
+                  : '1px solid rgba(51, 65, 85, 0.8)',
+                backgroundImage: useCelebrationTheme
+                  ? 'radial-gradient(circle at 14% 8%, rgba(212,175,55,0.28), transparent 48%), radial-gradient(circle at 88% 92%, rgba(16,185,129,0.24), transparent 50%), radial-gradient(circle at 50% 0%, rgba(253,224,71,0.10), transparent 42%)'
+                  : 'radial-gradient(circle at 12% 10%, rgba(14,165,233,0.18), transparent 46%), radial-gradient(circle at 90% 90%, rgba(16,185,129,0.16), transparent 48%)',
               }}
             >
               {/* Top Accent Strip */}
               <div
                 style={{
-                  height: '5px',
+                  height: useCelebrationTheme ? '6px' : '5px',
                   width: '100%',
-                  background: 'linear-gradient(90deg, #0ea5e9 0%, #34d399 52%, #a855f7 100%)',
+                  background: useCelebrationTheme
+                    ? 'linear-gradient(90deg, #D4AF37 0%, #FDE047 45%, #10B981 100%)'
+                    : 'linear-gradient(90deg, #0ea5e9 0%, #34d399 52%, #a855f7 100%)',
                 }}
               />
 
               {/* Body */}
               <div className="p-6 space-y-5">
+                {useCelebrationTheme && (
+                  <div
+                    className="flex items-center justify-between gap-2 pb-3 border-b"
+                    style={{ borderColor: 'rgba(212, 175, 55, 0.25)' }}
+                  >
+                    <div className="inline-flex items-center gap-2">
+                      <span
+                        className="inline-flex items-center justify-center w-6 h-6 rounded-lg"
+                        style={{
+                          background: 'linear-gradient(135deg, rgba(212,175,55,0.35), rgba(16,185,129,0.28))',
+                          border: '1px solid rgba(253,224,71,0.45)',
+                        }}
+                      >
+                        <Trophy className="w-3.5 h-3.5 text-amber-300" />
+                      </span>
+                      <span
+                        className="font-display font-bold text-xs tracking-wide uppercase"
+                        style={{ color: '#FDE68A' }}
+                      >
+                        {project.status === 'released'
+                          ? 'RELEASED • พร้อมดาวน์โหลดแล้ว!'
+                          : project.status === 'updated'
+                            ? 'UPDATED • อัปเดตเวอร์ชันเสร็จแล้ว!'
+                            : '100% COMPLETE • แปลไทยเสร็จสมบูรณ์!'}
+                      </span>
+                    </div>
+                    <span
+                      className="text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 rounded-md"
+                      style={{
+                        backgroundColor: 'rgba(212,175,55,0.16)',
+                        border: '1px solid rgba(212,175,55,0.35)',
+                        color: '#FEF08A',
+                      }}
+                    >
+                      BGT RELEASE
+                    </span>
+                  </div>
+                )}
                 <div className="flex gap-5 items-stretch">
                   {/* Cover 16:9 */}
                   <div
@@ -370,8 +533,15 @@ export function ProgressCardExportModal({
 
                 {/* Progress Bar Block */}
                 <div
-                  className="rounded-2xl border border-slate-700/70 px-5 py-4 space-y-2.5"
-                  style={{ backgroundColor: 'rgba(17, 26, 46, 0.85)' }}
+                  className="rounded-2xl px-5 py-4 space-y-2.5"
+                  style={{
+                    backgroundColor: useCelebrationTheme
+                      ? 'rgba(19, 25, 42, 0.92)'
+                      : 'rgba(17, 26, 46, 0.85)',
+                    border: useCelebrationTheme
+                      ? '1px solid rgba(212, 175, 55, 0.35)'
+                      : '1px solid rgba(51, 65, 85, 0.7)',
+                  }}
                 >
                   <div className="flex items-end justify-between gap-3">
                     <div className="space-y-0.5">
@@ -384,15 +554,24 @@ export function ProgressCardExportModal({
                           zh: '翻译进度',
                         })}
                       </div>
-                      <div className="text-xs text-emerald-300 font-semibold">
-                        {clampedProgress === 100
-                          ? t({ th: 'แปลครบแล้ว พร้อมปล่อยเร็วๆ นี้!', en: 'Complete — releasing soon!', ja: '翻訳完了・まもなく公開！', ko: '번역 완료 — 곧 공개!', zh: '已完成 — 即将发布！' })
-                          : t({ th: 'กำลังเดินหน้าแปลภาษาไทยอย่างต่อเนื่อง', en: 'Thai localization in active progress', ja: 'タイ語ローカライズ進行中', ko: '태국어 현지화 진행 중', zh: '泰语本地化持续推进中' })}
+                      <div
+                        className="text-xs font-semibold"
+                        style={{ color: useCelebrationTheme ? '#FDE68A' : '#6EE7B7' }}
+                      >
+                        {progressSubtitle}
                       </div>
                     </div>
-                    <div className="font-num font-extrabold text-4xl leading-none text-white">
+                    <div
+                      className="font-num font-extrabold text-4xl leading-none"
+                      style={{ color: useCelebrationTheme ? '#FDE047' : '#FFFFFF' }}
+                    >
                       {clampedProgress}
-                      <span className="text-lg font-bold text-slate-400 ml-0.5">%</span>
+                      <span
+                        className="text-lg font-bold ml-0.5"
+                        style={{ color: useCelebrationTheme ? '#6EE7B7' : '#94A3B8' }}
+                      >
+                        %
+                      </span>
                     </div>
                   </div>
                   <div
@@ -403,7 +582,9 @@ export function ProgressCardExportModal({
                       className="h-full rounded-full"
                       style={{
                         width: `${Math.max(clampedProgress > 0 ? 3 : 0, clampedProgress)}%`,
-                        background: EXPORT_BAR_GRADIENTS[project.status] || EXPORT_BAR_GRADIENTS.translating,
+                        background: useCelebrationTheme
+                          ? 'linear-gradient(90deg, #D4AF37 0%, #FACC15 40%, #10B981 100%)'
+                          : EXPORT_BAR_GRADIENTS[project.status] || EXPORT_BAR_GRADIENTS.translating,
                       }}
                     />
                   </div>
@@ -553,7 +734,11 @@ export function ProgressCardExportModal({
               type="button"
               disabled={exporting}
               onClick={() => void handleExportPng()}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60 transition-colors"
+              className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60 transition-colors ${
+                useCelebrationTheme
+                  ? 'bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-slate-950'
+                  : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+              }`}
             >
               {exporting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

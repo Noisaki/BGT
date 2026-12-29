@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowUp,
   BookOpen,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -20,6 +21,7 @@ import {
   ListChecks,
   Lock,
   Megaphone,
+  PartyPopper,
   Pencil,
   Plus,
   RotateCcw,
@@ -28,8 +30,10 @@ import {
   Settings2,
   ShieldCheck,
   Skull,
+  Sparkles,
   Star,
   Trash2,
+  Trophy,
   Unlock,
   Upload,
   UserCircle2,
@@ -44,6 +48,11 @@ import {
   DiscordAnnounceModal,
   type DiscordAnnounceCandidate,
 } from './DiscordAnnounceModal';
+import {
+  ProjectCompleteModal,
+  isProjectCompleteOrReleased,
+} from './ProjectCompleteModal';
+import { ProgressCardExportModal } from './ProgressCardExportModal';
 import {
   ACTIVE_QUIZ_MODES,
   DEFAULT_CHARACTER_POOL,
@@ -90,7 +99,7 @@ import {
   sanitizeExternalImageUrl,
   uploadExternalImage,
 } from '../lib/imageUpload';
-import type { ProjectStatus } from '../lib/types';
+import type { ProjectStatus, TranslationProject } from '../lib/types';
 import { FirebaseAdminLinkCard } from './FirebaseAdminLinkCard';
 import { SmartImage } from './SmartImage';
 
@@ -920,6 +929,7 @@ function UserRoleTierAdminCard() {
 export function AdminModal() {
   const {
     currentUser,
+    siteLang,
     adminModalOpen,
     setAdminModalOpen,
     adminModalTab,
@@ -991,6 +1001,7 @@ export function AdminModal() {
   const [projTitle, setProjTitle] = useState('');
   const [projStatus, setProjStatus] = useState<ProjectStatus>('translating');
   const [projProgress, setProjProgress] = useState(0);
+  const [projProgressText, setProjProgressText] = useState('0');
   const [projCover, setProjCover] = useState('');
   const [projUrl, setProjUrl] = useState('');
   const [projDevName, setProjDevName] = useState('');
@@ -998,6 +1009,8 @@ export function AdminModal() {
   const [projPinned, setProjPinned] = useState(false);
   const [projHidden, setProjHidden] = useState(false);
   const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
+  const [celebrateProject, setCelebrateProject] = useState<TranslationProject | null>(null);
+  const [exportProject, setExportProject] = useState<TranslationProject | null>(null);
 
   // Dev form
   const [devName, setDevName] = useState('');
@@ -1169,9 +1182,11 @@ export function AdminModal() {
   useEffect(() => {
     const target = projects.find((p) => p.id === adminEditProjectId);
     if (target) {
+      const clamped = Math.max(0, Math.min(100, Math.round(Number(target.progress) || 0)));
       setProjTitle(target.title);
       setProjStatus(target.status);
-      setProjProgress(target.progress);
+      setProjProgress(clamped);
+      setProjProgressText(String(clamped));
       setProjCover(target.cover || '');
       setProjUrl(target.url || '');
       setProjDevName(target.devName || '');
@@ -1182,6 +1197,7 @@ export function AdminModal() {
       setProjTitle('');
       setProjStatus('translating');
       setProjProgress(0);
+      setProjProgressText('0');
       setProjCover('');
       setProjUrl('');
       setProjDevName('');
@@ -1620,189 +1636,390 @@ export function AdminModal() {
           )}
 
           {/* TAB 3: Projects */}
-          {adminModalTab === 'projects' && (
-            <div className="space-y-4">
-              <FirebaseAdminLinkCard />
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50/70 dark:bg-slate-900/50">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-sm">
-                    {adminEditProjectId ? 'แก้ไขโปรเจกต์แปล' : 'เพิ่มโปรเจกต์แปลใหม่'}
-                  </h3>
-                  {adminEditProjectId && (
-                    <button type="button" onClick={() => setAdminEditProjectId(null)} className="text-xs text-slate-500 cursor-pointer">
-                      + สร้างใหม่
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    value={projTitle}
-                    onChange={(e) => setProjTitle(e.target.value)}
-                    placeholder="ชื่อเกม"
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                  />
-                  <input
-                    value={projDevName}
-                    onChange={(e) => setProjDevName(e.target.value)}
-                    placeholder="ชื่อผู้พัฒนาต้นฉบับ"
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <select
-                    value={projStatus}
-                    onChange={(e) => setProjStatus(e.target.value as ProjectStatus)}
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                  >
-                    {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v.label}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={projProgress}
-                    onChange={(e) => setProjProgress(Number(e.target.value))}
-                    placeholder="ความคืบหน้า %"
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-num"
-                  />
-                </div>
-                <input
-                  value={projUrl}
-                  onChange={(e) => setProjUrl(e.target.value)}
-                  placeholder="ลิงก์หน้าเกม / Thai Mod Hub (https://...)"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                />
-                <textarea
-                  value={projNote}
-                  onChange={(e) => setProjNote(e.target.value)}
-                  rows={2}
-                  placeholder="หมายเหตุสั้นๆ..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                />
-                <ImageField label="ภาพปกโปรเจกต์" value={projCover} onChange={setProjCover} showToast={showToast} />
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
-                    <input type="checkbox" checked={projPinned} onChange={(e) => setProjPinned(e.target.checked)} className="accent-amber-500" />
-                    <span>ปักหมุดไว้บนสุด</span>
-                  </label>
-                  <label className="inline-flex items-center gap-2 text-xs cursor-pointer text-slate-600 dark:text-slate-300">
-                    <input type="checkbox" checked={projHidden} onChange={(e) => setProjHidden(e.target.checked)} className="accent-slate-500" />
-                    <span>ซ่อนจากหน้าหลัก/แท็บทั้งหมด (เก็บยอดรอเล่นไว้)</span>
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!projTitle.trim()) {
-                      showToast('กรุณากรอกชื่อเกม');
-                      return;
-                    }
-                    const ok = await adminSaveProject({
-                      id: adminEditProjectId || undefined,
-                      title: projTitle,
-                      status: projStatus,
-                      progress: projProgress,
-                      cover: projCover,
-                      url: projUrl,
-                      devName: projDevName,
-                      note: projNote,
-                      pinned: projPinned,
-                      hidden: projHidden,
-                    });
-                    if (ok) setAdminEditProjectId(null);
-                  }}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold cursor-pointer"
+          {adminModalTab === 'projects' && (() => {
+            const clampedProjProgress = Math.max(0, Math.min(100, Math.round(Number(projProgress) || 0)));
+            const isFormComplete = isProjectCompleteOrReleased({
+              status: projStatus,
+              progress: clampedProjProgress,
+            });
+            const buildDraftProject = (): TranslationProject => {
+              const existing = projects.find((item) => item.id === adminEditProjectId);
+              return {
+                id: existing?.id || `draft_${Date.now()}`,
+                title: projTitle.trim(),
+                status: projStatus,
+                progress: clampedProjProgress,
+                cover: projCover || '',
+                url: projUrl || '',
+                devName: projDevName || '',
+                note: projNote || '',
+                genre: existing?.genre || '',
+                pinned: projPinned,
+                hidden: projHidden,
+                hypeCount: existing?.hypeCount || 0,
+                updatedAt: existing?.updatedAt || Date.now(),
+              };
+            };
+            const openProjectDiscord = (p: Pick<TranslationProject, 'title' | 'status' | 'progress' | 'note' | 'cover' | 'url' | 'genre'>, pngDataUrl?: string) => {
+              setAnnounceCandidate({
+                title: p.title,
+                status: p.status,
+                progress: Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0))),
+                note: p.note || '',
+                coverUrl: p.cover || '',
+                linkUrl: p.url || '',
+                genre: p.genre || '',
+                exportedPngDataUrl: pngDataUrl,
+              });
+            };
+            return (
+              <div className="space-y-4">
+                <FirebaseAdminLinkCard />
+                <div
+                  className={`rounded-2xl border p-4 space-y-3 transition-colors ${
+                    isFormComplete
+                      ? 'border-amber-400/50 bg-gradient-to-br from-amber-500/10 via-slate-50/80 to-emerald-500/10 dark:from-amber-500/10 dark:via-slate-900/75 dark:to-emerald-500/10 shadow-sm shadow-amber-500/10'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50'
+                  }`}
                 >
-                  {adminEditProjectId ? 'บันทึกการแก้ไขโปรเจกต์' : 'เพิ่มโปรเจกต์'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!projTitle.trim()) {
-                      showToast('กรุณากรอกชื่อเกมก่อนเปิดพรีวิวประกาศ');
-                      return;
-                    }
-                    setAnnounceCandidate({
-                      title: projTitle.trim(),
-                      status: projStatus,
-                      progress: Math.max(0, Math.min(100, Math.round(Number(projProgress) || 0))),
-                      note: projNote || '',
-                      coverUrl: projCover || '',
-                      linkUrl: projUrl || '',
-                      genre: projects.find((item) => item.id === adminEditProjectId)?.genre || '',
-                    });
-                  }}
-                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm font-bold cursor-pointer transition-colors"
-                >
-                  <Megaphone className="w-4 h-4" />
-                  <span>ประกาศลง Discord</span>
-                </button>
-              </div>
-              <div className="space-y-1.5">
-                {projects.map((p) => (
-                  <div
-                    key={p.id}
-                    className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 ${
-                      p.hidden ? 'opacity-65' : ''
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="font-semibold text-xs truncate flex items-center gap-1.5">
-                        <span className="truncate">{p.title}</span>
-                        {p.hidden && (
-                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-[9.5px] font-bold text-slate-600 dark:text-slate-300">
-                            ซ่อนอยู่
-                          </span>
-                        )}
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-semibold text-sm flex items-center gap-2">
+                      {isFormComplete && <Trophy className="w-4 h-4 text-amber-500 dark:text-amber-300 shrink-0" />}
+                      <span>{adminEditProjectId ? 'แก้ไขโปรเจกต์แปล' : 'เพิ่มโปรเจกต์แปลใหม่'}</span>
+                    </h3>
+                    {adminEditProjectId && (
+                      <button type="button" onClick={() => setAdminEditProjectId(null)} className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer">
+                        + สร้างใหม่
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Celebratory Ready Banner when project is 100% / completed / released / updated */}
+                  {isFormComplete && projTitle.trim() && (
+                    <div className="relative overflow-hidden rounded-xl border border-amber-400/45 bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-emerald-500/15 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 bgt-gold-sheen">
+                      <div className="relative z-10 flex items-center gap-2 min-w-0">
+                        <PartyPopper className="w-4 h-4 text-amber-500 dark:text-amber-300 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-amber-900 dark:text-amber-200 leading-tight">
+                            โปรเจกต์สมบูรณ์พร้อมฉลอง {clampedProjProgress}%!
+                          </div>
+                          <div className="text-[11px] text-amber-800/80 dark:text-amber-200/80">
+                            เปิดหน้าต่างฉลอง สร้างการ์ด PNG ทอง-มรกต หรือประกาศลง Discord ได้ทันที
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-400">
-                        {p.progress}% • {PROJECT_STATUS_META[p.status]?.label}
+                      <div className="relative z-10 flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setCelebrateProject(buildDraftProject())}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          <span>ฉลอง</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExportProject(buildDraftProject())}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          <Camera className="w-3 h-3" />
+                          <span>การ์ด PNG</span>
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setAnnounceCandidate({
-                            title: p.title,
-                            status: p.status,
-                            progress: Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0))),
-                            note: p.note || '',
-                            coverUrl: p.cover || '',
-                            linkUrl: p.url || '',
-                            genre: p.genre || '',
-                          })
-                        }
-                        title="ประกาศลง Discord"
-                        aria-label="ประกาศลง Discord"
-                        className="p-1.5 rounded-lg hover:bg-indigo-500/15 text-indigo-500 cursor-pointer"
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      value={projTitle}
+                      onChange={(e) => setProjTitle(e.target.value)}
+                      placeholder="ชื่อเกม"
+                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                    <input
+                      value={projDevName}
+                      onChange={(e) => setProjDevName(e.target.value)}
+                      placeholder="ชื่อผู้พัฒนาต้นฉบับ"
+                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <select
+                        value={projStatus}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value as ProjectStatus;
+                          setProjStatus(nextStatus);
+                          if (
+                            (nextStatus === 'completed' ||
+                              nextStatus === 'released' ||
+                              nextStatus === 'updated') &&
+                            clampedProjProgress < 100
+                          ) {
+                            setProjProgress(100);
+                            setProjProgressText('100');
+                            showToast('🎉 ปรับความคืบหน้าเป็น 100% ให้อัตโนมัติแล้ว!');
+                          }
+                        }}
+                        className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                       >
-                        <Megaphone className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void adminToggleHideProject(p.id)}
-                        title={p.hidden ? 'แสดงโปรเจกต์อีกครั้ง' : 'ซ่อนโปรเจกต์'}
-                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300 cursor-pointer"
-                      >
-                        {p.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                      </button>
-                      <button type="button" onClick={() => setAdminEditProjectId(p.id)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-sky-500 cursor-pointer">
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button type="button" onClick={() => adminDeleteProject(p.id)} className="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500 cursor-pointer">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        {Object.entries(PROJECT_STATUS_META).map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v.label}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={projProgressText}
+                          onChange={(e) => {
+                            const cleaned = e.target.value.replace(/[^\d]/g, '').slice(0, 3);
+                            setProjProgressText(cleaned);
+                            if (cleaned === '') return;
+                            const parsed = Math.max(0, Math.min(100, parseInt(cleaned, 10) || 0));
+                            setProjProgress(parsed);
+                          }}
+                          onBlur={() => {
+                            const parsed =
+                              projProgressText === ''
+                                ? 0
+                                : Math.max(0, Math.min(100, parseInt(projProgressText, 10) || 0));
+                            setProjProgress(parsed);
+                            setProjProgressText(String(parsed));
+                          }}
+                          placeholder="ความคืบหน้า %"
+                          aria-label="ความคืบหน้าเปอร์เซ็นต์"
+                          className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-num"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProjProgress(100);
+                            setProjProgressText('100');
+                            if (
+                              projStatus === 'translating' ||
+                              projStatus === 'qc' ||
+                              projStatus === 'testing'
+                            ) {
+                              setProjStatus('released');
+                            }
+                            showToast('🏆 ตั้งเป็น 100% พร้อมฉลองแล้ว!');
+                          }}
+                          title="ตั้งค่าครบ 100%"
+                          className="px-3 py-2 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-bold font-num cursor-pointer shrink-0 transition-colors"
+                        >
+                          100%
+                        </button>
+                      </div>
+                    </div>
+                    {/* Thin Live Progress Bar Preview */}
+                    <div className="relative h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${clampedProjProgress}%`,
+                          background: isFormComplete
+                            ? 'linear-gradient(90deg, #D4AF37 0%, #FACC15 45%, #10B981 100%)'
+                            : 'linear-gradient(90deg, #0ea5e9 0%, #34d399 100%)',
+                        }}
+                      />
                     </div>
                   </div>
-                ))}
+                  <input
+                    value={projUrl}
+                    onChange={(e) => setProjUrl(e.target.value)}
+                    placeholder="ลิงก์หน้าเกม / Thai Mod Hub (https://...)"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                  />
+                  <textarea
+                    value={projNote}
+                    onChange={(e) => setProjNote(e.target.value)}
+                    rows={2}
+                    placeholder="หมายเหตุสั้นๆ..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                  />
+                  <ImageField label="ภาพปกโปรเจกต์" value={projCover} onChange={setProjCover} showToast={showToast} />
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+                      <input type="checkbox" checked={projPinned} onChange={(e) => setProjPinned(e.target.checked)} className="accent-amber-500" />
+                      <span>ปักหมุดไว้บนสุด</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-xs cursor-pointer text-slate-600 dark:text-slate-300">
+                      <input type="checkbox" checked={projHidden} onChange={(e) => setProjHidden(e.target.checked)} className="accent-slate-500" />
+                      <span>ซ่อนจากหน้าหลัก/แท็บทั้งหมด (เก็บยอดรอเล่นไว้)</span>
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!projTitle.trim()) {
+                        showToast('กรุณากรอกชื่อเกม');
+                        return;
+                      }
+                      const safeProgress = Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          Math.round(
+                            projProgressText === ''
+                              ? Number(projProgress) || 0
+                              : parseInt(projProgressText, 10) || 0
+                          )
+                        )
+                      );
+                      const savedSnapshot = buildDraftProject();
+                      savedSnapshot.progress = safeProgress;
+                      const ok = await adminSaveProject({
+                        id: adminEditProjectId || undefined,
+                        title: projTitle,
+                        status: projStatus,
+                        progress: safeProgress,
+                        cover: projCover,
+                        url: projUrl,
+                        devName: projDevName,
+                        note: projNote,
+                        pinned: projPinned,
+                        hidden: projHidden,
+                      });
+                      if (ok) {
+                        setAdminEditProjectId(null);
+                        if (isProjectCompleteOrReleased(savedSnapshot)) {
+                          setCelebrateProject(savedSnapshot);
+                        }
+                      }
+                    }}
+                    className={`w-full py-2.5 rounded-xl text-sm font-bold cursor-pointer transition-colors ${
+                      isFormComplete
+                        ? 'bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-slate-950 shadow-md shadow-amber-500/20'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    {adminEditProjectId
+                      ? isFormComplete
+                        ? 'บันทึก & เปิดหน้าต่างฉลอง 100%'
+                        : 'บันทึกการแก้ไขโปรเจกต์'
+                      : isFormComplete
+                        ? 'เพิ่มโปรเจกต์ & เปิดหน้าต่างฉลอง 100%'
+                        : 'เพิ่มโปรเจกต์'}
+                  </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!projTitle.trim()) {
+                          showToast('กรุณากรอกชื่อเกมก่อนสร้างการ์ด PNG');
+                          return;
+                        }
+                        setExportProject(buildDraftProject());
+                      }}
+                      className="min-h-[42px] inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/12 hover:bg-emerald-500/22 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                    >
+                      <Camera className="w-4 h-4 shrink-0" />
+                      <span>{isFormComplete ? 'สร้างการ์ดฉลอง PNG' : 'สร้างการ์ดความคืบหน้า PNG'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!projTitle.trim()) {
+                          showToast('กรุณากรอกชื่อเกมก่อนเปิดพรีวิวประกาศ');
+                          return;
+                        }
+                        openProjectDiscord(buildDraftProject());
+                      }}
+                      className="min-h-[42px] inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                    >
+                      <Megaphone className="w-4 h-4 shrink-0" />
+                      <span>{isFormComplete ? 'ประกาศฉลองลง Discord' : 'ประกาศลง Discord'}</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  {projects.map((p) => {
+                    const rowComplete = isProjectCompleteOrReleased(p);
+                    const rowProgress = Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0)));
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-colors ${
+                          rowComplete
+                            ? 'border-amber-400/40 bg-gradient-to-r from-amber-500/8 via-white to-emerald-500/8 dark:from-amber-500/10 dark:via-slate-900/70 dark:to-emerald-500/10'
+                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60'
+                        } ${p.hidden ? 'opacity-65' : ''}`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-xs truncate flex items-center gap-1.5">
+                            {rowComplete && (
+                              <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-amber-300 shrink-0" />
+                            )}
+                            <span className="truncate">{p.title}</span>
+                            {p.hidden && (
+                              <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-[9.5px] font-bold text-slate-600 dark:text-slate-300">
+                                ซ่อนอยู่
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                            <span className={`font-num font-bold ${rowComplete ? 'text-amber-600 dark:text-amber-300' : ''}`}>
+                              {rowProgress}%
+                            </span>
+                            <span>•</span>
+                            <span>{PROJECT_STATUS_META[p.status]?.label}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {rowComplete && (
+                            <button
+                              type="button"
+                              onClick={() => setCelebrateProject(p)}
+                              title="เปิดหน้าต่างฉลอง 100%"
+                              aria-label="เปิดหน้าต่างฉลอง 100%"
+                              className="p-1.5 rounded-lg hover:bg-amber-500/15 text-amber-500 dark:text-amber-300 cursor-pointer"
+                            >
+                              <PartyPopper className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setExportProject(p)}
+                            title={rowComplete ? 'สร้างการ์ดฉลอง PNG' : 'สร้างการ์ดความคืบหน้า PNG'}
+                            aria-label="สร้างการ์ด PNG"
+                            className="p-1.5 rounded-lg hover:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 cursor-pointer"
+                          >
+                            <Camera className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openProjectDiscord(p)}
+                            title={rowComplete ? 'ประกาศฉลองลง Discord' : 'ประกาศลง Discord'}
+                            aria-label="ประกาศลง Discord"
+                            className="p-1.5 rounded-lg hover:bg-indigo-500/15 text-indigo-500 cursor-pointer"
+                          >
+                            <Megaphone className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void adminToggleHideProject(p.id)}
+                            title={p.hidden ? 'แสดงโปรเจกต์อีกครั้ง' : 'ซ่อนโปรเจกต์'}
+                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300 cursor-pointer"
+                          >
+                            {p.hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                          </button>
+                          <button type="button" onClick={() => setAdminEditProjectId(p.id)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-sky-500 cursor-pointer">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button type="button" onClick={() => adminDeleteProject(p.id)} className="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500 cursor-pointer">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* TAB 4: Developers */}
           {adminModalTab === 'devs' && (
@@ -4031,6 +4248,48 @@ export function AdminModal() {
           )}
         </div>
       </div>
+      <ProjectCompleteModal
+        project={celebrateProject}
+        siteLang={siteLang}
+        onClose={() => setCelebrateProject(null)}
+        onExportCard={(p) => {
+          setCelebrateProject(null);
+          setExportProject(p);
+        }}
+        onAnnounceDiscord={(p) => {
+          setCelebrateProject(null);
+          setAnnounceCandidate({
+            title: p.title,
+            status: p.status,
+            progress: Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0))),
+            note: p.note || '',
+            coverUrl: p.cover || '',
+            linkUrl: p.url || '',
+            genre: p.genre || '',
+          });
+        }}
+      />
+      <ProgressCardExportModal
+        project={exportProject}
+        siteLang={siteLang}
+        onClose={() => setExportProject(null)}
+        showToast={showToast}
+        onPostToDiscord={(pngDataUrl) => {
+          const target = exportProject;
+          setExportProject(null);
+          if (!target) return;
+          setAnnounceCandidate({
+            title: target.title,
+            status: target.status,
+            progress: Math.max(0, Math.min(100, Math.round(Number(target.progress) || 0))),
+            note: target.note || '',
+            coverUrl: target.cover || '',
+            linkUrl: target.url || '',
+            genre: target.genre || '',
+            exportedPngDataUrl: pngDataUrl,
+          });
+        }}
+      />
       <DiscordAnnounceModal
         candidate={announceCandidate}
         onClose={() => setAnnounceCandidate(null)}

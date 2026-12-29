@@ -1016,4 +1016,59 @@ body.archive-path-search {
   }
 }
 
-
+/* 100% Project Completion Celebration (Admin & Sub-modals) */
+@keyframes bgtCelebrateEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes bgtGoldSheen {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  100% {
+    transform: translate3d(220%, 0, 0);
+  }
+}
+@keyframes bgtTrophyFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+.bgt-celebrate-enter {
+  animation: bgtCelebrateEnter 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.bgt-trophy-float {
+  animation: bgtTrophyFloat 3.2s ease-in-out infinite;
+}
+.bgt-gold-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(253, 224, 71, 0.22) 48%,
+    rgba(255, 255, 255, 0.32) 52%,
+    transparent 100%
+  );
+  transform: translate3d(-120%, 0, 0);
+  animation: bgtGoldSheen 3.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bgt-celebrate-enter,
+  .bgt-trophy-float,
+  .bgt-gold-sheen::after {
+    animation: none !important;
+  }
+}
