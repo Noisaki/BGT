@@ -15,13 +15,11 @@ import {
   consumeDiscordAuthCallback,
   consumeFirebaseRedirectResult,
   extractDiscordErrorFromQuery,
-  extractDiscordTokenFromHash,
-  fetchDiscordProfile,
   formatDiscordServerErrorTH,
   formatFirebaseAuthErrorTH,
-  getSavedDiscordToken,
   hasDiscordAuthCallbackFlag,
   linkGoogleForFirebaseSync,
+  probeDiscordAuthAvailable,
   refreshDiscordSessionFromServer,
   signInWithFacebookBGT,
   signInWithGoogleBGT,
@@ -246,7 +244,7 @@ interface AppContextValue {
   currentUser: CurrentUser | null;
   authLoading: boolean;
   firebaseAdminAuth: FirebaseLinkedAdmin | null;
-  loginWithDiscord: () => void;
+  loginWithDiscord: () => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   loginWithFacebook: () => Promise<void>;
   linkFirebaseAdminWithGoogle: () => Promise<boolean>;
@@ -409,6 +407,7 @@ interface AppContextValue {
   // Toasts
   toasts: ToastItem[];
   showToast: (msg: string) => void;
+  dismissToast: (id: number) => void;
 
   // Admin helpers
   adminResetProfile: (uid: string) => Promise<void>;
@@ -549,6 +548,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     return true;
   });
+  const loginGateOpenRef = useRef<boolean>(loginGateOpen);
+  loginGateOpenRef.current = loginGateOpen;
 
   const [loginInfoMsg, setLoginInfoMsg] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -762,11 +763,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toastIdRef = useRef(1);
 
   const showToast = useCallback((message: string) => {
-    const id = toastIdRef.current++;
-    setToasts((prev) => [...prev.slice(-2), { id, message }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
+    const clean = String(message || '').trim();
+    if (!clean) return;
+    setToasts((prev) => {
+      if (prev.some((t) => t.message === clean)) return prev;
+      const id = toastIdRef.current++;
+      setTimeout(() => {
+        setToasts((curr) => curr.filter((t) => t.id !== id));
+      }, 3200);
+      return [...prev.slice(-2), { id, message: clean }];
+    });
+  }, []);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const pushProtoHint = useCallback((msg: string) => {
@@ -915,10 +925,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Sync user to Firebase RTDB on login
   const syncUserToFirebase = useCallback(async (u: CurrentUser) => {
-    if (!db) return;
+    if (!db || !isSafeDbKey(u.id)) return;
     try {
       await update(ref(db), {
-        [`users/${u.id}/name`]: u.name,
+        [`users/${u.id}/name`]: String(u.name || '').slice(0, 80),
         [`users/${u.id}/avatar`]: sanitizeExternalImageUrl(u.avatar),
         [`users/${u.id}/provider`]: u.provider,
         [`users/${u.id}/lastSeen`]: Date.now(),
@@ -951,7 +961,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (discordErr && active) {
         const msg = formatDiscordServerErrorTH(discordErr);
         setLoginError(msg);
-        showToast(`⚠️ ${msg}`);
+        if (!loginGateOpenRef.current) showToast(`⚠️ ${msg}`);
       }
 
       // 1) Returning from Cloudflare Pages Function Discord OAuth callback (?discord_auth=1)
@@ -972,7 +982,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (active) {
             const msg = formatFirebaseAuthErrorTH(err, 'Discord');
             setLoginError(msg);
-            showToast(`⚠️ ${msg}`);
+            if (!loginGateOpenRef.current) showToast(`⚠️ ${msg}`);
           }
         }
       }
@@ -989,32 +999,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // 3) Legacy hash/localStorage fallback (kept only for static dev previews without /api/auth/discord)
-      const hashToken = extractDiscordTokenFromHash();
-      const token = hashToken || getSavedDiscordToken();
-      if (token) {
-        try {
-          const discordUser = await fetchDiscordProfile(token);
-          if (active && discordUser) {
-            setCurrentUser(discordUser);
-            setLoginGateOpen(false);
-            setLoginError(null);
-            await syncUserToFirebase(discordUser);
-            if (hashToken) {
-              showToast(`ยินดีต้อนรับ ${discordUser.name} (Discord) 🦊`);
-            }
-            discordBooting = false;
-            setAuthLoading(false);
-            return;
-          }
-        } catch (err) {
-          console.warn('[BGT] Discord session restore failed:', err);
-        }
-      }
-
+      // Scrub any legacy Discord implicit-flow token saved by older versions
+      clearDiscordToken();
       discordBooting = false;
 
-      // 4) Complete Google/Facebook redirect sign-in if returning from mobile/popup-blocked flow
+      // 3) Complete Google/Facebook redirect sign-in if returning from mobile/popup-blocked flow
       try {
         const redirectUser = await consumeFirebaseRedirectResult();
         if (active && redirectUser) {
@@ -1030,7 +1019,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (active) {
           const friendly = formatFirebaseAuthErrorTH(err, 'Google / Facebook');
           setLoginError(friendly);
-          showToast(`⚠️ ${friendly}`);
+          if (!loginGateOpenRef.current) showToast(`⚠️ ${friendly}`);
         }
       }
 
@@ -1054,19 +1043,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // Discord Custom Token sessions (`d_<discordId>`) are handled by the Discord flow above;
         // never remap them as a Google (`g_d_...`) account.
         if (fbUser.uid.startsWith('d_')) return;
-        // Preserve Discord session (including while Discord session is still restoring on page load)
-        if (discordBooting || getSavedDiscordToken()) return;
+        // Preserve Discord session while server session is still restoring on page load
+        if (discordBooting) return;
         setCurrentUser((prev) => {
           if (prev?.provider === 'discord') return prev;
           const providerId = fbUser.providerData?.[0]?.providerId || '';
           const isFb = providerId.includes('facebook');
           const rawFbId = isFb ? fbUser.providerData?.[0]?.uid : '';
           const safeFbId = rawFbId && /^\d+$/.test(rawFbId) ? rawFbId : '';
+          const rawAvatar =
+            fbUser.photoURL || (safeFbId ? `https://graph.facebook.com/${safeFbId}/picture?type=large` : '');
           const mapped: CurrentUser = {
             id: `${isFb ? 'fb' : 'g'}_${fbUser.uid}`,
             provider: isFb ? 'facebook' : 'google',
             name: fbUser.displayName || (isFb ? 'สมาชิก Facebook' : 'สมาชิก Google'),
-            avatar: fbUser.photoURL || (safeFbId ? `https://graph.facebook.com/${safeFbId}/picture?type=large` : ''),
+            avatar: sanitizeSafeImageSrc(rawAvatar),
             roleTier: 0,
             roleName: '✨ สมาชิกชุมชน BGT',
             roleShort: 'สมาชิกชุมชน BGT',
@@ -2363,11 +2354,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [currentUser, showToast]);
 
   // Auth Actions
-  const loginWithDiscord = useCallback(() => {
+  const loginWithDiscord = useCallback(async () => {
     audioEngine.playClick();
     setLoginError(null);
+    const available = await probeDiscordAuthAvailable();
+    if (!available) {
+      const msg =
+        'ระบบล็อกอิน Discord ต้องทำงานผ่านเซิร์ฟเวอร์ Cloudflare Pages (https://bgt-duz.pages.dev) — ในหน้าพรีวิวนี้ไม่สามารถเรียก /api/auth/discord ได้ครับ';
+      setLoginError(msg);
+      if (!loginGateOpenRef.current) showToast(`⚠️ ${msg}`);
+      return;
+    }
     startDiscordOAuth();
-  }, []);
+  }, [showToast]);
 
   const loginWithGoogle = useCallback(async () => {
     audioEngine.playClick();
@@ -2382,7 +2381,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       const msg = formatFirebaseAuthErrorTH(err, 'Google (Gmail)');
       setLoginError(msg);
-      showToast(`⚠️ ${msg}`);
+      if (!loginGateOpenRef.current) showToast(`⚠️ ${msg}`);
     }
   }, [showToast, syncUserToFirebase]);
 
@@ -2399,7 +2398,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       const msg = formatFirebaseAuthErrorTH(err, 'Facebook');
       setLoginError(msg);
-      showToast(`⚠️ ${msg}`);
+      if (!loginGateOpenRef.current) showToast(`⚠️ ${msg}`);
     }
   }, [showToast, syncUserToFirebase]);
 
@@ -2418,24 +2417,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('เซสชัน Discord หมดอายุ กรุณาล็อกอิน Discord ใหม่อีกครั้ง');
         return;
       }
-      const token = getSavedDiscordToken();
-      if (!token) {
-        showToast('กรุณาล็อกอิน Discord ใหม่เพื่อรีเฟรชยศ');
-        return;
-      }
-      try {
-        const refreshed = await fetchDiscordProfile(token);
-        if (refreshed) {
-          setCurrentUser(refreshed);
-          await syncUserToFirebase(refreshed);
-          showToast(`🔄 อัปเดตยศแล้ว: ${refreshed.roleShort}`);
-        } else {
-          clearDiscordToken();
-          showToast('เซสชัน Discord หมดอายุ กรุณาล็อกอินใหม่');
-        }
-      } catch {
-        showToast('ไม่สามารถเช็กยศได้ชั่วคราว ลองใหม่อีกครั้งนะครับ');
-      }
+      showToast('ไม่สามารถเช็กยศ Discord ได้ชั่วคราว กรุณาลองใหม่อีกครั้งหรือล็อกอินใหม่ครับ');
     } else {
       const meta = ROLE_TIERS.find((r) => r.tier === effectiveTier);
       showToast(`ยศปัจจุบันของคุณ: ${meta?.short || 'สมาชิกชุมชน BGT'}`);
@@ -3358,9 +3340,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [myUserRecord]
   );
 
-  const recordDailyQuotaUse = useCallback(async (): Promise<{ ok: boolean; remaining: number }> => {
-    if (!currentUser || !db) return { ok: false, remaining: 0 };
+  const rollbackDailyQuotaUse = useCallback(
+    async (prevDate: string, prevCount: number) => {
+      if (!currentUser || !db || !isSafeDbKey(currentUser.id)) return;
+      try {
+        await update(ref(db, `users/${currentUser.id}`), {
+          dailyQuotaDate: prevDate,
+          dailyQuotaCount: prevCount,
+        });
+        setUsersCache((prev) => ({
+          ...prev,
+          [currentUser.id]: {
+            ...(prev[currentUser.id] || {}),
+            dailyQuotaDate: prevDate,
+            dailyQuotaCount: prevCount,
+          },
+        }));
+      } catch {
+        // ignore rollback error
+      }
+    },
+    [currentUser]
+  );
+
+  const recordDailyQuotaUse = useCallback(async (): Promise<{
+    ok: boolean;
+    remaining: number;
+    prevDate: string;
+    prevCount: number;
+  }> => {
+    if (!currentUser || !db) return { ok: false, remaining: 0, prevDate: '', prevCount: 0 };
     const quota = getDailyQuotaState(myUserRecord, Date.now(), DAILY_SUPPORT_QUOTA_LIMIT);
+    const prevDate = String(myUserRecord.dailyQuotaDate || '');
+    const prevCount = Math.max(0, Number(myUserRecord.dailyQuotaCount) || 0);
     if (quota.remaining <= 0) {
       showToast(
         lt(
@@ -3369,7 +3381,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           `⏳ 本日の上限（${quota.limit}/${quota.limit}回）に達しました（UTC+7 0時にリセット）。`
         )
       );
-      return { ok: false, remaining: 0 };
+      return { ok: false, remaining: 0, prevDate, prevCount };
     }
     const nextCount = quota.used + 1;
     try {
@@ -3385,7 +3397,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           dailyQuotaCount: nextCount,
         },
       }));
-      return { ok: true, remaining: Math.max(0, quota.limit - nextCount) };
+      return { ok: true, remaining: Math.max(0, quota.limit - nextCount), prevDate, prevCount };
     } catch (err) {
       showToast(
         lt(
@@ -3394,7 +3406,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           `⚠️ 回数制限の更新に失敗しました。もう一度お試しください (${formatFirebaseError(err)})`
         )
       );
-      return { ok: false, remaining: quota.remaining };
+      return { ok: false, remaining: quota.remaining, prevDate, prevCount };
     }
   }, [currentUser, lt, myUserRecord, showToast]);
 
@@ -3430,11 +3442,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
         return true;
       } catch (err) {
+        await rollbackDailyQuotaUse(quotaRes.prevDate, quotaRes.prevCount);
         showToast(`⚠️ โหวตไม่สำเร็จ: ${formatFirebaseError(err)}`);
         return false;
       }
     },
-    [currentUser, lt, recordDailyQuotaUse, showToast]
+    [currentUser, lt, recordDailyQuotaUse, rollbackDailyQuotaUse, showToast]
   );
 
   const voteDiscordRequest = useCallback(
@@ -3488,11 +3501,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
         return true;
       } catch (err) {
+        await rollbackDailyQuotaUse(quotaRes.prevDate, quotaRes.prevCount);
         showToast(`⚠️ โหวตโพสต์ Discord ไม่สำเร็จ: ${formatFirebaseError(err)}`);
         return false;
       }
     },
-    [currentUser, lt, myUserRecord.customName, recordDailyQuotaUse, showToast]
+    [currentUser, lt, myUserRecord.customName, recordDailyQuotaUse, rollbackDailyQuotaUse, showToast]
   );
 
   const sendDevHeart = useCallback(
@@ -3527,11 +3541,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
         return true;
       } catch (err) {
+        await rollbackDailyQuotaUse(quotaRes.prevDate, quotaRes.prevCount);
         showToast(`⚠️ ส่งหัวใจไม่สำเร็จ: ${formatFirebaseError(err)}`);
         return false;
       }
     },
-    [currentUser, lt, recordDailyQuotaUse, showToast]
+    [currentUser, lt, recordDailyQuotaUse, rollbackDailyQuotaUse, showToast]
   );
 
   const addDevComment = useCallback(
@@ -3807,6 +3822,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     toasts,
     showToast,
+    dismissToast,
 
     adminResetProfile,
     adminToggleBanProfile,

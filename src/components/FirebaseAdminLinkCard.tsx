@@ -45,6 +45,18 @@ function buildFirebaseRulesForUid(rawUid: string): string {
             autoClickTier: {
               '.validate': `!newData.exists() || ${adminExpr} || newData.val() === data.val()`,
             },
+            name: {
+              '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 80)',
+            },
+            provider: {
+              '.validate': "!newData.exists() || (newData.isString() && newData.val().matches(/^(discord|google|facebook)$/))",
+            },
+            dailyQuotaDate: {
+              '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 16)',
+            },
+            dailyQuotaCount: {
+              '.validate': '!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 100)',
+            },
             customName: {
               '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 40)',
             },
@@ -85,6 +97,12 @@ function buildFirebaseRulesForUid(rawUid: string): string {
             note: { '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 400)' },
             url: {
               '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//)))",
+            },
+            source: {
+              '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 20)',
+            },
+            threadId: {
+              '.validate': '!newData.exists() || (newData.isString() && newData.val().length <= 40)',
             },
             cover: {
               '.validate': "!newData.exists() || (newData.isString() && newData.val().length <= 2000 && (newData.val() === '' || newData.val().matches(/^(https?:\\/\\/|images\\/)/)))",

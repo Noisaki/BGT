@@ -17,17 +17,24 @@ import { ProjectsPage } from './pages/ProjectsPage';
 import { VoteWishPage } from './pages/VoteWishPage';
 
 function ToastStack() {
-  const { toasts } = useApp();
+  const { toasts, dismissToast, loginGateOpen } = useApp();
   if (toasts.length === 0) return null;
   return (
-    <div className="fixed top-18 left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 items-center pointer-events-none px-4 w-full max-w-md">
+    <div
+      className={`fixed left-1/2 -translate-x-1/2 z-[90] flex flex-col gap-2 items-center pointer-events-none px-4 w-full max-w-md ${
+        loginGateOpen ? 'bottom-6' : 'top-18'
+      }`}
+    >
       {toasts.map((t) => (
-        <div
+        <button
           key={t.id}
-          className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-900/92 dark:bg-white/95 text-white dark:text-slate-900 px-4 py-2.5 text-xs font-semibold shadow-xl backdrop-blur-md text-center"
+          type="button"
+          onClick={() => dismissToast(t.id)}
+          aria-label="ปิดการแจ้งเตือน"
+          className="pointer-events-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-900/92 dark:bg-white/95 text-white dark:text-slate-900 px-4 py-2.5 text-xs font-semibold shadow-xl backdrop-blur-md text-center cursor-pointer active:scale-[0.98] transition-transform"
         >
           {t.message}
-        </div>
+        </button>
       ))}
     </div>
   );
