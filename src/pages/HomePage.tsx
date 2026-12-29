@@ -116,6 +116,52 @@ function HomeDevlogCard({
   );
 }
 
+function HomeRailDevlogItem({
+  item,
+  siteLang,
+  onOpen,
+}: {
+  item: RecentGameDevlogItem;
+  siteLang: string;
+  onOpen: (item: RecentGameDevlogItem) => void;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const showImage = Boolean(item.entry.image && !imgFailed);
+  const dateLabel = formatDevlogDate(item.entry.date, siteLang);
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(item)}
+      className="w-full text-left rounded-xl border border-slate-200/75 dark:border-slate-700/60 bg-slate-50/75 dark:bg-slate-900/55 hover:border-emerald-400/50 hover:bg-white dark:hover:bg-slate-900/85 p-2.5 flex items-start gap-2.5 transition-colors cursor-pointer group"
+    >
+      {showImage && (
+        <img
+          src={item.entry.image}
+          alt={item.entry.title}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-12 h-12 rounded-lg object-cover shrink-0 bg-slate-800 border border-slate-200/60 dark:border-slate-700/60"
+        />
+      )}
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="text-[10px] font-bold text-sky-600 dark:text-sky-400 truncate">
+          {item.gameName}
+        </div>
+        <div className="text-[11px] font-semibold text-slate-900 dark:text-slate-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-300 leading-snug line-clamp-2 transition-colors">
+          {item.entry.title}
+        </div>
+        {dateLabel && (
+          <div className="text-[10px] font-num text-slate-500 dark:text-slate-400">
+            {dateLabel}
+          </div>
+        )}
+      </div>
+    </button>
+  );
+}
+
 const DISCORD_INVITE_API_URL = 'https://discord.com/api/v9/invites/xCvMpAcR74?with_counts=true';
 const DISCORD_MEMBER_CACHE_KEY = 'bgt_discord_member_count_cache';
 const DISCORD_MEMBER_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -193,6 +239,13 @@ export function HomePage() {
 
   const { items: updateItems } = useGameUpdates();
   const recentDevlogs = useMemo(() => getRecentDevlogsAcrossGames(updateItems, 4), [updateItems]);
+  const railDevlogs = useMemo(() => recentDevlogs.slice(0, 3), [recentDevlogs]);
+
+  const handleOpenDevlogItem = (selected: RecentGameDevlogItem) => {
+    markGameUpdatesSeen(selected.gameSlug, selected.record);
+    setPendingUpdatesSlug(selected.gameSlug);
+    setPage('updates');
+  };
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
 
@@ -273,7 +326,83 @@ export function HomePage() {
   const hasDarkCardBg = Boolean(safeCardBg || (activeBgPreset.id !== 'none' && activeBgPreset.className));
 
   return (
-    <div className="space-y-8">
+    <div className="2xl:grid 2xl:grid-cols-[224px_minmax(0,1fr)_224px] min-[1800px]:grid-cols-[240px_minmax(0,1fr)_240px] 2xl:gap-5 2xl:items-start">
+      {/* Left Side Rail (2xl+ only) */}
+      <aside
+        aria-label={t({
+          th: 'อัปเดตล่าสุด',
+          en: 'Latest Updates',
+          ja: '最新アップデート',
+          ko: '최신 업데이트',
+          zh: '最新更新',
+        })}
+        className="hidden 2xl:block sticky top-20 space-y-4"
+      >
+        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/60 bg-white/80 dark:bg-[#111A2E]/75 backdrop-blur-md p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display font-bold text-xs uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
+              <Newspaper className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0" />
+              <span>
+                {t({
+                  th: 'อัปเดตล่าสุด',
+                  en: 'Latest Updates',
+                  ja: '最新更新',
+                  ko: '최신 소식',
+                  zh: '最新动态',
+                })}
+              </span>
+            </h2>
+            {railDevlogs.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-num font-bold">
+                {railDevlogs.length}
+              </span>
+            )}
+          </div>
+
+          {railDevlogs.length > 0 ? (
+            <div className="space-y-2">
+              {railDevlogs.map((item) => (
+                <HomeRailDevlogItem
+                  key={`rail-${item.gameSlug}-${item.entry.id}`}
+                  item={item}
+                  siteLang={siteLang}
+                  onOpen={handleOpenDevlogItem}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed py-2">
+              {t({
+                th: 'ยังไม่มีอัปเดตเกมในขณะนี้',
+                en: 'No game updates yet.',
+                ja: 'まだ更新はありません。',
+                ko: '아직 업데이트 소식이 없습니다.',
+                zh: '暂无游戏更新。',
+              })}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setPage('updates')}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-400/35 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold transition-colors cursor-pointer"
+          >
+            <span>
+              {t({
+                th: 'ดูข่าวสารทั้งหมด',
+                en: 'View All Updates',
+                ja: 'すべて見る',
+                ko: '전체 소식 보기',
+                zh: '查看全部动态',
+              })}
+            </span>
+            <ExternalLink className="w-3 h-3 shrink-0" />
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Center Column */}
+      <div className="min-w-0 w-full max-w-7xl mx-auto space-y-8">
       {/* 1. Hero + KPI Strip */}
       <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-6 sm:p-8">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -779,11 +908,7 @@ export function HomePage() {
                 key={`${item.gameSlug}-${item.entry.id}`}
                 item={item}
                 siteLang={siteLang}
-                onOpen={(selected) => {
-                  markGameUpdatesSeen(selected.gameSlug, selected.record);
-                  setPendingUpdatesSlug(selected.gameSlug);
-                  setPage('updates');
-                }}
+                onOpen={handleOpenDevlogItem}
               />
             ))}
           </div>
@@ -878,6 +1003,121 @@ export function HomePage() {
         game={selectedCatalogGame}
         onClose={() => setSelectedCatalogGame(null)}
       />
+      </div>
+
+      {/* Right Side Rail (2xl+ only) */}
+      <aside
+        aria-label={t({
+          th: 'ชุมชน Discord และผู้สนับสนุน',
+          en: 'Discord Community & Supporters',
+          ja: 'Discord コミュニティと支援者',
+          ko: 'Discord 커뮤니티 및 후원자',
+          zh: 'Discord 社区与支持者',
+        })}
+        className="hidden 2xl:block sticky top-20 space-y-4"
+      >
+        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/60 bg-white/80 dark:bg-[#111A2E]/75 backdrop-blur-md p-4 shadow-sm space-y-3">
+          <h2 className="font-display font-bold text-xs uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
+            <Users className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400 shrink-0" />
+            <span>
+              {t({
+                th: 'ชุมชน Discord',
+                en: 'Discord Community',
+                ja: 'Discord コミュニティ',
+                ko: 'Discord 커뮤니티',
+                zh: 'Discord 社区',
+              })}
+            </span>
+          </h2>
+
+          <div className="rounded-xl border border-sky-400/25 bg-sky-500/8 dark:bg-sky-950/30 p-3">
+            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+              {t({
+                th: 'สมาชิกในเซิร์ฟเวอร์',
+                en: 'Server Members',
+                ja: 'サーバーメンバー',
+                ko: '서버 멤버',
+                zh: '服务器成员',
+              })}
+            </div>
+            <div
+              className="font-num font-bold text-2xl text-slate-900 dark:text-white mt-0.5 leading-tight"
+              title={discordMemberCount !== null && discordMemberCount > 0 ? formatNum(discordMemberCount) : undefined}
+            >
+              {discordMemberCount !== null && discordMemberCount > 0
+                ? formatCompactLang(discordMemberCount, siteLang)
+                : '—'}
+            </div>
+          </div>
+
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            {t({
+              th: 'ร่วมพูดคุย แจ้งบั๊ก ขอเกมแปลไทย และติดตามอัปเดตก่อนใคร',
+              en: 'Chat, report bugs, request translations, and follow new releases.',
+              ja: '雑談・不具合報告・翻訳リクエストや最新情報の確認ができます。',
+              ko: '채팅, 버그 제보, 번역 요청 및 최신 업데이트 소식을 만나보세요.',
+              zh: '交流互动、反馈问题、投票求汉化并第一时间获取更新动态。',
+            })}
+          </p>
+
+          <a
+            href={OFFICIAL_LINKS.discord}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
+          >
+            <span>
+              {t({
+                th: 'เข้าร่วม Discord',
+                en: 'Join Discord',
+                ja: 'Discord に参加',
+                ko: 'Discord 참여하기',
+                zh: '加入 Discord',
+              })}
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+          </a>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/60 bg-white/80 dark:bg-[#111A2E]/75 backdrop-blur-md p-4 shadow-sm space-y-2.5">
+          <h2 className="font-display font-bold text-xs uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
+            <Heart className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
+            <span>
+              {t({
+                th: 'ระดับยศ / ผู้สนับสนุน',
+                en: 'Roles & Supporters',
+                ja: 'ロール・サポーター',
+                ko: '등급 / 후원자',
+                zh: '等级与支持者',
+              })}
+            </span>
+          </h2>
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            {t({
+              th: 'บอร์ดผู้สนับสนุนกำลังเปิดใช้งาน — ร่วมสนับสนุนทีมแปลเพื่อปลดล็อกยศและกรอบโปรไฟล์พิเศษ',
+              en: 'The supporter board is active — support the team to unlock special roles and profile frames.',
+              ja: 'サポーターボードは稼働中です。チームを支援して特別なロールやフレームを獲得できます。',
+              ko: '후원자 보드가 운영 중입니다. 번역 팀을 응원하고 특별 등급과 프로필 프레임을 받아보세요.',
+              zh: '支持者榜单已开放，支持翻译团队即可解锁专属身份与头像框。',
+            })}
+          </p>
+          <button
+            type="button"
+            onClick={() => setPage('donate')}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition-colors cursor-pointer"
+          >
+            <span>
+              {t({
+                th: 'ดูรายละเอียดการสนับสนุน',
+                en: 'Support Details',
+                ja: '支援の詳細を見る',
+                ko: '후원 안내 보기',
+                zh: '查看支持详情',
+              })}
+            </span>
+          </button>
+        </div>
+      </aside>
     </div>
   );
 }

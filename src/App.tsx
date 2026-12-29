@@ -67,12 +67,16 @@ function AppShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-hidden bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 transition-colors">
       <LoginGate />
       {!loginGateOpen && (
         <>
           <TopNav />
-          <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-6 sm:pt-8 pb-24 sm:pb-14">
+          <main
+            className={`flex-1 w-full mx-auto px-3 sm:px-6 pt-6 sm:pt-8 pb-24 sm:pb-14 ${
+              page === 'home' ? 'max-w-7xl 2xl:max-w-[1840px]' : 'max-w-7xl'
+            }`}
+          >
             <ErrorBoundary key={page}>{renderPage()}</ErrorBoundary>
           </main>
           <Footer />
