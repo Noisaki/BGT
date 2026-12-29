@@ -44,6 +44,11 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(rootImages)) {
             fs.cpSync(rootImages, distImages, {recursive: true, force: true});
           }
+          const rootUpdatesJson = path.resolve(__dirname, 'updates.json');
+          const distUpdatesJson = path.resolve(distDir, 'updates.json');
+          if (fs.existsSync(distDir) && fs.existsSync(rootUpdatesJson)) {
+            fs.copyFileSync(rootUpdatesJson, distUpdatesJson);
+          }
         },
       },
     ],

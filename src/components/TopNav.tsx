@@ -11,6 +11,7 @@ import {
   Menu,
   Moon,
   Music,
+  Newspaper,
   RefreshCw,
   ShieldCheck,
   Snowflake,
@@ -31,6 +32,7 @@ import { SmartImage } from './SmartImage';
 const NAV_ITEMS: { id: PageId; icon: typeof Home }[] = [
   { id: 'home', icon: Home },
   { id: 'projects', icon: BookOpen },
+  { id: 'updates', icon: Newspaper },
   { id: 'vote', icon: Vote },
   { id: 'eval', icon: Flame },
   { id: 'donate', icon: Heart },

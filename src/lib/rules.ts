@@ -561,6 +561,7 @@ export function resolveEffectiveQuizCosmetics(
 export const VALID_PAGE_IDS = [
   'home',
   'projects',
+  'updates',
   'vote',
   'eval',
   'donate',
@@ -582,6 +583,10 @@ export function parsePageFromHash(hash: string): ValidPageId | null {
     rate: 'eval',
     score: 'eval',
     games: 'projects',
+    news: 'updates',
+    devlog: 'updates',
+    devlogs: 'updates',
+    changelog: 'updates',
     wish: 'vote',
     rank: 'home',
     ranks: 'home',

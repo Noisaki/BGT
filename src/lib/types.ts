@@ -1,6 +1,7 @@
 export type PageId =
   | 'home'
   | 'projects'
+  | 'updates'
   | 'vote'
   | 'rank'
   | 'eval'

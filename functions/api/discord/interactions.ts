@@ -11,7 +11,7 @@ const DEFAULT_DB_URL =
 const DAILY_VOTE_LIMIT = 3; // โควตาโหวต 3 ครั้ง/คน/วัน
 
 // ---------------- Helpers: Discord Signature (Ed25519) ----------------
-function hexToUint8Array(hex: string): Uint8Array {
+function hexToUint8Array(hex: string): Uint8Array<ArrayBuffer> {
   const clean = hex.trim();
   const bytes = new Uint8Array(clean.length / 2);
   for (let i = 0; i < clean.length; i += 2) {

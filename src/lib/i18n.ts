@@ -83,6 +83,7 @@ export function getNavLabel(pageId: PageId, lang: SiteLang): string {
   const map: Record<PageId, { th: string; en: string; ja: string; ko: string; zh: string }> = {
     home: { th: 'หน้าหลัก', en: 'Home', ja: 'ホーム', ko: '홈', zh: '首页' },
     projects: { th: 'โปรเจกต์', en: 'Projects', ja: 'プロジェクト', ko: '프로젝트', zh: '项目' },
+    updates: { th: 'ข่าวสาร', en: 'Updates', ja: '更新情報', ko: '소식', zh: '动态' },
     vote: { th: 'ขอเกม', en: 'Wish', ja: 'リクエスト', ko: '요청', zh: '求汉化' },
     rank: { th: 'อันดับ', en: 'Ranks', ja: 'ランキング', ko: '랭킹', zh: '排行榜' },
     eval: { th: 'ประเมิน', en: 'Review', ja: '評価', ko: '리뷰', zh: '评价' },
@@ -551,6 +552,32 @@ export function getProtoScriptLocalized(
         '看看下面的 Top 3 领奖台——谁会拿下第一名皇冠呢？🤖✨',
         '可以戳我玩哦……不过别太快，不然散热风扇要狂转啦！💙',
         '投入越多 💠 水晶为游戏应援，排行榜名次就越高哦！🔥🤖',
+      ],
+    },
+    updates: {
+      roleEn: 'Devlog Reporter',
+      linesEn: [
+        'Drop by here to check the latest updates and devlogs for your favorite games~',
+        'This page gathers version updates and devlog posts from itch.io creators, grouped clearly by game!',
+        'Use the filter buttons above to jump straight to any game you follow! 📰✨',
+      ],
+      roleJa: '開発ログ案内',
+      linesJa: [
+        'お気に入りのゲームの最新アップデートや開発ログをここでチェックしてね〜',
+        'このページでは itch.io の開発者による更新情報や開発ログをゲーム別にまとめて見られます！',
+        '上のフィルターボタンから気になるゲームを選んでみてくださいね！📰✨',
+      ],
+      roleKo: '개발 로그 리포터',
+      linesKo: [
+        '좋아하는 게임의 최신 업데이트와 개발 로그를 여기서 확인해 보세요~',
+        '이 페이지에서는 itch.io 개발자의 업데이트 소식과 개발 로그를 게임별로 깔끔하게 모아볼 수 있어요!',
+        '위 필터 버튼으로 원하는 게임의 소식만 바로 모아보세요! 📰✨',
+      ],
+      roleZh: '开发日志播报员',
+      linesZh: [
+        '欢迎来这里查看你喜欢的游戏的最新更新和开发日志~',
+        '这里按游戏清晰整理了 itch.io 开发者的版本更新与开发日志动态！',
+        '点击上方筛选按钮即可快速查看你关注的游戏！📰✨',
       ],
     },
     projects: {

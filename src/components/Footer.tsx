@@ -32,6 +32,7 @@ export function Footer() {
           <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-300">
             <button type="button" onClick={() => setPage('home')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('home', siteLang)}</button>
             <button type="button" onClick={() => setPage('projects')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('projects', siteLang)}</button>
+            <button type="button" onClick={() => setPage('updates')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('updates', siteLang)}</button>
             <button type="button" onClick={() => setPage('vote')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('vote', siteLang)}</button>
             <button type="button" onClick={() => setPage('eval')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('eval', siteLang)}</button>
             <button type="button" onClick={() => setPage('donate')} className="text-left hover:text-emerald-500 cursor-pointer">{getNavLabel('donate', siteLang)}</button>

@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   Flame,
   Megaphone,
   MessageCircle,
@@ -61,6 +62,8 @@ import {
 } from '../components/ProjectCompleteModal';
 import { ProgressCardExportModal } from '../components/ProgressCardExportModal';
 import { CatalogAdminControls } from '../components/CatalogAdminControls';
+import { ProjectDevlogModal } from '../components/GameDevlogsSection';
+import { findUpdateForGame, useGameUpdates, type GameUpdateRecord } from '../lib/updates';
 import type { TranslationProject } from '../lib/types';
 
 type FilterStatus = 'all' | 'translating' | 'updating' | 'qc' | 'testing' | 'paused' | 'completed' | 'hidden';
@@ -174,6 +177,8 @@ export function ProjectsPage() {
   const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
   const [celebrateProject, setCelebrateProject] = useState<TranslationProject | null>(null);
   const [exportProject, setExportProject] = useState<TranslationProject | null>(null);
+  const [selectedDevlogRecord, setSelectedDevlogRecord] = useState<GameUpdateRecord | null>(null);
+  const { bySlug: updatesBySlug } = useGameUpdates();
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const localizedHub = getThaiModHubText(thaiModHub, siteLang);
 
@@ -575,6 +580,11 @@ export function ProjectsPage() {
               const clampedProgress = Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0)));
               const isComplete = isProjectCompleteOrReleased({ status: p.status, progress: clampedProgress });
               const relTime = formatRelativeUpdate(p.updatedAt, siteLang);
+              const matchedDevlog = findUpdateForGame(updatesBySlug, {
+                id: p.id,
+                title: p.title,
+                url: p.url,
+              });
               return (
                 <article
                   key={p.id}
@@ -733,6 +743,16 @@ export function ProjectsPage() {
                             <MessageCircle className="w-3.5 h-3.5 text-indigo-300" />
                             <span>{t({ th: 'คุยใน Discord', en: 'Discord', ja: 'Discord' })}</span>
                           </a>
+                          {matchedDevlog && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDevlogRecord(matchedDevlog)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/40 text-sky-100 text-xs font-semibold backdrop-blur-sm transition-colors cursor-pointer"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-sky-300" />
+                              <span>{t({ th: 'รายละเอียด', en: 'Details', ja: '詳細' })}</span>
+                            </button>
+                          )}
                         </div>
                         <div className="flex items-center gap-1">
                           {sanitizeSafeHref(p.url) && (
@@ -888,6 +908,10 @@ export function ProjectsPage() {
       <ThaiModHubGameModal
         game={selectedCatalogGame}
         onClose={() => setSelectedCatalogGame(null)}
+      />
+      <ProjectDevlogModal
+        record={selectedDevlogRecord}
+        onClose={() => setSelectedDevlogRecord(null)}
       />
       {isAdmin && (
         <>

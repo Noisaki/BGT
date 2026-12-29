@@ -11,6 +11,7 @@ import {
   Loader2,
   MessageCircle,
   Monitor,
+  Newspaper,
   RefreshCw,
   Rocket,
   Smartphone,
@@ -34,6 +35,8 @@ import {
   type ThaiModHubGame,
   type ThaiModHubPlatform,
 } from '../lib/thaiModHubCatalog';
+import { findUpdateForGame, setPendingUpdatesSlug, useGameUpdates } from '../lib/updates';
+import { GameDevlogsSection } from './GameDevlogsSection';
 import { SmartImage } from './SmartImage';
 
 const PLATFORM_META: Record<
@@ -359,6 +362,7 @@ interface GameDetailModalProps {
 
 export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
   const { siteLang, showToast, hubVersionInfo } = useApp();
+  const { bySlug: updatesBySlug } = useGameUpdates();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [missingAppOpen, setMissingAppOpen] = useState(false);
   const [installProgress, setInstallProgress] = useState<InstallProgress>({
@@ -407,6 +411,13 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
     installProgress.stage === 'downloading' ||
     installProgress.stage === 'extracting' ||
     installProgress.stage === 'writing';
+  const matchedUpdate = findUpdateForGame(updatesBySlug, {
+    id: game.id,
+    title: game.name,
+    url: game.storeUrl || game.legacyItchUrl,
+    storeUrl: game.storeUrl,
+    legacyItchUrl: game.legacyItchUrl,
+  });
 
   const handleOpenInApp = () => {
     if (!game.deepLink) return;
@@ -703,6 +714,11 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
               </div>
             )}
 
+            {/* Matched itch.io Devlogs from static updates.json */}
+            {matchedUpdate && (
+              <GameDevlogsSection record={matchedUpdate} maxItems={3} onNavigateAll={onClose} />
+            )}
+
             {/* Original Creator & Community Links */}
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <a
@@ -779,7 +795,8 @@ interface GameCatalogCardProps {
 }
 
 export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
-  const { siteLang } = useApp();
+  const { siteLang, setPage } = useApp();
+  const { bySlug: updatesBySlug } = useGameUpdates();
   const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
   const [missingAppOpen, setMissingAppOpen] = useState(false);
   const cancelFallbackRef = useRef<(() => void) | null>(null);
@@ -795,6 +812,14 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
   const statusLabel = isThai ? game.status : game.statusEn || game.status;
   const sizeLabel = isThai ? game.size : game.sizeEn || game.size;
   const tags = (isThai ? game.tags : game.tagsEn.length > 0 ? game.tagsEn : game.tags).slice(0, 2);
+  const matchedUpdate = findUpdateForGame(updatesBySlug, {
+    id: game.id,
+    title: game.name,
+    url: game.storeUrl || game.legacyItchUrl,
+    storeUrl: game.storeUrl,
+    legacyItchUrl: game.legacyItchUrl,
+  });
+  const hasDevlogs = Boolean(matchedUpdate && matchedUpdate.devlogs.length > 0);
 
   const handleOpenInApp = () => {
     if (!game.deepLink) return;
@@ -824,6 +849,12 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-bold shadow">
                 <Sparkles className="w-2.5 h-2.5" />
                 NEW
+              </span>
+            )}
+            {hasDevlogs && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/90 text-slate-950 text-[10px] font-bold shadow backdrop-blur-sm">
+                <Newspaper className="w-2.5 h-2.5" />
+                <span>{t({ th: 'อัปเดต', en: 'Devlog', ja: '更新' })}</span>
               </span>
             )}
           </div>
@@ -892,14 +923,29 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
                 </span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => onSelect(game)}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <FileText className="w-3.5 h-3.5 shrink-0" />
-              <span>{t({ th: 'รายละเอียด', en: 'Details', ja: '詳細' })}</span>
-            </button>
+            <div className={hasDevlogs ? 'grid grid-cols-2 gap-1.5' : ''}>
+              <button
+                type="button"
+                onClick={() => onSelect(game)}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <FileText className="w-3.5 h-3.5 shrink-0" />
+                <span>{t({ th: 'รายละเอียด', en: 'Details', ja: '詳細' })}</span>
+              </button>
+              {hasDevlogs && matchedUpdate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingUpdatesSlug(matchedUpdate.slug);
+                    setPage('updates');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-400/40 bg-sky-500/12 hover:bg-sky-500/22 text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <Newspaper className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{t({ th: 'ข่าวสาร', en: 'Devlogs', ja: '更新情報' })}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </article>
