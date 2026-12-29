@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Gamepad2, Sparkles, User } from 'lucide-react';
+import { useApp } from '../contexts/AppContext';
+import { pickLang } from '../lib/i18n';
 import { isDiscordCdnUrlExpired, sanitizeSafeImageSrc } from '../lib/rules';
 
 interface SmartImageProps {
@@ -35,6 +37,7 @@ export function SmartImage({
   fallbackLabel,
   variant = 'game',
 }: SmartImageProps) {
+  const { siteLang } = useApp();
   const safePrimary = sanitizeSafeImageSrc(src);
   const safeFallback = sanitizeSafeImageSrc(fallbackSrc);
   const primaryUsable = safePrimary && !isDiscordCdnUrlExpired(safePrimary) ? safePrimary : '';
@@ -108,7 +111,15 @@ export function SmartImage({
           <span className="text-[11px] font-semibold text-slate-600">PromptPay QR</span>
           <span className="text-[10px] text-slate-400">images/qr.png</span>
         </div>
-        <span className="text-xs font-medium text-slate-600">วางไฟล์ images/qr.png เพื่อแสดงคิวอาร์โค้ด</span>
+        <span className="text-xs font-medium text-slate-600">
+          {pickLang(siteLang, {
+            th: 'วางไฟล์ images/qr.png เพื่อแสดงคิวอาร์โค้ด',
+            en: 'Place images/qr.png to display the QR code',
+            ja: 'QRコードを表示するには images/qr.png を配置してください',
+            ko: 'QR 코드를 표시하려면 images/qr.png 파일을 배치하세요',
+            zh: '请放置 images/qr.png 以显示二维码',
+          })}
+        </span>
       </div>
     );
   }

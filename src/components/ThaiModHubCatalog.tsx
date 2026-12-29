@@ -222,7 +222,7 @@ export function CatalogErrorBanner({
   onRetry,
 }: CatalogErrorBannerProps) {
   const { siteLang } = useApp();
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const timeLabel = formatCachedTime(cachedAt, siteLang);
 
   return (
@@ -239,11 +239,15 @@ export function CatalogErrorBanner({
                   th: 'อัปเดตรายชื่อเกมล่าสุดไม่สำเร็จ กำลังแสดงข้อมูลที่แคชไว้ชั่วคราว',
                   en: 'Could not refresh the latest game list. Showing cached data.',
                   ja: '最新のゲーム一覧を取得できませんでした。キャッシュデータを表示中です。',
+                  ko: '최신 게임 목록을 새로고침하지 못했습니다. 임시 저장된 데이터를 표시합니다.',
+                  zh: '无法刷新最新游戏列表，当前显示缓存数据。',
                 })
               : t({
                   th: 'ไม่สามารถโหลดคลังเกมจาก Thai Mod Hub ได้ในขณะนี้',
                   en: 'Unable to load the Thai Mod Hub game catalog right now.',
                   ja: '現在、Thai Mod Hub のゲームカタログを読み込めません。',
+                  ko: '현재 Thai Mod Hub 게임 목록을 불러올 수 없습니다.',
+                  zh: '当前无法加载 Thai Mod Hub 游戏库。',
                 })}
           </p>
           <p className="text-[11px] opacity-80">
@@ -252,11 +256,15 @@ export function CatalogErrorBanner({
                   th: `ข้อมูลล่าสุดเมื่อ ${timeLabel} (${error})`,
                   en: `Last updated ${timeLabel} (${error})`,
                   ja: `最終取得 ${timeLabel} (${error})`,
+                  ko: `마지막 업데이트 ${timeLabel} (${error})`,
+                  zh: `最后更新 ${timeLabel} (${error})`,
                 })
               : t({
                   th: `กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง (${error})`,
                   en: `Please check your connection and try again (${error})`,
                   ja: `接続を確認してからもう一度お試しください (${error})`,
+                  ko: `인터넷 연결을 확인한 뒤 다시 시도해 주세요 (${error})`,
+                  zh: `请检查网络连接后重试 (${error})`,
                 })}
           </p>
         </div>
@@ -268,7 +276,7 @@ export function CatalogErrorBanner({
         className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-bold text-xs cursor-pointer shrink-0 transition-colors"
       >
         <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-        <span>{t({ th: 'ลองใหม่', en: 'Retry', ja: '再試行' })}</span>
+        <span>{t({ th: 'ลองใหม่', en: 'Retry', ja: '再試行', ko: '다시 시도', zh: '重试' })}</span>
       </button>
     </div>
   );
@@ -282,7 +290,7 @@ interface MissingAppPromptProps {
 
 function MissingAppPromptModal({ game, onClose, onOpenDetails }: MissingAppPromptProps) {
   const { siteLang } = useApp();
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const canBrowserInstall = isFileSystemAccessSupported() && isZipArchiveUrl(game.downloadUrl);
 
   return (
@@ -304,6 +312,8 @@ function MissingAppPromptModal({ game, onClose, onOpenDetails }: MissingAppPromp
                   th: 'ยังไม่ได้ติดตั้ง Thai Mod Hub?',
                   en: 'Thai Mod Hub not installed yet?',
                   ja: 'Thai Mod Hub が未インストールですか？',
+                  ko: '아직 Thai Mod Hub를 설치하지 않으셨나요?',
+                  zh: '尚未安装 Thai Mod Hub？',
                 })}
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -314,7 +324,7 @@ function MissingAppPromptModal({ game, onClose, onOpenDetails }: MissingAppPromp
           <button
             type="button"
             onClick={onClose}
-            aria-label={t({ th: 'ปิด', en: 'Close', ja: '閉じる' })}
+            aria-label={t({ th: 'ปิด', en: 'Close', ja: '閉じる', ko: '닫기', zh: '关闭' })}
             className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -326,6 +336,8 @@ function MissingAppPromptModal({ game, onClose, onOpenDetails }: MissingAppPromp
             th: 'หากกดเปิดแล้วไม่มีแอปเด้งขึ้นมา กรุณาดาวน์โหลดตัวติดตั้ง Thai Mod Hub ด้านล่าง หรือเปิดหน้ารายละเอียดเพื่อติดตั้งผ่านเบราว์เซอร์ (Chrome/Edge) แทนได้ครับ',
             en: 'If the app did not launch, download Thai Mod Hub below — or open game details to install directly via Chrome/Edge.',
             ja: 'アプリが起動しない場合は下から Thai Mod Hub を入手するか、詳細画面から Chrome/Edge で直接インストールしてください。',
+            ko: '앱이 실행되지 않으면 아래에서 Thai Mod Hub를 다운로드하거나 상세 창에서 Chrome/Edge로 직접 설치할 수 있습니다.',
+            zh: '如果未能唤起应用，请在下方下载 Thai Mod Hub，或打开详情页通过 Chrome/Edge 直接安装。',
           })}
         </p>
 
@@ -346,6 +358,8 @@ function MissingAppPromptModal({ game, onClose, onOpenDetails }: MissingAppPromp
                 th: 'ติดตั้งผ่านเบราว์เซอร์โดยตรง (เลือกโฟลเดอร์เกม)',
                 en: 'Install directly via browser (pick game folder)',
                 ja: 'ブラウザから直接インストール（フォルダ選択）',
+                ko: '브라우저에서 직접 설치 (게임 폴더 선택)',
+                zh: '通过浏览器直接安装（选择游戏目录）',
               })}
             </span>
           </button>
@@ -363,7 +377,7 @@ interface GameDetailModalProps {
 export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
   const { siteLang, showToast, hubVersionInfo } = useApp();
   const { bySlug: updatesBySlug } = useGameUpdates();
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const [missingAppOpen, setMissingAppOpen] = useState(false);
   const [installProgress, setInstallProgress] = useState<InstallProgress>({
     stage: 'idle',
@@ -458,7 +472,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
             <button
               type="button"
               onClick={onClose}
-              aria-label={t({ th: 'ปิดหน้าต่าง', en: 'Close modal', ja: '閉じる' })}
+              aria-label={t({ th: 'ปิดหน้าต่าง', en: 'Close modal', ja: '閉じる', ko: '창 닫기', zh: '关闭窗口' })}
               className="absolute top-3 right-3 p-2 rounded-full bg-slate-950/65 hover:bg-slate-950/85 text-white cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
@@ -494,7 +508,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                   {game.name}
                 </h3>
                 <p className="text-xs text-slate-200/90 truncate">
-                  {game.developer ? `${t({ th: 'ผู้พัฒนา', en: 'Developer', ja: '開発' })}: ${game.developer}` : ''}
+                  {game.developer ? `${t({ th: 'ผู้พัฒนา', en: 'Developer', ja: '開発', ko: '개발자', zh: '开发者' })}: ${game.developer}` : ''}
                   {game.developer && game.category ? ' • ' : ''}
                   {game.category}
                 </p>
@@ -508,7 +522,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2">
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {t({ th: 'เวอร์ชันที่รองรับ', en: 'Supported Version', ja: '対応バージョン' })}
+                  {t({ th: 'เวอร์ชันที่รองรับ', en: 'Supported Version', ja: '対応バージョン', ko: '지원 버전', zh: '支持版本' })}
                 </div>
                 <div className="font-num font-bold text-slate-900 dark:text-white mt-0.5 truncate">
                   {game.supportedGameVersion || '-'}
@@ -516,7 +530,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
               </div>
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2">
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {t({ th: 'ขนาดแพตช์', en: 'Patch Size', ja: 'パッチサイズ' })}
+                  {t({ th: 'ขนาดแพตช์', en: 'Patch Size', ja: 'パッチサイズ', ko: '패치 용량', zh: '补丁大小' })}
                 </div>
                 <div className="font-num font-bold text-slate-900 dark:text-white mt-0.5 flex items-center gap-1">
                   <HardDrive className="w-3.5 h-3.5 text-sky-500" />
@@ -525,7 +539,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
               </div>
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2 col-span-2 sm:col-span-1">
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {t({ th: 'ผู้แปลภาษาไทย', en: 'Translator', ja: '翻訳' })}
+                  {t({ th: 'ผู้แปลภาษาไทย', en: 'Translator', ja: '翻訳', ko: '태국어 번역', zh: '泰语翻译' })}
                 </div>
                 <div className="font-semibold text-slate-900 dark:text-white mt-0.5 truncate">
                   {game.translator}
@@ -537,7 +551,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
             {game.platforms?.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <span className="font-medium">
-                  {t({ th: 'แพลตฟอร์มที่รองรับ:', en: 'Platforms:', ja: '対応プラットフォーム:' })}
+                  {t({ th: 'แพลตฟอร์มที่รองรับ:', en: 'Platforms:', ja: '対応プラットフォーム:', ko: '지원 플랫폼:', zh: '支持平台：' })}
                 </span>
                 <PlatformBadges platforms={game.platforms} />
               </div>
@@ -557,6 +571,8 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                       th: 'เปิดและติดตั้งผ่าน Thai Mod Hub',
                       en: 'Open & Install via Thai Mod Hub',
                       ja: 'Thai Mod Hub で開いてインストール',
+                      ko: 'Thai Mod Hub로 열기 및 설치',
+                      zh: '通过 Thai Mod Hub 打开并安装',
                     })}
                   </span>
                 </button>
@@ -568,6 +584,8 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                     th: 'ยังไม่ได้ติดตั้ง Thai Mod Hub?',
                     en: 'Haven’t installed Thai Mod Hub?',
                     ja: 'Thai Mod Hub を未インストールですか？',
+                    ko: '아직 Thai Mod Hub를 설치하지 않으셨나요?',
+                    zh: '尚未安装 Thai Mod Hub？',
                   })}
                 </span>
                 <button
@@ -575,7 +593,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                   onClick={() => setMissingAppOpen(true)}
                   className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
                 >
-                  {t({ th: 'ดาวน์โหลดที่นี่', en: 'Download here', ja: 'こちらから入手' })}
+                  {t({ th: 'ดาวน์โหลดที่นี่', en: 'Download here', ja: 'こちらから入手', ko: '여기서 다운로드', zh: '在此下载' })}
                 </button>
               </p>
             </div>
@@ -590,6 +608,8 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                       th: 'ติดตั้งผ่านเบราว์เซอร์โดยตรง (Chrome / Edge บนคอม)',
                       en: 'Direct Browser Install (Desktop Chrome / Edge)',
                       ja: 'ブラウザから直接インストール（PC版 Chrome / Edge）',
+                      ko: '브라우저 직접 설치 (PC Chrome / Edge)',
+                      zh: '浏览器直接安装（电脑端 Chrome / Edge）',
                     })}
                   </span>
                 </div>
@@ -602,6 +622,8 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                       th: 'ยังไม่ได้ลงแอป Thai Mod Hub? กดเลือกโฟลเดอร์หลักของตัวเกมเพื่อให้เว็บดาวน์โหลดและแตกไฟล์ ZIP ไปวางทับให้อัตโนมัติได้เลยครับ',
                       en: 'Pick your game folder and let the browser download and extract the ZIP patch automatically.',
                       ja: 'ゲームフォルダを選択すると、ZIPパッチを自動ダウンロード・展開します。',
+                      ko: '게임 폴더를 선택하면 브라우저가 ZIP 패치를 자동으로 다운로드하고 압축을 풀어 적용해 줍니다.',
+                      zh: '选择游戏主目录后，浏览器将自动下载并解压 ZIP 补丁覆盖安装。',
                     })}
                   </p>
 
@@ -623,6 +645,8 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                             th: 'เลือกโฟลเดอร์เกมและติดตั้งเลย',
                             en: 'Select Game Folder & Install',
                             ja: 'ゲームフォルダを選んでインストール',
+                            ko: '게임 폴더 선택 및 설치',
+                            zh: '选择游戏目录并安装',
                           })}
                     </span>
                   </button>
@@ -668,11 +692,15 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                         th: 'แพตช์ของเกมนี้เป็นไฟล์ระบบเฉพาะ (ไม่ใช่ .zip) กรุณาติดตั้งผ่านแอป Thai Mod Hub ด้านบนครับ',
                         en: 'This patch uses a dedicated binary format (non-ZIP). Please install via the Thai Mod Hub app above.',
                         ja: 'このパッチは専用形式（ZIP以外）のため、上の Thai Mod Hub アプリからインストールしてください。',
+                        ko: '이 패치는 전용 형식(ZIP 아님)입니다. 위의 Thai Mod Hub 앱을 통해 설치해 주세요.',
+                        zh: '此补丁为专用格式（非 .zip），请通过上方 Thai Mod Hub 应用安装。',
                       })
                     : t({
                         th: 'เบราว์เซอร์ของคุณยังไม่รองรับการเขียนโฟลเดอร์เกมโดยตรง แนะนำให้เปิดผ่านแอป Thai Mod Hub หรือใช้ Chrome/Edge บนคอมพิวเตอร์ครับ',
                         en: 'Your browser does not support direct folder writes. Please use the Thai Mod Hub app or desktop Chrome/Edge.',
                         ja: 'お使いのブラウザは直接フォルダ書き込み非対応です。Thai Mod Hub アプリまたは PC版 Chrome/Edge をご利用ください。',
+                        ko: '현재 브라우저는 폴더 직접 쓰기를 지원하지 않습니다. Thai Mod Hub 앱이나 PC Chrome/Edge를 이용해 주세요.',
+                        zh: '当前浏览器不支持直接写入游戏目录，请使用 Thai Mod Hub 应用或电脑端 Chrome/Edge。',
                       })}{' '}
                   <a
                     href={pcHubUrl}
@@ -680,7 +708,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                     rel="noopener noreferrer"
                     className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline"
                   >
-                    {t({ th: 'ดาวน์โหลด Thai Mod Hub', en: 'Get Thai Mod Hub', ja: 'アプリを入手' })}
+                    {t({ th: 'ดาวน์โหลด Thai Mod Hub', en: 'Get Thai Mod Hub', ja: 'アプリを入手', ko: 'Thai Mod Hub 받기', zh: '获取 Thai Mod Hub' })}
                   </a>
                 </p>
               )}
@@ -706,7 +734,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-4 space-y-1.5">
                 <div className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>{t({ th: 'รายละเอียดแพตช์ & อัปเดต', en: 'Patch Notes & Details', ja: 'パッチノート・詳細' })}</span>
+                  <span>{t({ th: 'รายละเอียดแพตช์ & อัปเดต', en: 'Patch Notes & Details', ja: 'パッチノート・詳細', ko: '패치 노트 및 상세', zh: '补丁说明与详情' })}</span>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
                   {changelog}
@@ -733,6 +761,8 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                     th: 'หน้าเกมเดิม / เวอร์ชันเก่า (itch.io)',
                     en: 'Legacy Version / Old Page (itch.io)',
                     ja: '旧ページ / 旧バージョン (itch.io)',
+                    ko: '구버전 / 이전 페이지 (itch.io)',
+                    zh: '旧版本 / 原页面 (itch.io)',
                   })}
                 </span>
               </a>
@@ -743,12 +773,12 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>{t({ th: 'พูดคุย / แจ้งบั๊ก (Discord)', en: 'Discuss / Report Bug (Discord)', ja: '質問・バグ報告 (Discord)' })}</span>
+                <span>{t({ th: 'พูดคุย / แจ้งบั๊ก (Discord)', en: 'Discuss / Report Bug (Discord)', ja: '質問・バグ報告 (Discord)', ko: '토론 / 버그 제보 (Discord)', zh: '讨论 / 反馈 Bug (Discord)' })}</span>
               </a>
               {(game.storeUrl || game.patreonUrl) && (
                 <>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-auto mr-1">
-                    {t({ th: 'สนับสนุนผู้พัฒนาต้นฉบับ:', en: 'Original Creator:', ja: '原作者を応援:' })}
+                    {t({ th: 'สนับสนุนผู้พัฒนาต้นฉบับ:', en: 'Original Creator:', ja: '原作者を応援:', ko: '원작자 후원:', zh: '支持原作者：' })}
                   </span>
                   {game.storeUrl && (
                     <a
@@ -758,7 +788,7 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200"
                     >
                       <ExternalLink className="w-3 h-3" />
-                      <span>{t({ th: 'หน้าเกมต้นฉบับ', en: 'Original Game Page', ja: '原作ページ' })}</span>
+                      <span>{t({ th: 'หน้าเกมต้นฉบับ', en: 'Original Game Page', ja: '原作ページ', ko: '원작 페이지', zh: '原作页面' })}</span>
                     </a>
                   )}
                   {game.patreonUrl && (
@@ -797,7 +827,7 @@ interface GameCatalogCardProps {
 export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
   const { siteLang, setPage } = useApp();
   const { bySlug: updatesBySlug } = useGameUpdates();
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const [missingAppOpen, setMissingAppOpen] = useState(false);
   const cancelFallbackRef = useRef<(() => void) | null>(null);
 
@@ -854,7 +884,7 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
             {hasDevlogs && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/90 text-slate-950 text-[10px] font-bold shadow backdrop-blur-sm">
                 <Newspaper className="w-2.5 h-2.5" />
-                <span>{t({ th: 'อัปเดต', en: 'Devlog', ja: '更新' })}</span>
+                <span>{t({ th: 'อัปเดต', en: 'Devlog', ja: '更新', ko: '업데이트', zh: '更新' })}</span>
               </span>
             )}
           </div>
@@ -888,7 +918,7 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
               <PlatformBadges platforms={game.platforms} compact />
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-              {game.developer ? `${t({ th: 'โดย', en: 'By', ja: '制作:' })} ${game.developer}` : game.category}
+              {game.developer ? `${t({ th: 'โดย', en: 'By', ja: '制作:', ko: '제작:', zh: '开发者：' })} ${game.developer}` : game.category}
             </p>
           </div>
 
@@ -919,6 +949,8 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
                     th: 'เปิดและติดตั้งผ่าน Thai Mod Hub',
                     en: 'Open & Install via Thai Mod Hub',
                     ja: 'Thai Mod Hub で開いてインストール',
+                    ko: 'Thai Mod Hub로 열기 및 설치',
+                    zh: '通过 Thai Mod Hub 打开并安装',
                   })}
                 </span>
               </button>
@@ -930,7 +962,7 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
                 className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer transition-colors"
               >
                 <FileText className="w-3.5 h-3.5 shrink-0" />
-                <span>{t({ th: 'รายละเอียด', en: 'Details', ja: '詳細' })}</span>
+                <span>{t({ th: 'รายละเอียด', en: 'Details', ja: '詳細', ko: '상세', zh: '详情' })}</span>
               </button>
               {hasDevlogs && matchedUpdate && (
                 <button
@@ -942,7 +974,7 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
                   className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-400/40 bg-sky-500/12 hover:bg-sky-500/22 text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer transition-colors"
                 >
                   <Newspaper className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{t({ th: 'ข่าวสาร', en: 'Devlogs', ja: '更新情報' })}</span>
+                  <span className="truncate">{t({ th: 'ข่าวสาร', en: 'Devlogs', ja: '更新情報', ko: '소식', zh: '动态' })}</span>
                 </button>
               )}
             </div>

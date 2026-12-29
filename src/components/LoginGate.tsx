@@ -429,8 +429,8 @@ export function LoginGate() {
                       <span className="font-mono">{currentHostname}</span>
                       <span>
                         {copiedDomain
-                          ? t({ th: '(คัดลอกแล้ว)', en: '(Copied)', ja: '(コピー済)' })
-                          : t({ th: 'คัดลอกโดเมน', en: 'Copy domain', ja: 'コピー' })}
+                          ? t({ th: '(คัดลอกแล้ว)', en: '(Copied)', ja: '(コピー済)', ko: '(복사됨)', zh: '(已复制)' })
+                          : t({ th: 'คัดลอกโดเมน', en: 'Copy domain', ja: 'コピー', ko: '도메인 복사', zh: '复制域名' })}
                       </span>
                     </button>
                   )}

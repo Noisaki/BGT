@@ -255,7 +255,7 @@ export function EvalPage() {
     copyCurrentPageLink,
     showToast,
   } = useApp();
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
 
   const [search, setSearch] = useState('');
@@ -466,6 +466,8 @@ export function EvalPage() {
           th: '⚠️ กรุณาเลือกเกมที่ต้องการประเมินในขั้นตอนที่ 1 ก่อนครับ',
           en: '⚠️ Please pick a game to review in Step 1 first.',
           ja: '⚠️ 先にステップ1でゲームを選択してください。',
+          ko: '⚠️ 먼저 1단계에서 평가할 게임을 선택해 주세요.',
+          zh: '⚠️ 请先在第 1 步选择要评价的游戏。',
         })
       );
       scrollToStep(1);
@@ -490,6 +492,8 @@ export function EvalPage() {
           th: `⏳ คุณส่งแบบประเมินเกมนี้ไปแล้ว กรุณารออีกประมาณ ${mins} นาทีครับ`,
           en: `⏳ You already reviewed this game. Please wait about ${mins} min.`,
           ja: `⏳ このゲームは送信済みです。あと約${mins}分お待ちください。`,
+          ko: `⏳ 이미 이 게임의 리뷰를 제출하셨습니다. 약 ${mins}분 후에 다시 시도해 주세요.`,
+          zh: `⏳ 您已提交过该游戏的评价，请等待约 ${mins} 分钟后再试。`,
         })
       );
       return;
@@ -501,6 +505,8 @@ export function EvalPage() {
           th: `⭐ ยังให้คะแนนไม่ครบครับ (เลือกแล้ว ${ratedCount}/4 หัวข้อ) กรุณาเลือกให้ครบทุกข้อก่อนส่ง`,
           en: `⭐ Please finish rating all 4 criteria (${ratedCount}/4 selected) before submitting.`,
           ja: `⭐ 送信前に4項目すべてを選択してください（${ratedCount}/4 選択済み）。`,
+          ko: `⭐ 제출하기 전에 4개 항목을 모두 선택해 주세요 (${ratedCount}/4 선택됨).`,
+          zh: `⭐ 提交前请先完成全部 4 项评分（已选 ${ratedCount}/4）。`,
         })
       );
       scrollToStep(2);
@@ -513,6 +519,8 @@ export function EvalPage() {
           th: '⚠️ พบตัวอักษรหรือตัวเลขซ้ำติดกันเกิน 6 ตัว กรุณาแก้ไขข้อความหรือเว้นว่างไว้ครับ',
           en: '⚠️ Repeated spam characters (6+) detected. Please edit your note or leave it blank.',
           ja: '⚠️ 同じ文字・数字が6文字以上連続しています。修正するか空欄にしてください。',
+          ko: '⚠️ 같은 문자나 숫자가 6자 이상 연속 입력되었습니다. 수정하거나 비워 두세요.',
+          zh: '⚠️ 检测到连续重复 6 个以上的字符，请修改内容或留空。',
         })
       );
       scrollToStep(3);
@@ -557,6 +565,8 @@ export function EvalPage() {
           th: '🎉 ส่งแบบประเมินเรียบร้อยแล้ว ขอบคุณมากครับ!',
           en: '🎉 Review submitted. Thank you!',
           ja: '🎉 レビューを送信しました。ありがとうございます！',
+          ko: '🎉 리뷰가 제출되었습니다. 소중한 의견 감사합니다!',
+          zh: '🎉 评价已提交，非常感谢您的反馈！',
         })
       );
     }, 520);
@@ -618,6 +628,8 @@ export function EvalPage() {
                 th: 'ประเมินคุณภาพงานแปลไทย · ส่งฟรี ไม่ต้องล็อกอิน',
                 en: 'Translation Quality Review · No sign-in required',
                 ja: '翻訳品質レビュー · ログイン不要で送信可能',
+                ko: '태국어 번역 품질 리뷰 · 로그인 없이 무료 제출',
+                zh: '泰语翻译品质评价 · 无需登录即可提交',
               })}
             </div>
             <h1 className="font-display font-bold text-2xl sm:text-3xl lg:text-[2.1rem] text-slate-900 dark:text-white leading-tight [text-wrap:balance]">
@@ -625,6 +637,8 @@ export function EvalPage() {
                 th: 'ช่วยติชมงานแปลไทยให้ดียิ่งขึ้น',
                 en: 'Help Us Polish Thai Translations',
                 ja: 'タイ語翻訳をより良くするためのご意見をお聞かせください',
+                ko: '더 나은 번역을 위해 의견을 들려주세요',
+                zh: '帮助我们把泰语翻译打磨得更好',
               })}
             </h1>
             <p className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
@@ -632,6 +646,8 @@ export function EvalPage() {
                 th: 'เลือกเกมที่เล่นแล้ว กดอิโมจิให้คะแนน 4 หัวข้อ และเขียนข้อเสนอแนะสั้นๆ ได้เลย ใช้เวลาไม่ถึง 1 นาทีครับ',
                 en: 'Pick a game you played, tap emoji scores for 4 criteria, and share a quick note in under a minute.',
                 ja: '遊んだゲームを選んで4項目を絵文字で評価するだけ。1分以内で簡単に送れます。',
+                ko: '플레이한 게임을 고르고 4개 항목을 이모지로 평가해 보세요. 1분이면 충분해요.',
+                zh: '选择玩过的游戏，用表情为 4 项指标打分并附上简短建议，不到 1 分钟即可完成。',
               })}
             </p>
           </div>
@@ -644,7 +660,7 @@ export function EvalPage() {
               className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl border border-rose-400/35 bg-rose-500/10 hover:bg-rose-500/20 text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-200 transition-colors whitespace-nowrap"
             >
               <ExternalLink className="w-4 h-4 shrink-0" />
-              <span>{t({ th: 'หน้าเกมเดิม (itch.io)', en: 'Legacy Games (itch.io)', ja: '旧版・過去作 (itch.io)' })}</span>
+              <span>{t({ th: 'หน้าเกมเดิม (itch.io)', en: 'Legacy Games (itch.io)', ja: '旧版・過去作 (itch.io)', ko: '구버전 / 이전 게임 (itch.io)', zh: '旧版 / 往期游戏 (itch.io)' })}</span>
             </a>
             <button
               type="button"
@@ -652,7 +668,7 @@ export function EvalPage() {
               className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl border border-slate-300/80 dark:border-white/15 bg-white/70 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Link2 className="w-4 h-4 shrink-0" />
-              <span>{t({ th: 'คัดลอกลิงก์', en: 'Copy Link', ja: 'リンクをコピー' })}</span>
+              <span>{t({ th: 'คัดลอกลิงก์', en: 'Copy Link', ja: 'リンクをコピー', ko: '링크 복사', zh: '复制链接' })}</span>
             </button>
           </div>
         </div>
@@ -665,6 +681,8 @@ export function EvalPage() {
                 th: 'ความคืบหน้าแบบประเมิน',
                 en: 'Review progress',
                 ja: '入力の進み具合',
+                ko: '리뷰 작성 진행도',
+                zh: '评价填写进度',
               })}
             </span>
             <span className="font-num font-bold text-emerald-700 dark:text-emerald-300">
@@ -683,20 +701,20 @@ export function EvalPage() {
               {
                 num: 1 as const,
                 done: Boolean(selectedGameObj),
-                short: t({ th: '1. เลือกเกม', en: '1. Game', ja: '1. ゲーム' }),
-                full: t({ th: '1. เลือกเกมที่เล่น', en: '1. Pick a Game', ja: '1. ゲーム選択' }),
+                short: t({ th: '1. เลือกเกม', en: '1. Game', ja: '1. ゲーム', ko: '1. 게임', zh: '1. 选游戏' }),
+                full: t({ th: '1. เลือกเกมที่เล่น', en: '1. Pick a Game', ja: '1. ゲーム選択', ko: '1. 게임 선택', zh: '1. 选择游玩的游戏' }),
               },
               {
                 num: 2 as const,
                 done: allRated,
-                short: t({ th: `2. คะแนน (${ratedCount}/4)`, en: `2. Rate (${ratedCount}/4)`, ja: `2. 評価 (${ratedCount}/4)` }),
-                full: t({ th: `2. ให้คะแนน 4 หัวข้อ (${ratedCount}/4)`, en: `2. Rate 4 Criteria (${ratedCount}/4)`, ja: `2. 4項目を評価 (${ratedCount}/4)` }),
+                short: t({ th: `2. คะแนน (${ratedCount}/4)`, en: `2. Rate (${ratedCount}/4)`, ja: `2. 評価 (${ratedCount}/4)`, ko: `2. 평가 (${ratedCount}/4)`, zh: `2. 评分 (${ratedCount}/4)` }),
+                full: t({ th: `2. ให้คะแนน 4 หัวข้อ (${ratedCount}/4)`, en: `2. Rate 4 Criteria (${ratedCount}/4)`, ja: `2. 4項目を評価 (${ratedCount}/4)`, ko: `2. 4개 항목 평가 (${ratedCount}/4)`, zh: `2. 四项评分 (${ratedCount}/4)` }),
               },
               {
                 num: 3 as const,
                 done: allRated && !hasSpamText && !isOnCooldown,
-                short: t({ th: '3. ส่งประเมิน', en: '3. Submit', ja: '3. 送信' }),
-                full: t({ th: '3. เขียนติชม & ส่ง', en: '3. Feedback & Send', ja: '3. 感想・送信' }),
+                short: t({ th: '3. ส่งประเมิน', en: '3. Submit', ja: '3. 送信', ko: '3. 제출', zh: '3. 提交' }),
+                full: t({ th: '3. เขียนติชม & ส่ง', en: '3. Feedback & Send', ja: '3. 感想・送信', ko: '3. 의견 작성 및 제출', zh: '3. 填写建议并提交' }),
               },
             ].map((s) => (
               <button
@@ -749,13 +767,15 @@ export function EvalPage() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
             <div className="space-y-1">
               <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                {t({ th: 'ขั้นตอนที่ 1 จาก 3', en: 'Step 1 of 3', ja: 'ステップ 1 / 3' })}
+                {t({ th: 'ขั้นตอนที่ 1 จาก 3', en: 'Step 1 of 3', ja: 'ステップ 1 / 3', ko: '1 / 3 단계', zh: '第 1 / 3 步' })}
               </div>
               <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
                 {t({
                   th: `เลือกเกมที่ต้องการประเมิน (${filteredGames.length})`,
                   en: `Choose a Game to Review (${filteredGames.length})`,
                   ja: `評価するゲームを選択 (${filteredGames.length})`,
+                  ko: `평가할 게임 선택 (${filteredGames.length})`,
+                  zh: `选择要评价的游戏 (${filteredGames.length})`,
                 })}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
@@ -763,6 +783,8 @@ export function EvalPage() {
                   th: 'รวมเกมจากทุกแหล่งไว้ที่นี่แล้ว (กรองชื่อซ้ำอัตโนมัติ)',
                   en: 'All games combined from Firebase, Thai Mod Hub, and itch.io (auto-deduplicated).',
                   ja: 'Firebase・Thai Mod Hub・itch.ioの全ゲームを重複なしでまとめています。',
+                  ko: '모든 출처의 게임을 한곳에 모았습니다 (중복 자동 제외).',
+                  zh: '已汇总所有来源的游戏（自动去重）。',
                 })}
               </p>
             </div>
@@ -774,7 +796,7 @@ export function EvalPage() {
                 className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold cursor-pointer transition-colors self-start md:self-auto whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4" />
-                <span>{t({ th: 'เพิ่ม/จัดการเกม', en: 'Manage Games', ja: 'ゲーム管理' })}</span>
+                <span>{t({ th: 'เพิ่ม/จัดการเกม', en: 'Manage Games', ja: 'ゲーム管理', ko: '게임 관리', zh: '管理游戏' })}</span>
               </button>
             )}
           </div>
@@ -791,6 +813,8 @@ export function EvalPage() {
                   th: 'พิมพ์ค้นหาชื่อเกม เช่น Smoke Room, Arches...',
                   en: 'Search games (e.g. Smoke Room, Arches)...',
                   ja: 'ゲーム名を検索...',
+                  ko: '게임 이름 검색 (예: Smoke Room, Arches)...',
+                  zh: '搜索游戏名称（如 Smoke Room, Arches）...',
                 })}
                 className="min-h-[44px] w-full pl-10 pr-4 py-2.5 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/90 dark:bg-slate-950/60 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/50"
               />
@@ -799,11 +823,11 @@ export function EvalPage() {
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
               {(
                 [
-                  { id: 'all' as const, label: t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' }), count: unifiedGames.length },
+                  { id: 'all' as const, label: t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて', ko: '전체', zh: '全部' }), count: unifiedGames.length },
                   { id: 'hub' as const, label: 'Thai Mod Hub', count: sourceCounts.hub },
                   { id: 'itch' as const, label: 'itch.io', count: sourceCounts.itch },
                   ...(sourceCounts.firebase > 0
-                    ? [{ id: 'firebase' as const, label: t({ th: 'แอดมินเพิ่ม', en: 'Featured', ja: '追加' }), count: sourceCounts.firebase }]
+                    ? [{ id: 'firebase' as const, label: t({ th: 'แอดมินเพิ่ม', en: 'Featured', ja: '追加', ko: '추천', zh: '精选' }), count: sourceCounts.firebase }]
                     : []),
                 ]
               ).map((sf) => (
@@ -835,7 +859,7 @@ export function EvalPage() {
                       : 'border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
                   }`}
                 >
-                  {g === 'all' ? t({ th: 'ทุกแนว', en: 'Any', ja: '全種' }) : g}
+                  {g === 'all' ? t({ th: 'ทุกแนว', en: 'Any', ja: '全種', ko: '전체 장르', zh: '全类型' }) : g}
                 </button>
               ))}
             </div>
@@ -848,6 +872,8 @@ export function EvalPage() {
                   th: 'ไม่พบเกมที่ตรงกับตัวกรองหรือคำค้นหาครับ ลองล้างคำค้นหาหรือเลือก "ทั้งหมด" ดูนะ',
                   en: 'No games match your search or filter. Try clearing the search or picking "All".',
                   ja: '条件に合うゲームが見つかりませんでした。検索条件をリセットしてみてください。',
+                  ko: '검색어나 필터와 일치하는 게임이 없습니다. 검색어를 지우거나 "전체"를 선택해 보세요.',
+                  zh: '未找到符合筛选或搜索条件的游戏，请尝试清空关键词或选择“全部”。',
                 })}
               </p>
               <button
@@ -859,7 +885,7 @@ export function EvalPage() {
                 }}
                 className="min-h-[44px] px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold cursor-pointer"
               >
-                {t({ th: 'แสดงเกมทั้งหมด', en: 'Show All Games', ja: 'すべて表示' })}
+                {t({ th: 'แสดงเกมทั้งหมด', en: 'Show All Games', ja: 'すべて表示', ko: '모든 게임 보기', zh: '显示全部游戏' })}
               </button>
             </div>
           ) : (
@@ -931,9 +957,9 @@ export function EvalPage() {
                           <span>
                             {g.tag}
                             {onCooldown
-                              ? ` · ${t({ th: `รอ ${minsLeft} นาที`, en: `${minsLeft}m left`, ja: `あと${minsLeft}分` })}`
+                              ? ` · ${t({ th: `รอ ${minsLeft} นาที`, en: `${minsLeft}m left`, ja: `あと${minsLeft}分`, ko: `${minsLeft}분 남음`, zh: `剩 ${minsLeft} 分钟` })}`
                               : active
-                                ? ` · ${t({ th: 'เลือกอยู่', en: 'Selected', ja: '選択中' })}`
+                                ? ` · ${t({ th: 'เลือกอยู่', en: 'Selected', ja: '選択中', ko: '선택됨', zh: '已选择' })}`
                                 : ''}
                           </span>
                         </div>
@@ -945,8 +971,8 @@ export function EvalPage() {
                         href={g.itchUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={t({ th: 'เปิดหน้าเกมเดิมบน itch.io', en: 'Open legacy itch.io page', ja: 'itch.ioのページを開く' })}
-                        aria-label={t({ th: `เปิด ${g.displayName} บน itch.io`, en: `Open ${g.displayName} on itch.io`, ja: `${g.displayName}をitch.ioで開く` })}
+                        title={t({ th: 'เปิดหน้าเกมเดิมบน itch.io', en: 'Open legacy itch.io page', ja: 'itch.ioのページを開く', ko: 'itch.io 이전 페이지 열기', zh: '打开 itch.io 原页面' })}
+                        aria-label={t({ th: `เปิด ${g.displayName} บน itch.io`, en: `Open ${g.displayName} on itch.io`, ja: `${g.displayName}をitch.ioで開く`, ko: `itch.io에서 ${g.displayName} 열기`, zh: `在 itch.io 打开 ${g.displayName}` })}
                         className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-lg border border-slate-200/80 dark:border-white/15 bg-white/90 dark:bg-slate-900/90 text-slate-600 dark:text-slate-300 hover:text-rose-500 hover:border-rose-400/50 flex items-center justify-center transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -967,13 +993,15 @@ export function EvalPage() {
           <div className="lg:col-span-8 rounded-3xl border border-slate-200/90 dark:border-white/10 bg-white/85 dark:bg-[#0F172A]/75 backdrop-blur-xl p-4 sm:p-6 lg:p-7 shadow-lg shadow-slate-900/5 space-y-5">
             <div className="space-y-1">
               <div className="text-xs font-semibold text-sky-700 dark:text-sky-300">
-                {t({ th: 'ขั้นตอนที่ 2 จาก 3', en: 'Step 2 of 3', ja: 'ステップ 2 / 3' })}
+                {t({ th: 'ขั้นตอนที่ 2 จาก 3', en: 'Step 2 of 3', ja: 'ステップ 2 / 3', ko: '2 / 3 단계', zh: '第 2 / 3 步' })}
               </div>
               <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
                 {t({
                   th: 'กดให้คะแนน 4 หัวข้อ',
                   en: 'Rate 4 Translation Criteria',
                   ja: '4つの項目を評価してください',
+                  ko: '4개 항목을 평가해 주세요',
+                  zh: '为 4 项翻译标准打分',
                 })}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
@@ -981,6 +1009,8 @@ export function EvalPage() {
                   th: 'แตะเลือกอิโมจิที่ตรงกับความรู้สึกของคุณที่สุด (ค่าเริ่มต้นยังไม่ถูกเลือก กรุณาเลือกให้ครบทั้ง 4 ข้อ)',
                   en: 'Tap the emoji that matches your experience (all 4 start unselected and are required).',
                   ja: '当てはまる絵文字をタップしてください（4項目すべて必須です）。',
+                  ko: '가장 잘 맞는 이모지를 탭해 주세요 (4개 항목 모두 필수 선택입니다).',
+                  zh: '点击最符合您感受的表情图标（默认未选，4 项均为必选）。',
                 })}
               </p>
             </div>
@@ -1014,7 +1044,7 @@ export function EvalPage() {
                       >
                         {currentOpt
                           ? `${currentOpt.emoji} ${currentOpt.label[siteLang]} (${currentOpt.val}/5)`
-                          : t({ th: 'ยังไม่เลือก', en: 'Not rated yet', ja: '未選択' })}
+                          : t({ th: 'ยังไม่เลือก', en: 'Not rated yet', ja: '未選択', ko: '미선택', zh: '未评分' })}
                       </span>
                     </div>
 
@@ -1066,6 +1096,8 @@ export function EvalPage() {
                   th: 'การ์ดพรีวิวคะแนนประเมินรวม',
                   en: 'Live Review Preview',
                   ja: '総合スコア・プレビュー',
+                  ko: '실시간 종합 점수 미리보기',
+                  zh: '总分实时预览',
                 })}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -1073,6 +1105,8 @@ export function EvalPage() {
                   th: 'อัปเดตสดตามหัวข้อที่คุณกดเลือก',
                   en: 'Updates instantly as you rate each item',
                   ja: '評価に合わせてリアルタイム更新されます',
+                  ko: '항목을 선택할 때마다 실시간으로 반영됩니다',
+                  zh: '随您的选择实时更新',
                 })}
               </div>
             </div>
@@ -1098,14 +1132,14 @@ export function EvalPage() {
               </div>
             ) : (
               <div className="p-3 rounded-2xl border border-dashed border-slate-300 dark:border-white/15 text-xs text-slate-500 dark:text-slate-400 text-center">
-                {t({ th: 'ยังไม่ได้เลือกเกม', en: 'No game selected', ja: 'ゲーム未選択' })}
+                {t({ th: 'ยังไม่ได้เลือกเกม', en: 'No game selected', ja: 'ゲーム未選択', ko: '선택된 게임 없음', zh: '尚未选择游戏' })}
               </div>
             )}
 
             {/* Total Score Readout */}
             <div className="rounded-2xl bg-slate-100/80 dark:bg-slate-950/60 border border-slate-200/70 dark:border-white/10 p-5 text-center space-y-2">
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {t({ th: 'คะแนนรวม', en: 'Total Score', ja: '合計スコア' })}
+                {t({ th: 'คะแนนรวม', en: 'Total Score', ja: '合計スコア', ko: '총점', zh: '总分' })}
               </div>
               <div
                 key={allRated ? totalScore : 'pending'}
@@ -1123,7 +1157,7 @@ export function EvalPage() {
                   >
                     <Star className="w-3.5 h-3.5 fill-current" />
                     <span>
-                      {t({ th: 'เกรด', en: 'Grade', ja: '評価' })} {tier.badge} · {localizedTier.label}
+                      {t({ th: 'เกรด', en: 'Grade', ja: '評価', ko: '등급', zh: '评级' })} {tier.badge} · {localizedTier.label}
                     </span>
                   </div>
                   <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed pt-1">
@@ -1136,6 +1170,8 @@ export function EvalPage() {
                     th: `เลือกแล้ว ${ratedCount}/4 หัวข้อ กรุณาเลือกให้ครบก่อนกดส่งครับ`,
                     en: `Rated ${ratedCount}/4 criteria. Please complete all 4 to see your grade.`,
                     ja: `${ratedCount}/4 項目を選択済み。全4項目で総合評価が表示されます。`,
+                    ko: `${ratedCount}/4개 항목 선택됨. 4개 모두 평가하면 종합 등급이 표시됩니다.`,
+                    zh: `已评分 ${ratedCount}/4 项，完成全部 4 项即可查看综合评级。`,
                   })}
                 </p>
               )}
@@ -1147,10 +1183,10 @@ export function EvalPage() {
                 const v = ratings[q.key];
                 const opt = v ? RATING_OPTIONS.find((o) => o.val === v) : null;
                 const shortTitle = [
-                  t({ th: 'ความลื่นไหลของภาษา', en: 'Fluency', ja: '自然さ' }),
-                  t({ th: 'ความถูกต้องคำศัพท์', en: 'Accuracy', ja: '正確さ' }),
-                  t({ th: 'ฟอนต์ & UI ในเกม', en: 'Font & UI', ja: 'フォント・UI' }),
-                  t({ th: 'ความประทับใจรวม', en: 'Overall', ja: '総合満足度' }),
+                  t({ th: 'ความลื่นไหลของภาษา', en: 'Fluency', ja: '自然さ', ko: '자연스러움', zh: '流畅度' }),
+                  t({ th: 'ความถูกต้องคำศัพท์', en: 'Accuracy', ja: '正確さ', ko: '정확성', zh: '准确度' }),
+                  t({ th: 'ฟอนต์ & UI ในเกม', en: 'Font & UI', ja: 'フォント・UI', ko: '폰트 · UI', zh: '字体与 UI' }),
+                  t({ th: 'ความประทับใจรวม', en: 'Overall', ja: '総合満足度', ko: '종합 만족도', zh: '整体满意度' }),
                 ][idx];
                 return (
                   <div
@@ -1177,8 +1213,8 @@ export function EvalPage() {
             >
               <span>
                 {allRated
-                  ? t({ th: 'ไปขั้นตอนที่ 3 · ส่งประเมิน', en: 'Go to Step 3 · Submit', ja: 'ステップ3へ進む' })
-                  : t({ th: 'ข้ามไปเขียนข้อเสนอแนะ', en: 'Jump to Feedback', ja: '感想欄へ移動' })}
+                  ? t({ th: 'ไปขั้นตอนที่ 3 · ส่งประเมิน', en: 'Go to Step 3 · Submit', ja: 'ステップ3へ進む', ko: '3단계로 이동 · 제출하기', zh: '前往第 3 步 · 提交' })
+                  : t({ th: 'ข้ามไปเขียนข้อเสนอแนะ', en: 'Jump to Feedback', ja: '感想欄へ移動', ko: '의견 작성란으로 이동', zh: '跳转至建议栏' })}
               </span>
             </button>
           </aside>
@@ -1191,13 +1227,15 @@ export function EvalPage() {
         >
           <div className="space-y-1">
             <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-              {t({ th: 'ขั้นตอนที่ 3 จาก 3', en: 'Step 3 of 3', ja: 'ステップ 3 / 3' })}
+              {t({ th: 'ขั้นตอนที่ 3 จาก 3', en: 'Step 3 of 3', ja: 'ステップ 3 / 3', ko: '3 / 3 단계', zh: '第 3 / 3 步' })}
             </div>
             <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white">
               {t({
                 th: 'เขียนติชมเพิ่มเติม (ไม่บังคับ) & กดส่ง',
                 en: 'Optional Feedback & Submit',
                 ja: '感想・改善点（任意）と送信',
+                ko: '추가 의견 작성 (선택) 및 제출',
+                zh: '补充建议（选填）并提交',
               })}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
@@ -1205,6 +1243,8 @@ export function EvalPage() {
                 th: 'ทุกข้อความส่งตรงให้ทีมแปลอ่านเพื่อปรับปรุงแพตช์เวอร์ชันถัดไปให้ดียิ่งขึ้นครับ',
                 en: 'Every note goes directly to the translation team to improve future patch updates.',
                 ja: 'お寄せいただいたご意見は今後のパッチ改善に活用されます。',
+                ko: '남겨주신 모든 의견은 번역팀에 전달되어 다음 패치 개선에 반영됩니다.',
+                zh: '每条留言都会直达翻译团队，用于持续优化后续补丁版本。',
               })}
             </p>
           </div>
@@ -1212,7 +1252,7 @@ export function EvalPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label className="block space-y-2">
               <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                {t({ th: 'ความประทับใจ / ฉากที่ชอบ', en: 'What you loved / favorite scenes', ja: '良かった点・好きなシーン' })}
+                {t({ th: 'ความประทับใจ / ฉากที่ชอบ', en: 'What you loved / favorite scenes', ja: '良かった点・好きなシーン', ko: '좋았던 점 / 인상 깊은 장면', zh: '喜欢的亮点 / 印象深刻的场景' })}
               </span>
               <textarea
                 name={GOOGLE_FORM_ENTRIES.praise}
@@ -1223,6 +1263,8 @@ export function EvalPage() {
                   th: 'เล่าความประทับใจ หรือฉากที่ชอบให้ทีมแปลชื่นใจหน่อยครับ...',
                   en: 'Share your favorite moments or lines with the translation team...',
                   ja: '印象に残った場面や翻訳の感想をご記入ください...',
+                  ko: '좋았던 장면이나 번역 감상을 번역팀에게 들려주세요...',
+                  zh: '和翻译团队分享您喜欢的剧情或译文瞬间吧...',
                 })}
                 className={`w-full rounded-2xl border bg-slate-50/90 dark:bg-slate-950/60 p-3.5 text-sm leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
                   praiseHasSpam
@@ -1238,6 +1280,8 @@ export function EvalPage() {
                       th: 'พบตัวอักษรหรือตัวเลขซ้ำติดกันเกิน 6 ตัว กรุณาแก้ไขข้อความหรือเว้นว่างไว้ครับ',
                       en: 'Repeated characters (6+) detected. Please write proper feedback or leave it blank.',
                       ja: '同じ文字・数字が6文字以上連続しています。修正するか空欄にしてください。',
+                      ko: '같은 문자나 숫자가 6자 이상 연속되었습니다. 수정하거나 비워 두세요.',
+                      zh: '检测到连续重复 6 个以上的字符，请修改内容或留空。',
                     })}
                   </span>
                 </p>
@@ -1246,7 +1290,7 @@ export function EvalPage() {
 
             <label className="block space-y-2">
               <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                {t({ th: 'จุดที่ควรแก้ไข / คำผิด / สระลอย', en: 'Typos / font issues / suggestions', ja: '誤字・表示崩れ・改善してほしい点' })}
+                {t({ th: 'จุดที่ควรแก้ไข / คำผิด / สระลอย', en: 'Typos / font issues / suggestions', ja: '誤字・表示崩れ・改善してほしい点', ko: '오타 / 폰트 깨짐 / 개선 요청', zh: '错字 / 显示异常 / 改进建议' })}
               </span>
               <textarea
                 name={GOOGLE_FORM_ENTRIES.fix}
@@ -1257,6 +1301,8 @@ export function EvalPage() {
                   th: 'แจ้งจุดที่พบปัญหา (เช่น ชื่อตัวละคร บทพูด หรือสระลอย) ได้เลยครับ...',
                   en: 'Report any typos, character name errors, or UI bugs...',
                   ja: '誤字やキャラクター名、表示の問題などをお知らせください...',
+                  ko: '발견한 오타, 캐릭터 이름 오류, UI 버그 등을 알려주세요...',
+                  zh: '欢迎反馈错字、角色译名问题或 UI 显示异常...',
                 })}
                 className={`w-full rounded-2xl border bg-slate-50/90 dark:bg-slate-950/60 p-3.5 text-sm leading-relaxed text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
                   fixHasSpam
@@ -1272,6 +1318,8 @@ export function EvalPage() {
                       th: 'พบตัวอักษรหรือตัวเลขซ้ำติดกันเกิน 6 ตัว กรุณาแก้ไขข้อความหรือเว้นว่างไว้ครับ',
                       en: 'Repeated characters (6+) detected. Please write proper feedback or leave it blank.',
                       ja: '同じ文字・数字が6文字以上連続しています。修正するか空欄にしてください。',
+                      ko: '같은 문자나 숫자가 6자 이상 연속되었습니다. 수정하거나 비워 두세요.',
+                      zh: '检测到连续重复 6 个以上的字符，请修改内容或留空。',
                     })}
                   </span>
                 </p>
@@ -1287,6 +1335,8 @@ export function EvalPage() {
                   th: `คุณส่งแบบประเมินเกม "${selectedGameObj?.displayName || selectedGame}" ไปแล้ว สามารถส่งซ้ำได้อีกครั้งในอีกประมาณ ${cooldownMinutesLeft} นาทีครับ`,
                   en: `You already submitted a review for "${selectedGameObj?.displayName || selectedGame}". Try again in about ${cooldownMinutesLeft} min.`,
                   ja: `「${selectedGameObj?.displayName || selectedGame}」は送信済みです。あと約${cooldownMinutesLeft}分後に再送信できます。`,
+                  ko: `"${selectedGameObj?.displayName || selectedGame}" 리뷰는 이미 제출하셨습니다. 약 ${cooldownMinutesLeft}분 후 다시 보낼 수 있습니다.`,
+                  zh: `您已提交过「${selectedGameObj?.displayName || selectedGame}」的评价，约 ${cooldownMinutesLeft} 分钟后可再次提交。`,
                 })}
               </span>
             </div>
@@ -1296,9 +1346,9 @@ export function EvalPage() {
           <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1 text-xs sm:text-sm min-w-0">
               <div className="text-slate-600 dark:text-slate-300 truncate">
-                {t({ th: 'เกมที่กำลังประเมิน:', en: 'Selected game:', ja: '選択中のゲーム:' })}{' '}
+                {t({ th: 'เกมที่กำลังประเมิน:', en: 'Selected game:', ja: '選択中のゲーム:', ko: '평가 중인 게임:', zh: '当前评价游戏：' })}{' '}
                 <strong className="text-slate-900 dark:text-white">
-                  {selectedGameObj?.displayName || t({ th: 'ยังไม่เลือก', en: 'None', ja: '未選択' })}
+                  {selectedGameObj?.displayName || t({ th: 'ยังไม่เลือก', en: 'None', ja: '未選択', ko: '미선택', zh: '未选择' })}
                 </strong>
               </div>
               {allRated && !isOnCooldown && !hasSpamText ? (
@@ -1309,6 +1359,8 @@ export function EvalPage() {
                       th: `ข้อมูลครบแล้ว! คะแนนรวม ${totalScore}/20 พร้อมส่งเลยครับ`,
                       en: `All set! Total score ${totalScore}/20 — ready to submit.`,
                       ja: `入力完了！合計 ${totalScore}/20 点で送信できます。`,
+                      ko: `작성 완료! 총점 ${totalScore}/20점으로 제출할 수 있습니다.`,
+                      zh: `已填写完毕！总分 ${totalScore}/20，可以提交了。`,
                     })}
                   </span>
                 </div>
@@ -1319,11 +1371,15 @@ export function EvalPage() {
                         th: 'กรุณาแก้ไขข้อความที่มีตัวอักษรซ้ำเกิน 6 ตัวก่อนส่งครับ',
                         en: 'Please edit text containing 6+ repeated characters before submitting.',
                         ja: '6文字以上連続している文字を修正してください。',
+                        ko: '6자 이상 연속된 문자가 포함된 내용을 수정해 주세요.',
+                        zh: '请先修改包含 6 个以上重复字符的内容。',
                       })
                     : t({
                         th: `กรุณาให้คะแนนให้ครบทั้ง 4 หัวข้อก่อนส่งครับ (เลือกแล้ว ${ratedCount}/4)`,
                         en: `Please finish all 4 ratings before submitting (${ratedCount}/4 selected).`,
                         ja: `送信前に4項目すべてを選択してください（${ratedCount}/4 選択済み）。`,
+                        ko: `제출하기 전에 4개 항목을 모두 평가해 주세요 (${ratedCount}/4 선택됨).`,
+                        zh: `提交前请先完成全部 4 项评分（已选 ${ratedCount}/4）。`,
                       })}
                 </div>
               ) : null}
@@ -1341,14 +1397,16 @@ export function EvalPage() {
               {isOnCooldown ? <Clock className="w-4 h-4 shrink-0" /> : <Send className="w-4 h-4 shrink-0" />}
               <span>
                 {submitting
-                  ? t({ th: 'กำลังส่งแบบประเมิน...', en: 'Submitting...', ja: '送信中...' })
+                  ? t({ th: 'กำลังส่งแบบประเมิน...', en: 'Submitting...', ja: '送信中...', ko: '제출 중...', zh: '正在提交...' })
                   : isOnCooldown
                     ? t({
                         th: `ส่งซ้ำได้ใน ${cooldownMinutesLeft} นาที`,
                         en: `Retry in ${cooldownMinutesLeft} min`,
                         ja: `あと${cooldownMinutesLeft}分で送信可能`,
+                        ko: `${cooldownMinutesLeft}분 후 재제출 가능`,
+                        zh: `${cooldownMinutesLeft} 分钟后可重试`,
                       })
-                    : t({ th: 'ส่งแบบประเมิน', en: 'Submit Review', ja: 'レビューを送信' })}
+                    : t({ th: 'ส่งแบบประเมิน', en: 'Submit Review', ja: 'レビューを送信', ko: '리뷰 제출', zh: '提交评价' })}
               </span>
             </button>
           </div>

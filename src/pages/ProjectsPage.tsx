@@ -165,7 +165,7 @@ export function ProjectsPage() {
     triggerHorrorMode,
     showToast,
   } = useApp();
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
   type CatalogFilter = 'all' | 'vn' | 'rpg' | 'updated';
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
@@ -216,10 +216,10 @@ export function ProjectsPage() {
   }, [catalogFilter, catalogGames, catalogSearch]);
 
   const catalogFilterItems: [CatalogFilter, string, number][] = [
-    ['all', t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' }), catalogCounts.all],
+    ['all', t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて', ko: '전체', zh: '全部' }), catalogCounts.all],
     ['vn', 'VN', catalogCounts.vn],
     ['rpg', 'RPG', catalogCounts.rpg],
-    ['updated', t({ th: 'อัปเดตล่าสุด', en: 'Updated', ja: '最新更新' }), catalogCounts.updated],
+    ['updated', t({ th: 'อัปเดตล่าสุด', en: 'Updated', ja: '最新更新', ko: '최신 업데이트', zh: '最新更新' }), catalogCounts.updated],
   ];
 
   const handleCheckHubUpdate = async () => {
@@ -230,6 +230,8 @@ export function ProjectsPage() {
           th: `✅ Thai Mod Hub เวอร์ชันล่าสุดคือ ${info.version}`,
           en: `✅ Latest Thai Mod Hub version is ${info.version}`,
           ja: `✅ 最新バージョンは ${info.version} です`,
+          ko: `✅ 최신 Thai Mod Hub 버전은 ${info.version}입니다`,
+          zh: `✅ 最新版 Thai Mod Hub 为 ${info.version}`,
         })
       );
     } else {
@@ -238,6 +240,8 @@ export function ProjectsPage() {
           th: '⚠️ ตรวจสอบอัปเดตไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
           en: '⚠️ Could not check for updates right now.',
           ja: '⚠️ 更新を確認できませんでした。',
+          ko: '⚠️ 업데이트를 확인할 수 없습니다. 다시 시도해 주세요.',
+          zh: '⚠️ 暂时无法检查更新，请稍后重试。',
         })
       );
     }
@@ -298,15 +302,15 @@ export function ProjectsPage() {
   }, [filter, projects, search]);
 
   const filterItems: [FilterStatus, string, number][] = [
-    ['all', t({ th: '🌟 ทั้งหมด', en: '🌟 All', ja: '🌟 すべて' }), statusCounts.all],
-    ['translating', t({ th: '✍️ กำลังแปล', en: '✍️ Translating', ja: '✍️ 翻訳中' }), statusCounts.translating],
-    ['updating', t({ th: '🔄 อัปเดต', en: '🔄 Updating', ja: '🔄 更新中' }), statusCounts.updating],
+    ['all', t({ th: '🌟 ทั้งหมด', en: '🌟 All', ja: '🌟 すべて', ko: '🌟 전체', zh: '🌟 全部' }), statusCounts.all],
+    ['translating', t({ th: '✍️ กำลังแปล', en: '✍️ Translating', ja: '✍️ 翻訳中', ko: '✍️ 번역 중', zh: '✍️ 翻译中' }), statusCounts.translating],
+    ['updating', t({ th: '🔄 อัปเดต', en: '🔄 Updating', ja: '🔄 更新中', ko: '🔄 업데이트 중', zh: '🔄 更新中' }), statusCounts.updating],
     ['qc', '🔍 QC', statusCounts.qc],
-    ['testing', t({ th: '🧪 ทดสอบ', en: '🧪 Testing', ja: '🧪 テスト' }), statusCounts.testing],
-    ['paused', t({ th: '⏸️ พัก', en: '⏸️ Paused', ja: '⏸️ 停止' }), statusCounts.paused],
-    ['completed', t({ th: '🏁 เสร็จแล้ว', en: '🏁 Completed', ja: '🏁 完了' }), statusCounts.completed],
+    ['testing', t({ th: '🧪 ทดสอบ', en: '🧪 Testing', ja: '🧪 テスト', ko: '🧪 테스트 중', zh: '🧪 测试中' }), statusCounts.testing],
+    ['paused', t({ th: '⏸️ พัก', en: '⏸️ Paused', ja: '⏸️ 停止', ko: '⏸️ 일시 중단', zh: '⏸️ 暂停' }), statusCounts.paused],
+    ['completed', t({ th: '🏁 เสร็จแล้ว', en: '🏁 Completed', ja: '🏁 完了', ko: '🏁 완료', zh: '🏁 已完成' }), statusCounts.completed],
     ...(isAdmin
-      ? ([['hidden', t({ th: '🙈 ซ่อนไว้', en: '🙈 Hidden', ja: '🙈 非表示' }), statusCounts.hidden]] as [FilterStatus, string, number][])
+      ? ([['hidden', t({ th: '🙈 ซ่อนไว้', en: '🙈 Hidden', ja: '🙈 非表示', ko: '🙈 숨김', zh: '🙈 已隐藏' }), statusCounts.hidden]] as [FilterStatus, string, number][])
       : []),
   ];
 
@@ -330,7 +334,7 @@ export function ProjectsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold">
                 <Download className="w-3.5 h-3.5" />
-                {t({ th: 'ศูนย์รวมดาวน์โหลดเกมแปลไทย', en: 'Thai Game Patch Hub', ja: 'タイ語パッチ配布ハブ' })}
+                {t({ th: 'ศูนย์รวมดาวน์โหลดเกมแปลไทย', en: 'Thai Game Patch Hub', ja: 'タイ語パッチ配布ハブ', ko: '태국어 패치 다운로드 허브', zh: '泰语汉化补丁中心' })}
               </span>
               {(hubVersionInfo?.version || thaiModHub.version) && (
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/15 text-xs font-num font-bold text-sky-200">
@@ -339,7 +343,7 @@ export function ProjectsPage() {
               )}
               {isInThaiModHubApp && (
                 <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[11px] font-semibold">
-                  {t({ th: 'กำลังเปิดในแอป', en: 'In-App Mode', ja: 'アプリ内表示' })}
+                  {t({ th: 'กำลังเปิดในแอป', en: 'In-App Mode', ja: 'アプリ内表示', ko: '앱 내 보기', zh: '应用内模式' })}
                 </span>
               )}
               {isAdmin && (
@@ -349,7 +353,7 @@ export function ProjectsPage() {
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[11px] font-bold hover:bg-amber-500/35 cursor-pointer"
                 >
                   <Pencil className="w-3 h-3" />
-                  <span>{t({ th: 'แก้ไข Thai Mod Hub', en: 'Edit Thai Mod Hub', ja: 'Hubを編集' })}</span>
+                  <span>{t({ th: 'แก้ไข Thai Mod Hub', en: 'Edit Thai Mod Hub', ja: 'Hubを編集', ko: 'Thai Mod Hub 편집', zh: '编辑 Thai Mod Hub' })}</span>
                 </button>
               )}
             </div>
@@ -371,7 +375,7 @@ export function ProjectsPage() {
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${hubVersionLoading ? 'animate-spin' : ''}`} />
-                <span>{t({ th: 'เช็กอัปเดต', en: 'Check for Updates', ja: '更新を確認' })}</span>
+                <span>{t({ th: 'เช็กอัปเดต', en: 'Check for Updates', ja: '更新を確認', ko: '업데이트 확인', zh: '检查更新' })}</span>
               </button>
             ) : (
               <div className="space-y-2">
@@ -380,6 +384,8 @@ export function ProjectsPage() {
                     th: 'ดาวน์โหลดตัวติดตั้ง Thai Mod Hub',
                     en: 'Download Thai Mod Hub',
                     ja: 'Thai Mod Hub をダウンロード',
+                    ko: 'Thai Mod Hub 설치 파일 다운로드',
+                    zh: '下载 Thai Mod Hub 安装包',
                   })}
                 </p>
                 <ThaiModHubDownloadButtons variant="hero" />
@@ -401,6 +407,8 @@ export function ProjectsPage() {
                 th: `🎮 เกมแปลไทยพร้อมติดตั้ง (${filteredCatalogGames.length})`,
                 en: `🎮 Ready-to-Install Thai Games (${filteredCatalogGames.length})`,
                 ja: `🎮 インストール可能なタイ語ゲーム (${filteredCatalogGames.length})`,
+                ko: `🎮 설치 가능한 태국어 게임 (${filteredCatalogGames.length})`,
+                zh: `🎮 可直接安装的泰语游戏 (${filteredCatalogGames.length})`,
               })}
             </h2>
           </div>
@@ -412,7 +420,7 @@ export function ProjectsPage() {
                 type="text"
                 value={catalogSearch}
                 onChange={(e) => setCatalogSearch(e.target.value)}
-                placeholder={t({ th: 'ค้นหาเกมพร้อมติดตั้ง...', en: 'Search ready games...', ja: 'ゲームを検索...' })}
+                placeholder={t({ th: 'ค้นหาเกมพร้อมติดตั้ง...', en: 'Search ready games...', ja: 'ゲームを検索...', ko: '설치 가능 게임 검색...', zh: '搜索可安装游戏...' })}
                 className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs w-full sm:w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
             </div>
@@ -424,7 +432,7 @@ export function ProjectsPage() {
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] hover:border-emerald-500/50 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-60 cursor-pointer transition-colors shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${catalogLoading ? 'animate-spin' : ''}`} />
-              <span>{t({ th: 'รีเฟรชรายการ', en: 'Refresh', ja: '更新' })}</span>
+              <span>{t({ th: 'รีเฟรชรายการ', en: 'Refresh', ja: '更新', ko: '새로고침', zh: '刷新' })}</span>
             </button>
           </div>
         </div>
@@ -474,11 +482,15 @@ export function ProjectsPage() {
                   th: 'ยังไม่พบรายการเกมเนื่องจากเชื่อมต่อคลังข้อมูลไม่สำเร็จ กรุณากด "ลองใหม่" ด้านบนครับ',
                   en: 'No games loaded due to a connection error. Please click Retry above.',
                   ja: '接続エラーのためゲーム一覧を表示できません。上の「再試行」を押してください。',
+                  ko: '연결 오류로 게임 목록을 불러오지 못했습니다. 위의 "다시 시도"를 눌러주세요.',
+                  zh: '因连接失败暂无法加载游戏列表，请点击上方的“重试”。',
                 })
               : t({
                   th: 'ไม่พบเกมที่ตรงกับคำค้นหาในขณะนี้',
                   en: 'No games matched your search.',
                   ja: '検索条件に一致するゲームが見つかりません。',
+                  ko: '검색 조건과 일치하는 게임이 없습니다.',
+                  zh: '未找到符合搜索条件的游戏。',
                 })}
           </div>
         ) : (
@@ -507,6 +519,8 @@ export function ProjectsPage() {
                 th: `⚡ โปรเจกต์ที่กำลังแปล & อัปเดต (${wipProjects.length})`,
                 en: `⚡ Active & Updating Projects (${wipProjects.length})`,
                 ja: `⚡ 翻訳中・更新中プロジェクト (${wipProjects.length})`,
+                ko: `⚡ 번역 및 업데이트 진행 중 (${wipProjects.length})`,
+                zh: `⚡ 翻译与更新中项目 (${wipProjects.length})`,
               })}
             </h2>
           </div>
@@ -523,7 +537,7 @@ export function ProjectsPage() {
                     triggerHorrorMode(1, 'search_666', val);
                   }
                 }}
-                placeholder={t({ th: 'ค้นหาชื่อโปรเจกต์...', en: 'Search projects...', ja: 'プロジェクト検索...' })}
+                placeholder={t({ th: 'ค้นหาชื่อโปรเจกต์...', en: 'Search projects...', ja: 'プロジェクト検索...', ko: '프로젝트 검색...', zh: '搜索项目...' })}
                 className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-xs w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
             </div>
@@ -534,7 +548,7 @@ export function ProjectsPage() {
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{t({ th: 'เพิ่ม/จัดการโปรเจกต์', en: 'Manage Projects', ja: 'プロジェクト管理' })}</span>
+                <span>{t({ th: 'เพิ่ม/จัดการโปรเจกต์', en: 'Manage Projects', ja: 'プロジェクト管理', ko: '프로젝트 관리', zh: '管理项目' })}</span>
               </button>
             )}
           </div>
@@ -570,6 +584,8 @@ export function ProjectsPage() {
               th: 'ยังไม่มีโปรเจกต์ในสถานะที่เลือกในขณะนี้ เกมที่แปลเสร็จทั้งหมดดาวน์โหลดได้ผ่าน Thai Mod Hub ด้านบนครับ',
               en: 'No projects in this status right now. All completed games are available via Thai Mod Hub above.',
               ja: 'このステータスのプロジェクトはありません。公開済みの作品は上のThai Mod Hubから入手できます。',
+              ko: '현재 선택한 상태의 프로젝트가 없습니다. 완료된 게임은 위의 Thai Mod Hub에서 다운로드할 수 있습니다.',
+              zh: '当前状态下暂无项目，已完成的作品均可通过上方 Thai Mod Hub 下载。',
             })}
           </div>
         ) : (
@@ -636,17 +652,17 @@ export function ProjectsPage() {
                         {isComplete && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[10px] font-bold backdrop-blur-md">
                             <Trophy className="w-3 h-3 text-amber-300" />
-                            <span>{t({ th: 'สมบูรณ์', en: 'Complete', ja: '完了' })}</span>
+                            <span>{t({ th: 'สมบูรณ์', en: 'Complete', ja: '完了', ko: '완료', zh: '完成' })}</span>
                           </span>
                         )}
                         {p.pinned && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-bold shadow-sm">
-                            <Pin className="w-3 h-3" /> {t({ th: 'ปักหมุด', en: 'Pinned', ja: '固定' })}
+                            <Pin className="w-3 h-3" /> {t({ th: 'ปักหมุด', en: 'Pinned', ja: '固定', ko: '고정', zh: '置顶' })}
                           </span>
                         )}
                         {p.hidden && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800/90 border border-slate-400/40 text-slate-200 text-[10px] font-bold shadow-sm">
-                            <EyeOff className="w-3 h-3" /> {t({ th: 'ซ่อนอยู่', en: 'Hidden', ja: '非表示' })}
+                            <EyeOff className="w-3 h-3" /> {t({ th: 'ซ่อนอยู่', en: 'Hidden', ja: '非表示', ko: '숨김', zh: '已隐藏' })}
                           </span>
                         )}
                       </div>
@@ -672,14 +688,14 @@ export function ProjectsPage() {
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-slate-300/85">
                             {p.devName && (
                               <span className="truncate">
-                                {t({ th: 'โดย', en: 'By', ja: '制作:' })} {p.devName}
+                                {t({ th: 'โดย', en: 'By', ja: '制作:', ko: '제작:', zh: '开发者：' })} {p.devName}
                               </span>
                             )}
                             {relTime && (
                               <span className="inline-flex items-center gap-1">
                                 <Clock className="w-3 h-3" />
                                 <span>
-                                  {t({ th: 'อัปเดต', en: 'Updated', ja: '更新' })} {relTime}
+                                  {t({ th: 'อัปเดต', en: 'Updated', ja: '更新', ko: '업데이트', zh: '更新于' })} {relTime}
                                 </span>
                               </span>
                             )}
@@ -691,14 +707,14 @@ export function ProjectsPage() {
                         <div className="flex justify-between text-[11px] font-num mb-1">
                           <span className={isComplete ? 'text-amber-200 font-semibold' : 'text-slate-200/90'}>
                             {p.status === 'released'
-                              ? t({ th: 'ปล่อยดาวน์โหลดแล้ว!', en: 'Released & playable!', ja: '公開済み!' })
+                              ? t({ th: 'ปล่อยดาวน์โหลดแล้ว!', en: 'Released & playable!', ja: '公開済み!', ko: '배포 완료!', zh: '已发布可玩！' })
                               : p.status === 'updated'
-                                ? t({ th: 'อัปเดตเสร็จแล้ว!', en: 'Update complete!', ja: '更新完了!' })
+                                ? t({ th: 'อัปเดตเสร็จแล้ว!', en: 'Update complete!', ja: '更新完了!', ko: '업데이트 완료!', zh: '更新完成！' })
                                 : clampedProgress === 100 && isActiveWipStatus(p.status)
-                                  ? t({ th: 'แปลครบแล้ว รอปล่อย!', en: 'Ready to release!', ja: '公開準備中!' })
+                                  ? t({ th: 'แปลครบแล้ว รอปล่อย!', en: 'Ready to release!', ja: '公開準備中!', ko: '배포 준비 중!', zh: '翻译完成，待发布！' })
                                   : isComplete
-                                    ? t({ th: 'แปลเสร็จสมบูรณ์!', en: 'Translation complete!', ja: '翻訳完了!' })
-                                    : t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗' })}
+                                    ? t({ th: 'แปลเสร็จสมบูรณ์!', en: 'Translation complete!', ja: '翻訳完了!', ko: '번역 완료!', zh: '翻译完成！' })
+                                    : t({ th: 'ความคืบหน้า', en: 'Progress', ja: '進捗', ko: '진행률', zh: '进度' })}
                           </span>
                           <span className={`font-bold ${isComplete ? 'text-amber-300' : 'text-emerald-300'}`}>
                             {clampedProgress}%
@@ -731,7 +747,7 @@ export function ProjectsPage() {
                           >
                             <Flame className="w-3.5 h-3.5 text-rose-300" />
                             <span>
-                              {t({ th: 'รอเล่น!', en: 'Hype!', ja: '楽しみ!' })} ({formatCompactLang(p.hypeCount || 0, siteLang)})
+                              {t({ th: 'รอเล่น!', en: 'Hype!', ja: '楽しみ!', ko: '기대돼요!', zh: '期待！' })} ({formatCompactLang(p.hypeCount || 0, siteLang)})
                             </span>
                           </button>
                           <a
@@ -741,7 +757,7 @@ export function ProjectsPage() {
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/35 text-indigo-100 text-xs font-semibold backdrop-blur-sm transition-colors"
                           >
                             <MessageCircle className="w-3.5 h-3.5 text-indigo-300" />
-                            <span>{t({ th: 'คุยใน Discord', en: 'Discord', ja: 'Discord' })}</span>
+                            <span>{t({ th: 'คุยใน Discord', en: 'Discord', ja: 'Discord', ko: 'Discord', zh: 'Discord' })}</span>
                           </a>
                           {matchedDevlog && (
                             <button
@@ -750,7 +766,7 @@ export function ProjectsPage() {
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/40 text-sky-100 text-xs font-semibold backdrop-blur-sm transition-colors cursor-pointer"
                             >
                               <FileText className="w-3.5 h-3.5 text-sky-300" />
-                              <span>{t({ th: 'รายละเอียด', en: 'Details', ja: '詳細' })}</span>
+                              <span>{t({ th: 'รายละเอียด', en: 'Details', ja: '詳細', ko: '상세', zh: '详情' })}</span>
                             </button>
                           )}
                         </div>
@@ -760,7 +776,7 @@ export function ProjectsPage() {
                               href={sanitizeSafeHref(p.url)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              aria-label={t({ th: 'เปิดลิงก์โปรเจกต์', en: 'Open project link', ja: 'リンクを開く' })}
+                              aria-label={t({ th: 'เปิดลิงก์โปรเจกต์', en: 'Open project link', ja: 'リンクを開く', ko: '프로젝트 링크 열기', zh: '打开项目链接' })}
                               className="p-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 text-white backdrop-blur-sm transition-colors"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -773,13 +789,13 @@ export function ProjectsPage() {
                                 onClick={() => void adminToggleHideProject(p.id)}
                                 title={
                                   p.hidden
-                                    ? t({ th: 'แสดงโปรเจกต์อีกครั้ง', en: 'Show project', ja: '再表示' })
-                                    : t({ th: 'ซ่อนโปรเจกต์ (เก็บยอดรอเล่นไว้)', en: 'Hide project (keep hype count)', ja: '非表示にする' })
+                                    ? t({ th: 'แสดงโปรเจกต์อีกครั้ง', en: 'Show project', ja: '再表示', ko: '다시 표시', zh: '重新显示' })
+                                    : t({ th: 'ซ่อนโปรเจกต์ (เก็บยอดรอเล่นไว้)', en: 'Hide project (keep hype count)', ja: '非表示にする', ko: '프로젝트 숨기기 (기대 수 유지)', zh: '隐藏项目（保留期待数）' })
                                 }
                                 aria-label={
                                   p.hidden
-                                    ? t({ th: 'แสดงโปรเจกต์อีกครั้ง', en: 'Show project', ja: '再表示' })
-                                    : t({ th: 'ซ่อนโปรเจกต์', en: 'Hide project', ja: '非表示にする' })
+                                    ? t({ th: 'แสดงโปรเจกต์อีกครั้ง', en: 'Show project', ja: '再表示', ko: '다시 표시', zh: '重新显示' })
+                                    : t({ th: 'ซ่อนโปรเจกต์', en: 'Hide project', ja: '非表示にする', ko: '프로젝트 숨기기', zh: '隐藏项目' })
                                 }
                                 className="p-1.5 rounded-lg border border-white/20 bg-slate-900/60 text-slate-200 hover:bg-slate-800 cursor-pointer backdrop-blur-sm transition-colors"
                               >
@@ -788,7 +804,7 @@ export function ProjectsPage() {
                               <button
                                 type="button"
                                 onClick={() => openAdminEditor('projects', p.id)}
-                                aria-label={t({ th: 'แก้ไขโปรเจกต์', en: 'Edit project', ja: '編集' })}
+                                aria-label={t({ th: 'แก้ไขโปรเจกต์', en: 'Edit project', ja: '編集', ko: '프로젝트 편집', zh: '编辑项目' })}
                                 className="p-1.5 rounded-lg border border-amber-400/30 bg-amber-500/20 text-amber-200 hover:bg-amber-500/35 cursor-pointer backdrop-blur-sm transition-colors"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -797,14 +813,16 @@ export function ProjectsPage() {
                                 type="button"
                                 onClick={() =>
                                   openConfirm({
-                                    title: t({ th: 'ลบโปรเจกต์', en: 'Delete Project', ja: 'プロジェクト削除' }),
+                                    title: t({ th: 'ลบโปรเจกต์', en: 'Delete Project', ja: 'プロジェクト削除', ko: '프로젝트 삭제', zh: '删除项目' }),
                                     message: t({
                                       th: `ต้องการลบ "${p.title}" ใช่ไหม?`,
                                       en: `Delete "${p.title}"?`,
                                       ja: `「${p.title}」を削除しますか？`,
+                                      ko: `"${p.title}" 프로젝트를 삭제할까요?`,
+                                      zh: `确定删除「${p.title}」吗？`,
                                     }),
                                     danger: true,
-                                    confirmText: t({ th: 'ลบเลย', en: 'Delete', ja: '削除' }),
+                                    confirmText: t({ th: 'ลบเลย', en: 'Delete', ja: '削除', ko: '삭제', zh: '删除' }),
                                     onConfirm: () => {
                                       adminDeleteProject(p.id);
                                     },
@@ -824,8 +842,8 @@ export function ProjectsPage() {
                             <button
                               type="button"
                               onClick={() => setCelebrateProject(p)}
-                              title={t({ th: 'เปิดหน้าต่างฉลอง 100%', en: 'Celebrate 100%', ja: 'お祝い表示' })}
-                              aria-label={t({ th: 'เปิดหน้าต่างฉลอง 100%', en: 'Celebrate 100%', ja: 'お祝い表示' })}
+                              title={t({ th: 'เปิดหน้าต่างฉลอง 100%', en: 'Celebrate 100%', ja: 'お祝い表示', ko: '100% 완료 축하 창 열기', zh: '打开 100% 庆祝窗' })}
+                              aria-label={t({ th: 'เปิดหน้าต่างฉลอง 100%', en: 'Celebrate 100%', ja: 'お祝い表示', ko: '100% 완료 축하 창 열기', zh: '打开 100% 庆祝窗' })}
                               className="min-h-[38px] px-2.5 rounded-xl border border-amber-400/45 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 cursor-pointer backdrop-blur-sm transition-colors shrink-0"
                             >
                               <PartyPopper className="w-3.5 h-3.5" />
@@ -834,8 +852,8 @@ export function ProjectsPage() {
                           <button
                             type="button"
                             onClick={() => setExportProject(p)}
-                            title={t({ th: 'ส่งออกการ์ด PNG', en: 'Export Card PNG', ja: 'PNG出力' })}
-                            aria-label={t({ th: 'ส่งออกการ์ด PNG', en: 'Export Card PNG', ja: 'PNG出力' })}
+                            title={t({ th: 'ส่งออกการ์ด PNG', en: 'Export Card PNG', ja: 'PNG出力', ko: 'PNG 카드 내보내기', zh: '导出 PNG 卡片' })}
+                            aria-label={t({ th: 'ส่งออกการ์ด PNG', en: 'Export Card PNG', ja: 'PNG出力', ko: 'PNG 카드 내보내기', zh: '导出 PNG 卡片' })}
                             className="min-h-[38px] px-2.5 rounded-xl border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 cursor-pointer backdrop-blur-sm transition-colors shrink-0"
                           >
                             <Camera className="w-3.5 h-3.5" />
@@ -862,8 +880,8 @@ export function ProjectsPage() {
                             <Megaphone className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">
                               {isComplete
-                                ? t({ th: 'ประกาศฉลองลง Discord', en: 'Celebrate on Discord', ja: 'Discordで祝う' })
-                                : t({ th: 'ประกาศลง Discord', en: 'Announce to Discord', ja: 'Discordへ告知' })}
+                                ? t({ th: 'ประกาศฉลองลง Discord', en: 'Celebrate on Discord', ja: 'Discordで祝う', ko: 'Discord에 완료 축하 공지', zh: '在 Discord 发布完成公告' })
+                                : t({ th: 'ประกาศลง Discord', en: 'Announce to Discord', ja: 'Discordへ告知', ko: 'Discord에 공지', zh: '发布至 Discord' })}
                             </span>
                           </button>
                         </div>
@@ -884,6 +902,8 @@ export function ProjectsPage() {
             th: '📌 วิธีโหลดเกมผ่าน Thai Mod Hub & ติดตามสถานะงานแปล',
             en: '📌 How Thai Mod Hub & Status Badges Work',
             ja: '📌 Thai Mod Hub の使い方・ステータス説明',
+            ko: '📌 Thai Mod Hub 설치 방법 및 번역 상태 안내',
+            zh: '📌 Thai Mod Hub 下载教程与翻译状态说明',
           })}
         </h3>
         {ACCORDION_ITEMS[siteLang].map((item, idx) => (

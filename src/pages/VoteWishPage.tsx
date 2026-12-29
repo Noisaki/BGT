@@ -143,7 +143,7 @@ function SourceBadge({
   return (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-emerald-400/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
       <Globe className="w-3 h-3 shrink-0" />
-      <span>{pickLang(siteLang, { th: 'หน้าเว็บ', en: 'Web', ja: 'Web' })}</span>
+      <span>{pickLang(siteLang, { th: 'หน้าเว็บ', en: 'Web', ja: 'Web', ko: '웹', zh: '网页' })}</span>
     </span>
   );
 }
@@ -166,7 +166,7 @@ export function VoteWishPage() {
     openConfirm,
     setPage,
   } = useApp();
-  const t = <T,>(values: { th: T; en: T; ja: T }) => pickLang(siteLang, values);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const [activeTab, setActiveTab] = useState<ActiveTab>('all');
   const [search, setSearch] = useState('');
@@ -262,6 +262,8 @@ export function VoteWishPage() {
           th: '🔐 กรุณาเข้าสู่ระบบก่อนเสนอชื่อเกมขึ้น Wish Board ครับ',
           en: '🔐 Please sign in before submitting a game request to the Wish Board.',
           ja: '🔐 リクエストを投稿するには先にログインしてください。',
+          ko: '🔐 위시보드에 게임을 요청하려면 먼저 로그인해 주세요.',
+          zh: '🔐 提交求汉化游戏前请先登录。',
         })
       );
       return;
@@ -275,14 +277,18 @@ export function VoteWishPage() {
         th: 'ลบคำขอเกมออกจากกระดาน',
         en: 'Delete Game Request',
         ja: 'リクエストを削除',
+        ko: '게임 요청 삭제',
+        zh: '删除游戏请求',
       }),
       message: t({
         th: `ต้องการลบ "${wish.title}" (${formatNum(wish.votes || 0)} โหวต) ออกจากกระดานขอเกมหน้าเว็บใช่ไหม?\n\nโปรเจกต์ในหน้า Tracker และรายการเกมแปลแล้วจะไม่ถูกลบไปด้วยครับ`,
         en: `Remove "${wish.title}" (${formatNum(wish.votes || 0)} votes) from the web Wish Board?\n\nYour Tracker project and released games will NOT be deleted.`,
         ja: `「${wish.title}」（${formatNum(wish.votes || 0)} 票）をリクエストボードから削除しますか？\n\nトラッカーや公開済みプロジェクトは削除されません。`,
+        ko: `"${wish.title}" (${formatNum(wish.votes || 0)}표) 항목을 웹 위시보드에서 삭제할까요?\n\n트래커의 프로젝트와 공개된 게임은 삭제되지 않습니다.`,
+        zh: `确定将「${wish.title}」（${formatNum(wish.votes || 0)} 票）从网页求汉化榜单中移除吗？\n\n进度追踪中的项目与已发布游戏不会被删除。`,
       }),
       danger: true,
-      confirmText: t({ th: 'ลบคำขอเกม', en: 'Delete', ja: '削除' }),
+      confirmText: t({ th: 'ลบคำขอเกม', en: 'Delete', ja: '削除', ko: '삭제', zh: '删除' }),
       onConfirm: () => {
         void adminDeleteWish(wish.id);
       },
@@ -431,7 +437,7 @@ export function VoteWishPage() {
                   NSFW 18+
                 </span>
                 <span className="text-[11px] font-medium opacity-90">
-                  {t({ th: 'แตะเพื่อแสดงภาพ', en: 'Tap to reveal', ja: 'タップして表示' })}
+                  {t({ th: 'แตะเพื่อแสดงภาพ', en: 'Tap to reveal', ja: 'タップして表示', ko: '탭하여 보기', zh: '点击显示图片' })}
                 </span>
               </button>
             )}
@@ -464,6 +470,8 @@ export function VoteWishPage() {
                           th: `กำลังดำเนินการอยู่ • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
                           en: `In Progress • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
                           ja: `進行中 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                          ko: `진행 중 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                          zh: `进行中 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
                         })
                       : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
                   </span>
@@ -503,7 +511,7 @@ export function VoteWishPage() {
                 <User className="w-3.5 h-3.5 shrink-0" />
               )}
               <span className="truncate">
-                {t({ th: 'เสนอโดย', en: 'By', ja: '投稿:' })} {item.authorName}
+                {t({ th: 'เสนอโดย', en: 'By', ja: '投稿:', ko: '요청:', zh: '推荐人：' })} {item.authorName}
               </span>
             </div>
             {item.excerpt && (
@@ -537,6 +545,8 @@ export function VoteWishPage() {
                   th: `รวม ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + เว็บ ${formatNum(webVotes)})`,
                   en: `Total ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + Web ${formatNum(webVotes)})`,
                   ja: `合計 ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + Web ${formatNum(webVotes)})`,
+                  ko: `합계 ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + 웹 ${formatNum(webVotes)})`,
+                  zh: `总计 ${formatNum(totalVotes)} (DC ${formatNum(item.reactionsCount)} + 网页 ${formatNum(webVotes)})`,
                 })}
               </span>
             </div>
@@ -548,7 +558,7 @@ export function VoteWishPage() {
                 className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Heart className="w-3.5 h-3.5 shrink-0" />
-                <span>{t({ th: 'กดใจโหวต', en: 'Heart Vote', ja: '投票' })}</span>
+                <span>{t({ th: 'กดใจโหวต', en: 'Heart Vote', ja: '投票', ko: '하트 투표', zh: '点赞投票' })}</span>
                 <span className="font-num font-bold">{formatNum(totalVotes)}</span>
               </button>
               {item.threadUrl && (
@@ -558,7 +568,7 @@ export function VoteWishPage() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold shrink-0"
                 >
-                  <span>{t({ th: 'เปิดใน Discord', en: 'Open Thread', ja: 'Discordで開く' })}</span>
+                  <span>{t({ th: 'เปิดใน Discord', en: 'Open Thread', ja: 'Discordで開く', ko: 'Discord에서 열기', zh: '在 Discord 中打开' })}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               )}
@@ -587,11 +597,15 @@ export function VoteWishPage() {
                             th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
                             en: 'Completed (View Project)',
                             ja: '翻訳完了（表示）',
+                            ko: '번역 완료 (보기)',
+                            zh: '已完结（查看项目）',
                           })
                         : t({
                             th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
                             en: 'Already in Tracker (View)',
                             ja: 'トラッカー登録済み（表示）',
+                            ko: '트래커 등록됨 (보기)',
+                            zh: '已在追踪列表（查看）',
                           })}
                     </span>
                   </button>
@@ -618,6 +632,8 @@ export function VoteWishPage() {
                         th: '+ ย้ายไปกำลังแปล',
                         en: '+ Move to Tracker',
                         ja: '+ 翻訳中へ追加',
+                        ko: '+ 번역 중으로 이동',
+                        zh: '+ 移至翻译中',
                       })}
                     </span>
                   </button>
@@ -641,11 +657,15 @@ export function VoteWishPage() {
                       th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
                       en: 'Announce as Next Project',
                       ja: '次回プロジェクトとして告知',
+                      ko: '다음 프로젝트로 공지',
+                      zh: '设为下期项目并公告',
                     })}
                     aria-label={t({
                       th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
                       en: 'Announce as Next Project',
                       ja: '次回プロジェクトとして告知',
+                      ko: '다음 프로젝트로 공지',
+                      zh: '设为下期项目并公告',
                     })}
                     className="p-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 cursor-pointer shrink-0 transition-colors"
                   >
@@ -717,6 +737,8 @@ export function VoteWishPage() {
                           th: `กำลังดำเนินการอยู่ • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
                           en: `In Progress • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
                           ja: `進行中 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                          ko: `진행 중 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
+                          zh: `进行中 • ${getProjectStatusLabel(matched.status, mMeta.label, siteLang)} ${matched.progress}%`,
                         })
                       : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
                   </span>
@@ -733,7 +755,7 @@ export function VoteWishPage() {
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <User className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">
-                  {t({ th: 'เสนอโดย', en: 'By', ja: '投稿:' })} {w.byName}
+                  {t({ th: 'เสนอโดย', en: 'By', ja: '投稿:', ko: '요청:', zh: '推荐人：' })} {w.byName}
                 </span>
               </div>
             )}
@@ -747,7 +769,7 @@ export function VoteWishPage() {
           <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className={`font-num font-bold text-xs sm:text-sm ${rankStyle ? rankStyle.voteText : 'text-amber-600 dark:text-amber-400'}`}>
-                {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
+                {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票', ko: '표', zh: '票' })}
               </span>
               <div className="flex items-center gap-1.5">
                 {safeUrl && (
@@ -756,7 +778,7 @@ export function VoteWishPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="p-1.5 sm:p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    title={w.hostLabel || t({ th: 'เปิดลิงก์', en: 'Open link', ja: 'リンクを開く' })}
+                    title={w.hostLabel || t({ th: 'เปิดลิงก์', en: 'Open link', ja: 'リンクを開く', ko: '링크 열기', zh: '打开链接' })}
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
@@ -767,7 +789,7 @@ export function VoteWishPage() {
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                 >
                   <Flame className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}</span>
+                  <span>{t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1', ko: '투표 +1', zh: '投票 +1' })}</span>
                 </button>
               </div>
             </div>
@@ -795,11 +817,15 @@ export function VoteWishPage() {
                             th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
                             en: 'Completed (View Project)',
                             ja: '翻訳完了（表示）',
+                            ko: '번역 완료 (보기)',
+                            zh: '已完结（查看项目）',
                           })
                         : t({
                             th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
                             en: 'Already in Tracker (View)',
                             ja: 'トラッカー登録済み（表示）',
+                            ko: '트래커 등록됨 (보기)',
+                            zh: '已在追踪列表（查看）',
                           })}
                     </span>
                   </button>
@@ -826,6 +852,8 @@ export function VoteWishPage() {
                         th: '+ ย้ายไปกำลังแปล',
                         en: '+ Move to Tracker',
                         ja: '+ 翻訳中へ追加',
+                        ko: '+ 번역 중으로 이동',
+                        zh: '+ 移至翻译中',
                       })}
                     </span>
                   </button>
@@ -849,11 +877,15 @@ export function VoteWishPage() {
                       th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
                       en: 'Announce as Next Project',
                       ja: '次回プロジェクトとして告知',
+                      ko: '다음 프로젝트로 공지',
+                      zh: '设为下期项目并公告',
                     })}
                     aria-label={t({
                       th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
                       en: 'Announce as Next Project',
                       ja: '次回プロジェクトとして告知',
+                      ko: '다음 프로젝트로 공지',
+                      zh: '设为下期项目并公告',
                     })}
                     className="p-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 cursor-pointer shrink-0 transition-colors"
                   >
@@ -863,8 +895,8 @@ export function VoteWishPage() {
                 <button
                   type="button"
                   onClick={() => handleConfirmDeleteWish(w)}
-                  title={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
-                  aria-label={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
+                  title={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除', ko: '요청 삭제', zh: '删除请求' })}
+                  aria-label={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除', ko: '요청 삭제', zh: '删除请求' })}
                   className="p-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 cursor-pointer shrink-0 transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -886,13 +918,15 @@ export function VoteWishPage() {
             <span>COMMUNITY WISH BOARD</span>
           </div>
           <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white">
-            {t({ th: 'กระดานขอเกม & โหวตเกมอยากเล่น', en: 'Game Request & Vote Board', ja: 'ゲームリクエスト・投票ボード' })}
+            {t({ th: 'กระดานขอเกม & โหวตเกมอยากเล่น', en: 'Game Request & Vote Board', ja: 'ゲームリクエスト・投票ボード', ko: '게임 요청 & 투표 보드', zh: '求汉化与投票榜单' })}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {t({
               th: 'ร่วมโหวตดันเกมที่อยากให้ทีมแปลภาษาไทยได้ฟรี (ต้องเข้าสู่ระบบก่อนโหวต)',
               en: 'Vote for games you want translated into Thai for free (sign-in required).',
               ja: 'タイ語翻訳してほしいゲームに無料で投票できます（ログイン必須）。',
+              ko: '번역을 원하는 게임에 무료로 투표할 수 있습니다 (로그인 필요).',
+              zh: '为您希望汉化的游戏免费投票吧（需先登录）。',
             })}
           </p>
           <div className="mt-3 inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs font-semibold text-rose-700 dark:text-rose-300">
@@ -903,15 +937,19 @@ export function VoteWishPage() {
                     th: `เหลือสิทธิ์วันนี้ ${dailyQuotaRemaining}/${dailyQuotaLimit} ครั้ง`,
                     en: `${dailyQuotaRemaining}/${dailyQuotaLimit} votes & hearts left today`,
                     ja: `本日の残り回数 ${dailyQuotaRemaining}/${dailyQuotaLimit}`,
+                    ko: `오늘 남은 횟수 ${dailyQuotaRemaining}/${dailyQuotaLimit}회`,
+                    zh: `今日剩余次数 ${dailyQuotaRemaining}/${dailyQuotaLimit}`,
                   })
                 : t({
                     th: `โหวตและส่งหัวใจได้วันละ ${dailyQuotaLimit} ครั้ง (เข้าสู่ระบบเพื่อใช้งาน)`,
                     en: `${dailyQuotaLimit} votes & hearts per day (sign in to use)`,
                     ja: `1日${dailyQuotaLimit}回まで投票・ハート送信可能（要ログイン）`,
+                    ko: `하루 최대 ${dailyQuotaLimit}회 투표·하트 가능 (로그인 후 이용)`,
+                    zh: `每日共可投票/送心 ${dailyQuotaLimit} 次（登录后可用）`,
                   })}
             </span>
             <span className="text-[11px] font-normal opacity-80">
-              • {t({ th: 'รีเซ็ตเที่ยงคืน UTC+7', en: 'Resets midnight UTC+7', ja: 'UTC+7 0時リセット' })}
+              • {t({ th: 'รีเซ็ตเที่ยงคืน UTC+7', en: 'Resets midnight UTC+7', ja: 'UTC+7 0時リセット', ko: '매일 자정 초기화 (UTC+7)', zh: '每日零点重置 (UTC+7)' })}
             </span>
           </div>
         </div>
@@ -925,7 +963,7 @@ export function VoteWishPage() {
                 setSearch(e.target.value);
                 setPageIdx(0);
               }}
-              placeholder={t({ th: 'ค้นหาชื่อเกม...', en: 'Search games...', ja: 'ゲームを検索...' })}
+              placeholder={t({ th: 'ค้นหาชื่อเกม...', en: 'Search games...', ja: 'ゲームを検索...', ko: '게임 검색...', zh: '搜索游戏...' })}
               className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs w-full sm:w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             />
           </div>
@@ -935,7 +973,7 @@ export function VoteWishPage() {
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>{t({ th: 'ขอเกมใหม่', en: 'Request Game', ja: '新規リクエスト' })}</span>
+            <span>{t({ th: 'ขอเกมใหม่', en: 'Request Game', ja: '新規リクエスト', ko: '게임 요청', zh: '求汉化' })}</span>
           </button>
         </div>
       </section>
@@ -952,7 +990,7 @@ export function VoteWishPage() {
           }`}
         >
           <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden min-[400px]:inline" />
-          <span className="truncate">{t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' })}</span>
+          <span className="truncate">{t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて', ko: '전체', zh: '全部' })}</span>
           <span
             className={`px-1 sm:px-1.5 py-0.5 rounded-md text-[9.5px] sm:text-[10px] font-num shrink-0 ${
               activeTab === 'all'
@@ -973,7 +1011,7 @@ export function VoteWishPage() {
           }`}
         >
           <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden min-[400px]:inline" />
-          <span className="truncate">{t({ th: 'จาก Discord', en: 'Discord', ja: 'Discord' })}</span>
+          <span className="truncate">{t({ th: 'จาก Discord', en: 'Discord', ja: 'Discord', ko: 'Discord', zh: 'Discord' })}</span>
           <span
             className={`px-1 sm:px-1.5 py-0.5 rounded-md text-[9.5px] sm:text-[10px] font-num shrink-0 ${
               activeTab === 'discord' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
@@ -992,7 +1030,7 @@ export function VoteWishPage() {
           }`}
         >
           <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden min-[400px]:inline" />
-          <span className="truncate">{t({ th: 'จากหน้าเว็บ', en: 'Web', ja: 'Web' })}</span>
+          <span className="truncate">{t({ th: 'จากหน้าเว็บ', en: 'Web', ja: 'Web', ko: '웹', zh: '网页' })}</span>
           <span
             className={`px-1 sm:px-1.5 py-0.5 rounded-md text-[9.5px] sm:text-[10px] font-num shrink-0 ${
               activeTab === 'web' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
@@ -1010,13 +1048,15 @@ export function VoteWishPage() {
             <div>
               <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-amber-600 dark:text-amber-400">
                 <Trophy className="w-3.5 h-3.5" />
-                <span>{t({ th: 'รวมอันดับทั้งหมด • DISCORD + หน้าเว็บ', en: 'COMBINED RANKING • DISCORD + WEB', ja: '総合ランキング • DISCORD + WEB' })}</span>
+                <span>{t({ th: 'รวมอันดับทั้งหมด • DISCORD + หน้าเว็บ', en: 'COMBINED RANKING • DISCORD + WEB', ja: '総合ランキング • DISCORD + WEB', ko: '통합 랭킹 • DISCORD + 웹', zh: '综合排行 • DISCORD + 网页' })}</span>
               </div>
               <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
                 {t({
                   th: `คำขอเกมทั้งหมด (${filteredUnifiedEntries.length})`,
                   en: `All Game Requests (${filteredUnifiedEntries.length})`,
                   ja: `すべてのゲームリクエスト (${filteredUnifiedEntries.length})`,
+                  ko: `전체 게임 요청 (${filteredUnifiedEntries.length})`,
+                  zh: `全部游戏请求 (${filteredUnifiedEntries.length})`,
                 })}
               </h2>
             </div>
@@ -1028,7 +1068,7 @@ export function VoteWishPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${dcLoading ? 'animate-spin' : ''}`} />
-                <span>{t({ th: 'อัปเดตล่าสุด', en: 'Refresh', ja: '更新' })}</span>
+                <span>{t({ th: 'อัปเดตล่าสุด', en: 'Refresh', ja: '更新', ko: '새로고침', zh: '刷新' })}</span>
               </button>
               <a
                 href={OFFICIAL_LINKS.discord}
@@ -1037,7 +1077,7 @@ export function VoteWishPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>{t({ th: 'ไปห้องเสนอเกม', en: 'Open Discord Forum', ja: 'Discordで開く' })}</span>
+                <span>{t({ th: 'ไปห้องเสนอเกม', en: 'Open Discord Forum', ja: 'Discordで開く', ko: 'Discord 포럼 열기', zh: '前往 Discord 讨论区' })}</span>
               </a>
             </div>
           </div>
@@ -1065,11 +1105,15 @@ export function VoteWishPage() {
                       th: 'ไม่พบคำขอเกมที่ตรงกับคำค้นหา',
                       en: 'No game requests match your search.',
                       ja: '検索に一致するリクエストは見つかりませんでした。',
+                      ko: '검색어와 일치하는 게임 요청이 없습니다.',
+                      zh: '未找到符合搜索条件的游戏请求。',
                     })
                   : t({
                       th: 'ยังไม่มีคำขอเกมในขณะนี้ กดปุ่มด้านล่างเพื่อเสนอเกมแรกเลย!',
                       en: 'No game requests yet. Click below to suggest the first one!',
                       ja: 'まだリクエストはありません。下のボタンから最初の作品を投稿しよう！',
+                      ko: '아직 등록된 게임 요청이 없습니다. 아래 버튼으로 첫 요청을 올려보세요!',
+                      zh: '暂无游戏请求，点击下方按钮提交第一个吧！',
                     })}
               </p>
               {!search.trim() && (
@@ -1078,7 +1122,7 @@ export function VoteWishPage() {
                   onClick={handleOpenWishModal}
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
                 >
-                  {t({ th: '+ ขอเกมแรก', en: '+ Request First Game', ja: '+ 最初の作品を投稿' })}
+                  {t({ th: '+ ขอเกมแรก', en: '+ Request First Game', ja: '+ 最初の作品を投稿', ko: '+ 첫 게임 요청하기', zh: '+ 提交首个请求' })}
                 </button>
               )}
             </div>
@@ -1103,13 +1147,23 @@ export function VoteWishPage() {
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-indigo-600 dark:text-indigo-400">
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>DISCORD FORUM SYNC • # [request] · เสนอเกม</span>
+              <span>
+                {t({
+                  th: 'DISCORD FORUM SYNC • # [request] · เสนอเกม',
+                  en: 'DISCORD FORUM SYNC • # [request]',
+                  ja: 'DISCORD FORUM SYNC • # [request]',
+                  ko: 'DISCORD 포럼 동기화 • # [request]',
+                  zh: 'DISCORD 讨论区同步 • # [request]',
+                })}
+              </span>
             </div>
             <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
               {t({
                 th: `โพสต์เสนอเกมจาก Discord (${filteredDcItems.length})`,
                 en: `Discord Game Requests (${filteredDcItems.length})`,
                 ja: `Discord ゲームリクエスト (${filteredDcItems.length})`,
+                ko: `Discord 게임 요청 (${filteredDcItems.length})`,
+                zh: `Discord 游戏请求 (${filteredDcItems.length})`,
               })}
             </h2>
           </div>
@@ -1121,7 +1175,7 @@ export function VoteWishPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${dcLoading ? 'animate-spin' : ''}`} />
-              <span>{t({ th: 'อัปเดตล่าสุด', en: 'Refresh', ja: '更新' })}</span>
+              <span>{t({ th: 'อัปเดตล่าสุด', en: 'Refresh', ja: '更新', ko: '새로고침', zh: '刷新' })}</span>
             </button>
             <a
               href={OFFICIAL_LINKS.discord}
@@ -1130,7 +1184,7 @@ export function VoteWishPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>{t({ th: 'ไปห้องเสนอเกม', en: 'Open Discord Forum', ja: 'Discordで開く' })}</span>
+              <span>{t({ th: 'ไปห้องเสนอเกม', en: 'Open Discord Forum', ja: 'Discordで開く', ko: 'Discord 포럼 열기', zh: '前往 Discord 讨论区' })}</span>
             </a>
           </div>
         </div>
@@ -1147,7 +1201,7 @@ export function VoteWishPage() {
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111A2E] text-slate-600 dark:text-slate-300 hover:border-slate-400'
               }`}
             >
-              {t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて' })} ({dcItems.length})
+              {t({ th: 'ทั้งหมด', en: 'All', ja: 'すべて', ko: '전체', zh: '全部' })} ({dcItems.length})
             </button>
             {dcTags.map((tag) => {
               const active = dcActiveTag === tag.id || dcActiveTag === tag.name;
@@ -1194,6 +1248,8 @@ export function VoteWishPage() {
                   th: 'ยังไม่ได้ตั้งค่า DISCORD_BOT_TOKEN ใน Cloudflare Pages',
                   en: 'DISCORD_BOT_TOKEN is not configured yet on Cloudflare Pages',
                   ja: 'Cloudflare Pages に DISCORD_BOT_TOKEN が未設定です',
+                  ko: 'Cloudflare Pages에 DISCORD_BOT_TOKEN이 아직 설정되지 않았습니다',
+                  zh: 'Cloudflare Pages 尚未配置 DISCORD_BOT_TOKEN',
                 })}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1201,6 +1257,8 @@ export function VoteWishPage() {
                   th: 'เพิ่ม Environment Variable ชื่อ DISCORD_BOT_TOKEN (Secret) เพื่อซิงก์โพสต์จากห้อง # [request] · เสนอเกม อัตโนมัติ (แคช 10 นาที)',
                   en: 'Add the DISCORD_BOT_TOKEN secret to automatically sync posts from the Discord request forum (cached 10 min).',
                   ja: 'DISCORD_BOT_TOKEN シークレットを追加すると Discord フォーラムの投稿を自動同期できます（10分キャッシュ）。',
+                  ko: 'DISCORD_BOT_TOKEN 시크릿 환경 변수를 추가하면 Discord 요청 포럼 글을 자동 동기화할 수 있습니다 (10분 캐시).',
+                  zh: '添加 DISCORD_BOT_TOKEN 密钥环境变量即可自动同步 Discord 求汉化讨论区帖子（缓存 10 分钟）。',
                 })}
               </p>
             </div>
@@ -1211,7 +1269,7 @@ export function VoteWishPage() {
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>{t({ th: 'เปิดดูบน Discord', en: 'View on Discord', ja: 'Discordで見る' })}</span>
+              <span>{t({ th: 'เปิดดูบน Discord', en: 'View on Discord', ja: 'Discordで見る', ko: 'Discord에서 보기', zh: '在 Discord 查看' })}</span>
             </a>
           </div>
         ) : dcError && dcItems.length === 0 ? (
@@ -1221,6 +1279,8 @@ export function VoteWishPage() {
                 th: 'ดึงข้อมูลจากห้องเสนอเกม Discord ไม่สำเร็จในขณะนี้ กรุณาลองกดรีเฟรชหรือเข้าไปดูใน Discord โดยตรงครับ',
                 en: 'Could not load posts from the Discord request forum right now. Please retry or check Discord directly.',
                 ja: 'Discord フォーラムからデータを取得できませんでした。再試行するか Discord を直接ご確認ください。',
+                ko: '현재 Discord 요청 포럼 글을 불러오지 못했습니다. 다시 시도하거나 Discord에서 직접 확인해 주세요.',
+                zh: '暂时无法加载 Discord 求汉化讨论区帖子，请点击重试或直接前往 Discord 查看。',
               })}
             </p>
             <button
@@ -1229,7 +1289,7 @@ export function VoteWishPage() {
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shrink-0 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>{t({ th: 'ลองใหม่', en: 'Retry', ja: '再試行' })}</span>
+              <span>{t({ th: 'ลองใหม่', en: 'Retry', ja: '再試行', ko: '다시 시도', zh: '重试' })}</span>
             </button>
           </div>
         ) : filteredDcItems.length === 0 ? (
@@ -1238,6 +1298,8 @@ export function VoteWishPage() {
               th: 'ไม่พบโพสต์เสนอเกมที่ตรงกับตัวกรองหรือคำค้นหา',
               en: 'No Discord requests match your current filter or search.',
               ja: '条件に一致するリクエストは見つかりませんでした。',
+              ko: '현재 필터나 검색어와 일치하는 Discord 요청이 없습니다.',
+              zh: '未找到符合当前筛选或搜索条件的 Discord 请求。',
             })}
           </div>
         ) : (
@@ -1256,7 +1318,7 @@ export function VoteWishPage() {
         <section className="space-y-4">
           <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white flex items-center gap-2">
             <Trophy className="w-5 h-5 text-amber-500" />
-            <span>{t({ th: 'Top 3 เกมคะแนนสูงสุด', en: 'Top 3 Most Requested', ja: 'Top 3 人気リクエスト' })}</span>
+            <span>{t({ th: 'Top 3 เกมคะแนนสูงสุด', en: 'Top 3 Most Requested', ja: 'Top 3 人気リクエスト', ko: 'Top 3 인기 요청 게임', zh: 'Top 3 热门求汉化游戏' })}</span>
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {top3.map((w, i) => {
@@ -1290,6 +1352,8 @@ export function VoteWishPage() {
                               th: `กำลังดำเนินการอยู่ ${matched.progress}%`,
                               en: `In Progress ${matched.progress}%`,
                               ja: `進行中 ${matched.progress}%`,
+                              ko: `진행 중 ${matched.progress}%`,
+                              zh: `进行中 ${matched.progress}%`,
                             })
                           : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
                       </span>
@@ -1302,7 +1366,7 @@ export function VoteWishPage() {
                   <div className="mt-auto pt-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className={`font-num font-bold text-sm ${rankStyle.voteText}`}>
-                        {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
+                        {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票', ko: '표', zh: '票' })}
                       </span>
                       <div className="flex items-center gap-1.5">
                         {sanitizeSafeHref(w.url) && (
@@ -1311,7 +1375,7 @@ export function VoteWishPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                            title={w.hostLabel || t({ th: 'เปิดลิงก์', en: 'Open link', ja: 'リンクを開く' })}
+                            title={w.hostLabel || t({ th: 'เปิดลิงก์', en: 'Open link', ja: 'リンクを開く', ko: '링크 열기', zh: '打开链接' })}
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                           </a>
@@ -1322,7 +1386,7 @@ export function VoteWishPage() {
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                         >
                           <Flame className="w-3.5 h-3.5" />
-                          <span>{t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}</span>
+                          <span>{t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1', ko: '투표 +1', zh: '投票 +1' })}</span>
                         </button>
                       </div>
                     </div>
@@ -1350,11 +1414,15 @@ export function VoteWishPage() {
                                     th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
                                     en: 'Completed (View Project)',
                                     ja: '翻訳完了（表示）',
+                                    ko: '번역 완료 (보기)',
+                                    zh: '已完结（查看项目）',
                                   })
                                 : t({
                                     th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
                                     en: 'Already in Tracker (View)',
                                     ja: 'トラッカー登録済み（表示）',
+                                    ko: '트래커 등록됨 (보기)',
+                                    zh: '已在追踪列表（查看）',
                                   })}
                             </span>
                           </button>
@@ -1381,6 +1449,8 @@ export function VoteWishPage() {
                                 th: '+ ย้ายไปกำลังแปล',
                                 en: '+ Move to Tracker',
                                 ja: '+ 翻訳中へ追加',
+                                ko: '+ 번역 중으로 이동',
+                                zh: '+ 移至翻译中',
                               })}
                             </span>
                           </button>
@@ -1404,11 +1474,15 @@ export function VoteWishPage() {
                               th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
                               en: 'Announce as Next Project',
                               ja: '次回プロジェクトとして告知',
+                              ko: '다음 프로젝트로 공지',
+                              zh: '设为下期项目并公告',
                             })}
                             aria-label={t({
                               th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
                               en: 'Announce as Next Project',
                               ja: '次回プロジェクトとして告知',
+                              ko: '다음 프로젝트로 공지',
+                              zh: '设为下期项目并公告',
                             })}
                             className="p-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 cursor-pointer shrink-0 transition-colors"
                           >
@@ -1418,8 +1492,8 @@ export function VoteWishPage() {
                         <button
                           type="button"
                           onClick={() => handleConfirmDeleteWish(w)}
-                          title={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
-                          aria-label={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
+                          title={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除', ko: '요청 삭제', zh: '删除请求' })}
+                          aria-label={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除', ko: '요청 삭제', zh: '删除请求' })}
                           className="p-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 cursor-pointer shrink-0 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1442,11 +1516,13 @@ export function VoteWishPage() {
               th: `รายชื่อเกมที่ขอทั้งหมด (${rest.length})`,
               en: `All Requested Games (${rest.length})`,
               ja: `その他のリクエスト一覧 (${rest.length})`,
+              ko: `기타 요청 게임 목록 (${rest.length})`,
+              zh: `其余求汉化游戏 (${rest.length})`,
             })}
           </h2>
           {totalPages > 1 && (
             <span className="font-num text-xs text-slate-500">
-              {t({ th: 'หน้า', en: 'Page', ja: 'ページ' })} {pageIdx + 1} / {totalPages}
+              {t({ th: 'หน้า', en: 'Page', ja: 'ページ', ko: '페이지', zh: '页' })} {pageIdx + 1} / {totalPages}
             </span>
           )}
         </div>
@@ -1458,6 +1534,8 @@ export function VoteWishPage() {
                 th: 'ยังไม่มีคำขอเกมในกระดาน กดปุ่มด้านล่างเพื่อเสนอเกมแรกเลย!',
                 en: 'No game requests yet. Click below to suggest the first one!',
                 ja: 'まだリクエストはありません。下のボタンから最初の作品を投稿しよう！',
+                ko: '아직 등록된 게임 요청이 없습니다. 아래 버튼으로 첫 요청을 올려보세요!',
+                zh: '暂无游戏请求，点击下方按钮提交第一个吧！',
               })}
             </p>
             <button
@@ -1465,7 +1543,7 @@ export function VoteWishPage() {
               onClick={handleOpenWishModal}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
             >
-              {t({ th: '+ ขอเกมแรก', en: '+ Request First Game', ja: '+ 最初の作品を投稿' })}
+              {t({ th: '+ ขอเกมแรก', en: '+ Request First Game', ja: '+ 最初の作品を投稿', ko: '+ 첫 게임 요청하기', zh: '+ 提交首个请求' })}
             </button>
           </div>
         ) : (
@@ -1501,6 +1579,8 @@ export function VoteWishPage() {
                                     th: 'กำลังดำเนินการอยู่',
                                     en: 'In Progress',
                                     ja: '進行中',
+                                    ko: '진행 중',
+                                    zh: '进行中',
                                   })
                                 : getProjectStatusLabel(matched.status, mMeta.label, siteLang)}
                             </span>
@@ -1512,14 +1592,14 @@ export function VoteWishPage() {
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 mt-1.5">
                         <span className="font-num text-xs font-bold text-amber-600 dark:text-amber-400">
-                          {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票' })}
+                          {formatNum(w.votes)} {t({ th: 'โหวต', en: 'votes', ja: '票', ko: '표', zh: '票' })}
                         </span>
                         <button
                           type="button"
                           onClick={() => voteWish(w.id)}
                           className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer shrink-0"
                         >
-                          {t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1' })}
+                          {t({ th: 'โหวต +1', en: 'Vote +1', ja: '投票 +1', ko: '투표 +1', zh: '投票 +1' })}
                         </button>
                       </div>
                     </div>
@@ -1548,11 +1628,15 @@ export function VoteWishPage() {
                                   th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
                                   en: 'Completed (View Project)',
                                   ja: '翻訳完了（表示）',
+                                  ko: '번역 완료 (보기)',
+                                  zh: '已完结（查看项目）',
                                 })
                               : t({
                                   th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
                                   en: 'Already in Tracker (View)',
                                   ja: 'トラッカー登録済み（表示）',
+                                  ko: '트래커 등록됨 (보기)',
+                                  zh: '已在追踪列表（查看）',
                                 })}
                           </span>
                         </button>
@@ -1579,6 +1663,8 @@ export function VoteWishPage() {
                               th: '+ ย้ายไปกำลังแปล',
                               en: '+ Move to Tracker',
                               ja: '+ 翻訳中へ追加',
+                              ko: '+ 번역 중으로 이동',
+                              zh: '+ 移至翻译中',
                             })}
                           </span>
                         </button>
@@ -1602,11 +1688,15 @@ export function VoteWishPage() {
                             th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
                             en: 'Announce as Next Project',
                             ja: '次回プロジェクトとして告知',
+                            ko: '다음 프로젝트로 공지',
+                            zh: '设为下期项目并公告',
                           })}
                           aria-label={t({
                             th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
                             en: 'Announce as Next Project',
                             ja: '次回プロジェクトとして告知',
+                            ko: '다음 프로젝트로 공지',
+                            zh: '设为下期项目并公告',
                           })}
                           className="p-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 cursor-pointer shrink-0 transition-colors"
                         >
@@ -1616,8 +1706,8 @@ export function VoteWishPage() {
                       <button
                         type="button"
                         onClick={() => handleConfirmDeleteWish(w)}
-                        title={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
-                        aria-label={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除' })}
+                        title={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除', ko: '요청 삭제', zh: '删除请求' })}
+                        aria-label={t({ th: 'ลบคำขอเกมออกจากกระดาน', en: 'Delete request', ja: '削除', ko: '요청 삭제', zh: '删除请求' })}
                         className="p-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 cursor-pointer shrink-0 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1638,7 +1728,7 @@ export function VoteWishPage() {
               onClick={() => setPageIdx((p) => p - 1)}
               className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
             >
-              {t({ th: 'ก่อนหน้า', en: 'Previous', ja: '前へ' })}
+              {t({ th: 'ก่อนหน้า', en: 'Previous', ja: '前へ', ko: '이전', zh: '上一页' })}
             </button>
             <button
               type="button"
@@ -1646,7 +1736,7 @@ export function VoteWishPage() {
               onClick={() => setPageIdx((p) => p + 1)}
               className="px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
             >
-              {t({ th: 'ถัดไป', en: 'Next', ja: '次へ' })}
+              {t({ th: 'ถัดไป', en: 'Next', ja: '次へ', ko: '다음', zh: '下一页' })}
             </button>
           </div>
         )}
