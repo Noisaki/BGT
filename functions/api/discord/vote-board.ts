@@ -9,6 +9,9 @@ interface Env {
 const DEFAULT_DB_URL =
   'https://bgt-temp-default-rtdb.asia-southeast1.firebasedatabase.app';
 
+// ใส่ ID ห้องโหวตเกมแปลไทยไว้เป็นค่าเริ่มต้นเลย
+const DEFAULT_VOTE_CHANNEL = '1587326454327414935';
+
 // ---------------- Helpers: Firebase OAuth2 Access Token ----------------
 function base64UrlEncode(input: string | Uint8Array): string {
   const bytes =
@@ -149,7 +152,6 @@ function buildVoteBoardPayload(requestsMap: Record<string, any>) {
 }
 
 // ---------------- Main Handler ----------------
-// รองรับทั้งการเปิดผ่านเบราว์เซอร์ (GET) และเรียกผ่านปุ่มแอดมิน (POST)
 export const onRequest = async (context: {
   request: Request;
   env: Env;
@@ -169,17 +171,7 @@ export const onRequest = async (context: {
   const channelId =
     url.searchParams.get('channelId') ||
     env.DISCORD_VOTE_CHANNEL ||
-    env.DISCORD_REQUEST_CHANNEL;
-
-  if (!channelId) {
-    return new Response(
-      JSON.stringify({
-        error:
-          'กรุณาระบุ channelId ในลิงก์ เช่น /api/discord/vote-board?channelId=ไอดีห้องแชต',
-      }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
+    DEFAULT_VOTE_CHANNEL;
 
   try {
     const dbUrl = (env.FIREBASE_DATABASE_URL || DEFAULT_DB_URL).replace(
