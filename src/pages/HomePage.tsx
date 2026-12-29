@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Download,
   ExternalLink,
@@ -42,6 +42,47 @@ import {
   ThaiModHubGameModal,
 } from '../components/ThaiModHubCatalog';
 import { TitleBadge } from '../components/TitleBadge';
+
+const DISCORD_INVITE_API_URL = 'https://discord.com/api/v9/invites/xCvMpAcR74?with_counts=true';
+const DISCORD_MEMBER_CACHE_KEY = 'bgt_discord_member_count_cache';
+const DISCORD_MEMBER_CACHE_TTL_MS = 15 * 60 * 1000;
+const DISCORD_FETCH_TIMEOUT_MS = 8_000;
+
+interface DiscordMemberCache {
+  count: number;
+  fetchedAt: number;
+}
+
+function readDiscordMemberCache(): DiscordMemberCache | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(DISCORD_MEMBER_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DiscordMemberCache> | null;
+    if (
+      parsed &&
+      typeof parsed.count === 'number' &&
+      Number.isFinite(parsed.count) &&
+      parsed.count >= 0 &&
+      typeof parsed.fetchedAt === 'number' &&
+      Number.isFinite(parsed.fetchedAt)
+    ) {
+      return { count: Math.floor(parsed.count), fetchedAt: parsed.fetchedAt };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDiscordMemberCache(entry: DiscordMemberCache): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DISCORD_MEMBER_CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // Ignore storage quota or private-mode failures
+  }
+}
 
 export function HomePage() {
   const {
@@ -103,8 +144,51 @@ export function HomePage() {
     setTimeout(() => setFloaters((prev) => prev.filter((f) => f.id !== id)), 900);
   };
 
-  const memberCount = itchStats?.memberCount || 0;
+  const [discordMemberCount, setDiscordMemberCount] = useState<number | null>(
+    () => readDiscordMemberCache()?.count ?? null
+  );
   const totalGames = itchStats?.totalGames || 0;
+
+  useEffect(() => {
+    const cached = readDiscordMemberCache();
+    if (cached && Date.now() - cached.fetchedAt < DISCORD_MEMBER_CACHE_TTL_MS) {
+      setDiscordMemberCount(cached.count);
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), DISCORD_FETCH_TIMEOUT_MS);
+
+    (async () => {
+      try {
+        const res = await fetch(DISCORD_INVITE_API_URL, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { approximate_member_count?: unknown } | null;
+        const rawCount = data?.approximate_member_count;
+        if (typeof rawCount === 'number' && Number.isFinite(rawCount) && rawCount >= 0) {
+          const count = Math.floor(rawCount);
+          writeDiscordMemberCache({ count, fetchedAt: Date.now() });
+          if (!cancelled) {
+            setDiscordMemberCount(count);
+          }
+        }
+      } catch {
+        // Keep cached value or show fallback dash when API request fails
+      } finally {
+        window.clearTimeout(timer);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, []);
 
   const activeBgPreset =
     PROFILE_BG_PRESETS.find((p) => p.id === (myUserRecord.cardFrameStyle || 'none')) ||
@@ -194,10 +278,21 @@ export function HomePage() {
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3.5">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <Users className="w-3.5 h-3.5 text-amber-500" />{' '}
-                {t({ th: 'สมาชิกเว็บ', en: 'Members', ja: 'メンバー数', ko: '멤버 수', zh: '社区成员' })}
+                {t({
+                  th: 'สมาชิก Discord',
+                  en: 'Discord Members',
+                  ja: 'Discord メンバー',
+                  ko: 'Discord 멤버',
+                  zh: 'Discord 成员',
+                })}
               </div>
-              <div className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1">
-                {memberCount > 0 ? formatNum(memberCount) : '—'}
+              <div
+                className="font-num font-bold text-xl text-slate-900 dark:text-white mt-1"
+                title={discordMemberCount !== null && discordMemberCount > 0 ? formatNum(discordMemberCount) : undefined}
+              >
+                {discordMemberCount !== null && discordMemberCount > 0
+                  ? formatCompactLang(discordMemberCount, siteLang)
+                  : '—'}
               </div>
             </div>
           </div>
