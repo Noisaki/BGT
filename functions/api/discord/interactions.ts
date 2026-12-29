@@ -2,10 +2,13 @@ interface Env {
   DISCORD_PUBLIC_KEY?: string;
   DISCORD_BOT_TOKEN?: string;
   FIREBASE_SERVICE_ACCOUNT?: string;
-  DISCORD_GUILD_ID?: string;
+  FIREBASE_DATABASE_URL?: string;
 }
 
-// แปลง Hex String เป็น Uint8Array สำหรับตรวจลายเซ็น Ed25519
+const DEFAULT_DB_URL =
+  'https://bgt-temp-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+// ---------------- Helpers: Discord Signature (Ed25519) ----------------
 function hexToUint8Array(hex: string): Uint8Array {
   const clean = hex.trim();
   const bytes = new Uint8Array(clean.length / 2);
@@ -15,7 +18,6 @@ function hexToUint8Array(hex: string): Uint8Array {
   return bytes;
 }
 
-// ตรวจสอบลายเซ็นความปลอดภัยจาก Discord (Ed25519)
 async function verifyDiscordSignature(
   rawBody: string,
   signatureHex: string,
@@ -30,46 +32,186 @@ async function verifyDiscordSignature(
       false,
       ['verify']
     );
-
     const encoder = new TextEncoder();
     const message = encoder.encode(timestamp + rawBody);
-    const signature = hexToUint8Array(signatureHex);
-
-    return await crypto.subtle.verify('Ed25519', publicKey, signature, message);
+    return await crypto.subtle.verify(
+      'Ed25519',
+      publicKey,
+      hexToUint8Array(signatureHex),
+      message
+    );
   } catch {
     return false;
   }
 }
 
+// ---------------- Helpers: Firebase OAuth2 Access Token ----------------
+function base64UrlEncode(input: string | Uint8Array): string {
+  const bytes =
+    typeof input === 'string' ? new TextEncoder().encode(input) : input;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function pemToArrayBuffer(pem: string): ArrayBuffer {
+  const clean = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/, '')
+    .replace(/-----END PRIVATE KEY-----/, '')
+    .replace(/\\n/g, '')
+    .replace(/\s+/g, '');
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+async function getFirebaseAccessToken(serviceAccountJson: string): Promise<string> {
+  const sa = JSON.parse(serviceAccountJson);
+  const now = Math.floor(Date.now() / 1000);
+
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = base64UrlEncode(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope:
+        'https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/firebase.database',
+      aud: 'https://oauth2.googleapis.com/token',
+      exp: now + 3600,
+      iat: now,
+    })
+  );
+
+  const signingInput = `${header}.${claim}`;
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    pemToArrayBuffer(sa.private_key),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+
+  const signature = await crypto.subtle.sign(
+    'RSASSA-PKCS1-v1_5',
+    key,
+    new TextEncoder().encode(signingInput)
+  );
+  const jwt = `${signingInput}.${base64UrlEncode(new Uint8Array(signature))}`;
+
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: jwt,
+    }),
+  });
+
+  if (!tokenRes.ok) {
+    throw new Error(`Firebase token error: ${await tokenRes.text()}`);
+  }
+  const tokenData: any = await tokenRes.json();
+  return tokenData.access_token;
+}
+
+// ---------------- Helpers: สร้าง Embed & ปุ่มโหวต ----------------
+function getTodayKey(): string {
+  // เวลาไทย UTC+7 (YYYY-MM-DD)
+  const thTime = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  return thTime.toISOString().slice(0, 10);
+}
+
+function buildProgressBar(percent: number): string {
+  const filled = Math.max(0, Math.min(10, Math.round(percent / 10)));
+  return '█'.repeat(filled) + '░'.repeat(10 - filled);
+}
+
+function buildVoteBoardPayload(requestsMap: Record<string, any>) {
+  const items = Object.entries(requestsMap || {})
+    .map(([id, data]) => ({
+      id,
+      title: String(data?.title || 'ไม่ระบุชื่อเกม'),
+      votes: Number(data?.votes || 0),
+    }))
+    .sort((a, b) => b.votes - a.votes);
+
+  const totalVotes = items.reduce((sum, item) => sum + item.votes, 0);
+  const topItems = items.slice(0, 10);
+
+  const descriptionLines = topItems.map((item, idx) => {
+    const pct = totalVotes > 0 ? Math.round((item.votes / totalVotes) * 100) : 0;
+    const bar = buildProgressBar(pct);
+    return `**${idx + 1}. ${item.title}**\n\`${bar}\` **${item.votes.toLocaleString()}** โหวต (${pct}%)`;
+  });
+
+  const embed = {
+    title: '🗳️ โพลโหวตเกมแปลไทย (ซิงก์เรียลไทม์กับเว็บ BGT)',
+    description:
+      descriptionLines.length > 0
+        ? descriptionLines.join('\n\n')
+        : 'ยังไม่มีรายการเกมที่เปิดโหวต',
+    color: 0xf1c40f,
+    footer: {
+      text: `รวมทั้งหมด ${totalVotes.toLocaleString()} โหวต • โควตา 1 โหวต/คน/วัน • bgt-duz.pages.dev`,
+    },
+    timestamp: new Date().toISOString(),
+  };
+
+  // สร้างปุ่มโหวต (Discord จำกัด 5 ปุ่มต่อแถว / ไม่เกิน 25 ปุ่มต่อข้อความ)
+  const components: any[] = [];
+  for (let i = 0; i < Math.min(topItems.length, 10); i += 5) {
+    const rowItems = topItems.slice(i, i + 5);
+    components.push({
+      type: 1, // ACTION_ROW
+      components: rowItems.map((item, idx) => ({
+        type: 2, // BUTTON
+        style: 1, // PRIMARY (น้ำเงิน)
+        label: `${i + idx + 1}. ${item.title.slice(0, 60)}`,
+        custom_id: `vote:${item.id}`,
+      })),
+    });
+  }
+
+  // แถวปุ่มลิงก์เปิดหน้าเว็บ
+  components.push({
+    type: 1,
+    components: [
+      {
+        type: 2,
+        style: 5, // LINK
+        label: 'เปิดหน้าโหวตบนเว็บ BGT',
+        url: 'https://bgt-duz.pages.dev/',
+      },
+    ],
+  });
+
+  return { embeds: [embed], components };
+}
+
+// ---------------- Main Handler ----------------
 export const onRequestPost = async (context: {
   request: Request;
   env: Env;
 }): Promise<Response> => {
   const { request, env } = context;
-
   const publicKey = env.DISCORD_PUBLIC_KEY?.trim();
   if (!publicKey) {
-    return new Response('Missing DISCORD_PUBLIC_KEY in environment variables', {
-      status: 500,
-    });
+    return new Response('Missing DISCORD_PUBLIC_KEY', { status: 500 });
   }
 
   const signature = request.headers.get('X-Signature-Ed25519') || '';
   const timestamp = request.headers.get('X-Signature-Timestamp') || '';
   const rawBody = await request.text();
 
-  if (!signature || !timestamp) {
-    return new Response('Missing signature headers', { status: 401 });
-  }
-
-  const isValid = await verifyDiscordSignature(
-    rawBody,
-    signature,
-    timestamp,
-    publicKey
-  );
-
-  if (!isValid) {
+  if (
+    !signature ||
+    !timestamp ||
+    !(await verifyDiscordSignature(rawBody, signature, timestamp, publicKey))
+  ) {
     return new Response('Invalid request signature', { status: 401 });
   }
 
@@ -77,17 +219,17 @@ export const onRequestPost = async (context: {
   try {
     interaction = JSON.parse(rawBody);
   } catch {
-    return new Response('Invalid JSON body', { status: 400 });
+    return new Response('Invalid JSON', { status: 400 });
   }
 
-  // 1) ตอบกลับ PING จาก Discord ตอนกด Save Changes ในหน้า Portal
+  // 1) PING
   if (interaction.type === 1) {
     return new Response(JSON.stringify({ type: 1 }), {
       headers: { 'Content-Type': 'application/json' },
     });
   }
 
-  // 2) รับอีเวนต์เมื่อผู้ใช้กดปุ่ม (MESSAGE_COMPONENT)
+  // 2) กดปุ่มโหวต (MESSAGE_COMPONENT)
   if (interaction.type === 3) {
     const customId: string = interaction.data?.custom_id || '';
     const userId: string =
@@ -96,29 +238,131 @@ export const onRequestPost = async (context: {
     if (customId.startsWith('vote:')) {
       const gameId = customId.replace('vote:', '').trim();
 
-      // TODO: เชื่อมต่อ Firebase Realtime Database เพื่อเช็กโควตาและบวกคะแนนโหวตจริง
-      return new Response(
-        JSON.stringify({
-          type: 4, // CHANNEL_MESSAGE_WITH_SOURCE
-          data: {
-            content: `✅ รับคำสั่งโหวตเกม **${gameId}** จากคุณ (<@${userId}>) เรียบร้อยแล้ว!\n*(ขั้นตอนถัดไป: เชื่อมต่อบันทึกคะแนนลง Firebase)*`,
-            flags: 64, // EPHEMERAL (เห็นเฉพาะคนที่กด)
-          },
-        }),
-        { headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+      if (!env.FIREBASE_SERVICE_ACCOUNT) {
+        return new Response(
+          JSON.stringify({
+            type: 4,
+            data: {
+              content: '❌ ยังไม่ได้ตั้งค่า FIREBASE_SERVICE_ACCOUNT บน Cloudflare',
+              flags: 64,
+            },
+          }),
+          { headers: { 'Content-Type': 'application/json' } }
+        );
+      }
 
-    return new Response(
-      JSON.stringify({
-        type: 4,
-        data: {
-          content: `รับคำสั่งปุ่ม: \`${customId}\``,
-          flags: 64,
-        },
-      }),
-      { headers: { 'Content-Type': 'application/json' } }
-    );
+      try {
+        const dbUrl = (env.FIREBASE_DATABASE_URL || DEFAULT_DB_URL).replace(
+          /\/$/,
+          ''
+        );
+        const accessToken = await getFirebaseAccessToken(
+          env.FIREBASE_SERVICE_ACCOUNT
+        );
+        const todayKey = getTodayKey();
+
+        // 1. เช็กโควตาโหวตรายวันของ Discord user คนนี้
+        const quotaUrl = `${dbUrl}/discord_vote_quota/${todayKey}/${userId}.json?access_token=${accessToken}`;
+        const quotaRes = await fetch(quotaUrl);
+        const alreadyVoted = await quotaRes.json();
+
+        if (alreadyVoted) {
+          return new Response(
+            JSON.stringify({
+              type: 4,
+              data: {
+                content:
+                  '⚠️ วันนี้คุณใช้โควตาโหวตไปแล้วครับ (1 โหวต/คน/วัน) กลับมาโหวตใหม่ได้พรุ่งนี้นะ!',
+                flags: 64,
+              },
+            }),
+            { headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+
+        // 2. อ่านข้อมูลเกมทั้งหมดใน game_requests
+        const reqUrl = `${dbUrl}/game_requests.json?access_token=${accessToken}`;
+        const reqRes = await fetch(reqUrl);
+        const requestsMap: Record<string, any> = (await reqRes.json()) || {};
+
+        if (!requestsMap[gameId]) {
+          return new Response(
+            JSON.stringify({
+              type: 4,
+              data: {
+                content: '❌ ไม่พบรายการเกมนี้ในฐานข้อมูลครับ',
+                flags: 64,
+              },
+            }),
+            { headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const currentVotes = Number(requestsMap[gameId].votes || 0);
+        const newVotes = currentVotes + 1;
+        const gameTitle = String(requestsMap[gameId].title || gameId);
+
+        // 3. อัปเดตคะแนนโหวต + บันทึกโควตาผู้ใช้
+        await Promise.all([
+          fetch(
+            `${dbUrl}/game_requests/${encodeURIComponent(gameId)}/votes.json?access_token=${accessToken}`,
+            {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(newVotes),
+            }
+          ),
+          fetch(quotaUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ gameId, at: Date.now() }),
+          }),
+        ]);
+
+        // อัปเดตค่าในหน่วยความจำเพื่อสร้าง Embed ใหม่ทันที
+        requestsMap[gameId].votes = newVotes;
+
+        // 4. สั่งแก้ไขข้อความ Embed เดิมใน Discord แบบเรียลไทม์
+        const channelId = interaction.channel_id;
+        const messageId = interaction.message?.id;
+        if (env.DISCORD_BOT_TOKEN && channelId && messageId) {
+          const updatedBoard = buildVoteBoardPayload(requestsMap);
+          await fetch(
+            `https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`,
+            {
+              method: 'PATCH',
+              headers: {
+                Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(updatedBoard),
+            }
+          );
+        }
+
+        return new Response(
+          JSON.stringify({
+            type: 4,
+            data: {
+              content: `✅ คุณได้โหวตให้ **${gameTitle}** สำเร็จแล้ว! (คะแนนล่าสุด: **${newVotes.toLocaleString()}** โหวต • โควตาวันนี้: 0/1)`,
+              flags: 64,
+            },
+          }),
+          { headers: { 'Content-Type': 'application/json' } }
+        );
+      } catch (err: any) {
+        return new Response(
+          JSON.stringify({
+            type: 4,
+            data: {
+              content: `❌ เกิดข้อผิดพลาดในการบันทึกคะแนน: ${err?.message || err}`,
+              flags: 64,
+            },
+          }),
+          { headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+    }
   }
 
   return new Response('Unhandled interaction type', { status: 400 });
