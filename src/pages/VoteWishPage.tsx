@@ -9,6 +9,7 @@ import {
   Globe,
   Heart,
   LayoutGrid,
+  Megaphone,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -34,6 +35,10 @@ import {
   findMatchingProject,
   isActivelyWorkingStatus,
 } from '../components/ActiveTranslationSpotlight';
+import {
+  DiscordAnnounceModal,
+  type DiscordAnnounceCandidate,
+} from '../components/DiscordAnnounceModal';
 import {
   PromoteToTrackerModal,
   type PromoteCandidate,
@@ -167,6 +172,7 @@ export function VoteWishPage() {
   const [search, setSearch] = useState('');
   const [pageIdx, setPageIdx] = useState(0);
   const [promoteCandidate, setPromoteCandidate] = useState<PromoteCandidate | null>(null);
+  const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
 
   // Synced Discord Forum (# [request] · เสนอเกม) state
   const [dcItems, setDcItems] = useState<DiscordRequestItem[]>([]);
@@ -559,62 +565,94 @@ export function VoteWishPage() {
             </div>
 
             {isAdmin && (
-              matched && (isActivelyWorkingStatus(matched.status) || isProjectDoneStatus(matched.status)) ? (
-                <button
-                  type="button"
-                  onClick={() => setPage('projects')}
-                  className={`w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
-                    isProjectDoneStatus(matched.status)
-                      ? 'border-amber-400/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                      : 'border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                  }`}
-                >
-                  {isProjectDoneStatus(matched.status) ? (
-                    <Trophy className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  <span className="truncate">
-                    {isProjectDoneStatus(matched.status)
-                      ? t({
-                          th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
-                          en: 'Completed (View Project)',
-                          ja: '翻訳完了（表示）',
-                        })
-                      : t({
-                          th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
-                          en: 'Already in Tracker (View)',
-                          ja: 'トラッカー登録済み（表示）',
-                        })}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPromoteCandidate({
-                      source: 'discord',
-                      title: item.title,
-                      cover: item.imageUrl || '',
-                      url: item.threadUrl || '',
-                      genre: detectGenreFromDiscordTags(item.tags),
-                      note: item.excerpt
-                        ? `ย้ายจาก Discord: ${item.excerpt}`.slice(0, 500)
-                        : `ย้ายจากโพสต์เสนอเกมใน Discord โดย ${item.authorName}`.slice(0, 500),
-                    })
-                  }
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
-                >
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {t({
-                      th: '+ ย้ายไปกำลังแปล',
-                      en: '+ Move to Tracker',
-                      ja: '+ 翻訳中へ追加',
+              <div className="flex items-center gap-1.5">
+                {matched && (isActivelyWorkingStatus(matched.status) || isProjectDoneStatus(matched.status)) ? (
+                  <button
+                    type="button"
+                    onClick={() => setPage('projects')}
+                    className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                      isProjectDoneStatus(matched.status)
+                        ? 'border-amber-400/45 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                        : 'border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
+                    {isProjectDoneStatus(matched.status) ? (
+                      <Trophy className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {isProjectDoneStatus(matched.status)
+                        ? t({
+                            th: 'แปลเสร็จแล้ว (ดูโปรเจกต์)',
+                            en: 'Completed (View Project)',
+                            ja: '翻訳完了（表示）',
+                          })
+                        : t({
+                            th: 'อยู่ใน Tracker แล้ว (ดูโปรเจกต์)',
+                            en: 'Already in Tracker (View)',
+                            ja: 'トラッカー登録済み（表示）',
+                          })}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPromoteCandidate({
+                        source: 'discord',
+                        title: item.title,
+                        cover: item.imageUrl || '',
+                        url: item.threadUrl || '',
+                        genre: detectGenreFromDiscordTags(item.tags),
+                        note: item.excerpt
+                          ? `ย้ายจาก Discord: ${item.excerpt}`.slice(0, 500)
+                          : `ย้ายจากโพสต์เสนอเกมใน Discord โดย ${item.authorName}`.slice(0, 500),
+                      })
+                    }
+                    className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-sky-500/45 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {t({
+                        th: '+ ย้ายไปกำลังแปล',
+                        en: '+ Move to Tracker',
+                        ja: '+ 翻訳中へ追加',
+                      })}
+                    </span>
+                  </button>
+                )}
+                {!(matched && isProjectDoneStatus(matched.status)) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAnnounceCandidate({
+                        title: item.title,
+                        status: matched?.status || 'translating',
+                        progress: matched ? Math.max(0, Math.min(100, Math.round(Number(matched.progress) || 0))) : 0,
+                        note: item.excerpt || `จากคำขอเกมใน Discord โดย ${item.authorName}`,
+                        coverUrl: item.imageUrl || '',
+                        linkUrl: item.threadUrl || '',
+                        genre: detectGenreFromDiscordTags(item.tags),
+                        defaultAnnounceType: 'next_project',
+                      })
+                    }
+                    title={t({
+                      th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
+                      en: 'Announce as Next Project',
+                      ja: '次回プロジェクトとして告知',
                     })}
-                  </span>
-                </button>
-              )
+                    aria-label={t({
+                      th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
+                      en: 'Announce as Next Project',
+                      ja: '次回プロジェクトとして告知',
+                    })}
+                    className="p-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <Megaphone className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -790,6 +828,36 @@ export function VoteWishPage() {
                         ja: '+ 翻訳中へ追加',
                       })}
                     </span>
+                  </button>
+                )}
+                {!(matched && isProjectDoneStatus(matched.status)) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAnnounceCandidate({
+                        title: w.title,
+                        status: matched?.status || 'translating',
+                        progress: matched ? Math.max(0, Math.min(100, Math.round(Number(matched.progress) || 0))) : 0,
+                        note: w.note || '',
+                        coverUrl: w.cover || '',
+                        linkUrl: w.url || '',
+                        genre: w.genre || 'VN',
+                        defaultAnnounceType: 'next_project',
+                      })
+                    }
+                    title={t({
+                      th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
+                      en: 'Announce as Next Project',
+                      ja: '次回プロジェクトとして告知',
+                    })}
+                    aria-label={t({
+                      th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
+                      en: 'Announce as Next Project',
+                      ja: '次回プロジェクトとして告知',
+                    })}
+                    className="p-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <Megaphone className="w-3.5 h-3.5" />
                   </button>
                 )}
                 <button
@@ -1317,6 +1385,36 @@ export function VoteWishPage() {
                             </span>
                           </button>
                         )}
+                        {!(matched && isProjectDoneStatus(matched.status)) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAnnounceCandidate({
+                                title: w.title,
+                                status: matched?.status || 'translating',
+                                progress: matched ? Math.max(0, Math.min(100, Math.round(Number(matched.progress) || 0))) : 0,
+                                note: w.note || '',
+                                coverUrl: w.cover || '',
+                                linkUrl: w.url || '',
+                                genre: w.genre || 'VN',
+                                defaultAnnounceType: 'next_project',
+                              })
+                            }
+                            title={t({
+                              th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
+                              en: 'Announce as Next Project',
+                              ja: '次回プロジェクトとして告知',
+                            })}
+                            aria-label={t({
+                              th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
+                              en: 'Announce as Next Project',
+                              ja: '次回プロジェクトとして告知',
+                            })}
+                            className="p-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 cursor-pointer shrink-0 transition-colors"
+                          >
+                            <Megaphone className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleConfirmDeleteWish(w)}
@@ -1485,6 +1583,36 @@ export function VoteWishPage() {
                           </span>
                         </button>
                       )}
+                      {!(matched && isProjectDoneStatus(matched.status)) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAnnounceCandidate({
+                              title: w.title,
+                              status: matched?.status || 'translating',
+                              progress: matched ? Math.max(0, Math.min(100, Math.round(Number(matched.progress) || 0))) : 0,
+                              note: w.note || '',
+                              coverUrl: w.cover || '',
+                              linkUrl: w.url || '',
+                              genre: w.genre || 'VN',
+                              defaultAnnounceType: 'next_project',
+                            })
+                          }
+                          title={t({
+                            th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
+                            en: 'Announce as Next Project',
+                            ja: '次回プロジェクトとして告知',
+                          })}
+                          aria-label={t({
+                            th: 'ให้บอทประกาศเป็นโปรเจกต์ต่อไป',
+                            en: 'Announce as Next Project',
+                            ja: '次回プロジェクトとして告知',
+                          })}
+                          className="p-1.5 rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 cursor-pointer shrink-0 transition-colors"
+                        >
+                          <Megaphone className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleConfirmDeleteWish(w)}
@@ -1527,12 +1655,18 @@ export function VoteWishPage() {
       )}
 
       {isAdmin && (
-        <PromoteToTrackerModal
-          candidate={promoteCandidate}
-          siteLang={siteLang}
-          onClose={() => setPromoteCandidate(null)}
-          onConfirm={async (payload) => adminSaveProject(payload)}
-        />
+        <>
+          <PromoteToTrackerModal
+            candidate={promoteCandidate}
+            siteLang={siteLang}
+            onClose={() => setPromoteCandidate(null)}
+            onConfirm={async (payload) => adminSaveProject(payload)}
+          />
+          <DiscordAnnounceModal
+            candidate={announceCandidate}
+            onClose={() => setAnnounceCandidate(null)}
+          />
+        </>
       )}
     </div>
   );

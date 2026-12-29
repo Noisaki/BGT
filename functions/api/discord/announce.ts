@@ -34,6 +34,7 @@ const DISCORD_FETCH_TIMEOUT_MS = 14_000;
 const JWK_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 type AnnounceType =
+  | 'next_project'
   | 'new_project'
   | 'progress_update'
   | 'version_update'
@@ -55,6 +56,7 @@ const ANNOUNCE_TYPE_META: Record<
   AnnounceType,
   { titlePrefix: string; color: number }
 > = {
+  next_project: { titlePrefix: '🎯 โปรเจกต์ต่อไป', color: 0x7c3aed },
   new_project: { titlePrefix: '🚀 เริ่มโปรเจกต์', color: 0x38bdf8 },
   progress_update: { titlePrefix: '📈 อัปเดตความคืบหน้า', color: 0xd4af37 },
   version_update: { titlePrefix: '📢 อัปเดตเวอร์ชัน', color: 0x7c3aed },
@@ -85,7 +87,8 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
 function resolveAnnounceType(raw: unknown): AnnounceType {
-  if (raw === 'new_project' || raw === 'next_project') return 'new_project';
+  if (raw === 'next_project') return 'next_project';
+  if (raw === 'new_project') return 'new_project';
   if (raw === 'progress_update') return 'progress_update';
   if (raw === 'version_update' || raw === 'update') return 'version_update';
   if (raw === 'released') return 'released';
@@ -433,6 +436,7 @@ export async function onRequestPost(
           'x-api-key': webApiSecret,
         },
         body: JSON.stringify({
+          type: announceType,
           channelId: requestedChannel,
           title,
           description: finalDescription,
@@ -514,7 +518,12 @@ export async function onRequestPost(
 
   const rawGenre = typeof body.genre === 'string' ? body.genre.trim().slice(0, 60) : '';
   const categoryLabel =
-    rawGenre || (announceType === 'version_update' ? 'ประกาศโปรเจกต์' : 'Visual Novel');
+    rawGenre ||
+    (announceType === 'next_project'
+      ? 'โปรเจกต์ต่อไป'
+      : announceType === 'version_update'
+        ? 'ประกาศโปรเจกต์'
+        : 'Visual Novel');
 
   const safeFooterIconUrl = safeHttpsUrl(DEFAULT_BGT_LOGO_URL, 500);
   const footer: Record<string, string> = { text: DISCORD_BRAND_NAME };

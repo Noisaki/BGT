@@ -71,6 +71,7 @@ export const DISCORD_EMBED_COLORS: readonly DiscordColorPreset[] = [
 ];
 
 export type DiscordAnnounceType =
+  | 'next_project'
   | 'new_project'
   | 'progress_update'
   | 'version_update'
@@ -89,6 +90,12 @@ export const DISCORD_ANNOUNCE_TYPE_META: Record<
   DiscordAnnounceType,
   DiscordAnnounceTypeMeta
 > = {
+  next_project: {
+    label: 'โปรเจกต์ต่อไป',
+    emoji: '🎯',
+    titlePrefix: '🎯 โปรเจกต์ต่อไป',
+    colorHex: '#7C3AED',
+  },
   new_project: {
     label: 'เริ่มโปรเจกต์ใหม่',
     emoji: '🚀',
@@ -239,6 +246,7 @@ export function resolveDiscordProjectCategory(
 ): string {
   const cleaned = String(rawGenre || '').trim().slice(0, 60);
   if (cleaned) return cleaned;
+  if (announceType === 'next_project') return 'โปรเจกต์ต่อไป';
   return announceType === 'version_update' ? 'ประกาศโปรเจกต์' : 'Visual Novel';
 }
 

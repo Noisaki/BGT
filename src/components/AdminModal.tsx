@@ -32,6 +32,7 @@ import {
   Skull,
   Sparkles,
   Star,
+  Target,
   Trash2,
   Trophy,
   Unlock,
@@ -48,6 +49,7 @@ import {
   DiscordAnnounceModal,
   type DiscordAnnounceCandidate,
 } from './DiscordAnnounceModal';
+import type { DiscordAnnounceType } from '../lib/discordAnnounce';
 import {
   ProjectCompleteModal,
   isProjectCompleteOrReleased,
@@ -1660,7 +1662,11 @@ export function AdminModal() {
                 updatedAt: existing?.updatedAt || Date.now(),
               };
             };
-            const openProjectDiscord = (p: Pick<TranslationProject, 'title' | 'status' | 'progress' | 'note' | 'cover' | 'url' | 'genre'>, pngDataUrl?: string) => {
+            const openProjectDiscord = (
+              p: Pick<TranslationProject, 'title' | 'status' | 'progress' | 'note' | 'cover' | 'url' | 'genre'>,
+              pngDataUrl?: string,
+              defaultAnnounceType?: DiscordAnnounceType
+            ) => {
               setAnnounceCandidate({
                 title: p.title,
                 status: p.status,
@@ -1670,6 +1676,7 @@ export function AdminModal() {
                 linkUrl: p.url || '',
                 genre: p.genre || '',
                 exportedPngDataUrl: pngDataUrl,
+                defaultAnnounceType,
               });
             };
             return (
@@ -1934,6 +1941,22 @@ export function AdminModal() {
                       <span>{isFormComplete ? 'ประกาศฉลองลง Discord' : 'ประกาศลง Discord'}</span>
                     </button>
                   </div>
+                  {!isFormComplete && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!projTitle.trim()) {
+                          showToast('กรุณากรอกชื่อเกมก่อนเปิดพรีวิวประกาศโปรเจกต์ต่อไป');
+                          return;
+                        }
+                        openProjectDiscord(buildDraftProject(), undefined, 'next_project');
+                      }}
+                      className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 py-2 rounded-xl border border-violet-500/40 bg-violet-500/12 hover:bg-violet-500/22 text-violet-700 dark:text-violet-200 text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                    >
+                      <Target className="w-4 h-4 shrink-0" />
+                      <span>ให้บอทประกาศเป็นโปรเจกต์ต่อไป</span>
+                    </button>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   {projects.map((p) => {
@@ -1989,6 +2012,17 @@ export function AdminModal() {
                           >
                             <Camera className="w-3.5 h-3.5" />
                           </button>
+                          {!rowComplete && (
+                            <button
+                              type="button"
+                              onClick={() => openProjectDiscord(p, undefined, 'next_project')}
+                              title="ให้บอทประกาศเป็นโปรเจกต์ต่อไป"
+                              aria-label="ให้บอทประกาศเป็นโปรเจกต์ต่อไป"
+                              className="p-1.5 rounded-lg hover:bg-violet-500/15 text-violet-500 dark:text-violet-300 cursor-pointer"
+                            >
+                              <Target className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => openProjectDiscord(p)}
