@@ -11,6 +11,7 @@ const DEFAULT_DB_URL =
 
 // ใส่ ID ห้องโหวตเกมแปลไทยไว้เป็นค่าเริ่มต้นเลย
 const DEFAULT_VOTE_CHANNEL = '1587326454327414935';
+const DAILY_VOTE_LIMIT = 3;
 
 // ---------------- Helpers: Firebase OAuth2 Access Token ----------------
 function base64UrlEncode(input: string | Uint8Array): string {
@@ -117,7 +118,7 @@ function buildVoteBoardPayload(requestsMap: Record<string, any>) {
         : 'ยังไม่มีรายการเกมที่เปิดโหวต',
     color: 0xf1c40f,
     footer: {
-      text: `รวมทั้งหมด ${totalVotes.toLocaleString()} โหวต • โควตา 1 โหวต/คน/วัน • bgt-duz.pages.dev`,
+      text: `รวมทั้งหมด ${totalVotes.toLocaleString()} โหวต • โควตา ${DAILY_VOTE_LIMIT} โหวต/คน/วัน • bgt-duz.pages.dev`,
     },
     timestamp: new Date().toISOString(),
   };
@@ -172,6 +173,7 @@ export const onRequest = async (context: {
     url.searchParams.get('channelId') ||
     env.DISCORD_VOTE_CHANNEL ||
     DEFAULT_VOTE_CHANNEL;
+  const forceNew = url.searchParams.get('new') === '1';
 
   try {
     const dbUrl = (env.FIREBASE_DATABASE_URL || DEFAULT_DB_URL).replace(
@@ -189,6 +191,47 @@ export const onRequest = async (context: {
 
     const payload = buildVoteBoardPayload(requestsMap);
 
+    // 1. ดึง messageId เดิมจาก Firebase (ถ้าไม่ได้สั่ง ?new=1)
+    const savedMsgUrl = `${dbUrl}/siteConfig/discordVoteMessageId.json?access_token=${accessToken}`;
+    let existingMessageId: string | null = null;
+    if (!forceNew) {
+      const savedRes = await fetch(savedMsgUrl);
+      const savedVal = await savedRes.json();
+      if (typeof savedVal === 'string' && savedVal.trim()) {
+        existingMessageId = savedVal.trim();
+      }
+    }
+
+    // 2. ถ้ามีข้อความเดิม ให้สั่งแก้ไข (PATCH) ข้อความเดิมก่อน
+    if (existingMessageId) {
+      const patchRes = await fetch(
+        `https://discord.com/api/v10/channels/${channelId}/messages/${existingMessageId}`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (patchRes.ok) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            mode: 'updated',
+            message: 'อัปเดตบอร์ดโหวตข้อความเดิมใน Discord เรียบร้อยแล้ว!',
+            channelId,
+            messageId: existingMessageId,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      // ถ้าข้อความเดิมถูกลบไปแล้ว (เช่น 404) จะตกลงไปสร้างข้อความใหม่ด้านล่างอัตโนมัติ
+    }
+
+    // 3. โพสต์ข้อความใหม่ (POST) และบันทึก messageId เก็บไว้ใน Firebase
     const discordRes = await fetch(
       `https://discord.com/api/v10/channels/${channelId}/messages`,
       {
@@ -209,10 +252,17 @@ export const onRequest = async (context: {
       });
     }
 
+    await fetch(savedMsgUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(result.id),
+    });
+
     return new Response(
       JSON.stringify({
         ok: true,
-        message: 'ส่งบอร์ดโหวตเข้าห้อง Discord เรียบร้อยแล้ว!',
+        mode: 'created',
+        message: 'สร้างบอร์ดโหวตใหม่และบันทึก messageId เรียบร้อยแล้ว!',
         channelId,
         messageId: result.id,
       }),
