@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '0 */6 * * *'
   workflow_dispatch:
+    inputs:
+      backfill_count:
+        description: 'จำนวนโพสต์ล่าสุดต่อเกมที่จะส่งย้อนหลังเข้า Discord เช่น 1 หรือ 3 (ใส่ 0 เพื่อส่งเฉพาะโพสต์ใหม่)'
+        required: false
+        default: '0'
+        type: string
 
 permissions:
   contents: write
@@ -28,6 +34,7 @@ jobs:
         # ลบ 2 บรรทัด env ด้านล่างนี้ได้ถ้ายังไม่ได้เชื่อม Discord Webhook
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          BACKFILL_COUNT: ${{ github.event.inputs.backfill_count || '0' }}
         run: python3 check_itch.py
 
       - name: Commit and push updates.json if changed
