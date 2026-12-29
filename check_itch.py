@@ -26,7 +26,7 @@ USER_AGENT = (
     "+https://github.com/Noisaki/BGT)"
 )
 
-# Currently configured with 1 game for initial testing.
+# Configured games to track from itch.io devlog RSS feeds.
 GAMES: list[dict[str, str]] = [
     {
         "slug": "flaming-flagon",
@@ -34,6 +34,39 @@ GAMES: list[dict[str, str]] = [
         "dev": "kulplant",
         "url": "https://kulplant.itch.io/flaming-flagon",
         "rss_url": "https://kulplant.itch.io/flaming-flagon/devlog.rss",
+        "thread_id": "",
+    },
+    {
+        "slug": "tavern-of-spear",
+        "name": "Tavern of Spear",
+        "dev": "fd-caro",
+        "url": "https://fd-caro.itch.io/tavern-of-spear",
+        "rss_url": "https://fd-caro.itch.io/tavern-of-spear/devlog.rss",
+        "thread_id": "",
+    },
+    {
+        "slug": "after-class",
+        "name": "After Class",
+        "dev": "andehp",
+        "url": "https://andehp.itch.io/afterclass",
+        "rss_url": "https://andehp.itch.io/afterclass/devlog.rss",
+        "thread_id": "",
+    },
+    {
+        "slug": "promises-to-keep",
+        "name": "Promises to Keep",
+        "dev": "promises-to-keep-vn",
+        "url": "https://promises-to-keep-vn.itch.io/promises-to-keep",
+        "rss_url": "https://promises-to-keep-vn.itch.io/promises-to-keep/devlog.rss",
+        "thread_id": "",
+    },
+    {
+        "slug": "temptations-ballad",
+        "name": "Temptation's Ballad",
+        "dev": "shirokoi",
+        "url": "https://shirokoi.itch.io/temptations-ballad",
+        "rss_url": "https://shirokoi.itch.io/temptations-ballad/devlog.rss",
+        "thread_id": "",
     },
 ]
 
