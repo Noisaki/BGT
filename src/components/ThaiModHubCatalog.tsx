@@ -35,7 +35,14 @@ import {
   type ThaiModHubGame,
   type ThaiModHubPlatform,
 } from '../lib/thaiModHubCatalog';
-import { findUpdateForGame, setPendingUpdatesSlug, useGameUpdates } from '../lib/updates';
+import {
+  findUpdateForGame,
+  hasUnreadGameUpdates,
+  markGameUpdatesSeen,
+  setPendingUpdatesSlug,
+  useGameUpdates,
+  useLastSeenUpdates,
+} from '../lib/updates';
 import { GameDevlogsSection } from './GameDevlogsSection';
 import { SmartImage } from './SmartImage';
 
@@ -822,11 +829,17 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
 interface GameCatalogCardProps {
   game: ThaiModHubGame;
   onSelect: (game: ThaiModHubGame) => void;
+  showUnreadUpdateDot?: boolean;
 }
 
-export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
+export function ThaiModHubGameCard({
+  game,
+  onSelect,
+  showUnreadUpdateDot = false,
+}: GameCatalogCardProps) {
   const { siteLang, setPage } = useApp();
   const { bySlug: updatesBySlug } = useGameUpdates();
+  const lastSeenUpdates = useLastSeenUpdates();
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const [missingAppOpen, setMissingAppOpen] = useState(false);
   const cancelFallbackRef = useRef<(() => void) | null>(null);
@@ -850,6 +863,9 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
     legacyItchUrl: game.legacyItchUrl,
   });
   const hasDevlogs = Boolean(matchedUpdate && matchedUpdate.devlogs.length > 0);
+  const hasUnreadUpdate = Boolean(
+    showUnreadUpdateDot && hasDevlogs && hasUnreadGameUpdates(matchedUpdate, lastSeenUpdates)
+  );
 
   const handleOpenInApp = () => {
     if (!game.deepLink) return;
@@ -968,11 +984,34 @@ export function ThaiModHubGameCard({ game, onSelect }: GameCatalogCardProps) {
                 <button
                   type="button"
                   onClick={() => {
+                    markGameUpdatesSeen(matchedUpdate.slug, matchedUpdate);
                     setPendingUpdatesSlug(matchedUpdate.slug);
                     setPage('updates');
                   }}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-400/40 bg-sky-500/12 hover:bg-sky-500/22 text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer transition-colors"
+                  className="relative w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-400/40 bg-sky-500/12 hover:bg-sky-500/22 text-sky-700 dark:text-sky-300 text-xs font-semibold cursor-pointer transition-colors"
                 >
+                  {hasUnreadUpdate && (
+                    <span
+                      aria-label={t({
+                        th: 'ข่าวใหม่',
+                        en: 'New update',
+                        ja: '新着',
+                        ko: '새 소식',
+                        zh: '新动态',
+                      })}
+                      title={t({
+                        th: 'ข่าวใหม่',
+                        en: 'New update',
+                        ja: '新着',
+                        ko: '새 소식',
+                        zh: '新动态',
+                      })}
+                      className="absolute -top-1 -right-1 flex h-2.5 w-2.5 pointer-events-none"
+                    >
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 ring-2 ring-white dark:ring-[#111A2E]" />
+                    </span>
+                  )}
                   <Newspaper className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{t({ th: 'ข่าวสาร', en: 'Devlogs', ja: '更新情報', ko: '소식', zh: '动态' })}</span>
                 </button>

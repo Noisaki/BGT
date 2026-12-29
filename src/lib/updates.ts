@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { sanitizeSafeHref } from './rules';
 
 export const STATIC_UPDATES_URL = './updates.json';
+export const LAST_SEEN_UPDATES_STORAGE_KEY = 'lastSeenUpdatesByGame';
+const RECENT_UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const UPDATES_FETCH_TIMEOUT_MS = 10_000;
 
 export interface RawDevlogEntry {
@@ -403,3 +405,120 @@ export function formatDevlogDate(raw: string, lang: string): string {
     return raw;
   }
 }
+
+export function getLatestDevlogTimestamp(
+  record: GameUpdateRecord | null | undefined
+): number | null {
+  if (!record || !Array.isArray(record.devlogs) || record.devlogs.length === 0) {
+    return null;
+  }
+  let maxTs: number | null = null;
+  for (const entry of record.devlogs) {
+    const ts = parseDateMs(entry.date);
+    if (ts !== null && (maxTs === null || ts > maxTs)) {
+      maxTs = ts;
+    }
+  }
+  return maxTs;
+}
+
+const lastSeenListeners = new Set<(next: Record<string, number>) => void>();
+
+export function readLastSeenUpdatesMap(): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LAST_SEEN_UPDATES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const clean: Record<string, number> = {};
+    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+      const slug = key.trim();
+      if (!slug) continue;
+      if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+        clean[slug] = val;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+function writeLastSeenUpdatesMap(next: Record<string, number>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LAST_SEEN_UPDATES_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota or private-mode failures
+  }
+  for (const fn of lastSeenListeners) {
+    fn(next);
+  }
+}
+
+export function markGameUpdatesSeen(
+  slug: string,
+  record?: GameUpdateRecord | null,
+  now = Date.now()
+): void {
+  const key = String(slug || '').trim();
+  if (!key) return;
+  const latestTs = getLatestDevlogTimestamp(record);
+  const current = readLastSeenUpdatesMap();
+  const prevTs = current[key];
+  const targetTs = Math.max(now, latestTs ?? 0);
+
+  if (typeof prevTs === 'number' && Number.isFinite(prevTs)) {
+    if (latestTs !== null && prevTs >= latestTs) return;
+    if (latestTs === null && prevTs >= targetTs) return;
+  }
+
+  writeLastSeenUpdatesMap({
+    ...current,
+    [key]: targetTs,
+  });
+}
+
+export function hasUnreadGameUpdates(
+  record: GameUpdateRecord | null | undefined,
+  lastSeenMap: Record<string, number>,
+  now = Date.now()
+): boolean {
+  const latestTs = getLatestDevlogTimestamp(record);
+  if (latestTs === null || !record) return false;
+
+  const seenTs = lastSeenMap[record.slug];
+  if (typeof seenTs === 'number' && Number.isFinite(seenTs)) {
+    return latestTs > seenTs;
+  }
+
+  return now - latestTs <= RECENT_UPDATE_WINDOW_MS;
+}
+
+export function useLastSeenUpdates(): Record<string, number> {
+  const [map, setMap] = useState<Record<string, number>>(() => readLastSeenUpdatesMap());
+
+  useEffect(() => {
+    const sync = (next: Record<string, number>) => setMap(next);
+    lastSeenListeners.add(sync);
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LAST_SEEN_UPDATES_STORAGE_KEY || e.key === null) {
+        setMap(readLastSeenUpdatesMap());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    // Ensure fresh value on mount
+    setMap(readLastSeenUpdatesMap());
+
+    return () => {
+      lastSeenListeners.delete(sync);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  return map;
+}
+

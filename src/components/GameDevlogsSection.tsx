@@ -12,6 +12,7 @@ import { useApp } from '../contexts/AppContext';
 import { pickLang } from '../lib/i18n';
 import {
   formatDevlogDate,
+  markGameUpdatesSeen,
   setPendingUpdatesSlug,
   type GameUpdateRecord,
 } from '../lib/updates';
@@ -33,6 +34,7 @@ export function GameDevlogsSection({
   const logs = record.devlogs.slice(0, maxItems);
 
   const handleOpenUpdatesPage = () => {
+    markGameUpdatesSeen(record.slug, record);
     setPendingUpdatesSlug(record.slug);
     onNavigateAll?.();
     setPage('updates');

@@ -24,6 +24,7 @@ import { isVerifiedVoteAdmin } from '../lib/rules';
 import {
   consumePendingUpdatesSlug,
   formatDevlogDate,
+  markGameUpdatesSeen,
   useGameUpdates,
   type DevlogEntry,
   type GameUpdateRecord,
@@ -375,6 +376,15 @@ export function UpdatesPage() {
     }
   }, [items, selectedSlug]);
 
+  // Mark the viewed game's devlogs as seen in localStorage so the Home card pulse dot hides
+  useEffect(() => {
+    if (selectedSlug === 'all') return;
+    const matched = items.find((i) => i.slug === selectedSlug);
+    if (matched) {
+      markGameUpdatesSeen(matched.slug, matched);
+    }
+  }, [items, selectedSlug]);
+
   const totalDevlogs = useMemo(
     () => items.reduce((sum, item) => sum + item.devlogs.length, 0),
     [items]
@@ -523,7 +533,10 @@ export function UpdatesPage() {
               <button
                 key={item.slug}
                 type="button"
-                onClick={() => setSelectedSlug(item.slug)}
+                onClick={() => {
+                  markGameUpdatesSeen(item.slug, item);
+                  setSelectedSlug(item.slug);
+                }}
                 className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                   active
                     ? 'bg-emerald-500 text-slate-950 shadow-sm'

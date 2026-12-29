@@ -556,6 +556,7 @@ export function HomePage() {
                 key={game.id}
                 game={game}
                 onSelect={setSelectedCatalogGame}
+                showUnreadUpdateDot
               />
             ))}
           </div>
