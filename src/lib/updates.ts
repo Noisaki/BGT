@@ -12,6 +12,7 @@ export interface RawDevlogEntry {
   date?: unknown;
   link?: unknown;
   text?: unknown;
+  image?: unknown;
 }
 
 export interface RawGameUpdateRecord {
@@ -28,6 +29,7 @@ export interface DevlogEntry {
   date: string;
   link: string;
   text: string;
+  image?: string;
 }
 
 export interface GameUpdateRecord {
@@ -135,6 +137,7 @@ function normalizeUpdatesPayload(raw: unknown): GameUpdateRecord[] {
       const text = cleanText(item.text, 5000);
       const link = sanitizeSafeHref(typeof item.link === 'string' ? item.link : '');
       const date = cleanText(item.date, 100);
+      const image = sanitizeSafeHref(typeof item.image === 'string' ? item.image : '');
       const id = cleanText(item.id, 180) || `${slug}-${i}-${title.slice(0, 24)}`;
       if (!title && !text) continue;
       normalizedLogs.push({
@@ -143,6 +146,7 @@ function normalizeUpdatesPayload(raw: unknown): GameUpdateRecord[] {
         date,
         link,
         text,
+        ...(image ? { image } : {}),
       });
     }
 
@@ -520,5 +524,42 @@ export function useLastSeenUpdates(): Record<string, number> {
   }, []);
 
   return map;
+}
+
+export interface RecentGameDevlogItem {
+  gameSlug: string;
+  gameName: string;
+  gameDev: string;
+  record: GameUpdateRecord;
+  entry: DevlogEntry;
+  timestamp: number | null;
+}
+
+export function getRecentDevlogsAcrossGames(
+  items: GameUpdateRecord[],
+  limit = 4
+): RecentGameDevlogItem[] {
+  const flat: RecentGameDevlogItem[] = [];
+  for (const record of items) {
+    for (const entry of record.devlogs) {
+      flat.push({
+        gameSlug: record.slug,
+        gameName: record.name,
+        gameDev: record.dev,
+        record,
+        entry,
+        timestamp: parseDateMs(entry.date),
+      });
+    }
+  }
+  flat.sort((a, b) => {
+    if (a.timestamp !== null && b.timestamp !== null && a.timestamp !== b.timestamp) {
+      return b.timestamp - a.timestamp;
+    }
+    if (a.timestamp !== null && b.timestamp === null) return -1;
+    if (a.timestamp === null && b.timestamp !== null) return 1;
+    return 0;
+  });
+  return flat.slice(0, Math.max(0, limit));
 }
 

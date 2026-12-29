@@ -362,15 +362,22 @@ def parse_rss_devlogs(xml_text: str) -> list[dict[str, str]]:
         if not title and not text:
             continue
 
-        items.append(
-            {
-                "id": entry_id,
-                "title": title or "Devlog Update",
-                "date": date,
-                "link": link,
-                "text": text,
-            }
-        )
+        image_url = extract_rss_item_image(item, body_html)
+        if not image_url and content_encoded and desc:
+            other_html = desc if body_html == content_encoded else content_encoded
+            image_url = extract_first_image_url(other_html)
+
+        entry_dict: dict[str, str] = {
+            "id": entry_id,
+            "title": title or "Devlog Update",
+            "date": date,
+            "link": link,
+            "text": text,
+        }
+        if image_url:
+            entry_dict["image"] = image_url
+
+        items.append(entry_dict)
 
     return items
 
@@ -394,17 +401,30 @@ def merge_and_sort_devlogs(
         eid = str(entry.get("id") or entry.get("link") or "").strip()
         if not eid:
             continue
-        by_key[eid] = {
+        normalized: dict[str, str] = {
             "id": eid,
             "title": str(entry.get("title") or "").strip(),
             "date": str(entry.get("date") or "").strip(),
             "link": safe_http_url(str(entry.get("link") or "")),
             "text": str(entry.get("text") or "").strip(),
         }
+        existing_img = safe_http_url(str(entry.get("image") or ""))
+        if existing_img:
+            normalized["image"] = existing_img
+        by_key[eid] = normalized
 
     for entry in incoming:
         eid = entry["id"]
-        by_key[eid] = entry
+        prev_entry = by_key.get(eid)
+        merged = dict(entry)
+        incoming_img = safe_http_url(str(merged.get("image") or ""))
+        if incoming_img:
+            merged["image"] = incoming_img
+        elif prev_entry and prev_entry.get("image"):
+            merged["image"] = prev_entry["image"]
+        else:
+            merged.pop("image", None)
+        by_key[eid] = merged
 
     entries = list(by_key.values())
     entries.sort(

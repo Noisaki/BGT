@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Calendar,
   Download,
   ExternalLink,
   Eye,
   Gamepad2,
   Heart,
   Megaphone,
+  Newspaper,
   Pencil,
   Plus,
   RefreshCw,
@@ -42,6 +44,77 @@ import {
   ThaiModHubGameModal,
 } from '../components/ThaiModHubCatalog';
 import { TitleBadge } from '../components/TitleBadge';
+import {
+  formatDevlogDate,
+  getRecentDevlogsAcrossGames,
+  markGameUpdatesSeen,
+  setPendingUpdatesSlug,
+  useGameUpdates,
+  type RecentGameDevlogItem,
+} from '../lib/updates';
+
+function HomeDevlogCard({
+  item,
+  siteLang,
+  onOpen,
+}: {
+  item: RecentGameDevlogItem;
+  siteLang: string;
+  onOpen: (item: RecentGameDevlogItem) => void;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const showImage = Boolean(item.entry.image && !imgFailed);
+  const dateLabel = formatDevlogDate(item.entry.date, siteLang);
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(item)}
+      className="group text-left rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] hover:border-sky-400/55 overflow-hidden flex flex-col transition-all shadow-sm hover:shadow-md cursor-pointer"
+    >
+      {showImage ? (
+        <div className="relative aspect-video w-full overflow-hidden bg-slate-900">
+          <img
+            src={item.entry.image}
+            alt={item.entry.title}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent pointer-events-none" />
+          <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-950/75 border border-sky-400/35 text-sky-300 text-[10px] font-bold backdrop-blur-sm max-w-[85%] truncate">
+            {item.gameName}
+          </span>
+        </div>
+      ) : (
+        <div className="px-4 pt-4">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/12 border border-sky-400/30 text-sky-700 dark:text-sky-300 text-[10px] font-bold max-w-full truncate">
+            <Newspaper className="w-2.5 h-2.5 shrink-0" />
+            <span className="truncate">{item.gameName}</span>
+          </span>
+        </div>
+      )}
+
+      <div className="p-4 flex-1 flex flex-col gap-2">
+        <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-300 leading-snug line-clamp-2 transition-colors">
+          {item.entry.title}
+        </h3>
+        {item.entry.text && (
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">
+            {item.entry.text}
+          </p>
+        )}
+        {dateLabel && (
+          <div className="mt-auto pt-1 inline-flex items-center gap-1.5 text-[11px] font-num text-slate-500 dark:text-slate-400">
+            <Calendar className="w-3 h-3 text-emerald-500 dark:text-emerald-400 shrink-0" />
+            <span>{dateLabel}</span>
+          </div>
+        )}
+      </div>
+    </button>
+  );
+}
 
 const DISCORD_INVITE_API_URL = 'https://discord.com/api/v9/invites/xCvMpAcR74?with_counts=true';
 const DISCORD_MEMBER_CACHE_KEY = 'bgt_discord_member_count_cache';
@@ -117,6 +190,9 @@ export function HomePage() {
   const [heartPulse, setHeartPulse] = useState(false);
   const [floaters, setFloaters] = useState<{ id: number; text: string; x: number }[]>([]);
   const [selectedCatalogGame, setSelectedCatalogGame] = useState<ThaiModHubGame | null>(null);
+
+  const { items: updateItems } = useGameUpdates();
+  const recentDevlogs = useMemo(() => getRecentDevlogsAcrossGames(updateItems, 4), [updateItems]);
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
 
@@ -657,6 +733,62 @@ export function HomePage() {
           </div>
         ) : null}
       </section>
+
+      {/* 3.75 Latest Game Devlogs (from static updates.json) */}
+      {recentDevlogs.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-bold tracking-wide text-sky-600 dark:text-sky-400">
+                DEVLOG UPDATES
+              </span>
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
+                <Newspaper className="w-5 h-5 text-sky-500 shrink-0" />
+                <span>
+                  {t({
+                    th: 'ข่าวสารอัปเดตเกมล่าสุด',
+                    en: 'Latest Game Updates',
+                    ja: '最新のゲーム更新情報',
+                    ko: '최신 게임 업데이트 소식',
+                    zh: '最新游戏更新动态',
+                  })}
+                </span>
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPage('updates')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-sky-400/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-bold cursor-pointer transition-colors"
+            >
+              <span>
+                {t({
+                  th: 'ดูข่าวสารทั้งหมด',
+                  en: 'View All Updates',
+                  ja: 'すべての更新を見る',
+                  ko: '소식 전체 보기',
+                  zh: '查看全部动态',
+                })}
+              </span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {recentDevlogs.map((item) => (
+              <HomeDevlogCard
+                key={`${item.gameSlug}-${item.entry.id}`}
+                item={item}
+                siteLang={siteLang}
+                onOpen={(selected) => {
+                  markGameUpdatesSeen(selected.gameSlug, selected.record);
+                  setPendingUpdatesSlug(selected.gameSlug);
+                  setPage('updates');
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 4. Community Posts & Updates Feed */}
       {(posts.length > 0 || isAdmin) && (

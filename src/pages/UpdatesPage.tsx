@@ -56,13 +56,15 @@ function FileIcon({ filename }: { filename: string }) {
 function DevlogRow({ entry }: { entry: DevlogEntry }) {
   const { siteLang } = useApp();
   const [expanded, setExpanded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
   const isLong = entry.text.length > LONG_TEXT_THRESHOLD || entry.text.split('\n').length > 5;
   const formattedDate = formatDevlogDate(entry.date, siteLang);
+  const showImage = Boolean(entry.image && !imgFailed);
 
   return (
-    <div className="group rounded-2xl border border-slate-200/80 dark:border-slate-700/60 bg-slate-50/80 dark:bg-slate-900/55 hover:border-emerald-500/45 transition-colors p-4 space-y-2.5">
+    <div className="group rounded-2xl border border-slate-200/80 dark:border-slate-700/60 bg-slate-50/80 dark:bg-slate-900/55 hover:border-emerald-500/45 transition-colors p-4 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h4 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug break-words">
@@ -95,6 +97,19 @@ function DevlogRow({ entry }: { entry: DevlogEntry }) {
           </a>
         )}
       </div>
+
+      {showImage && (
+        <div className="overflow-hidden rounded-xl border border-slate-200/70 dark:border-slate-700/60 bg-slate-950/60">
+          <img
+            src={entry.image}
+            alt={entry.title}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="w-full max-h-80 aspect-video object-cover rounded-lg transition-transform duration-300 group-hover:scale-[1.01]"
+          />
+        </div>
+      )}
 
       {entry.text && (
         <div className="space-y-1.5">
