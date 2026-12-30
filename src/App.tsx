@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AppProvider, useApp } from './contexts/AppContext';
 import { pickLang } from './lib/i18n';
 import { AdminModal } from './components/AdminModal';
@@ -51,6 +52,20 @@ function ToastStack() {
 
 function AppShell() {
   const { page, loginGateOpen } = useApp();
+
+  useEffect(() => {
+    const blockImageAction = (e: Event) => {
+      if (e.target instanceof HTMLImageElement) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('dragstart', blockImageAction);
+    document.addEventListener('contextmenu', blockImageAction);
+    return () => {
+      document.removeEventListener('dragstart', blockImageAction);
+      document.removeEventListener('contextmenu', blockImageAction);
+    };
+  }, []);
 
   const renderPage = () => {
     switch (page) {

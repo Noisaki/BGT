@@ -61,6 +61,8 @@ export function SmartImage({
       <img
         src={activeSrc}
         alt={alt}
+        draggable={false}
+        onContextMenu={(e) => e.preventDefault()}
         referrerPolicy="no-referrer"
         onError={() => {
           if (stage === 'primary' && safeFallback && safeFallback !== primaryUsable) {
@@ -69,7 +71,7 @@ export function SmartImage({
             setStage('empty');
           }
         }}
-        className={className}
+        className={`select-none ${className}`}
       />
     );
   }

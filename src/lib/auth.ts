@@ -99,7 +99,7 @@ export function formatFirebaseAuthErrorTH(err: unknown, providerLabel: string): 
       if (msg.includes('missing-initial-state')) {
         return `เบราว์เซอร์บล็อกข้อมูลชั่วคราวระหว่างเปลี่ยนหน้าล็อกอิน กรุณาเปิดผ่าน Chrome หรือ Safari โดยตรงครับ`;
       }
-      return msg ? `เข้าสู่ระบบ ${providerLabel} ไม่สำเร็จ: ${msg}` : `เข้าสู่ระบบ ${providerLabel} ไม่สำเร็จ`;
+      return `เข้าสู่ระบบ ${providerLabel} ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง`;
     }
   }
 }

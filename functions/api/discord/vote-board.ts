@@ -1,4 +1,12 @@
-interface Env {
+import {
+  isSameOriginRequest,
+  jsonResponse,
+  verifyFirebaseAdminBearer,
+  type DiscordAuthEnv,
+  type PagesFunctionContext,
+} from '../auth/discord/_shared';
+
+interface Env extends DiscordAuthEnv {
   DISCORD_BOT_TOKEN?: string;
   DISCORD_REQUEST_CHANNEL?: string;
   DISCORD_VOTE_CHANNEL?: string;
@@ -12,6 +20,7 @@ const DEFAULT_DB_URL =
 // ใส่ ID ห้องโหวตเกมแปลไทยไว้เป็นค่าเริ่มต้นเลย
 const DEFAULT_VOTE_CHANNEL = '1587326454327414935';
 const DAILY_VOTE_LIMIT = 3;
+const SNOWFLAKE_RE = /^\d{15,22}$/;
 
 // ---------------- Helpers: Firebase OAuth2 Access Token ----------------
 function base64UrlEncode(input: string | Uint8Array): string {
@@ -80,7 +89,7 @@ async function getFirebaseAccessToken(serviceAccountJson: string): Promise<strin
   });
 
   if (!tokenRes.ok) {
-    throw new Error(`Firebase token error: ${await tokenRes.text()}`);
+    throw new Error('firebase_token_error');
   }
   const tokenData: any = await tokenRes.json();
   return tokenData.access_token;
@@ -153,26 +162,49 @@ function buildVoteBoardPayload(requestsMap: Record<string, any>) {
 }
 
 // ---------------- Main Handler ----------------
-export const onRequest = async (context: {
-  request: Request;
-  env: Env;
-}): Promise<Response> => {
+export const onRequestPost = async (
+  context: PagesFunctionContext<Env>
+): Promise<Response> => {
   const { env, request } = context;
 
+  // Same-origin CSRF check
+  if (!isSameOriginRequest(request, env)) {
+    return jsonResponse(
+      { ok: false, error: 'ไม่อนุญาตให้ส่งคำขอจากเว็บไซต์ภายนอก' },
+      403
+    );
+  }
+
+  // Verify Firebase Admin Bearer token cryptographically
+  const authCheck = await verifyFirebaseAdminBearer(
+    request.headers.get('Authorization')
+  );
+  if (!authCheck.ok) {
+    return jsonResponse(
+      { ok: false, error: authCheck.error || 'ไม่มีสิทธิ์ใช้งาน' },
+      authCheck.status
+    );
+  }
+
   if (!env.DISCORD_BOT_TOKEN || !env.FIREBASE_SERVICE_ACCOUNT) {
-    return new Response(
-      JSON.stringify({
-        error: 'Missing DISCORD_BOT_TOKEN or FIREBASE_SERVICE_ACCOUNT',
-      }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+    return jsonResponse(
+      { ok: false, error: 'ระบบซิงก์บอร์ดโหวตยังไม่ได้ตั้งค่าบนเซิร์ฟเวอร์' },
+      503
     );
   }
 
   const url = new URL(request.url);
-  const channelId =
+  const channelId = (
     url.searchParams.get('channelId') ||
     env.DISCORD_VOTE_CHANNEL ||
-    DEFAULT_VOTE_CHANNEL;
+    DEFAULT_VOTE_CHANNEL
+  ).trim();
+  if (!SNOWFLAKE_RE.test(channelId)) {
+    return jsonResponse(
+      { ok: false, error: 'รหัสห้อง Discord ไม่ถูกต้อง (ต้องเป็นตัวเลข 15–22 หลัก)' },
+      400
+    );
+  }
   const forceNew = url.searchParams.get('new') === '1';
 
   try {
@@ -183,22 +215,36 @@ export const onRequest = async (context: {
     const accessToken = await getFirebaseAccessToken(
       env.FIREBASE_SERVICE_ACCOUNT
     );
+    const rtdbHeaders = {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    };
 
-    const reqRes = await fetch(
-      `${dbUrl}/game_requests.json?access_token=${accessToken}`
-    );
+    const reqRes = await fetch(`${dbUrl}/game_requests.json`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!reqRes.ok) {
+      return jsonResponse(
+        { ok: false, error: 'ไม่สามารถอ่านข้อมูลรายการโหวตได้ชั่วคราว' },
+        502
+      );
+    }
     const requestsMap: Record<string, any> = (await reqRes.json()) || {};
 
     const payload = buildVoteBoardPayload(requestsMap);
 
     // 1. ดึง messageId เดิมจาก Firebase (ถ้าไม่ได้สั่ง ?new=1)
-    const savedMsgUrl = `${dbUrl}/siteConfig/discordVoteMessageId.json?access_token=${accessToken}`;
+    const savedMsgUrl = `${dbUrl}/siteConfig/discordVoteMessageId.json`;
     let existingMessageId: string | null = null;
     if (!forceNew) {
-      const savedRes = await fetch(savedMsgUrl);
-      const savedVal = await savedRes.json();
-      if (typeof savedVal === 'string' && savedVal.trim()) {
-        existingMessageId = savedVal.trim();
+      const savedRes = await fetch(savedMsgUrl, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (savedRes.ok) {
+        const savedVal = await savedRes.json();
+        if (typeof savedVal === 'string' && SNOWFLAKE_RE.test(savedVal.trim())) {
+          existingMessageId = savedVal.trim();
+        }
       }
     }
 
@@ -217,16 +263,13 @@ export const onRequest = async (context: {
       );
 
       if (patchRes.ok) {
-        return new Response(
-          JSON.stringify({
-            ok: true,
-            mode: 'updated',
-            message: 'อัปเดตบอร์ดโหวตข้อความเดิมใน Discord เรียบร้อยแล้ว!',
-            channelId,
-            messageId: existingMessageId,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
+        return jsonResponse({
+          ok: true,
+          mode: 'updated',
+          message: 'อัปเดตบอร์ดโหวตข้อความเดิมใน Discord เรียบร้อยแล้ว!',
+          channelId,
+          messageId: existingMessageId,
+        });
       }
       // ถ้าข้อความเดิมถูกลบไปแล้ว (เช่น 404) จะตกลงไปสร้างข้อความใหม่ด้านล่างอัตโนมัติ
     }
@@ -244,34 +287,45 @@ export const onRequest = async (context: {
       }
     );
 
-    const result: any = await discordRes.json();
     if (!discordRes.ok) {
-      return new Response(JSON.stringify({ error: result }), {
-        status: discordRes.status,
-        headers: { 'Content-Type': 'application/json' },
+      return jsonResponse(
+        { ok: false, error: 'ส่งบอร์ดโหวตไปยัง Discord ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' },
+        502
+      );
+    }
+
+    const result = (await discordRes.json()) as { id?: string };
+    const createdId =
+      typeof result?.id === 'string' && SNOWFLAKE_RE.test(result.id)
+        ? result.id
+        : '';
+
+    if (createdId) {
+      await fetch(savedMsgUrl, {
+        method: 'PUT',
+        headers: rtdbHeaders,
+        body: JSON.stringify(createdId),
       });
     }
 
-    await fetch(savedMsgUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(result.id),
+    return jsonResponse({
+      ok: true,
+      mode: 'created',
+      message: 'สร้างบอร์ดโหวตใหม่และบันทึก messageId เรียบร้อยแล้ว!',
+      channelId,
+      messageId: createdId,
     });
-
-    return new Response(
-      JSON.stringify({
-        ok: true,
-        mode: 'created',
-        message: 'สร้างบอร์ดโหวตใหม่และบันทึก messageId เรียบร้อยแล้ว!',
-        channelId,
-        messageId: result.id,
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (err: any) {
-    return new Response(
-      JSON.stringify({ error: err?.message || String(err) }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+  } catch {
+    return jsonResponse(
+      { ok: false, error: 'เกิดข้อผิดพลาดระหว่างซิงก์บอร์ดโหวต Discord กรุณาลองใหม่อีกครั้ง' },
+      500
     );
   }
+};
+
+export const onRequestGet = async (): Promise<Response> => {
+  return jsonResponse(
+    { ok: false, error: 'รองรับเฉพาะคำขอแบบ POST เท่านั้น' },
+    405
+  );
 };

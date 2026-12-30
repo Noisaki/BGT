@@ -161,7 +161,7 @@ async function fetchModZipBytes(
   try {
     const directRes = await fetch(game.downloadUrl, { method: 'GET' });
     if (!directRes.ok) {
-      throw new Error(`HTTP ${directRes.status}`);
+      throw new Error('DIRECT_DOWNLOAD_FAILED');
     }
     return readResponseWithProgress(directRes, onProgress);
   } catch {
@@ -235,10 +235,15 @@ export async function installModViaBrowser(
       });
     });
   } catch (err) {
+    const safeKnownMessages = new Set([
+      'ไฟล์แพตช์มีขนาดใหญ่เกินกว่าจะติดตั้งผ่านเบราว์เซอร์ กรุณาใช้แอป Thai Mod Hub แทนครับ',
+      'ไม่พบไฟล์แพตช์สำหรับเกมนี้ กรุณาติดตั้งผ่านแอป Thai Mod Hub',
+      'เบราว์เซอร์ถูกจำกัดสิทธิ์การดึงไฟล์ข้ามโดเมน (CORS) กรุณาเปิดและติดตั้งผ่านแอป Thai Mod Hub แทนครับ',
+    ]);
     const msg =
       err instanceof Error && err.message === 'UNSUPPORTED_NON_ZIP'
         ? 'แพตช์ของเกมนี้ไม่ใช่ไฟล์ ZIP จึงต้องติดตั้งผ่านแอป Thai Mod Hub ครับ'
-        : err instanceof Error
+        : err instanceof Error && safeKnownMessages.has(err.message)
           ? err.message
           : 'ดาวน์โหลดแพตช์ไม่สำเร็จ กรุณาลองใหม่หรือใช้แอป Thai Mod Hub';
     const res: InstallProgress = { stage: 'error', percent: 0, message: msg };

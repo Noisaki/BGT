@@ -1,11 +1,10 @@
 import {
   DISCORD_API,
   DISCORD_GUILD_ID,
-  EXPECTED_FIREBASE_PROJECT_ID,
-  base64UrlDecodeBytes,
   isSameOriginRequest,
   jsonResponse,
   toArrayBuffer,
+  verifyFirebaseAdminBearer,
   type DiscordAuthEnv,
   type PagesFunctionContext,
 } from '../auth/discord/_shared';
@@ -22,16 +21,12 @@ const DEFAULT_ANNOUNCE_CHANNEL_ID = '1334788612763680849';
 const DEFAULT_BGT_PROJECTS_URL = 'https://bgt-duz.pages.dev/#/projects';
 const DEFAULT_BGT_LOGO_URL = 'https://bgt-duz.pages.dev/images/logo.png';
 const DISCORD_BRAND_NAME = 'BGT • Ben the Game Translator';
-const FIREBASE_ADMIN_UID = 'fXaNRuM6y8gaIEmd37bm4oHxcSe2';
 const SNOWFLAKE_RE = /^\d{15,22}$/;
 const HEX_COLOR_RE = /^#?([0-9a-f]{6})$/i;
 const IMAGE_DATA_URI_RE = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB decoded limit
 const MAX_BODY_CHARS = 6_000_000; // Allow base64-encoded PNG up to ~4 MB
-const GOOGLE_SECURETOKEN_JWK_URL =
-  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const DISCORD_FETCH_TIMEOUT_MS = 14_000;
-const JWK_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 type AnnounceType =
   | 'news'
@@ -76,17 +71,7 @@ const STATUS_META: Record<ProjectStatusKey, { label: string }> = {
   updated: { label: 'อัปเดตเสร็จแล้ว' },
 };
 
-interface JwkEntry {
-  kid?: string;
-  kty?: string;
-  alg?: string;
-  n?: string;
-  e?: string;
-}
 
-let cachedJwks: { expiresAt: number; keys: Map<string, CryptoKey> } | null = null;
-const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
 
 function resolveAnnounceType(raw: unknown): AnnounceType {
   if (raw === 'news') return 'news';
@@ -187,145 +172,7 @@ function buildProgressBar(progress: number): string {
   return `${'▰'.repeat(filledCount)}${'▱'.repeat(10 - filledCount)}`;
 }
 
-async function getGoogleSecureTokenKeys(): Promise<Map<string, CryptoKey>> {
-  if (cachedJwks && Date.now() < cachedJwks.expiresAt && cachedJwks.keys.size > 0) {
-    return cachedJwks.keys;
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8_000);
-  try {
-    const res = await fetch(GOOGLE_SECURETOKEN_JWK_URL, { signal: controller.signal });
-    if (!res.ok) throw new Error(`JWK fetch failed: ${res.status}`);
-    const data = (await res.json()) as { keys?: JwkEntry[] };
-    const map = new Map<string, CryptoKey>();
-    for (const jwk of data.keys || []) {
-      if (!jwk.kid || jwk.kty !== 'RSA' || !jwk.n || !jwk.e) continue;
-      const cryptoKey = await crypto.subtle.importKey(
-        'jwk',
-        { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
-        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-        false,
-        ['verify']
-      );
-      map.set(jwk.kid, cryptoKey);
-    }
-    if (map.size > 0) {
-      cachedJwks = { expiresAt: Date.now() + JWK_CACHE_TTL_MS, keys: map };
-    }
-    return map;
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
-interface VerifiedTokenPayload {
-  sub?: string;
-  iss?: string;
-  aud?: string;
-  exp?: number;
-  iat?: number;
-  admin?: unknown;
-  voteAdmin?: unknown;
-}
-
-async function verifyFirebaseAdminBearer(authHeader: string | null): Promise<{
-  ok: boolean;
-  status: number;
-  error?: string;
-}> {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return {
-      ok: false,
-      status: 401,
-      error: 'กรุณาเข้าสู่ระบบด้วยบัญชีแอดมินก่อนส่งประกาศลง Discord',
-    };
-  }
-  const token = authHeader.slice(7).trim();
-  const parts = token.split('.');
-  if (parts.length !== 3 || token.length > 8192) {
-    return { ok: false, status: 401, error: 'โทเค็นยืนยันตัวตนไม่ถูกต้อง' };
-  }
-
-  let header: { alg?: string; kid?: string };
-  let payload: VerifiedTokenPayload;
-  try {
-    header = JSON.parse(textDecoder.decode(base64UrlDecodeBytes(parts[0]))) as typeof header;
-    payload = JSON.parse(textDecoder.decode(base64UrlDecodeBytes(parts[1]))) as VerifiedTokenPayload;
-  } catch {
-    return { ok: false, status: 401, error: 'รูปแบบโทเค็นไม่ถูกต้อง' };
-  }
-
-  if (header.alg !== 'RS256' || !header.kid || typeof header.kid !== 'string') {
-    return { ok: false, status: 401, error: 'ลายเซ็นโทเค็นไม่รองรับ' };
-  }
-
-  let jwkMap: Map<string, CryptoKey>;
-  try {
-    jwkMap = await getGoogleSecureTokenKeys();
-  } catch {
-    return {
-      ok: false,
-      status: 503,
-      error: 'ไม่สามารถตรวจสอบสิทธิ์กับระบบยืนยันตัวตนได้ชั่วคราว กรุณาลองใหม่อีกครั้ง',
-    };
-  }
-
-  let key = jwkMap.get(header.kid);
-  if (!key) {
-    cachedJwks = null;
-    try {
-      jwkMap = await getGoogleSecureTokenKeys();
-      key = jwkMap.get(header.kid);
-    } catch {
-      key = undefined;
-    }
-  }
-  if (!key) {
-    return { ok: false, status: 401, error: 'ไม่พบคีย์ตรวจสอบโทเค็น กรุณาออกจากระบบแล้วเข้าใหม่' };
-  }
-
-  let sigValid = false;
-  try {
-    const signingInput = textEncoder.encode(`${parts[0]}.${parts[1]}`);
-    const signature = base64UrlDecodeBytes(parts[2]);
-    sigValid = await crypto.subtle.verify(
-      'RSASSA-PKCS1-v1_5',
-      key,
-      toArrayBuffer(signature),
-      toArrayBuffer(signingInput)
-    );
-  } catch {
-    sigValid = false;
-  }
-  if (!sigValid) {
-    return { ok: false, status: 401, error: 'โทเค็นยืนยันตัวตนไม่ถูกต้องหรือถูกแก้ไข' };
-  }
-
-  const nowSec = Math.floor(Date.now() / 1000);
-  const expectedIss = `https://securetoken.google.com/${EXPECTED_FIREBASE_PROJECT_ID}`;
-  if (
-    payload.iss !== expectedIss ||
-    payload.aud !== EXPECTED_FIREBASE_PROJECT_ID ||
-    typeof payload.sub !== 'string' ||
-    !payload.sub ||
-    typeof payload.exp !== 'number' ||
-    payload.exp <= nowSec ||
-    typeof payload.iat !== 'number' ||
-    payload.iat > nowSec + 120
-  ) {
-    return { ok: false, status: 401, error: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง' };
-  }
-
-  const isAdmin =
-    payload.admin === true ||
-    payload.voteAdmin === true ||
-    payload.sub === FIREBASE_ADMIN_UID;
-  if (!isAdmin) {
-    return { ok: false, status: 403, error: 'บัญชีนี้ไม่มีสิทธิ์แอดมินสำหรับส่งประกาศลง Discord' };
-  }
-
-  return { ok: true, status: 200 };
-}
 
 export async function onRequestPost(
   context: PagesFunctionContext<DiscordAnnounceEnv>
@@ -500,7 +347,7 @@ export async function onRequestPost(
           ok: false,
           error: isAbort
             ? 'เชื่อมต่อบอท BGT-Core หมดเวลา กรุณาลองอีกครั้ง'
-            : 'ไม่สามารถเชื่อมต่อบอท BGT-Core ได้ (ตรวจสอบ BGT_CORE_API_URL)',
+            : 'ไม่สามารถเชื่อมต่อบอท BGT-Core ได้ชั่วคราว กรุณาลองใหม่อีกครั้ง',
         },
         504
       );
@@ -515,8 +362,7 @@ export async function onRequestPost(
     return jsonResponse(
       {
         ok: false,
-        error:
-          'ยังไม่ได้ตั้งค่า BGT_CORE_API_URL + WEB_API_SECRET หรือ DISCORD_BOT_TOKEN บน Cloudflare Pages',
+        error: 'ระบบส่งประกาศ Discord ยังไม่ได้ตั้งค่าการเชื่อมต่อบนเซิร์ฟเวอร์',
       },
       503
     );
@@ -629,7 +475,7 @@ export async function onRequestPost(
     const discordRes = await fetch(`${DISCORD_API}/channels/${requestedChannel}/messages`, fetchInit);
     if (!discordRes.ok) {
       if (discordRes.status === 401) {
-        return jsonResponse({ ok: false, error: 'DISCORD_BOT_TOKEN ไม่ถูกต้องหรือหมดอายุ' }, 502);
+        return jsonResponse({ ok: false, error: 'การเชื่อมต่อบอท Discord ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่าเซิร์ฟเวอร์' }, 502);
       }
       if (discordRes.status === 403) {
         return jsonResponse(

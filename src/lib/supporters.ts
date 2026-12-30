@@ -289,8 +289,14 @@ export async function saveSupporterToFirebase(
       entry: payload,
     };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'write_failed';
-    return { ok: false, error: msg };
+    const code = (err as { code?: string } | null)?.code;
+    return {
+      ok: false,
+      error:
+        code === 'PERMISSION_DENIED'
+          ? 'ไม่มีสิทธิ์บันทึกข้อมูลผู้สนับสนุน กรุณาตรวจสอบสิทธิ์แอดมิน'
+          : 'บันทึกข้อมูลผู้สนับสนุนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    };
   }
 }
 
@@ -305,8 +311,14 @@ export async function deleteSupporterFromFirebase(
     publishSupporters(cachedSupporters.filter((s) => s.id !== id));
     return { ok: true };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'delete_failed';
-    return { ok: false, error: msg };
+    const code = (err as { code?: string } | null)?.code;
+    return {
+      ok: false,
+      error:
+        code === 'PERMISSION_DENIED'
+          ? 'ไม่มีสิทธิ์ลบข้อมูลผู้สนับสนุน กรุณาตรวจสอบสิทธิ์แอดมิน'
+          : 'ลบข้อมูลผู้สนับสนุนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    };
   }
 }
 
@@ -359,7 +371,7 @@ export async function sendDonationThankYouWebhook(
       }),
     });
     if (!res.ok) {
-      return { ok: false, error: `Discord HTTP ${res.status}` };
+      return { ok: false, error: 'ส่งข้อความขอบคุณไปยัง Discord ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' };
     }
     return { ok: true };
   } catch {

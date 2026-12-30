@@ -179,8 +179,14 @@ export async function saveCatalogOverride(
     await set(ref(db, `${CATALOG_OVERRIDES_PATH}/${safeKey}`), payload);
     return { ok: true };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'บันทึกสถานะไม่สำเร็จ';
-    return { ok: false, error: msg };
+    const code = (err as { code?: string } | null)?.code;
+    return {
+      ok: false,
+      error:
+        code === 'PERMISSION_DENIED'
+          ? 'ไม่มีสิทธิ์บันทึกสถานะเกม กรุณาเข้าสู่ระบบด้วยบัญชีแอดมิน'
+          : 'บันทึกสถานะไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    };
   }
 }
 
@@ -194,8 +200,14 @@ export async function clearCatalogOverride(
     await remove(ref(db, `${CATALOG_OVERRIDES_PATH}/${safeKey}`));
     return { ok: true };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'ล้างค่าไม่สำเร็จ';
-    return { ok: false, error: msg };
+    const code = (err as { code?: string } | null)?.code;
+    return {
+      ok: false,
+      error:
+        code === 'PERMISSION_DENIED'
+          ? 'ไม่มีสิทธิ์ล้างค่าสถานะเกม กรุณาเข้าสู่ระบบด้วยบัญชีแอดมิน'
+          : 'ล้างค่าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    };
   }
 }
 
@@ -248,8 +260,14 @@ export async function upsertCatalogGameToPoll(
     await set(itemRef, record);
     return { ok: true, wishId: candidateId };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'เพิ่มเกมเข้าโพลไม่สำเร็จ';
-    return { ok: false, error: msg };
+    const code = (err as { code?: string } | null)?.code;
+    return {
+      ok: false,
+      error:
+        code === 'PERMISSION_DENIED'
+          ? 'ไม่มีสิทธิ์เพิ่มเกมเข้าโพล กรุณาเข้าสู่ระบบด้วยบัญชีแอดมิน'
+          : 'เพิ่มเกมเข้าโพลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    };
   }
 }
 
@@ -265,8 +283,14 @@ export async function removeCatalogGameFromPoll(
     await remove(ref(db, `game_requests/${cleanId}`));
     return { ok: true };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'นำเกมออกจากโพลไม่สำเร็จ';
-    return { ok: false, error: msg };
+    const code = (err as { code?: string } | null)?.code;
+    return {
+      ok: false,
+      error:
+        code === 'PERMISSION_DENIED'
+          ? 'ไม่มีสิทธิ์นำเกมออกจากโพล กรุณาเข้าสู่ระบบด้วยบัญชีแอดมิน'
+          : 'นำเกมออกจากโพลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    };
   }
 }
 
@@ -284,11 +308,32 @@ export async function triggerDiscordVoteBoardSync(opts?: {
   const query = params.toString();
   const endpoint = `/api/discord/vote-board${query ? `?${query}` : ''}`;
 
+  const currentUser = auth?.currentUser;
+  if (!currentUser) {
+    return {
+      ok: false,
+      error: 'กรุณาเข้าสู่ระบบด้วยบัญชีแอดมินก่อนซิงก์บอร์ดโหวต Discord',
+    };
+  }
+
+  let idToken = '';
+  try {
+    idToken = await currentUser.getIdToken(false);
+  } catch {
+    return {
+      ok: false,
+      error: 'ไม่สามารถยืนยันตัวตนบัญชีแอดมินได้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
+    };
+  }
+
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 16_000);
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
       signal: controller.signal,
     });
     let json: Record<string, unknown> | null = null;
@@ -303,7 +348,7 @@ export async function triggerDiscordVoteBoardSync(opts?: {
         ok: false,
         error:
           (typeof json?.error === 'string' && json.error) ||
-          `ซิงก์โพล Discord ไม่สำเร็จ (HTTP ${res.status})`,
+          'ซิงก์บอร์ดโหวต Discord ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
       };
     }
 
@@ -321,8 +366,8 @@ export async function triggerDiscordVoteBoardSync(opts?: {
     return {
       ok: false,
       error: isAbort
-        ? 'เชื่อมต่อ /api/discord/vote-board หมดเวลา กรุณาลองอีกครั้ง'
-        : 'เชื่อมต่อ /api/discord/vote-board ไม่สำเร็จ (ใช้งานได้บนเว็บที่ deploy แล้ว)',
+        ? 'การเชื่อมต่อระบบซิงก์บอร์ดโหวตหมดเวลา กรุณาลองใหม่อีกครั้ง'
+        : 'เชื่อมต่อระบบซิงก์บอร์ดโหวต Discord ไม่สำเร็จ (ใช้งานได้บนเว็บที่เผยแพร่แล้ว)',
     };
   } finally {
     window.clearTimeout(timer);

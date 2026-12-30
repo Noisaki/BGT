@@ -202,7 +202,7 @@ export const onRequestPost = async (context: {
   const { request, env } = context;
   const publicKey = env.DISCORD_PUBLIC_KEY?.trim();
   if (!publicKey) {
-    return new Response('Missing DISCORD_PUBLIC_KEY', { status: 500 });
+    return new Response('Service unavailable', { status: 503 });
   }
 
   const signature = request.headers.get('X-Signature-Ed25519') || '';
@@ -240,12 +240,25 @@ export const onRequestPost = async (context: {
     if (customId.startsWith('vote:')) {
       const gameId = customId.replace('vote:', '').trim();
 
+      if (!/^\d{15,22}$/.test(userId)) {
+        return new Response(
+          JSON.stringify({
+            type: 4,
+            data: {
+              content: '❌ ไม่สามารถระบุตัวตนผู้ใช้ Discord ได้ครับ',
+              flags: 64,
+            },
+          }),
+          { headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
       if (!env.FIREBASE_SERVICE_ACCOUNT) {
         return new Response(
           JSON.stringify({
             type: 4,
             data: {
-              content: '❌ ยังไม่ได้ตั้งค่า FIREBASE_SERVICE_ACCOUNT บน Cloudflare',
+              content: '❌ ระบบโหวตยังไม่พร้อมใช้งานชั่วคราวครับ',
               flags: 64,
             },
           }),
@@ -261,11 +274,16 @@ export const onRequestPost = async (context: {
         const accessToken = await getFirebaseAccessToken(
           env.FIREBASE_SERVICE_ACCOUNT
         );
+        const rtdbAuthHeader = { Authorization: `Bearer ${accessToken}` };
+        const rtdbWriteHeaders = {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        };
         const todayKey = getTodayKey();
 
         // 1. เช็กโควตาโหวตรายวันของ Discord user คนนี้ (3 ครั้ง/วัน)
-        const quotaUrl = `${dbUrl}/discord_vote_quota/${todayKey}/${userId}.json?access_token=${accessToken}`;
-        const quotaRes = await fetch(quotaUrl);
+        const quotaUrl = `${dbUrl}/discord_vote_quota/${encodeURIComponent(todayKey)}/${encodeURIComponent(userId)}.json`;
+        const quotaRes = await fetch(quotaUrl, { headers: rtdbAuthHeader });
         const quotaData: any = await quotaRes.json();
 
         // รองรับทั้งรูปแบบเก่า (มีข้อมูลแค่ 1 ครั้ง) และรูปแบบใหม่ (เก็บเป็น count)
@@ -293,8 +311,8 @@ export const onRequestPost = async (context: {
         const remainingVotes = DAILY_VOTE_LIMIT - nextUsedVotes;
 
         // 2. อ่านข้อมูลเกมทั้งหมดใน game_requests
-        const reqUrl = `${dbUrl}/game_requests.json?access_token=${accessToken}`;
-        const reqRes = await fetch(reqUrl);
+        const reqUrl = `${dbUrl}/game_requests.json`;
+        const reqRes = await fetch(reqUrl, { headers: rtdbAuthHeader });
         const requestsMap: Record<string, any> = (await reqRes.json()) || {};
 
         if (!requestsMap[gameId]) {
@@ -317,16 +335,16 @@ export const onRequestPost = async (context: {
         // 3. อัปเดตคะแนนโหวต + บันทึกโควตาผู้ใช้
         await Promise.all([
           fetch(
-            `${dbUrl}/game_requests/${encodeURIComponent(gameId)}/votes.json?access_token=${accessToken}`,
+            `${dbUrl}/game_requests/${encodeURIComponent(gameId)}/votes.json`,
             {
               method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
+              headers: rtdbWriteHeaders,
               body: JSON.stringify(newVotes),
             }
           ),
           fetch(quotaUrl, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: rtdbWriteHeaders,
             body: JSON.stringify({
               count: nextUsedVotes,
               lastGameId: gameId,
@@ -339,9 +357,13 @@ export const onRequestPost = async (context: {
         requestsMap[gameId].votes = newVotes;
 
         // 4. สั่งแก้ไขข้อความ Embed เดิมใน Discord แบบเรียลไทม์
-        const channelId = interaction.channel_id;
-        const messageId = interaction.message?.id;
-        if (env.DISCORD_BOT_TOKEN && channelId && messageId) {
+        const channelId = String(interaction.channel_id || '');
+        const messageId = String(interaction.message?.id || '');
+        if (
+          env.DISCORD_BOT_TOKEN &&
+          /^\d{15,22}$/.test(channelId) &&
+          /^\d{15,22}$/.test(messageId)
+        ) {
           const updatedBoard = buildVoteBoardPayload(requestsMap);
           await fetch(
             `https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`,
@@ -366,12 +388,12 @@ export const onRequestPost = async (context: {
           }),
           { headers: { 'Content-Type': 'application/json' } }
         );
-      } catch (err: any) {
+      } catch {
         return new Response(
           JSON.stringify({
             type: 4,
             data: {
-              content: `❌ เกิดข้อผิดพลาดในการบันทึกคะแนน: ${err?.message || err}`,
+              content: '❌ เกิดข้อผิดพลาดในการบันทึกคะแนน กรุณาลองใหม่อีกครั้งครับ',
               flags: 64,
             },
           }),

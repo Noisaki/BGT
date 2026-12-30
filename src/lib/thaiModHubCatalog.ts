@@ -396,11 +396,11 @@ export async function fetchThaiModHubCatalog(opts?: {
       cache: force ? 'no-store' : 'default',
     });
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      throw new Error('http_error');
     }
     const raw = (await res.json()) as unknown;
     if (!Array.isArray(raw)) {
-      throw new Error('Invalid catalog format');
+      throw new Error('invalid_format');
     }
     const games = raw
       .map((item) => normalizeThaiModHubGame(item as RawThaiModHubGame))
@@ -418,9 +418,11 @@ export async function fetchThaiModHubCatalog(opts?: {
     const reason =
       err instanceof Error && err.name === 'AbortError'
         ? 'timeout'
-        : err instanceof Error
-          ? err.message
-          : 'network_error';
+        : err instanceof Error && err.message === 'http_error'
+          ? 'http_error'
+          : err instanceof Error && err.message === 'invalid_format'
+            ? 'invalid_format'
+            : 'network_error';
 
     if (cached && cached.games.length > 0) {
       return {

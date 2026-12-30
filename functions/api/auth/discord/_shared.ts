@@ -442,3 +442,158 @@ export async function fetchDiscordUserAndRoles(accessToken: string): Promise<{
     },
   };
 }
+
+export const FIREBASE_ADMIN_UID = 'fXaNRuM6y8gaIEmd37bm4oHxcSe2';
+const GOOGLE_SECURETOKEN_JWK_URL =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const JWK_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+interface JwkEntry {
+  kid?: string;
+  kty?: string;
+  alg?: string;
+  n?: string;
+  e?: string;
+}
+
+interface VerifiedTokenPayload {
+  sub?: string;
+  iss?: string;
+  aud?: string;
+  exp?: number;
+  iat?: number;
+  admin?: unknown;
+  voteAdmin?: unknown;
+}
+
+let cachedJwks: { expiresAt: number; keys: Map<string, CryptoKey> } | null = null;
+
+async function getGoogleSecureTokenKeys(): Promise<Map<string, CryptoKey>> {
+  if (cachedJwks && Date.now() < cachedJwks.expiresAt && cachedJwks.keys.size > 0) {
+    return cachedJwks.keys;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
+  try {
+    const res = await fetch(GOOGLE_SECURETOKEN_JWK_URL, { signal: controller.signal });
+    if (!res.ok) throw new Error('jwk_fetch_failed');
+    const data = (await res.json()) as { keys?: JwkEntry[] };
+    const map = new Map<string, CryptoKey>();
+    for (const jwk of data.keys || []) {
+      if (!jwk.kid || jwk.kty !== 'RSA' || !jwk.n || !jwk.e) continue;
+      const cryptoKey = await crypto.subtle.importKey(
+        'jwk',
+        { kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        false,
+        ['verify']
+      );
+      map.set(jwk.kid, cryptoKey);
+    }
+    if (map.size > 0) {
+      cachedJwks = { expiresAt: Date.now() + JWK_CACHE_TTL_MS, keys: map };
+    }
+    return map;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function verifyFirebaseAdminBearer(authHeader: string | null): Promise<{
+  ok: boolean;
+  status: number;
+  error?: string;
+}> {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return {
+      ok: false,
+      status: 401,
+      error: 'กรุณาเข้าสู่ระบบด้วยบัญชีแอดมินก่อนดำเนินการ',
+    };
+  }
+  const token = authHeader.slice(7).trim();
+  const parts = token.split('.');
+  if (parts.length !== 3 || token.length > 8192) {
+    return { ok: false, status: 401, error: 'โทเค็นยืนยันตัวตนไม่ถูกต้อง' };
+  }
+
+  let header: { alg?: string; kid?: string };
+  let payload: VerifiedTokenPayload;
+  try {
+    header = JSON.parse(textDecoder.decode(base64UrlDecodeBytes(parts[0]))) as typeof header;
+    payload = JSON.parse(textDecoder.decode(base64UrlDecodeBytes(parts[1]))) as VerifiedTokenPayload;
+  } catch {
+    return { ok: false, status: 401, error: 'รูปแบบโทเค็นไม่ถูกต้อง' };
+  }
+
+  if (header.alg !== 'RS256' || !header.kid || typeof header.kid !== 'string') {
+    return { ok: false, status: 401, error: 'ลายเซ็นโทเค็นไม่รองรับ' };
+  }
+
+  let jwkMap: Map<string, CryptoKey>;
+  try {
+    jwkMap = await getGoogleSecureTokenKeys();
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: 'ไม่สามารถตรวจสอบสิทธิ์กับระบบยืนยันตัวตนได้ชั่วคราว กรุณาลองใหม่อีกครั้ง',
+    };
+  }
+
+  let key = jwkMap.get(header.kid);
+  if (!key) {
+    cachedJwks = null;
+    try {
+      jwkMap = await getGoogleSecureTokenKeys();
+      key = jwkMap.get(header.kid);
+    } catch {
+      key = undefined;
+    }
+  }
+  if (!key) {
+    return { ok: false, status: 401, error: 'ไม่พบคีย์ตรวจสอบโทเค็น กรุณาออกจากระบบแล้วเข้าใหม่' };
+  }
+
+  let sigValid = false;
+  try {
+    const signingInput = textEncoder.encode(`${parts[0]}.${parts[1]}`);
+    const signature = base64UrlDecodeBytes(parts[2]);
+    sigValid = await crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5',
+      key,
+      toArrayBuffer(signature),
+      toArrayBuffer(signingInput)
+    );
+  } catch {
+    sigValid = false;
+  }
+  if (!sigValid) {
+    return { ok: false, status: 401, error: 'โทเค็นยืนยันตัวตนไม่ถูกต้องหรือถูกแก้ไข' };
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expectedIss = `https://securetoken.google.com/${EXPECTED_FIREBASE_PROJECT_ID}`;
+  if (
+    payload.iss !== expectedIss ||
+    payload.aud !== EXPECTED_FIREBASE_PROJECT_ID ||
+    typeof payload.sub !== 'string' ||
+    !payload.sub ||
+    typeof payload.exp !== 'number' ||
+    payload.exp <= nowSec ||
+    typeof payload.iat !== 'number' ||
+    payload.iat > nowSec + 120
+  ) {
+    return { ok: false, status: 401, error: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง' };
+  }
+
+  const isAdmin =
+    payload.admin === true ||
+    payload.voteAdmin === true ||
+    payload.sub === FIREBASE_ADMIN_UID;
+  if (!isAdmin) {
+    return { ok: false, status: 403, error: 'บัญชีนี้ไม่มีสิทธิ์แอดมินสำหรับดำเนินการนี้' };
+  }
+
+  return { ok: true, status: 200 };
+}

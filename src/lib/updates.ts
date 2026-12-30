@@ -258,7 +258,7 @@ export async function fetchGameUpdates(opts?: { force?: boolean }): Promise<Upda
       }
 
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        throw new Error('http_error');
       }
 
       const contentType = (res.headers.get('content-type') || '').toLowerCase();
@@ -314,8 +314,8 @@ export async function fetchGameUpdates(opts?: { force?: boolean }): Promise<Upda
       const reason =
         err instanceof Error && err.name === 'AbortError'
           ? 'timeout'
-          : err instanceof Error
-            ? err.message
+          : err instanceof Error && err.message === 'http_error'
+            ? 'http_error'
             : 'network_error';
       const next: UpdatesState = {
         status: 'error',

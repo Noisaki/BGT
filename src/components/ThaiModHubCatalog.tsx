@@ -262,18 +262,18 @@ export function CatalogErrorBanner({
           <p className="text-[11px] opacity-80">
             {timeLabel
               ? t({
-                  th: `ข้อมูลล่าสุดเมื่อ ${timeLabel} (${error})`,
-                  en: `Last updated ${timeLabel} (${error})`,
-                  ja: `最終取得 ${timeLabel} (${error})`,
-                  ko: `마지막 업데이트 ${timeLabel} (${error})`,
-                  zh: `最后更新 ${timeLabel} (${error})`,
+                  th: `ข้อมูลล่าสุดเมื่อ ${timeLabel} กรุณาลองใหม่อีกครั้ง`,
+                  en: `Last updated ${timeLabel}. Please try again shortly.`,
+                  ja: `最終取得 ${timeLabel}。しばらくしてから再試行してください。`,
+                  ko: `마지막 업데이트 ${timeLabel}. 잠시 후 다시 시도해 주세요.`,
+                  zh: `最后更新 ${timeLabel}，请稍后重试。`,
                 })
               : t({
-                  th: `กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง (${error})`,
-                  en: `Please check your connection and try again (${error})`,
-                  ja: `接続を確認してからもう一度お試しください (${error})`,
-                  ko: `인터넷 연결을 확인한 뒤 다시 시도해 주세요 (${error})`,
-                  zh: `请检查网络连接后重试 (${error})`,
+                  th: 'กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง',
+                  en: 'Please check your connection and try again.',
+                  ja: '接続を確認してからもう一度お試しください。',
+                  ko: '인터넷 연결을 확인한 뒤 다시 시도해 주세요.',
+                  zh: '请检查网络连接后重试。',
                 })}
           </p>
         </div>
