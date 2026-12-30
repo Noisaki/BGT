@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DEFAULT_BGT_HOME_URL,
   DEFAULT_BGT_LOGO_URL,
   DEFAULT_BGT_PROJECTS_URL,
   DISCORD_ANNOUNCE_TYPE_META,
@@ -27,6 +28,7 @@ import {
   DISCORD_EMBED_STATUS_META,
   buildDefaultDiscordDescription,
   buildDiscordProgressBar,
+  buildNewsDiscordDescription,
   cleanDiscordNote,
   formatDiscordEmbedTitle,
   isPublicHttpsUrl,
@@ -47,7 +49,9 @@ export interface DiscordAnnounceCandidate {
   note: string;
   coverUrl: string;
   linkUrl: string;
+  bgtUrl?: string;
   genre?: string;
+  version?: string;
   /** Optional pre-exported PNG card data URI (e.g. from ProgressCardExportModal) */
   exportedPngDataUrl?: string;
   defaultChannelKey?: DiscordChannelPresetKey;
@@ -101,7 +105,9 @@ function getDefaultColorHex(
   progress = 0,
   announceType?: DiscordAnnounceType
 ): string {
+  if (announceType === 'news') return '#10B981';
   if (announceType === 'next_project') return '#7C3AED';
+  if (announceType === 'version_update') return '#7C3AED';
   if (
     announceType === 'released' ||
     status === 'released' ||
@@ -111,12 +117,13 @@ function getDefaultColorHex(
   ) {
     return '#D4AF37';
   }
-  if (announceType === 'version_update' || status === 'updating') return '#7C3AED';
+  if (status === 'updating') return '#7C3AED';
   if (announceType === 'progress_update' || status === 'qc' || status === 'testing') return '#D4AF37';
   return '#38BDF8';
 }
 
 const ANNOUNCE_TYPE_ORDER: readonly DiscordAnnounceType[] = [
+  'news',
   'next_project',
   'new_project',
   'progress_update',
@@ -176,6 +183,7 @@ function buildCelebrationDescription(opts: {
 }
 
 function pickDescriptionBuilder(type: DiscordAnnounceType) {
+  if (type === 'news') return buildNewsDiscordDescription;
   if (type === 'next_project') return buildNextProjectDescription;
   if (type === 'released') return buildCelebrationDescription;
   return buildDefaultDiscordDescription;
@@ -202,6 +210,8 @@ export function DiscordAnnounceModal({
   const [isTextEdited, setIsTextEdited] = useState(false);
   const [syncPending, setSyncPending] = useState(false);
   const [genre, setGenre] = useState('');
+  const [version, setVersion] = useState('');
+  const [bgtUrl, setBgtUrl] = useState(DEFAULT_BGT_PROJECTS_URL);
   const [linkUrl, setLinkUrl] = useState('');
 
   const [imageMode, setImageMode] = useState<'cover' | 'png'>('cover');
@@ -234,7 +244,17 @@ export function DiscordAnnounceModal({
         : initProgress;
     const statusLabel = (DISCORD_EMBED_STATUS_META[effectiveStatus] || DISCORD_EMBED_STATUS_META.translating).label;
     const initColor = getDefaultColorHex(effectiveStatus, effectiveProgress, initType);
-    const initTitle = formatDiscordEmbedTitle(initType, candidate.title || '');
+    const initVersion = String(candidate.version || '').trim().slice(0, 32);
+    const initBgtUrl =
+      candidate.bgtUrl && isPublicHttpsUrl(candidate.bgtUrl)
+        ? candidate.bgtUrl.trim()
+        : initType === 'news'
+          ? DEFAULT_BGT_HOME_URL
+          : DEFAULT_BGT_PROJECTS_URL;
+    const initTitle =
+      initType === 'news'
+        ? `${DISCORD_ANNOUNCE_TYPE_META.news.titlePrefix}: ${(candidate.title || '').trim() || 'ข่าวสารจากทีมแปล BGT'}`.slice(0, 256)
+        : formatDiscordEmbedTitle(initType, candidate.title || '', initVersion);
     const resolvedChannelKey =
       candidate.defaultChannelKey &&
       isSnowflakeChannelId(
@@ -260,12 +280,14 @@ export function DiscordAnnounceModal({
         progress: effectiveProgress,
         statusLabel,
         linkUrl: candidate.linkUrl || '',
-        bgtUrl: DEFAULT_BGT_PROJECTS_URL,
+        bgtUrl: initBgtUrl,
       })
     );
     setIsTextEdited(false);
     setSyncPending(false);
     setGenre(candidate.genre || '');
+    setVersion(initVersion);
+    setBgtUrl(initBgtUrl);
     setLinkUrl(candidate.linkUrl || '');
     setCoverUrl(candidate.coverUrl || '');
     setPngDataUrl(candidate.exportedPngDataUrl || '');
@@ -306,12 +328,13 @@ export function DiscordAnnounceModal({
   const coverWarning = imageMode === 'cover' && Boolean(trimmedCover && !validCoverHttps);
   const pngMissing = imageMode === 'png' && !pngDataUrl;
 
+  const activeBgtUrl = isPublicHttpsUrl(bgtUrl) ? bgtUrl.trim() : DEFAULT_BGT_PROJECTS_URL;
   const trimmedLink = linkUrl.trim();
   const validLinkHttps = isPublicHttpsUrl(trimmedLink);
   const linkWarning = Boolean(trimmedLink && !validLinkHttps);
   const safeExternalLink = sanitizeSafeHref(trimmedLink);
   const showDownloadButton = Boolean(
-    safeExternalLink && validLinkHttps && trimmedLink !== DEFAULT_BGT_PROJECTS_URL
+    safeExternalLink && validLinkHttps && trimmedLink !== activeBgtUrl
   );
 
   const previewImageSrc = imageMode === 'png' ? pngDataUrl : validCoverHttps ? trimmedCover : '';
@@ -329,9 +352,12 @@ export function DiscordAnnounceModal({
     }
   };
 
+  const isNewsMode = announceType === 'news';
   const isNextProjectMode = announceType === 'next_project';
   const isCelebrationMode =
+    !isNewsMode &&
     !isNextProjectMode &&
+    announceType !== 'version_update' &&
     (announceType === 'released' ||
       clampedProgress >= 100 ||
       status === 'completed' ||
@@ -345,10 +371,21 @@ export function DiscordAnnounceModal({
   ) => {
     const nextMeta = DISCORD_EMBED_STATUS_META[nextStatus] || DISCORD_EMBED_STATUS_META.translating;
     const nextColor = getDefaultColorHex(nextStatus, nextProgress, nextType);
+    const nextBgtUrl =
+      candidate.bgtUrl && isPublicHttpsUrl(candidate.bgtUrl)
+        ? candidate.bgtUrl.trim()
+        : nextType === 'news'
+          ? DEFAULT_BGT_HOME_URL
+          : DEFAULT_BGT_PROJECTS_URL;
     setAnnounceType(nextType);
     setColorHex(nextColor);
     setCustomHexInput(nextColor);
-    setTitle(formatDiscordEmbedTitle(nextType, candidate.title || ''));
+    setBgtUrl(nextBgtUrl);
+    setTitle(
+      nextType === 'news'
+        ? `${DISCORD_ANNOUNCE_TYPE_META.news.titlePrefix}: ${(candidate.title || '').trim() || 'ข่าวสารจากทีมแปล BGT'}`.slice(0, 256)
+        : formatDiscordEmbedTitle(nextType, candidate.title || '', version)
+    );
     const builder = pickDescriptionBuilder(nextType);
     setDescription(
       builder({
@@ -357,7 +394,7 @@ export function DiscordAnnounceModal({
         progress: nextProgress,
         statusLabel: nextMeta.label,
         linkUrl: trimmedLink,
-        bgtUrl: DEFAULT_BGT_PROJECTS_URL,
+        bgtUrl: nextBgtUrl,
       })
     );
     setIsTextEdited(false);
@@ -442,12 +479,18 @@ export function DiscordAnnounceModal({
   };
 
   const handleResetTemplate = () => {
+    if (announceType === 'news') {
+      applyTemplateSync('news', status, clampedProgress);
+      return;
+    }
     const shouldComplete =
       status === 'completed' || status === 'released' || status === 'updated' || clampedProgress >= 100;
     const type =
       announceType === 'next_project' && !shouldComplete
         ? 'next_project'
-        : getDefaultAnnounceType(status, clampedProgress);
+        : announceType === 'version_update'
+          ? 'version_update'
+          : getDefaultAnnounceType(status, clampedProgress);
     applyTemplateSync(type, status, clampedProgress);
   };
 
@@ -515,8 +558,9 @@ export function DiscordAnnounceModal({
       imageUrl: imageMode === 'cover' && validCoverHttps ? trimmedCover : '',
       imageBase64: imageMode === 'png' ? pngDataUrl : '',
       linkUrl: validLinkHttps ? trimmedLink : '',
-      bgtUrl: DEFAULT_BGT_PROJECTS_URL,
+      bgtUrl: activeBgtUrl,
       genre: genre.trim(),
+      version: version.trim() || undefined,
     });
     setSending(false);
 
@@ -547,7 +591,9 @@ export function DiscordAnnounceModal({
             ? 'border-amber-400/55 shadow-amber-500/15'
             : isNextProjectMode
               ? 'border-violet-400/55 shadow-violet-500/15'
-              : 'border-slate-200 dark:border-slate-700/80'
+              : isNewsMode
+                ? 'border-emerald-400/55 shadow-emerald-500/15'
+                : 'border-slate-200 dark:border-slate-700/80'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -567,6 +613,14 @@ export function DiscordAnnounceModal({
             }}
           />
         )}
+        {isNewsMode && (
+          <div
+            className="relative h-1.5 w-full shrink-0"
+            style={{
+              background: 'linear-gradient(90deg, #10B981 0%, #38BDF8 100%)',
+            }}
+          />
+        )}
 
         {/* Header */}
         <div
@@ -575,7 +629,9 @@ export function DiscordAnnounceModal({
               ? 'border-amber-400/25 bg-gradient-to-r from-amber-500/10 via-transparent to-emerald-500/10'
               : isNextProjectMode
                 ? 'border-violet-400/25 bg-gradient-to-r from-violet-500/10 via-transparent to-sky-500/10'
-                : 'border-slate-100 dark:border-slate-800'
+                : isNewsMode
+                  ? 'border-emerald-400/25 bg-gradient-to-r from-emerald-500/10 via-transparent to-sky-500/10'
+                  : 'border-slate-100 dark:border-slate-800'
           }`}
         >
           <div className="min-w-0">
@@ -585,7 +641,9 @@ export function DiscordAnnounceModal({
                   ? 'text-amber-600 dark:text-amber-300'
                   : isNextProjectMode
                     ? 'text-violet-600 dark:text-violet-300'
-                    : 'text-indigo-600 dark:text-indigo-400'
+                    : isNewsMode
+                      ? 'text-emerald-600 dark:text-emerald-300'
+                      : 'text-indigo-600 dark:text-indigo-400'
               }`}
             >
               {isCelebrationMode ? (
@@ -601,7 +659,9 @@ export function DiscordAnnounceModal({
                   ? 'CELEBRATION PUBLISHER 100%'
                   : isNextProjectMode
                     ? 'NEXT PROJECT PUBLISHER'
-                    : 'DISCORD PUBLISHER'}
+                    : isNewsMode
+                      ? 'NEWS & UPDATES PUBLISHER'
+                      : 'DISCORD PUBLISHER'}
               </span>
             </div>
             <h2
@@ -612,7 +672,9 @@ export function DiscordAnnounceModal({
                 ? `🎉 ประกาศฉลองโปรเจกต์ 100% ลง Discord ผ่าน ${DISCORD_BOT_NAME}`
                 : isNextProjectMode
                   ? `🎯 ประกาศโปรเจกต์ต่อไปลง Discord ผ่าน ${DISCORD_BOT_NAME}`
-                  : `📣 โพสต์ลง Discord ผ่านบอท ${DISCORD_BOT_NAME}`}
+                  : isNewsMode
+                    ? `📰 ประกาศข่าวสารลง Discord ผ่าน ${DISCORD_BOT_NAME}`
+                    : `📣 โพสต์ลง Discord ผ่านบอท ${DISCORD_BOT_NAME}`}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               ตรวจตัวอย่าง Embed ทางขวาก่อนกดยืนยันส่ง — แสดงเฉพาะแอดมินเท่านั้น
@@ -639,12 +701,13 @@ export function DiscordAnnounceModal({
                 <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                   รูปแบบประกาศ (กดเพื่อซิงก์หัวข้อ สี และข้อความอัตโนมัติ)
                 </span>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                   {ANNOUNCE_TYPE_ORDER.map((typeKey) => {
                     const meta = DISCORD_ANNOUNCE_TYPE_META[typeKey];
                     const active = announceType === typeKey;
                     const isReleaseTab = typeKey === 'released';
                     const isNextTab = typeKey === 'next_project';
+                    const isNewsTab = typeKey === 'news';
                     return (
                       <button
                         key={typeKey}
@@ -656,21 +719,25 @@ export function DiscordAnnounceModal({
                               ? 'border-amber-400 bg-gradient-to-br from-amber-500/20 to-emerald-500/15 text-amber-800 dark:text-amber-200 ring-2 ring-amber-400/25'
                               : isNextTab
                                 ? 'border-violet-400 bg-gradient-to-br from-violet-500/20 to-sky-500/15 text-violet-800 dark:text-violet-200 ring-2 ring-violet-400/25'
-                                : 'border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 ring-2 ring-indigo-500/20'
+                                : isNewsTab
+                                  ? 'border-emerald-500 bg-gradient-to-br from-emerald-500/20 to-teal-500/15 text-emerald-800 dark:text-emerald-200 ring-2 ring-emerald-500/25'
+                                  : 'border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 ring-2 ring-indigo-500/20'
                             : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                         }`}
                       >
                         <span className="block text-xs leading-none mb-0.5">{meta.emoji}</span>
                         <span className="block truncate">
-                          {typeKey === 'next_project'
-                            ? 'โปรเจกต์ต่อไป'
-                            : typeKey === 'new_project'
-                              ? 'เริ่มโปรเจกต์'
-                              : typeKey === 'progress_update'
-                                ? 'ความคืบหน้า'
-                                : typeKey === 'version_update'
-                                  ? 'อัปเดตเวอร์ชัน'
-                                  : 'ฉลอง 100%'}
+                          {typeKey === 'news'
+                            ? 'ข่าวสาร'
+                            : typeKey === 'next_project'
+                              ? 'โปรเจกต์ต่อไป'
+                              : typeKey === 'new_project'
+                                ? 'เริ่มโปรเจกต์'
+                                : typeKey === 'progress_update'
+                                  ? 'ความคืบหน้า'
+                                  : typeKey === 'version_update'
+                                    ? 'อัปเดตเวอร์ชัน'
+                                    : 'ฉลอง 100%'}
                         </span>
                       </button>
                     );
@@ -787,50 +854,66 @@ export function DiscordAnnounceModal({
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="dc-ann-status" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                    สถานะ & ความคืบหน้า
-                  </label>
-                  <div className="flex gap-1.5">
-                    <select
-                      id="dc-ann-status"
-                      value={status}
-                      onChange={(e) => handleStatusChange(e.target.value as ProjectStatus)}
-                      className="flex-1 min-w-0 min-h-[38px] px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
-                    >
-                      {STATUS_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                {!isNewsMode ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor="dc-ann-status" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                      สถานะ & ความคืบหน้า
+                    </label>
+                    <div className="flex gap-1.5">
+                      <select
+                        id="dc-ann-status"
+                        value={status}
+                        onChange={(e) => handleStatusChange(e.target.value as ProjectStatus)}
+                        className="flex-1 min-w-0 min-h-[38px] px-2 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+                      >
+                        {STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={progressText}
+                        onChange={(e) => handleProgressTextChange(e.target.value)}
+                        onBlur={handleProgressBlur}
+                        aria-label="ความคืบหน้าเปอร์เซ็นต์"
+                        className="w-14 min-h-[38px] px-1.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-num text-center"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProgress(100);
+                          setProgressText('100');
+                          if (!isTextEdited) {
+                            applyTemplateSync('released', status === 'updating' ? 'updated' : 'released', 100);
+                          } else {
+                            setSyncPending(true);
+                          }
+                        }}
+                        title="ตั้งเป็น 100%"
+                        className="min-h-[38px] px-2 rounded-xl border border-amber-400/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold font-num cursor-pointer shrink-0"
+                      >
+                        100%
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                      หมวดหมู่ประกาศ
+                    </span>
                     <input
                       type="text"
-                      inputMode="numeric"
-                      value={progressText}
-                      onChange={(e) => handleProgressTextChange(e.target.value)}
-                      onBlur={handleProgressBlur}
-                      aria-label="ความคืบหน้าเปอร์เซ็นต์"
-                      className="w-14 min-h-[38px] px-1.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-num text-center"
+                      maxLength={60}
+                      value={genre}
+                      onChange={(e) => setGenre(e.target.value)}
+                      placeholder="เช่น ข่าวสารทีมแปล"
+                      className="min-h-[38px] w-full px-2.5 py-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/8 dark:bg-emerald-950/30 text-xs font-semibold text-emerald-800 dark:text-emerald-200"
                     />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProgress(100);
-                        setProgressText('100');
-                        if (!isTextEdited) {
-                          applyTemplateSync('released', status === 'updating' ? 'updated' : 'released', 100);
-                        } else {
-                          setSyncPending(true);
-                        }
-                      }}
-                      title="ตั้งเป็น 100%"
-                      className="min-h-[38px] px-2 rounded-xl border border-amber-400/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold font-num cursor-pointer shrink-0"
-                    >
-                      100%
-                    </button>
                   </div>
-                </div>
+                )}
               </div>
 
               {syncPending && (
@@ -1107,7 +1190,7 @@ export function DiscordAnnounceModal({
                     {/* Discord Link Buttons */}
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <a
-                        href={DEFAULT_BGT_PROJECTS_URL}
+                        href={activeBgtUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3.5 py-1.5 rounded bg-[#4E5058] hover:bg-[#6D6F78] text-white text-[12.5px] font-medium transition-colors"
@@ -1186,7 +1269,9 @@ export function DiscordAnnounceModal({
                   ? 'bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-slate-950 shadow-amber-500/20'
                   : isNextProjectMode
                     ? 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-violet-500/25'
-                    : 'bg-[#5865F2] hover:bg-[#4752C4] text-white shadow-indigo-500/25'
+                    : isNewsMode
+                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-500/25'
+                      : 'bg-[#5865F2] hover:bg-[#4752C4] text-white shadow-indigo-500/25'
               }`}
             >
               {sending ? (
@@ -1201,7 +1286,9 @@ export function DiscordAnnounceModal({
                     ? '🎉 ส่งประกาศฉลองลง Discord'
                     : isNextProjectMode
                       ? '🎯 ส่งประกาศโปรเจกต์ต่อไป'
-                      : '📣 ส่งจริงลง Discord'}
+                      : isNewsMode
+                        ? '📰 ส่งข่าวสารลง Discord'
+                        : '📣 ส่งจริงลง Discord'}
               </span>
             </button>
           </div>

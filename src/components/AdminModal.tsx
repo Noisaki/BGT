@@ -49,7 +49,10 @@ import {
   DiscordAnnounceModal,
   type DiscordAnnounceCandidate,
 } from './DiscordAnnounceModal';
-import type { DiscordAnnounceType } from '../lib/discordAnnounce';
+import {
+  buildTeamPostAnnounceCandidate,
+  type DiscordAnnounceType,
+} from '../lib/discordAnnounce';
 import {
   ProjectCompleteModal,
   isProjectCompleteOrReleased,
@@ -1570,37 +1573,64 @@ export function AdminModal() {
                   />
                   <span>ปักหมุดโพสต์นี้ไว้ด้านบน</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!postTitle.trim()) {
-                      showToast('กรุณากรอกหัวข้อโพสต์');
-                      return;
-                    }
-                    const ok = await adminSavePost({
-                      id: adminEditPostId || undefined,
-                      title: postTitle,
-                      body: postBody,
-                      image: postImage,
-                      linkUrl: postLinkUrl,
-                      linkLabel: postLinkLabel,
-                      pinned: postPinned,
-                    });
-                    if (ok) {
-                      setAdminEditPostId(null);
-                      setPostTitle('');
-                      setPostBody('');
-                      setPostImage('');
-                      setPostLinkUrl('');
-                      setPostLinkLabel('');
-                      setPostPinned(false);
-                    }
-                  }}
-                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{adminEditPostId ? 'บันทึกการแก้ไขโพสต์' : 'เผยแพร่โพสต์'}</span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!postTitle.trim()) {
+                        showToast('กรุณากรอกหัวข้อโพสต์');
+                        return;
+                      }
+                      const ok = await adminSavePost({
+                        id: adminEditPostId || undefined,
+                        title: postTitle,
+                        body: postBody,
+                        image: postImage,
+                        linkUrl: postLinkUrl,
+                        linkLabel: postLinkLabel,
+                        pinned: postPinned,
+                      });
+                      if (ok) {
+                        setAdminEditPostId(null);
+                        setPostTitle('');
+                        setPostBody('');
+                        setPostImage('');
+                        setPostLinkUrl('');
+                        setPostLinkLabel('');
+                        setPostPinned(false);
+                      }
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{adminEditPostId ? 'บันทึกการแก้ไขโพสต์' : 'เผยแพร่โพสต์'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!postTitle.trim()) {
+                        showToast('กรุณากรอกหัวข้อโพสต์ก่อนส่งประกาศลง Discord');
+                        return;
+                      }
+                      setAnnounceCandidate(
+                        buildTeamPostAnnounceCandidate({
+                          id: adminEditPostId || 'draft',
+                          title: postTitle.trim(),
+                          body: postBody.trim(),
+                          image: postImage.trim(),
+                          linkUrl: postLinkUrl.trim(),
+                          linkLabel: postLinkLabel.trim(),
+                          pinned: postPinned,
+                          createdAt: Date.now(),
+                        })
+                      );
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm font-bold cursor-pointer transition-colors"
+                  >
+                    <Megaphone className="w-4 h-4" />
+                    <span>ประกาศโพสต์นี้ลง Discord</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -1619,7 +1649,18 @@ export function AdminModal() {
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        onClick={() => setAnnounceCandidate(buildTeamPostAnnounceCandidate(p))}
+                        title="ประกาศโพสต์นี้ลง Discord"
+                        aria-label="ประกาศโพสต์นี้ลง Discord"
+                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#5865F2]/12 hover:bg-[#5865F2]/25 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold cursor-pointer transition-colors"
+                      >
+                        <Megaphone className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Discord</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setAdminEditPostId(p.id)}
+                        aria-label="แก้ไขโพสต์"
                         className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-sky-500 cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -1627,6 +1668,7 @@ export function AdminModal() {
                       <button
                         type="button"
                         onClick={() => adminDeletePost(p.id)}
+                        aria-label="ลบโพสต์"
                         className="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

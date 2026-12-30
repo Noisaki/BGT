@@ -63,6 +63,7 @@ import {
 import { ProgressCardExportModal } from '../components/ProgressCardExportModal';
 import { CatalogAdminControls } from '../components/CatalogAdminControls';
 import { ProjectDevlogModal } from '../components/GameDevlogsSection';
+import { buildCatalogGameAnnounceCandidate } from '../lib/discordAnnounce';
 import { findUpdateForGame, useGameUpdates, type GameUpdateRecord } from '../lib/updates';
 import type { TranslationProject } from '../lib/types';
 
@@ -181,6 +182,18 @@ export function ProjectsPage() {
   const { bySlug: updatesBySlug } = useGameUpdates();
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const localizedHub = getThaiModHubText(thaiModHub, siteLang);
+
+  const handleAnnounceCatalogGame = (game: ThaiModHubGame) => {
+    const matchedUpdate = findUpdateForGame(updatesBySlug, {
+      id: game.id,
+      title: game.name,
+      url: game.storeUrl || game.legacyItchUrl,
+      storeUrl: game.storeUrl,
+      legacyItchUrl: game.legacyItchUrl,
+    });
+    setSelectedCatalogGame(null);
+    setAnnounceCandidate(buildCatalogGameAnnounceCandidate(game, matchedUpdate));
+  };
 
   const catalogCounts = useMemo(() => {
     const isRpg = (cat: string) => /rpg/i.test(cat);
@@ -500,6 +513,7 @@ export function ProjectsPage() {
                 key={game.id}
                 game={game}
                 onSelect={setSelectedCatalogGame}
+                onAnnounceDiscord={isAdmin ? handleAnnounceCatalogGame : undefined}
               />
             ))}
           </div>
@@ -928,6 +942,7 @@ export function ProjectsPage() {
       <ThaiModHubGameModal
         game={selectedCatalogGame}
         onClose={() => setSelectedCatalogGame(null)}
+        onAnnounceDiscord={isAdmin ? handleAnnounceCatalogGame : undefined}
       />
       <ProjectDevlogModal
         record={selectedDevlogRecord}

@@ -34,6 +34,7 @@ const DISCORD_FETCH_TIMEOUT_MS = 14_000;
 const JWK_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 type AnnounceType =
+  | 'news'
   | 'next_project'
   | 'new_project'
   | 'progress_update'
@@ -56,6 +57,7 @@ const ANNOUNCE_TYPE_META: Record<
   AnnounceType,
   { titlePrefix: string; color: number }
 > = {
+  news: { titlePrefix: '📰 ข่าวสาร', color: 0x10b981 },
   next_project: { titlePrefix: '🎯 โปรเจกต์ต่อไป', color: 0x7c3aed },
   new_project: { titlePrefix: '🚀 เริ่มโปรเจกต์', color: 0x38bdf8 },
   progress_update: { titlePrefix: '📈 อัปเดตความคืบหน้า', color: 0xd4af37 },
@@ -87,6 +89,7 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
 function resolveAnnounceType(raw: unknown): AnnounceType {
+  if (raw === 'news') return 'news';
   if (raw === 'next_project') return 'next_project';
   if (raw === 'new_project') return 'new_project';
   if (raw === 'progress_update') return 'progress_update';
@@ -389,13 +392,16 @@ export async function onRequestPost(
   const customDesc =
     typeof body.description === 'string' ? body.description.trim().slice(0, 4000) : '';
   const fallbackNote = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : '';
+  const rawVersion = typeof body.version === 'string' ? body.version.trim().slice(0, 32) : '';
   const progressBar = buildProgressBar(progress);
   const finalDescription =
     customDesc ||
-    [fallbackNote, `**ความคืบหน้า**\n\`${progressBar}\` **${progress}%**`]
-      .filter(Boolean)
-      .join('\n\n')
-      .slice(0, 4096);
+    (announceType === 'news'
+      ? (fallbackNote || `ข่าวสารและอัปเดตล่าสุดจากทีมแปล BGT: **${title}**`).slice(0, 4096)
+      : [fallbackNote, `**ความคืบหน้า**\n\`${progressBar}\` **${progress}%**`]
+          .filter(Boolean)
+          .join('\n\n')
+          .slice(0, 4096));
 
   const rawCover = typeof body.imageUrl === 'string' && body.imageUrl.trim()
     ? body.imageUrl.trim()
@@ -519,15 +525,26 @@ export async function onRequestPost(
   const rawGenre = typeof body.genre === 'string' ? body.genre.trim().slice(0, 60) : '';
   const categoryLabel =
     rawGenre ||
-    (announceType === 'next_project'
-      ? 'โปรเจกต์ต่อไป'
-      : announceType === 'version_update'
-        ? 'ประกาศโปรเจกต์'
-        : 'Visual Novel');
+    (announceType === 'news'
+      ? 'ข่าวสารทีมแปล'
+      : announceType === 'next_project'
+        ? 'โปรเจกต์ต่อไป'
+        : announceType === 'version_update'
+          ? 'ประกาศโปรเจกต์'
+          : 'Visual Novel');
 
   const safeFooterIconUrl = safeHttpsUrl(DEFAULT_BGT_LOGO_URL, 500);
   const footer: Record<string, string> = { text: DISCORD_BRAND_NAME };
   if (safeFooterIconUrl) footer.icon_url = safeFooterIconUrl;
+
+  const embedFields: Record<string, unknown>[] =
+    announceType === 'news'
+      ? [{ name: '🏷️ หมวดหมู่', value: categoryLabel, inline: true }]
+      : [
+          { name: '📌 สถานะ', value: statusMeta.label, inline: true },
+          { name: '🏷️ ประเภท', value: categoryLabel, inline: true },
+          ...(rawVersion ? [{ name: '🧩 เวอร์ชัน', value: rawVersion, inline: true }] : []),
+        ];
 
   const embed: Record<string, unknown> = {
     author: { name: DISCORD_BRAND_NAME },
@@ -535,10 +552,7 @@ export async function onRequestPost(
     description: finalDescription,
     color: colorInt,
     url: safeLinkUrl || safeBgtUrl,
-    fields: [
-      { name: '📌 สถานะ', value: statusMeta.label, inline: true },
-      { name: '🏷️ ประเภท', value: categoryLabel, inline: true },
-    ],
+    fields: embedFields,
     footer,
     timestamp: new Date().toISOString(),
   };

@@ -10,6 +10,7 @@ import {
   FileText,
   Gamepad2,
   Laptop,
+  Megaphone,
   Monitor,
   Newspaper,
   RefreshCw,
@@ -18,7 +19,12 @@ import {
   Terminal,
   User,
 } from 'lucide-react';
+import {
+  DiscordAnnounceModal,
+  type DiscordAnnounceCandidate,
+} from '../components/DiscordAnnounceModal';
 import { useApp } from '../contexts/AppContext';
+import { buildDevlogAnnounceCandidate } from '../lib/discordAnnounce';
 import { pickLang } from '../lib/i18n';
 import { isVerifiedVoteAdmin } from '../lib/rules';
 import {
@@ -53,7 +59,13 @@ function FileIcon({ filename }: { filename: string }) {
   return <FileCode2 className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400 shrink-0" />;
 }
 
-function DevlogRow({ entry }: { entry: DevlogEntry }) {
+function DevlogRow({
+  entry,
+  onAnnounceDiscord,
+}: {
+  entry: DevlogEntry;
+  onAnnounceDiscord?: (entry: DevlogEntry) => void;
+}) {
   const { siteLang } = useApp();
   const [expanded, setExpanded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
@@ -77,25 +89,37 @@ function DevlogRow({ entry }: { entry: DevlogEntry }) {
             </div>
           )}
         </div>
-        {entry.link && (
-          <a
-            href={entry.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="shrink-0 self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-400/40 bg-sky-500/12 hover:bg-sky-500/22 text-sky-700 dark:text-sky-300 text-xs font-semibold transition-colors whitespace-nowrap"
-          >
-            <span>
-              {t({
-                th: 'เปิดต้นฉบับ',
-                en: 'Original Post',
-                ja: '元記事を開く',
-                ko: '원본 보기',
-                zh: '查看原文',
-              })}
-            </span>
-            <ExternalLink className="w-3 h-3 shrink-0" />
-          </a>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0 self-start">
+          {onAnnounceDiscord && (
+            <button
+              type="button"
+              onClick={() => onAnnounceDiscord(entry)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#5865F2]/12 hover:bg-[#5865F2]/25 border border-indigo-400/45 text-indigo-700 dark:text-indigo-200 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Megaphone className="w-3.5 h-3.5 shrink-0" />
+              <span>{t({ th: 'ประกาศ Discord', en: 'Announce', ja: 'Discord告知', ko: 'Discord 공지', zh: '发到Discord' })}</span>
+            </button>
+          )}
+          {entry.link && (
+            <a
+              href={entry.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-400/40 bg-sky-500/12 hover:bg-sky-500/22 text-sky-700 dark:text-sky-300 text-xs font-semibold transition-colors whitespace-nowrap"
+            >
+              <span>
+                {t({
+                  th: 'เปิดต้นฉบับ',
+                  en: 'Original Post',
+                  ja: '元記事を開く',
+                  ko: '원본 보기',
+                  zh: '查看原文',
+                })}
+              </span>
+              <ExternalLink className="w-3 h-3 shrink-0" />
+            </a>
+          )}
+        </div>
       </div>
 
       {showImage && (
@@ -161,7 +185,13 @@ function DevlogRow({ entry }: { entry: DevlogEntry }) {
   );
 }
 
-function GameUpdateCard({ record }: { record: GameUpdateRecord }) {
+function GameUpdateCard({
+  record,
+  onAnnounceDiscord,
+}: {
+  record: GameUpdateRecord;
+  onAnnounceDiscord?: (record: GameUpdateRecord, entry: DevlogEntry) => void;
+}) {
   const { siteLang } = useApp();
   const [showAllLogs, setShowAllLogs] = useState(false);
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
@@ -298,7 +328,13 @@ function GameUpdateCard({ record }: { record: GameUpdateRecord }) {
         ) : (
           <div className="space-y-3">
             {visibleLogs.map((entry) => (
-              <DevlogRow key={entry.id} entry={entry} />
+              <DevlogRow
+                key={entry.id}
+                entry={entry}
+                onAnnounceDiscord={
+                  onAnnounceDiscord ? (it) => onAnnounceDiscord(record, it) : undefined
+                }
+              />
             ))}
           </div>
         )}
@@ -370,9 +406,10 @@ function UpdatesSkeleton() {
 }
 
 export function UpdatesPage() {
-  const { siteLang, currentUser } = useApp();
+  const { siteLang, currentUser, showToast } = useApp();
   const { status, items, error, fetchedAt, refresh } = useGameUpdates();
   const [selectedSlug, setSelectedSlug] = useState<string>('all');
+  const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
   const isAdmin = isVerifiedVoteAdmin(currentUser);
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
@@ -721,9 +758,24 @@ export function UpdatesPage() {
       ) : (
         <div className="space-y-5 sm:space-y-6">
           {visibleItems.map((record) => (
-            <GameUpdateCard key={record.slug} record={record} />
+            <GameUpdateCard
+              key={record.slug}
+              record={record}
+              onAnnounceDiscord={
+                isAdmin
+                  ? (rec, entry) => setAnnounceCandidate(buildDevlogAnnounceCandidate(rec, entry))
+                  : undefined
+              }
+            />
           ))}
         </div>
+      )}
+      {isAdmin && (
+        <DiscordAnnounceModal
+          candidate={announceCandidate}
+          onClose={() => setAnnounceCandidate(null)}
+          onSuccess={(msg) => showToast(`✅ ${msg}`)}
+        />
       )}
     </div>
   );

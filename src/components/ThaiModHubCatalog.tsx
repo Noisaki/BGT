@@ -9,6 +9,7 @@ import {
   HeartHandshake,
   Laptop,
   Loader2,
+  Megaphone,
   MessageCircle,
   Monitor,
   Newspaper,
@@ -29,6 +30,7 @@ import {
   type InstallProgress,
 } from '../lib/browserModInstaller';
 import { pickLang, type SiteLang } from '../lib/i18n';
+import { isVerifiedVoteAdmin } from '../lib/rules';
 import {
   THAI_MOD_HUB_PLATFORM_DOWNLOADS,
   resolvePlatformDownloadUrl,
@@ -379,10 +381,16 @@ function MissingAppPromptModal({ game, onClose, onOpenDetails }: MissingAppPromp
 interface GameDetailModalProps {
   game: ThaiModHubGame | null;
   onClose: () => void;
+  onAnnounceDiscord?: (game: ThaiModHubGame) => void;
 }
 
-export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
-  const { siteLang, showToast, hubVersionInfo } = useApp();
+export function ThaiModHubGameModal({
+  game,
+  onClose,
+  onAnnounceDiscord,
+}: GameDetailModalProps) {
+  const { siteLang, showToast, hubVersionInfo, currentUser } = useApp();
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
   const { bySlug: updatesBySlug } = useGameUpdates();
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
   const [missingAppOpen, setMissingAppOpen] = useState(false);
@@ -782,6 +790,16 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span>{t({ th: 'พูดคุย / แจ้งบั๊ก (Discord)', en: 'Discuss / Report Bug (Discord)', ja: '質問・バグ報告 (Discord)', ko: '토론 / 버그 제보 (Discord)', zh: '讨论 / 反馈 Bug (Discord)' })}</span>
               </a>
+              {isAdmin && onAnnounceDiscord && (
+                <button
+                  type="button"
+                  onClick={() => onAnnounceDiscord(game)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs font-bold shadow-sm cursor-pointer transition-colors"
+                >
+                  <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t({ th: 'ประกาศอัปเดตลง Discord', en: 'Announce to Discord', ja: 'Discordに告知', ko: 'Discord에 공지', zh: '发布到 Discord' })}</span>
+                </button>
+              )}
               {(game.storeUrl || game.patreonUrl) && (
                 <>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-auto mr-1">
@@ -829,15 +847,18 @@ export function ThaiModHubGameModal({ game, onClose }: GameDetailModalProps) {
 interface GameCatalogCardProps {
   game: ThaiModHubGame;
   onSelect: (game: ThaiModHubGame) => void;
+  onAnnounceDiscord?: (game: ThaiModHubGame) => void;
   showUnreadUpdateDot?: boolean;
 }
 
 export function ThaiModHubGameCard({
   game,
   onSelect,
+  onAnnounceDiscord,
   showUnreadUpdateDot = false,
 }: GameCatalogCardProps) {
-  const { siteLang, setPage } = useApp();
+  const { siteLang, setPage, currentUser } = useApp();
+  const isAdmin = isVerifiedVoteAdmin(currentUser);
   const { bySlug: updatesBySlug } = useGameUpdates();
   const lastSeenUpdates = useLastSeenUpdates();
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
@@ -1017,6 +1038,24 @@ export function ThaiModHubGameCard({
                 </button>
               )}
             </div>
+            {isAdmin && onAnnounceDiscord && (
+              <button
+                type="button"
+                onClick={() => onAnnounceDiscord(game)}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-400/45 bg-[#5865F2]/12 hover:bg-[#5865F2]/22 text-indigo-700 dark:text-indigo-200 text-xs font-bold cursor-pointer transition-colors"
+              >
+                <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  {t({
+                    th: 'ประกาศอัปเดตลง Discord',
+                    en: 'Announce to Discord',
+                    ja: 'Discordに告知',
+                    ko: 'Discord에 공지',
+                    zh: '发布到 Discord',
+                  })}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </article>

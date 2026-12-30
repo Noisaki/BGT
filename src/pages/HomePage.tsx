@@ -35,6 +35,10 @@ import {
 import type { ThaiModHubGame } from '../lib/thaiModHubCatalog';
 import { ActiveTranslationSpotlight } from '../components/ActiveTranslationSpotlight';
 import { AvatarFrame } from '../components/AvatarFrame';
+import {
+  DiscordAnnounceModal,
+  type DiscordAnnounceCandidate,
+} from '../components/DiscordAnnounceModal';
 import { SmartImage } from '../components/SmartImage';
 import {
   CatalogErrorBanner,
@@ -44,8 +48,13 @@ import {
   ThaiModHubGameModal,
 } from '../components/ThaiModHubCatalog';
 import { TitleBadge } from '../components/TitleBadge';
+import {
+  buildCatalogGameAnnounceCandidate,
+  buildTeamPostAnnounceCandidate,
+} from '../lib/discordAnnounce';
 import { resolveSupporterTier, useRecentSupporters } from '../lib/supporters';
 import {
+  findUpdateForGame,
   formatDevlogDate,
   getRecentDevlogsAcrossGames,
   markGameUpdatesSeen,
@@ -237,8 +246,9 @@ export function HomePage() {
   const [heartPulse, setHeartPulse] = useState(false);
   const [floaters, setFloaters] = useState<{ id: number; text: string; x: number }[]>([]);
   const [selectedCatalogGame, setSelectedCatalogGame] = useState<ThaiModHubGame | null>(null);
+  const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
 
-  const { items: updateItems } = useGameUpdates();
+  const { items: updateItems, bySlug: updatesBySlug } = useGameUpdates();
   const { supporters: recentSupporters } = useRecentSupporters(5);
   const recentDevlogs = useMemo(() => getRecentDevlogsAcrossGames(updateItems, 4), [updateItems]);
   const railDevlogs = useMemo(() => recentDevlogs.slice(0, 3), [recentDevlogs]);
@@ -250,6 +260,18 @@ export function HomePage() {
   };
 
   const isAdmin = isVerifiedVoteAdmin(currentUser);
+
+  const handleAnnounceCatalogGame = (game: ThaiModHubGame) => {
+    const matchedUpdate = findUpdateForGame(updatesBySlug, {
+      id: game.id,
+      title: game.name,
+      url: game.storeUrl || game.legacyItchUrl,
+      storeUrl: game.storeUrl,
+      legacyItchUrl: game.legacyItchUrl,
+    });
+    setSelectedCatalogGame(null);
+    setAnnounceCandidate(buildCatalogGameAnnounceCandidate(game, matchedUpdate));
+  };
 
   const roleMeta = getRoleTierMeta(effectiveTier);
   const displayName =
@@ -858,6 +880,7 @@ export function HomePage() {
                 key={game.id}
                 game={game}
                 onSelect={setSelectedCatalogGame}
+                onAnnounceDiscord={isAdmin ? handleAnnounceCatalogGame : undefined}
                 showUnreadUpdateDot
               />
             ))}
@@ -965,14 +988,38 @@ export function HomePage() {
                         {post.title}
                       </h3>
                       {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => openAdminEditor('posts', post.id)}
-                          aria-label={t({ th: 'แก้ไขโพสต์', en: 'Edit post', ja: '投稿を編集', ko: '게시물 편집', zh: '编辑动态' })}
-                          className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer shrink-0"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setAnnounceCandidate(buildTeamPostAnnounceCandidate(post))}
+                            title={t({
+                              th: 'ประกาศโพสต์นี้ลง Discord',
+                              en: 'Announce this post to Discord',
+                              ja: 'この投稿をDiscordに告知',
+                              ko: '이 게시물을 Discord에 공지',
+                              zh: '发布此动态到 Discord',
+                            })}
+                            aria-label={t({
+                              th: 'ประกาศโพสต์นี้ลง Discord',
+                              en: 'Announce this post to Discord',
+                              ja: 'この投稿をDiscordに告知',
+                              ko: '이 게시물을 Discord에 공지',
+                              zh: '发布此动态到 Discord',
+                            })}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#5865F2]/12 hover:bg-[#5865F2]/25 border border-indigo-400/40 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold cursor-pointer transition-colors"
+                          >
+                            <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                            <span className="hidden sm:inline">Discord</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openAdminEditor('posts', post.id)}
+                            aria-label={t({ th: 'แก้ไขโพสต์', en: 'Edit post', ja: '投稿を編集', ko: '게시물 편집', zh: '编辑动态' })}
+                            className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer shrink-0"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       )}
                     </div>
                     {post.body && (
@@ -1004,7 +1051,15 @@ export function HomePage() {
       <ThaiModHubGameModal
         game={selectedCatalogGame}
         onClose={() => setSelectedCatalogGame(null)}
+        onAnnounceDiscord={isAdmin ? handleAnnounceCatalogGame : undefined}
       />
+      {isAdmin && (
+        <DiscordAnnounceModal
+          candidate={announceCandidate}
+          onClose={() => setAnnounceCandidate(null)}
+          onSuccess={(msg) => showToast(`✅ ${msg}`)}
+        />
+      )}
       </div>
 
       {/* Right Side Rail (2xl+ only) */}

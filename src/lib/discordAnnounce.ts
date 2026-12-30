@@ -1,8 +1,11 @@
 import { auth } from './firebase';
-import type { ProjectStatus } from './types';
+import type { ThaiModHubGame } from './thaiModHubCatalog';
+import type { CommunityPost, ProjectStatus } from './types';
+import type { DevlogEntry, GameUpdateRecord } from './updates';
 
 export const DISCORD_GUILD_ID = '561512623116386304';
 export const DISCORD_ANNOUNCE_CHANNEL_ID = '1334788612763680849';
+export const DEFAULT_BGT_HOME_URL = 'https://bgt-duz.pages.dev/';
 export const DEFAULT_BGT_PROJECTS_URL = 'https://bgt-duz.pages.dev/#/projects';
 export const DEFAULT_BGT_LOGO_URL = 'https://bgt-duz.pages.dev/images/logo.png';
 export const DISCORD_BRAND_NAME = 'BGT • Ben the Game Translator';
@@ -71,6 +74,7 @@ export const DISCORD_EMBED_COLORS: readonly DiscordColorPreset[] = [
 ];
 
 export type DiscordAnnounceType =
+  | 'news'
   | 'next_project'
   | 'new_project'
   | 'progress_update'
@@ -90,6 +94,12 @@ export const DISCORD_ANNOUNCE_TYPE_META: Record<
   DiscordAnnounceType,
   DiscordAnnounceTypeMeta
 > = {
+  news: {
+    label: 'ข่าวสาร / โพสต์ทีมแปล',
+    emoji: '📰',
+    titlePrefix: '📰 ข่าวสาร',
+    colorHex: '#10B981',
+  },
   next_project: {
     label: 'โปรเจกต์ต่อไป',
     emoji: '🎯',
@@ -240,12 +250,171 @@ export function buildDefaultDiscordDescription(opts: {
   return parts.join('\n\n').slice(0, 3800);
 }
 
+export function buildNewsDiscordDescription(opts: {
+  title: string;
+  note?: string;
+  linkUrl?: string;
+  bgtUrl?: string;
+}): string {
+  const cleanedNote = cleanDiscordNote(opts.note || '');
+  const parts: string[] = [];
+
+  if (cleanedNote) {
+    parts.push(cleanedNote);
+  } else if (opts.title.trim()) {
+    parts.push(`ข่าวสารและอัปเดตล่าสุดจากทีมแปล BGT: **${opts.title.trim()}**`);
+  }
+
+  const targetLink = isPublicHttpsUrl(opts.bgtUrl || '')
+    ? String(opts.bgtUrl).trim()
+    : DEFAULT_BGT_HOME_URL;
+  parts.push(`🌐 อ่านรายละเอียดและติดตามข่าวสารได้ที่: ${targetLink}`);
+
+  if (isPublicHttpsUrl(opts.linkUrl || '') && String(opts.linkUrl).trim() !== targetLink) {
+    parts.push(`🔗 ลิงก์ที่เกี่ยวข้อง: ${String(opts.linkUrl).trim()}`);
+  }
+
+  return parts.join('\n\n').slice(0, 3800);
+}
+
+const PLATFORM_DISPLAY_LABELS: Record<string, string> = {
+  windows: 'Windows',
+  android: 'Android',
+  macos: 'macOS',
+  linux: 'Linux',
+};
+
+export interface BuiltDiscordCandidate {
+  title: string;
+  status: ProjectStatus;
+  progress: number;
+  note: string;
+  coverUrl: string;
+  linkUrl: string;
+  bgtUrl?: string;
+  genre?: string;
+  version?: string;
+  defaultChannelKey?: DiscordChannelPresetKey;
+  defaultAnnounceType?: DiscordAnnounceType;
+}
+
+/**
+ * Build a Discord announcement candidate from a ready-to-install Thai Mod Hub catalog game,
+ * highlighting version info, platforms, patch size, changelog, and latest matched devlog.
+ */
+export function buildCatalogGameAnnounceCandidate(
+  game: ThaiModHubGame,
+  matchedUpdate?: GameUpdateRecord | null
+): BuiltDiscordCandidate {
+  const lines: string[] = [];
+  const metaBits: string[] = [];
+  if (game.developer) metaBits.push(`**ผู้พัฒนา:** ${game.developer}`);
+  if (game.supportedGameVersion) {
+    metaBits.push(`**รองรับเวอร์ชัน:** ${game.supportedGameVersion}`);
+  }
+  if (game.size) metaBits.push(`**ขนาดแพตช์:** ${game.size}`);
+  if (game.platforms && game.platforms.length > 0) {
+    const platNames = game.platforms.map((p) => PLATFORM_DISPLAY_LABELS[p] || p).join(', ');
+    metaBits.push(`**แพลตฟอร์ม:** ${platNames}`);
+  }
+  if (metaBits.length > 0) {
+    lines.push(metaBits.join('\n'));
+  }
+
+  const changelogText = (game.changelog || '').trim();
+  if (changelogText) {
+    lines.push(`**📝 มีอะไรอัปเดตบ้าง:**\n${changelogText}`);
+  } else if (game.tags && game.tags.length > 0) {
+    lines.push(`**✨ จุดเด่นแพตช์:** ${game.tags.join(' • ')}`);
+  }
+
+  const latestDevlog = matchedUpdate?.devlogs?.[0];
+  if (latestDevlog && latestDevlog.title) {
+    const snippet = (latestDevlog.text || '').trim().replace(/\s+/g, ' ').slice(0, 220);
+    lines.push(
+      snippet
+        ? `**📰 อัปเดตจากผู้พัฒนา:** ${latestDevlog.title}\n${snippet}${latestDevlog.text.length > 220 ? '...' : ''}`
+        : `**📰 อัปเดตจากผู้พัฒนา:** ${latestDevlog.title}`
+    );
+  }
+
+  lines.push('🚀 ติดตั้งและอัปเดตแพตช์ภาษาไทยได้ทันทีผ่าน **Thai Mod Hub**');
+
+  const safeCover = isPublicHttpsUrl(game.bannerUrl) ? game.bannerUrl : '';
+  const rawLink = game.storeUrl || game.legacyItchUrl || '';
+  const safeLink = isPublicHttpsUrl(rawLink) ? rawLink : '';
+
+  return {
+    title: game.name,
+    status: game.isNewUpdate ? 'updated' : 'released',
+    progress: 100,
+    note: lines.join('\n\n'),
+    coverUrl: safeCover,
+    linkUrl: safeLink,
+    bgtUrl: DEFAULT_BGT_PROJECTS_URL,
+    genre: game.category || 'เกมแปลไทย',
+    version: game.version || undefined,
+    defaultChannelKey: 'news',
+    defaultAnnounceType: game.isNewUpdate ? 'version_update' : 'released',
+  };
+}
+
+/**
+ * Build a Discord announcement candidate from a team news / update post ("ข่าวสาร & โพสต์อัปเดตจากทีมแปล").
+ */
+export function buildTeamPostAnnounceCandidate(post: CommunityPost): BuiltDiscordCandidate {
+  const safeCover = isPublicHttpsUrl(post.image || '') ? String(post.image).trim() : '';
+  const safeLink = isPublicHttpsUrl(post.linkUrl || '') ? String(post.linkUrl).trim() : '';
+  return {
+    title: post.title.trim() || 'ข่าวสารจากทีมแปล BGT',
+    status: 'released',
+    progress: 100,
+    note: (post.body || '').trim(),
+    coverUrl: safeCover,
+    linkUrl: safeLink,
+    bgtUrl: DEFAULT_BGT_HOME_URL,
+    genre: 'ข่าวสารทีมแปล',
+    defaultChannelKey: 'news',
+    defaultAnnounceType: 'news',
+  };
+}
+
+/**
+ * Build a Discord announcement candidate from a game devlog entry (itch.io updates.json).
+ */
+export function buildDevlogAnnounceCandidate(
+  record: GameUpdateRecord,
+  entry: DevlogEntry
+): BuiltDiscordCandidate {
+  const parts: string[] = [];
+  if (entry.text && entry.text.trim()) {
+    const trimmed = entry.text.trim();
+    parts.push(trimmed.length > 1500 ? `${trimmed.slice(0, 1500)}...` : trimmed);
+  }
+  const safeCover = isPublicHttpsUrl(entry.image || '') ? String(entry.image).trim() : '';
+  const rawLink = entry.link || record.url || '';
+  const safeLink = isPublicHttpsUrl(rawLink) ? rawLink : '';
+  return {
+    title: `${record.name} — ${entry.title}`,
+    status: 'updated',
+    progress: 100,
+    note: parts.join('\n\n'),
+    coverUrl: safeCover,
+    linkUrl: safeLink,
+    bgtUrl: 'https://bgt-duz.pages.dev/#/updates',
+    genre: 'อัปเดตผู้พัฒนา',
+    defaultChannelKey: 'news',
+    defaultAnnounceType: 'news',
+  };
+}
+
 export function resolveDiscordProjectCategory(
   rawGenre: string | undefined,
   announceType: DiscordAnnounceType
 ): string {
   const cleaned = String(rawGenre || '').trim().slice(0, 60);
   if (cleaned) return cleaned;
+  if (announceType === 'news') return 'ข่าวสารทีมแปล';
   if (announceType === 'next_project') return 'โปรเจกต์ต่อไป';
   return announceType === 'version_update' ? 'ประกาศโปรเจกต์' : 'Visual Novel';
 }
