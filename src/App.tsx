@@ -9,6 +9,7 @@ import { Footer } from './components/Footer';
 import { HorrorSystem } from './components/HorrorSystem';
 import { LoginGate } from './components/LoginGate';
 import { Modals } from './components/Modals';
+import { NewYearPosterStudio } from './components/NewYearPosterStudio';
 import { ProtoAssistant } from './components/ProtoAssistant';
 import { TopNav } from './components/TopNav';
 import { DevPage } from './pages/DevPage';
@@ -104,6 +105,9 @@ function AppShell() {
       <AdminModal />
       <ErrorBoundary>
         <HorrorSystem />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <NewYearPosterStudio />
       </ErrorBoundary>
       <ToastStack />
     </div>
