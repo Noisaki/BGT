@@ -5,7 +5,6 @@ import {
   Pause,
   Play,
   Plus,
-  Snowflake,
   Volume2,
   VolumeX,
   X,
@@ -25,8 +24,6 @@ export function AudioToolbar() {
     toggleBgm,
     selectBgmTrack,
     setBgmVolume,
-    xmasThemeEnabled,
-    toggleXmasTheme,
     loginGateOpen,
     isHorrorTriggered,
     siteLang,
@@ -114,51 +111,51 @@ export function AudioToolbar() {
 
           {/* Track List (driven by single src/lib/musicConfig.ts) */}
           <div className="space-y-1 max-h-36 overflow-y-auto bgt-scroll pr-0.5">
-            {visibleTracks.map((track) => {
-              const active = bgmTrackId === track.id && bgmEnabled;
-              return (
-                <button
-                  key={track.id}
-                  type="button"
-                  onClick={() => selectBgmTrack(track.id)}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-xl border transition-colors cursor-pointer ${
-                    active
-                      ? 'border-emerald-500/50 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                      : 'border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  <div className="font-semibold truncate">{track.title}</div>
-                  <div className="text-[10px] text-slate-400 truncate">{track.subtitle}</div>
-                </button>
-              );
-            })}
+            {visibleTracks.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-3 py-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
+                {t(
+                  'ยังไม่มีเพลงประกอบในขณะนี้ — พร้อมเพิ่มเพลงใหม่ใน src/lib/musicConfig.ts',
+                  'No background tracks configured — add new songs in src/lib/musicConfig.ts',
+                  'BGMはまだ設定されていません — src/lib/musicConfig.ts に追加できます',
+                  '현재 등록된 배경음악이 없습니다 — src/lib/musicConfig.ts에서 추가할 수 있습니다',
+                  '暂无背景音乐 — 可在 src/lib/musicConfig.ts 中添加'
+                )}
+              </div>
+            ) : (
+              visibleTracks.map((track) => {
+                const active = bgmTrackId === track.id && bgmEnabled;
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    onClick={() => selectBgmTrack(track.id)}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+                      active
+                        ? 'border-emerald-500/50 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                        : 'border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <div className="font-semibold truncate">{track.title}</div>
+                    <div className="text-[10px] text-slate-400 truncate">{track.subtitle}</div>
+                  </button>
+                );
+              })
+            )}
           </div>
 
           {/* Quick Toggles */}
-          <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+          <div className="grid grid-cols-1 gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-800">
             <button
               type="button"
               onClick={toggleSound}
-              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer ${
                 soundOn
                   ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
               }`}
             >
-              {soundOn ? <Volume2 className="w-3.5 h-3.5 mb-0.5" /> : <VolumeX className="w-3.5 h-3.5 mb-0.5" />}
-              <span>SFX</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleXmasTheme}
-              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold cursor-pointer ${
-                xmasThemeEnabled
-                  ? 'bg-sky-500/20 text-sky-600 dark:text-sky-300'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-              }`}
-            >
-              <Snowflake className="w-3.5 h-3.5 mb-0.5" />
-              <span>{t('หิมะ', 'Snow', '雪', '눈', '雪花')}</span>
+              {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span>{soundOn ? t('เสียงเอฟเฟกต์ (SFX): เปิด', 'Sound Effects (SFX): ON', '効果音 (SFX): ON', '효과음 (SFX): 켜짐', '音效 (SFX)：开') : t('เสียงเอฟเฟกต์ (SFX): ปิด', 'Sound Effects (SFX): OFF', '効果音 (SFX): OFF', '효과음 (SFX): 꺼짐', '音效 (SFX)：关')}</span>
             </button>
           </div>
 
@@ -192,11 +189,11 @@ export function AudioToolbar() {
               {t('ใช้เพลงจริงของคุณเท่านั้น:', 'Real audio files only:', '実ファイルのみ使用：', '실제 오디오 파일만 사용:', '仅使用真实音频文件：')}
             </strong>{' '}
             {t(
-              'เพลงหลักคริสต์มาสชี้ไปที่ images/bgm1.mp3 หากจะเพิ่มเพลงใหม่ในอนาคต วางไฟล์ .mp3 ใน images/ แล้วเพิ่มรายการใน src/lib/musicConfig.ts',
-              'The main Christmas track points to images/bgm1.mp3. Add future .mp3 files in images/ and register them in src/lib/musicConfig.ts.',
-              'メインのクリスマス曲は images/bgm1.mp3 です。新しい曲は images/ に .mp3 を追加し、src/lib/musicConfig.ts に登録してください。',
-              '메인 크리스마스 트랙은 images/bgm1.mp3입니다. 새 곡은 images/에 .mp3 파일을 추가하고 src/lib/musicConfig.ts에 등록하세요.',
-              '圣诞主曲目位于 images/bgm1.mp3。如需新增曲目，请将 .mp3 放入 images/ 并在 src/lib/musicConfig.ts 中登记。'
+              'วางไฟล์ .mp3 ในโฟลเดอร์ images/ แล้วเพิ่มรายการที่ตำแหน่ง // TODO: ใส่เพลงใหม่ที่นี่ ใน src/lib/musicConfig.ts',
+              'Place .mp3 files in images/ and register them in src/lib/musicConfig.ts.',
+              '.mp3 ファイルを images/ に配置し、src/lib/musicConfig.ts に登録してください。',
+              '.mp3 파일을 images/에 추가하고 src/lib/musicConfig.ts에 등록하세요.',
+              '将 .mp3 文件放入 images/ 并在 src/lib/musicConfig.ts 中登记。'
             )}
           </div>
         </div>
@@ -208,7 +205,7 @@ export function AudioToolbar() {
         id="musicToolbarBtn"
         onClick={() => setExpanded((v) => !v)}
         aria-label={t('เปิดตั้งค่าเพลงและเสียง', 'Open music & audio settings', 'BGM・音量設定を開く', '음악 및 오디오 설정 열기', '打开音乐与音频设置')}
-        title={t('ตั้งค่าเพลงคริสต์มาส เสียง & เอฟเฟกต์', 'Christmas music, audio & effects', 'クリスマスBGM・効果音・演出設定', '크리스마스 음악, 오디오 및 효과 설정', '圣诞音乐、音效与特效设置')}
+        title={t('ตั้งค่าเพลงประกอบ & เสียง', 'Music & audio settings', 'BGM・効果音設定', '음악 및 오디오 설정', '音乐与音效设置')}
         className={`h-10 px-3.5 rounded-full border backdrop-blur-md shadow-lg flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
           bgmEnabled
             ? 'border-emerald-400/80 bg-emerald-600 hover:bg-emerald-500 text-white'

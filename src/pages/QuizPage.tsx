@@ -2288,7 +2288,7 @@ export function QuizPage() {
       )}
 
       {/* Header Banner (hidden on mobile during active gameplay so image + answers fit on 1 screen) */}
-      <section className={`relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 xmas-snow-cap ${view === 'playing' ? 'hidden sm:block' : ''}`}>
+      <section className={`relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-4 sm:p-5 ${view === 'playing' ? 'hidden sm:block' : ''}`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold tracking-wide mb-1.5">

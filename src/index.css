@@ -232,62 +232,56 @@ body.horror-mode {
   );
 }
 
-/* Christmas Festival Snowfall & Frosted Snow Caps */
-@keyframes xmasSnowFall {
-  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); }
-  50% { transform: translate3d(24px, 50vh, 0) rotate(180deg); }
-  100% { transform: translate3d(-16px, 110vh, 0) rotate(360deg); }
+/* BGT Subtle Blueprint Grid + Ambient Glow Backdrop */
+.bgt-site-backdrop {
+  transition: opacity 0.35s ease;
 }
-.xmas-snowflake {
-  position: fixed;
-  top: -12px;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.98) 0%, rgba(186, 230, 253, 0.72) 70%, transparent 100%);
-  box-shadow: 0 0 8px rgba(255, 255, 255, 0.65);
-  animation-name: xmasSnowFall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform;
+body.horror-mode .bgt-site-backdrop {
+  opacity: 0;
 }
-.xmas-garland-bar {
-  background: linear-gradient(
-    90deg,
-    #ef4444 0%,
-    #f59e0b 18%,
-    #10b981 36%,
-    #38bdf8 54%,
-    #ef4444 72%,
-    #f59e0b 88%,
-    #10b981 100%
-  );
-  opacity: 0.9;
+.bgt-ambient-glow {
+  background:
+    radial-gradient(ellipse 68% 48% at 18% -6%, rgba(16, 185, 129, 0.14), transparent 68%),
+    radial-gradient(ellipse 56% 44% at 86% 6%, rgba(56, 189, 248, 0.11), transparent 66%),
+    radial-gradient(ellipse 52% 42% at 50% 106%, rgba(16, 185, 129, 0.09), transparent 70%),
+    radial-gradient(ellipse 40% 34% at 8% 82%, rgba(99, 102, 241, 0.06), transparent 68%);
 }
-body.xmas-mode header {
-  border-bottom-color: rgba(186, 230, 253, 0.52) !important;
-  box-shadow:
-    inset 0 -2px 10px -4px rgba(224, 242, 254, 0.45),
-    0 6px 22px rgba(56, 189, 248, 0.14);
+.dark .bgt-ambient-glow {
+  background:
+    radial-gradient(ellipse 70% 50% at 16% -4%, rgba(16, 185, 129, 0.16), transparent 68%),
+    radial-gradient(ellipse 58% 46% at 88% 8%, rgba(56, 189, 248, 0.12), transparent 68%),
+    radial-gradient(ellipse 54% 42% at 52% 104%, rgba(20, 184, 166, 0.11), transparent 72%),
+    radial-gradient(ellipse 42% 36% at 6% 78%, rgba(59, 130, 246, 0.08), transparent 70%);
 }
-body.xmas-mode main > div > section:first-of-type {
-  position: relative;
-  border-top: 2px solid rgba(224, 242, 254, 0.78);
-  box-shadow:
-    inset 0 12px 24px -14px rgba(224, 242, 254, 0.55),
-    0 12px 30px -18px rgba(56, 189, 248, 0.35);
+.bgt-blueprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.06) 1px, transparent 1px),
+    linear-gradient(to right, rgba(16, 185, 129, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.11) 1px, transparent 1px);
+  background-size: 32px 32px, 32px 32px, 128px 128px, 128px 128px;
+  background-position: -1px -1px;
+  -webkit-mask-image: radial-gradient(ellipse 92% 84% at 50% 24%, #000 32%, rgba(0, 0, 0, 0.42) 70%, transparent 100%);
+  mask-image: radial-gradient(ellipse 92% 84% at 50% 24%, #000 32%, rgba(0, 0, 0, 0.42) 70%, transparent 100%);
 }
-body.xmas-mode main > div > section:first-of-type::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: 10px;
-  right: 10px;
-  height: 12px;
-  pointer-events: none;
-  background-repeat: repeat-x;
-  background-size: 96px 12px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='12' viewBox='0 0 96 12'%3E%3Cpath d='M0,0 L96,0 L96,5 Q84,11 72,5 Q58,0 44,6 Q30,11 16,5 Q6,1 0,5 Z' fill='%23f8fafc' opacity='0.92'/%3E%3C/svg%3E");
-  filter: drop-shadow(0 2px 4px rgba(186, 230, 253, 0.35));
-  z-index: 5;
+.dark .bgt-blueprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, rgba(52, 211, 153, 0.105) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(52, 211, 153, 0.105) 1px, transparent 1px);
+  background-size: 32px 32px, 32px 32px, 128px 128px, 128px 128px;
+  background-position: -1px -1px;
+}
+.bgt-blueprint-dots {
+  background-image: radial-gradient(circle, rgba(16, 185, 129, 0.24) 1.25px, transparent 1.25px);
+  background-size: 128px 128px;
+  background-position: -1px -1px;
+  -webkit-mask-image: radial-gradient(ellipse 88% 80% at 50% 22%, #000 20%, transparent 94%);
+  mask-image: radial-gradient(ellipse 88% 80% at 50% 22%, #000 20%, transparent 94%);
+}
+.dark .bgt-blueprint-dots {
+  background-image: radial-gradient(circle, rgba(52, 211, 153, 0.28) 1.25px, transparent 1.25px);
 }
 
 @keyframes protoGlitch {
@@ -652,13 +646,6 @@ html:not(.dark) .title-tier-rare {
   text-shadow: 0.8px 0 rgba(239, 68, 68, 0.75), -0.8px 0 rgba(34, 211, 238, 0.45);
   box-shadow: 0 0 12px rgba(185, 28, 28, 0.42), inset 0 0 8px rgba(0, 0, 0, 0.65);
 }
-.xmas-tree-star {
-  transform-origin: center;
-  animation: treeStarPulse 2.4s ease-in-out infinite;
-}
-.xmas-ornament {
-  animation: ornamentTwinkle 1.8s ease-in-out infinite;
-}
 .podium-stage-bg {
   background:
     radial-gradient(ellipse 65% 48% at 50% 8%, rgba(251, 191, 36, 0.2), transparent 72%),
@@ -675,9 +662,7 @@ html:not(.dark) .title-tier-rare {
 .quiz-perf-lite .fan-aura-2,
 .quiz-perf-lite .fan-aura-3,
 .quiz-perf-lite .fan-title-badge::after,
-.quiz-perf-lite .title-tier-mythic,
-.quiz-perf-lite .xmas-tree-star,
-.quiz-perf-lite .xmas-ornament {
+.quiz-perf-lite .title-tier-mythic {
   animation: none !important;
 }
 
@@ -697,7 +682,6 @@ html:not(.dark) .title-tier-rare {
   .deco-cosmic,
   .lk-flame,
   .curse-king-eye,
-  .xmas-snowflake,
   .exe-shake,
   .proto-glitch,
   .quiz-wrong-shake,
@@ -726,8 +710,6 @@ html:not(.dark) .title-tier-rare {
   .fan-ember,
   .fan-title-badge::after,
   .title-tier-mythic,
-  .xmas-tree-star,
-  .xmas-ornament,
   .archive-rgb-text,
   .archive-tracking-drift,
   .archive-breath-tilt,

@@ -14,7 +14,6 @@ import {
   Newspaper,
   RefreshCw,
   ShieldCheck,
-  Snowflake,
   Sun,
   UserCog,
   Users,
@@ -46,8 +45,6 @@ export function TopNav() {
     copyCurrentPageLink,
     darkMode,
     toggleDarkMode,
-    xmasThemeEnabled,
-    toggleXmasTheme,
     siteLang,
     projects,
     bgmEnabled,
@@ -203,20 +200,6 @@ export function TopNav() {
             }`}
           >
             <Music className={`w-4 h-4 ${bgmEnabled ? 'animate-pulse' : ''}`} />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleXmasTheme}
-            aria-label={t({ th: 'สลับโหมดหิมะคริสต์มาส', en: 'Toggle snow theme', ja: '雪エフェクト切替', ko: '눈 효과 전환', zh: '切换雪花效果' })}
-            title={xmasThemeEnabled ? t({ th: 'ปิดธีมหิมะคริสต์มาส', en: 'Disable snow effect', ja: '雪エフェクトをオフ', ko: '눈 효과 끄기', zh: '关闭雪花效果' }) : t({ th: 'เปิดธีมหิมะคริสต์มาส', en: 'Enable snow effect', ja: '雪エフェクトをオン', ko: '눈 효과 켜기', zh: '开启雪花效果' })}
-            className={`hidden sm:inline-flex p-2 rounded-lg transition-colors cursor-pointer ${
-              xmasThemeEnabled
-                ? 'bg-sky-500/15 text-sky-500 dark:text-sky-300'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Snowflake className="w-4 h-4" />
           </button>
 
           <LanguageSwitcher variant="dropdown" className="hidden sm:block" />
@@ -431,26 +414,10 @@ export function TopNav() {
                 copyCurrentPageLink();
                 setMobileDrawer(false);
               }}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
+              className="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
             >
               <Link2 className="w-3.5 h-3.5" />
               <span>{t({ th: 'คัดลอกลิงก์หน้านี้', en: 'Copy Link', ja: 'リンクをコピー', ko: '링크 복사', zh: '复制链接' })}</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleXmasTheme}
-              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-                xmasThemeEnabled
-                  ? 'bg-sky-500/20 text-sky-600 dark:text-sky-300'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
-              }`}
-            >
-              <Snowflake className="w-3.5 h-3.5" />
-              <span>
-                {xmasThemeEnabled
-                  ? t({ th: 'หิมะ: เปิด', en: 'Snow: ON', ja: '雪: ON', ko: '눈: 켜짐', zh: '雪花：开' })
-                  : t({ th: 'หิมะ: ปิด', en: 'Snow: OFF', ja: '雪: OFF', ko: '눈: 꺼짐', zh: '雪花：关' })}
-              </span>
             </button>
             {isAdmin && (
               <button

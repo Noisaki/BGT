@@ -108,7 +108,6 @@ export function LoginGate() {
     loginWithFacebook,
     loginError,
     clearLoginError,
-    xmasThemeEnabled,
     darkMode,
     toggleDarkMode,
     siteLang,
@@ -128,19 +127,6 @@ export function LoginGate() {
   const inAppBrowserName = useMemo(() => getInAppBrowserName(), []);
   const currentHostname = typeof window !== 'undefined' ? window.location.hostname : '';
   const isDomainError = Boolean(loginError && /Authorized domains|ยังไม่ได้อนุญาต/i.test(loginError));
-
-  const snowFlakes = useMemo(
-    () =>
-      Array.from({ length: 22 }, (_, i) => ({
-        id: i,
-        left: (i * 4.7 + (i % 4) * 3.1) % 100,
-        size: 3 + (i % 3) * 2,
-        dur: 9 + (i % 6) * 2.1,
-        delay: -(i * 0.8),
-        opacity: 0.35 + (i % 4) * 0.14,
-      })),
-    []
-  );
 
   const carouselGames =
     catalogGames.length > 0
@@ -226,21 +212,6 @@ export function LoginGate() {
             backgroundSize: '44px 44px',
           }}
         />
-        {xmasThemeEnabled &&
-          snowFlakes.map((f) => (
-            <span
-              key={f.id}
-              className="xmas-snowflake"
-              style={{
-                left: `${f.left}%`,
-                width: `${f.size}px`,
-                height: `${f.size}px`,
-                opacity: f.opacity,
-                animationDuration: `${f.dur}s`,
-                animationDelay: `${f.delay}s`,
-              }}
-            />
-          ))}
       </div>
 
       {/* Top minimal controls with explicit TH / EN / JA switcher */}

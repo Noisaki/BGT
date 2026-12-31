@@ -59,7 +59,6 @@ import {
   getWorkshopStats,
   getXmasLegacyPerk,
   hasBannedText,
-  isDecemberChristmasWindow,
   isDecorationUnlocked,
   isSafeDbKey,
   isTitleUnlockedForRank,
@@ -482,16 +481,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
   });
-  const [xmasThemeEnabled, setXmasThemeEnabled] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.xmasTheme);
-      if (saved === '1') return true;
-      if (saved === '0') return false;
-      return isDecemberChristmasWindow();
-    } catch {
-      return isDecemberChristmasWindow();
-    }
-  });
+  const [xmasThemeEnabled, setXmasThemeEnabled] = useState<boolean>(false);
   const [siteLang, setSiteLangState] = useState<SiteLang>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.siteLang);
@@ -513,19 +503,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
   });
-  const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.bgmEnabled) === '1';
-    } catch {
-      return false;
-    }
-  });
   const [bgmTrackId, setBgmTrackId] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.bgmTrack);
-      return saved && saved !== 'default' ? saved : 'xmas';
+      if (!saved || saved === 'default') return '';
+      const valid = audioEngine.getVisibleTracks().some((t) => t.id === saved && Boolean(t.src));
+      return valid ? saved : '';
     } catch {
-      return 'xmas';
+      return '';
+    }
+  });
+  const [bgmEnabled, setBgmEnabled] = useState<boolean>(() => {
+    try {
+      if (localStorage.getItem(STORAGE_KEYS.bgmEnabled) !== '1') return false;
+      const saved = localStorage.getItem(STORAGE_KEYS.bgmTrack);
+      if (!saved || saved === 'default') return false;
+      return audioEngine.getVisibleTracks().some((t) => t.id === saved && Boolean(t.src));
+    } catch {
+      return false;
     }
   });
   const [bgmVolume, setBgmVolumeState] = useState<number>(0.35);
@@ -834,9 +829,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [isHorrorTriggered]);
 
   useEffect(() => {
-    document.body.classList.toggle('xmas-mode', xmasThemeEnabled && !isHorrorTriggered);
+    document.body.classList.remove('xmas-mode');
     try {
-      localStorage.setItem(STORAGE_KEYS.xmasTheme, xmasThemeEnabled ? '1' : '0');
+      localStorage.setItem(STORAGE_KEYS.xmasTheme, '0');
     } catch {
       // ignore
     }
@@ -890,8 +885,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    if (bgmEnabled && !isHorrorTriggered && page !== 'quiz') {
-      audioEngine.playBgm(bgmTrackId);
+    const visibleTracks = audioEngine.getVisibleTracks();
+    const activeTrack = visibleTracks.find((t) => t.id === bgmTrackId && Boolean(t.src));
+    if (bgmEnabled && activeTrack && !isHorrorTriggered && page !== 'quiz') {
+      audioEngine.playBgm(activeTrack.id);
     } else {
       audioEngine.stopBgm();
     }
@@ -1454,26 +1451,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleBgm = useCallback(() => {
-    setBgmEnabled((prev) => {
-      const next = !prev;
-      if (next) {
-        audioEngine.unlock();
-        if (page === 'quiz') {
-          showToast('🔇 ปิดเพลงพื้นหลังเว็บอัตโนมัติขณะอยู่หน้ามินิเกม (จะเล่นต่อเมื่อออกครับ)');
-        } else {
-          showToast('🎵 เปิดเพลงประกอบเรียบร้อยแล้ว');
-        }
-      } else {
-        audioEngine.stopBgm();
-      }
-      return next;
-    });
-  }, [page, showToast]);
+    if (bgmEnabled) {
+      audioEngine.stopBgm();
+      setBgmEnabled(false);
+      return;
+    }
+    const visibleTracks = audioEngine.getVisibleTracks().filter((t) => Boolean(t.src));
+    if (visibleTracks.length === 0) {
+      audioEngine.stopBgm();
+      setBgmEnabled(false);
+      showToast('🎵 ยังไม่มีเพลงประกอบในขณะนี้ (สามารถเพิ่มเพลงใหม่ได้ที่ src/lib/musicConfig.ts)');
+      return;
+    }
+    audioEngine.unlock();
+    if (!visibleTracks.some((t) => t.id === bgmTrackId)) {
+      setBgmTrackId(visibleTracks[0].id);
+    }
+    setBgmEnabled(true);
+    if (page === 'quiz') {
+      showToast('🔇 ปิดเพลงพื้นหลังเว็บอัตโนมัติขณะอยู่หน้ามินิเกม (จะเล่นต่อเมื่อออกครับ)');
+    } else {
+      showToast('🎵 เปิดเพลงประกอบเรียบร้อยแล้ว');
+    }
+  }, [bgmEnabled, bgmTrackId, page, showToast]);
 
   const selectBgmTrack = useCallback(
     (trackId: string) => {
+      const track = audioEngine.getVisibleTracks().find((t) => t.id === trackId && Boolean(t.src));
+      if (!track) {
+        audioEngine.stopBgm();
+        setBgmEnabled(false);
+        showToast('🎵 ยังไม่มีเพลงประกอบรายการนี้ (ตรวจสอบ src/lib/musicConfig.ts)');
+        return;
+      }
       audioEngine.unlock();
-      setBgmTrackId(trackId);
+      setBgmTrackId(track.id);
       setBgmEnabled(true);
       showToast('🎶 เปลี่ยนเพลงประกอบแล้ว');
     },
@@ -3665,7 +3677,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     darkMode,
     toggleDarkMode: () => setDarkMode((d) => !d),
     xmasThemeEnabled,
-    toggleXmasTheme: () => setXmasThemeEnabled((v) => !v),
+    toggleXmasTheme: () => setXmasThemeEnabled(false),
     siteLang,
     setSiteLang: (lang) => {
       if (isValidSiteLang(lang)) setSiteLangState(lang);

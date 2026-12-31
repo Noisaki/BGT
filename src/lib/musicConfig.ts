@@ -20,36 +20,20 @@ export interface MusicTrackConfig {
 }
 
 export const MUSIC_TRACKS: MusicTrackConfig[] = [
-  {
-    id: 'xmas',
-    title: '🎄 เพลงคริสต์มาส BGT',
-    subtitle: 'เพลงหลัก (images/bgm1.mp3)',
-    src: 'images/bgm1.mp3',
-    volume: 0.35,
-    visibleInPicker: true,
-  },
-  {
-    id: 'loykrathong',
-    title: '🪷 เพลงเทศกาลลอยกระทง',
-    subtitle: 'ธีมเทศกาลย้อนหลัง (images/loykrathong.mp3)',
-    src: 'images/loykrathong.mp3',
-    volume: 0.35,
-    visibleInPicker: true,
-  },
-  // ⬇️ ในอนาคตเมื่อใส่ไฟล์เพลงเพิ่มในโฟลเดอร์ images/ ให้เอาเครื่องหมาย // ออกแล้วแก้ชื่อไฟล์ได้เลยครับ
+  // TODO: ใส่เพลงใหม่ที่นี่ (เพิ่มรายการเพลงที่ต้องการให้แสดงในเครื่องเล่นเพลง โดยตั้ง visibleInPicker: true)
   // {
   //   id: 'custom_1',
   //   title: '🎵 เพลงใหม่ของผม 1',
-  //   subtitle: 'images/song2.mp3',
-  //   src: 'images/song2.mp3',
+  //   subtitle: 'images/song1.mp3',
+  //   src: 'images/song1.mp3',
   //   volume: 0.35,
   //   visibleInPicker: true,
   // },
   // {
   //   id: 'custom_2',
   //   title: '🎵 เพลงใหม่ของผม 2',
-  //   subtitle: 'images/song3.mp3',
-  //   src: 'images/song3.mp3',
+  //   subtitle: 'images/song2.mp3',
+  //   src: 'images/song2.mp3',
   //   volume: 0.35,
   //   visibleInPicker: true,
   // },
@@ -91,6 +75,7 @@ export const HORROR_IMAGES = Array.from(
   (_, i) => `images/curse_${i + 1}.png`
 );
 
-export function getMusicTrackById(id: string): MusicTrackConfig {
-  return MUSIC_TRACKS.find((t) => t.id === id) || MUSIC_TRACKS[0];
+export function getMusicTrackById(id: string): MusicTrackConfig | undefined {
+  if (!id) return undefined;
+  return MUSIC_TRACKS.find((t) => t.id === id);
 }

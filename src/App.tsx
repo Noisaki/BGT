@@ -3,13 +3,11 @@ import { AppProvider, useApp } from './contexts/AppContext';
 import { pickLang } from './lib/i18n';
 import { AdminModal } from './components/AdminModal';
 import { AudioToolbar } from './components/AudioToolbar';
-import { ChristmasTheme } from './components/ChristmasTheme';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { HorrorSystem } from './components/HorrorSystem';
 import { LoginGate } from './components/LoginGate';
 import { Modals } from './components/Modals';
-import { NewYearPosterStudio } from './components/NewYearPosterStudio';
 import { ProtoAssistant } from './components/ProtoAssistant';
 import { TopNav } from './components/TopNav';
 import { DevPage } from './pages/DevPage';
@@ -52,7 +50,7 @@ function ToastStack() {
 }
 
 function AppShell() {
-  const { page, loginGateOpen } = useApp();
+  const { page, loginGateOpen, isHorrorTriggered } = useApp();
 
   useEffect(() => {
     const blockImageAction = (e: Event) => {
@@ -83,13 +81,23 @@ function AppShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-clip bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="relative min-h-screen flex flex-col overflow-x-clip bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 transition-colors">
+      {!loginGateOpen && !isHorrorTriggered && (
+        <div
+          className="bgt-site-backdrop pointer-events-none fixed inset-0 z-0 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div className="bgt-ambient-glow absolute inset-0" />
+          <div className="bgt-blueprint-grid absolute inset-0" />
+          <div className="bgt-blueprint-dots absolute inset-0" />
+        </div>
+      )}
       <LoginGate />
       {!loginGateOpen && (
         <>
           <TopNav />
           <main
-            className={`flex-1 w-full mx-auto px-3 sm:px-6 pt-6 sm:pt-8 pb-24 sm:pb-14 ${
+            className={`relative z-10 flex-1 w-full mx-auto px-3 sm:px-6 pt-6 sm:pt-8 pb-24 sm:pb-14 ${
               page === 'home' ? 'max-w-7xl 2xl:max-w-[1840px]' : 'max-w-7xl'
             }`}
           >
@@ -98,16 +106,12 @@ function AppShell() {
           <Footer />
         </>
       )}
-      <ChristmasTheme />
       <ProtoAssistant />
       <AudioToolbar />
       <Modals />
       <AdminModal />
       <ErrorBoundary>
         <HorrorSystem />
-      </ErrorBoundary>
-      <ErrorBoundary>
-        <NewYearPosterStudio />
       </ErrorBoundary>
       <ToastStack />
     </div>

@@ -40,7 +40,7 @@ class BgtAudioEngine {
   public genkiSfxEnabled = true;
   public isHorror = false;
   public bgmEnabled = false;
-  public currentTrackId = 'xmas';
+  public currentTrackId = '';
   public bgmVolume = 0.35;
   public bgmStatus: BgmStatus = 'idle';
 
@@ -136,7 +136,7 @@ class BgtAudioEngine {
 
   private getEffectiveVolume(trackId: string): number {
     const track = getMusicTrackById(trackId);
-    const ratio = track.volume > 0 ? track.volume / 0.35 : 1;
+    const ratio = track && track.volume > 0 ? track.volume / 0.35 : 1;
     return Math.min(1, Math.max(0, this.bgmVolume * ratio));
   }
 
@@ -153,11 +153,15 @@ class BgtAudioEngine {
   }
 
   public playBgm(trackId?: string): void {
-    const id = trackId || this.currentTrackId;
+    const id = trackId ?? this.currentTrackId;
+    const track = getMusicTrackById(id);
+    if (!id || !track || !track.src || typeof window === 'undefined') {
+      this.bgmEnabled = false;
+      this.stopBgm();
+      return;
+    }
     this.currentTrackId = id;
     this.bgmEnabled = true;
-    const track = getMusicTrackById(id);
-    if (!track || typeof window === 'undefined') return;
 
     const seq = ++this.bgmPlaySeq;
 
@@ -223,12 +227,20 @@ class BgtAudioEngine {
   }
 
   public setBgmEnabled(enabled: boolean, trackId?: string): void {
-    this.bgmEnabled = enabled;
     if (!enabled) {
+      this.bgmEnabled = false;
       this.stopBgm();
-    } else {
-      this.playBgm(trackId || this.currentTrackId);
+      return;
     }
+    const targetId = trackId ?? this.currentTrackId;
+    const track = getMusicTrackById(targetId);
+    if (!targetId || !track || !track.src) {
+      this.bgmEnabled = false;
+      this.stopBgm();
+      return;
+    }
+    this.bgmEnabled = true;
+    this.playBgm(targetId);
   }
 
   public setBgmVolume(vol: number): void {

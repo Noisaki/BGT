@@ -8,7 +8,7 @@ export function Footer() {
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
   return (
-    <footer className="mt-16 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]">
+    <footer className="relative z-10 mt-16 border-t border-slate-200 dark:border-slate-800 bg-white/92 dark:bg-[#0B1120]/92 backdrop-blur-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-3 gap-8 text-sm">
         <div>
           <div className="font-display font-bold text-base text-slate-900 dark:text-white">
