@@ -45,6 +45,7 @@ import {
 } from '../lib/imageUpload';
 import { AvatarFrame } from './AvatarFrame';
 import { SmartImage } from './SmartImage';
+import { SupporterSymbolBadge } from './SupportersBoard';
 import { TitleBadge } from './TitleBadge';
 
 const VISIBLE_DECORATIONS = AVATAR_DECORATIONS.filter(
@@ -883,17 +884,56 @@ export function Modals() {
                         : 'border-emerald-500/25 bg-emerald-500/10 text-slate-900 dark:text-white'
                     }`}
                   >
-                    <div className="inline-flex items-center justify-center gap-1 text-[10px] font-semibold opacity-80">
-                      <Trophy className="w-3 h-3 text-amber-500" />
-                      <span>{t('ยอดสนับสนุนรวม', 'Total Support', '支援合計')}</span>
-                    </div>
-                    <div className="font-num font-extrabold text-sm mt-0.5 text-emerald-600 dark:text-emerald-300">
-                      {isLoadingProfile
-                        ? '-'
-                        : hideTotalOnly
-                          ? t('ซ่อนยอด', 'Hidden', '非公開')
-                          : `${formatNum(displayDonateTotal)} ฿`}
-                    </div>
+                    {isAdmin || hoverUser.uid === currentUser?.id ? (
+                      <>
+                        <div className="inline-flex items-center justify-center gap-1 text-[10px] font-semibold opacity-80">
+                          <Trophy className="w-3 h-3 text-amber-500" />
+                          <span>{t('ยอดสนับสนุนรวม', 'Total Support', '支援合計')}</span>
+                        </div>
+                        <div className="font-num font-extrabold text-sm mt-0.5 text-emerald-600 dark:text-emerald-300">
+                          {isLoadingProfile
+                            ? '-'
+                            : hideTotalOnly
+                              ? t('ซ่อนยอด', 'Hidden', '非公開')
+                              : `${formatNum(displayDonateTotal)} ฿`}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="inline-flex items-center justify-center gap-1 text-[10px] font-semibold opacity-80">
+                          <Trophy className="w-3 h-3 text-amber-500" />
+                          <span>{t('พลังกำลังใจ', 'Kindness', '応援ランク')}</span>
+                        </div>
+                        <div className="mt-1 flex flex-col items-center justify-center gap-0.5">
+                          {isLoadingProfile ? (
+                            <span className="font-num font-extrabold text-sm text-emerald-600 dark:text-emerald-300">
+                              -
+                            </span>
+                          ) : supporterTierMeta ? (
+                            <>
+                              <SupporterSymbolBadge
+                                tierId={supporterTierMeta.id}
+                                siteLang={siteLang}
+                                compact
+                              />
+                              {supporterSummary.donationCount > 0 && (
+                                <span className={`text-[10px] font-semibold ${hasDarkCard ? 'text-slate-200/85' : 'text-slate-500 dark:text-slate-400'}`}>
+                                  {t(
+                                    `สนับสนุน ${supporterSummary.donationCount} ครั้ง`,
+                                    `${supporterSummary.donationCount} ${supporterSummary.donationCount > 1 ? 'times' : 'time'}`,
+                                    `${supporterSummary.donationCount}回支援`
+                                  )}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-[11px] font-semibold opacity-70">
+                              {t('สมาชิกชุมชน', 'Member', 'メンバー')}
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 
