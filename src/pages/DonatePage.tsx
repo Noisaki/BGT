@@ -3,6 +3,7 @@ import { useApp } from '../contexts/AppContext';
 import { OFFICIAL_LINKS } from '../lib/constants';
 import { pickLang, type SiteLang } from '../lib/i18n';
 import { AdminSlipReviewPanel } from '../components/AdminSlipReviewPanel';
+import { AllKindSupportersSection } from '../components/SupportersBoard';
 import { SmartImage } from '../components/SmartImage';
 
 const VIP_TIERS: {
@@ -191,6 +192,8 @@ export function DonatePage() {
           ))}
         </div>
       </section>
+
+      <AllKindSupportersSection siteLang={siteLang} />
 
       <AdminSlipReviewPanel />
     </div>

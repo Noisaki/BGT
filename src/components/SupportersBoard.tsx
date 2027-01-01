@@ -437,6 +437,477 @@ export function SupportersBoard({ siteLang, onGoDonate }: SupportersBoardProps) 
   );
 }
 
+export type SupporterSortMode = 'top' | 'recent';
+type DetailModalTab = 'all' | 'history';
+
+function sortAggregatedSupporters(
+  list: AggregatedSupporter[],
+  sortMode: SupporterSortMode
+): AggregatedSupporter[] {
+  if (sortMode === 'top') return list;
+  return [...list].sort((a, b) => {
+    const aTs = Number.isFinite(a.latestAt) && a.latestAt > 0 ? a.latestAt : 0;
+    const bTs = Number.isFinite(b.latestAt) && b.latestAt > 0 ? b.latestAt : 0;
+    if (bTs !== aTs) return bTs - aTs;
+    const aAmt = a.hasVisibleAmount ? Number(a.totalAmount) || 0 : -1;
+    const bAmt = b.hasVisibleAmount ? Number(b.totalAmount) || 0 : -1;
+    if (bAmt !== aAmt) return bAmt - aAmt;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'th');
+  });
+}
+
+interface AllKindSupportersListProps {
+  siteLang: SiteLang;
+  supporters: AggregatedSupporter[];
+  sortMode: SupporterSortMode;
+  query: string;
+  loading?: boolean;
+  onOpenProfile: (uid: string) => void;
+  profileHint: string;
+}
+
+function AllKindSupportersList({
+  siteLang,
+  supporters,
+  sortMode,
+  query,
+  loading = false,
+  onOpenProfile,
+  profileHint,
+}: AllKindSupportersListProps) {
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) =>
+    pickLang(siteLang, values);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+
+  const normQuery = normalizeSupporterNameKey(query);
+
+  const visibleSupporters = useMemo(() => {
+    const ordered = sortAggregatedSupporters(supporters, sortMode);
+    if (!normQuery) return ordered;
+    return ordered.filter((s) => {
+      const nameKey = normalizeSupporterNameKey(s.name);
+      const noteKey = normalizeSupporterNameKey(s.latestNote);
+      return (
+        (s.key || '').includes(normQuery) ||
+        nameKey.includes(normQuery) ||
+        noteKey.includes(normQuery)
+      );
+    });
+  }, [supporters, sortMode, normQuery]);
+
+  if (loading && supporters.length === 0) {
+    return (
+      <div className="py-10 text-center text-xs text-slate-400">
+        {t({
+          th: 'กำลังโหลดรายชื่อผู้สนับสนุนใจดี...',
+          en: 'Loading supporters...',
+          ja: 'サポーターを読み込み中...',
+          ko: '후원자 명단을 불러오는 중...',
+          zh: '正在加载支持者名单...',
+        })}
+      </div>
+    );
+  }
+
+  if (supporters.length === 0) {
+    return (
+      <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 space-y-1.5">
+        <div className="text-2xl">💝</div>
+        <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+          {t({
+            th: 'ยังไม่มีรายชื่อผู้สนับสนุนในขณะนี้',
+            en: 'No supporters listed yet',
+            ja: 'まだサポーターが登録されていません',
+            ko: '아직 등록된 후원자가 없습니다',
+            zh: '暂无支持者名单',
+          })}
+        </div>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          {t({
+            th: 'ขอบคุณทุกกำลังใจที่คอยติดตามผลงานเกมแปลไทยของทีม BGT ครับ',
+            en: 'Thank you for supporting BGT Thai game translations!',
+            ja: 'BGTのタイ語翻訳活動を応援いただきありがとうございます。',
+            ko: 'BGT 태국어 번역을 응원해 주셔서 감사합니다!',
+            zh: '感谢大家一直支持 BGT 的泰语游戏汉化项目！',
+          })}
+        </p>
+      </div>
+    );
+  }
+
+  if (visibleSupporters.length === 0) {
+    return (
+      <div className="py-10 text-center text-xs text-slate-400">
+        {t({
+          th: 'ไม่พบรายชื่อผู้สนับสนุนที่ตรงกับคำค้นหา',
+          en: 'No matching supporters found.',
+          ja: '該当するサポーターは見つかりませんでした。',
+          ko: '일치하는 후원자가 없습니다.',
+          zh: '未找到匹配的支持者。',
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {visibleSupporters.map((s) => {
+        const tierMeta = resolveSupporterTier(s.tier);
+        const showRank = sortMode === 'top';
+        const visuals = showRank ? getRankVisuals(s.rank) : getRankVisuals(999);
+        const isExpanded = expandedKey === s.key;
+        const latestLabel = formatSupporterDateTime(s.latestAt, siteLang);
+        const hasHistory = Array.isArray(s.history) && s.history.length > 0;
+        const donationCount = Number(s.donationCount) || 0;
+
+        return (
+          <div
+            key={s.key}
+            className={`rounded-2xl border overflow-hidden transition-colors ${visuals.cardClass}`}
+          >
+            <div className="px-3 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+                {showRank && <RankBadge rank={s.rank} />}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <SupporterNameLink
+                      name={s.name || '-'}
+                      userId={s.userId}
+                      onOpenProfile={onOpenProfile}
+                      titleHint={profileHint}
+                      className="font-bold text-sm text-slate-900 dark:text-white"
+                    />
+                    <span
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold whitespace-nowrap ${tierMeta.badgeClass}`}
+                    >
+                      {tierMeta.emoji} {tierMeta.label[siteLang]}
+                    </span>
+                  </div>
+
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-num inline-flex items-center gap-1 whitespace-nowrap">
+                      <Clock className="w-3 h-3 shrink-0 opacity-75" />
+                      <span>{latestLabel}</span>
+                    </span>
+                    {donationCount > 1 && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-semibold whitespace-nowrap">
+                        {t({
+                          th: `สนับสนุน ${donationCount} ครั้ง`,
+                          en: `${donationCount} donations`,
+                          ja: `${donationCount}回支援`,
+                          ko: `${donationCount}회 후원`,
+                          zh: `共 ${donationCount} 次`,
+                        })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-0 sm:pl-2 border-t sm:border-t-0 border-slate-200/60 dark:border-slate-700/50 pt-2 sm:pt-0">
+                <div className="text-left sm:text-right">
+                  {s.hasVisibleAmount ? (
+                    <div className={`font-num font-extrabold text-sm sm:text-base whitespace-nowrap ${visuals.amountClass}`}>
+                      {formatNum(s.totalAmount)} ฿
+                    </div>
+                  ) : (
+                    <div className="text-xs font-semibold text-slate-400 whitespace-nowrap">
+                      {t({
+                        th: 'ซ่อนยอด',
+                        en: 'Hidden',
+                        ja: '非公開',
+                        ko: '비공개',
+                        zh: '隐藏',
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {hasHistory && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedKey(isExpanded ? null : s.key)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/85 dark:bg-slate-800/85 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer hover:border-emerald-400/50 whitespace-nowrap"
+                  >
+                    <span>
+                      {t({
+                        th: 'ประวัติ',
+                        en: 'Log',
+                        ja: '履歴',
+                        ko: '내역',
+                        zh: '记录',
+                      })}
+                    </span>
+                    {isExpanded ? (
+                      <ChevronUp className="w-3 h-3" />
+                    ) : (
+                      <ChevronDown className="w-3 h-3" />
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {isExpanded && hasHistory && (
+              <div className="border-t border-slate-200/70 dark:border-slate-700/60 bg-white/65 dark:bg-slate-950/40 px-3 sm:px-4 py-2.5 space-y-1.5">
+                {s.history.map((h) => {
+                  const hTier = resolveSupporterTier(h.tier);
+                  const hHasAmt = !h.hideAmount && typeof h.amount === 'number' && h.amount > 0;
+                  return (
+                    <div
+                      key={h.id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-xs py-1 border-b last:border-b-0 border-slate-200/50 dark:border-slate-800/70"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="font-num text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            {formatSupporterDateTime(h.createdAt, siteLang)}
+                          </span>
+                          <span className="text-slate-400">•</span>
+                          <span className="text-slate-700 dark:text-slate-200">
+                            {hTier.emoji} {hTier.label[siteLang]}
+                          </span>
+                        </div>
+                        {h.note && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
+                            {h.note}
+                          </p>
+                        )}
+                      </div>
+                      <div className="shrink-0 font-num font-bold text-xs">
+                        {hHasAmt ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                            {formatNum(h.amount)} ฿
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 font-normal whitespace-nowrap">
+                            {t({
+                              th: 'ซ่อนยอด',
+                              en: 'Hidden',
+                              ja: '非公開',
+                              ko: '비공개',
+                              zh: '隐藏',
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+interface AllKindSupportersSectionProps {
+  siteLang: SiteLang;
+}
+
+/**
+ * Full, untruncated "ผู้สนับสนุนใจดีทั้งหมด" section synced with the live
+ * supporters cache and slip approval flow (safe for legacy entries without timestamp/userId).
+ */
+export function AllKindSupportersSection({ siteLang }: AllKindSupportersSectionProps) {
+  const { setHoverUser } = useApp();
+  const { entries, topSupporters, totalVisibleAmount, loading } = useSupporters();
+  const [sortMode, setSortMode] = useState<SupporterSortMode>('top');
+  const [query, setQuery] = useState('');
+
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) =>
+    pickLang(siteLang, values);
+
+  const profileHint = t({
+    th: 'คลิกเพื่อดูโปรไฟล์ผู้สนับสนุน',
+    en: 'Click to view supporter profile',
+    ja: 'クリックしてプロフィールを表示',
+    ko: '클릭하여 프로필 보기',
+    zh: '点击查看支持者资料',
+  });
+
+  const handleOpenProfile = (uid: string) => {
+    setHoverUser({ uid });
+  };
+
+  return (
+    <section
+      id="all-kind-supporters"
+      className="rounded-3xl border border-rose-200/80 dark:border-rose-500/25 bg-white dark:bg-[#111A2E] p-5 sm:p-6 shadow-sm space-y-5"
+    >
+      {/* Warm Thank-You Header */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="space-y-1 min-w-0">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-500 dark:text-rose-400">
+            <Heart className="w-3.5 h-3.5 fill-current shrink-0" />
+            <span>ALL KIND SUPPORTERS</span>
+          </div>
+          <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white leading-snug">
+            {t({
+              th: 'ผู้สนับสนุนใจดีทั้งหมด',
+              en: 'All Kind Supporters',
+              ja: 'すべての優しいサポーター',
+              ko: '모든 따뜻한 후원자분들',
+              zh: '全体暖心支持者',
+            })}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            {t({
+              th: 'ขอบคุณทุกท่านจากใจที่ร่วมสนับสนุนทีมแปล BGT แสดงรายชื่อครบทุกคนแบบไม่ตัดทิ้ง คลิกชื่อที่มีเครื่องหมายบัญชีเพื่อดูโปรไฟล์ได้เลยครับ',
+              en: 'Heartfelt thanks to everyone supporting the BGT translation team. Every supporter is listed here — click verified account names to view their profile.',
+              ja: 'BGT翻訳チームを支援してくださる皆様に心より感謝いたします。すべての支援者を掲載しています。アカウント連携済みの名前はクリックでプロフィールを表示できます。',
+              ko: 'BGT 번역팀을 응원해 주시는 모든 분께 진심으로 감사드립니다. 모든 후원자가 빠짐없이 표시되며 계정 연동 이름은 클릭해 프로필을 볼 수 있습니다.',
+              zh: '衷心感谢每一位支持 BGT 翻译团队的朋友！此处完整展示所有支持者，点击已绑定账号的名称即可查看个人资料。',
+            })}
+          </p>
+        </div>
+      </div>
+
+      {/* Summary Stats */}
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2.5">
+        <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 px-3.5 py-3 text-center">
+          <div className="font-num font-extrabold text-lg sm:text-xl text-emerald-600 dark:text-emerald-300 leading-tight">
+            {formatNum(topSupporters.length)}
+          </div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+            {t({
+              th: 'ผู้สนับสนุนใจดีทั้งหมด (คน)',
+              en: 'Kind Supporters',
+              ja: 'サポーター総数',
+              ko: '전체 후원자 수',
+              zh: '支持者总数',
+            })}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-3 text-center">
+          <div className="font-num font-extrabold text-lg sm:text-xl text-amber-600 dark:text-amber-300 leading-tight">
+            {formatNum(totalVisibleAmount)} ฿
+          </div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+            {t({
+              th: 'ยอดสนับสนุนรวม (ที่เปิดเผย)',
+              en: 'Total Support (Public)',
+              ja: '支援合計額 (公開分)',
+              ko: '총 후원 금액 (공개)',
+              zh: '累计支持金额 (公开)',
+            })}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 px-3.5 py-3 text-center">
+          <div className="font-num font-extrabold text-lg sm:text-xl text-sky-600 dark:text-sky-300 leading-tight">
+            {formatNum(entries.length)}
+          </div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+            {t({
+              th: 'จำนวนรายการสนับสนุนทั้งหมด',
+              en: 'Total Support Records',
+              ja: '支援記録件数',
+              ko: '전체 후원 건수',
+              zh: '支持记录总数',
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Sort & Search Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div
+          className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full sm:w-auto"
+          role="group"
+          aria-label={t({
+            th: 'เรียงลำดับผู้สนับสนุน',
+            en: 'Sort supporters',
+            ja: '並び替え',
+            ko: '정렬',
+            zh: '排序方式',
+          })}
+        >
+          <button
+            type="button"
+            onClick={() => setSortMode('top')}
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors whitespace-nowrap ${
+              sortMode === 'top'
+                ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-300 shadow-sm'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {t({
+                th: 'ยอดบริจาครวมสูงสุด',
+                en: 'Highest Total',
+                ja: '合計額順',
+                ko: '최고 누적순',
+                zh: '累计最高',
+              })}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortMode('recent')}
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors whitespace-nowrap ${
+              sortMode === 'recent'
+                ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-300 shadow-sm'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {t({
+                th: 'ล่าสุด',
+                en: 'Latest',
+                ja: '最新順',
+                ko: '최신순',
+                zh: '最新支持',
+              })}
+            </span>
+          </button>
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t({
+              th: 'ค้นหาชื่อผู้สนับสนุน...',
+              en: 'Search supporter name...',
+              ja: 'サポーター名を検索...',
+              ko: '후원자 이름 검색...',
+              zh: '搜索支持者名称...',
+            })}
+            className="w-full pl-8 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label={t({ th: 'ล้างคำค้นหา', en: 'Clear search', ja: '検索をクリア', ko: '검색어 지우기', zh: '清除搜索' })}
+              className="p-0.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Full Untruncated List */}
+      <AllKindSupportersList
+        siteLang={siteLang}
+        supporters={topSupporters}
+        sortMode={sortMode}
+        query={query}
+        loading={loading}
+        onOpenProfile={handleOpenProfile}
+        profileHint={profileHint}
+      />
+    </section>
+  );
+}
+
 interface SupportersDetailModalProps {
   siteLang: SiteLang;
   initialTab: BoardTab;
@@ -460,33 +931,25 @@ function SupportersDetailModal({
   onOpenProfile,
   profileHint,
 }: SupportersDetailModalProps) {
+  const { hoverUser } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) =>
     pickLang(siteLang, values);
 
-  const [tab, setTab] = useState<BoardTab>(initialTab);
+  const [tab, setTab] = useState<DetailModalTab>('all');
+  const [sortMode, setSortMode] = useState<SupporterSortMode>(initialTab);
   const [query, setQuery] = useState('');
-  const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !hoverUser) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, hoverUser]);
 
   const normQuery = normalizeSupporterNameKey(query);
 
-  const filteredTop = useMemo(() => {
-    if (!normQuery) return topSupporters;
-    return topSupporters.filter(
-      (s) =>
-        s.key.includes(normQuery) ||
-        normalizeSupporterNameKey(s.latestNote).includes(normQuery)
-    );
-  }, [topSupporters, normQuery]);
-
-  const filteredRecent = useMemo(() => {
+  const filteredHistory = useMemo(() => {
     if (!normQuery) return entries;
     return entries.filter(
       (e) =>
@@ -502,11 +965,11 @@ function SupportersDetailModal({
       role="dialog"
       aria-modal="true"
       aria-label={t({
-        th: 'รายชื่อผู้สนับสนุนทั้งหมด',
-        en: 'All Supporters',
-        ja: 'サポーター一覧',
-        ko: '전체 후원자 목록',
-        zh: '全部支持者列表',
+        th: 'ผู้สนับสนุนใจดีทั้งหมด',
+        en: 'All Kind Supporters',
+        ja: 'すべての優しいサポーター',
+        ko: '모든 따뜻한 후원자분들',
+        zh: '全体暖心支持者',
       })}
     >
       <div
@@ -514,27 +977,27 @@ function SupportersDetailModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="shrink-0 px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-rose-50/80 via-slate-50/90 to-amber-50/70 dark:from-rose-950/25 dark:via-slate-900/90 dark:to-amber-950/20 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
-              <Heart className="w-5 h-5 text-rose-500 shrink-0" />
+            <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
+              <Heart className="w-5 h-5 text-rose-500 fill-rose-500/20 shrink-0" />
               <span className="truncate">
                 {t({
-                  th: 'ทำเนียบผู้สนับสนุน & ประวัติการบริจาค',
-                  en: 'Supporters Hall & Donation History',
-                  ja: 'サポーター一覧・支援履歴',
-                  ko: '후원자 명단 및 후원 내역',
-                  zh: '支持者名录与赞助记录',
+                  th: 'ผู้สนับสนุนใจดีทั้งหมด',
+                  en: 'All Kind Supporters',
+                  ja: 'すべての優しいサポーター',
+                  ko: '모든 따뜻한 후원자분들',
+                  zh: '全体暖心支持者',
                 })}
               </span>
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {t({
-                th: 'แสดงครบทุกคนและทุกประวัติย้อนหลัง — ยอดรวมจัดอันดับอัตโนมัติตามชื่อผู้สนับสนุน',
-                en: 'Shows every supporter and full history — totals automatically combine by name.',
-                ja: 'すべての支援者と履歴を表示（同名の支援額を自動合算）',
-                ko: '모든 후원자와 전체 내역 표시 — 동일 이름은 자동으로 합산됩니다.',
-                zh: '显示所有支持者与完整历史——同名赞助金额自动合并统计。',
+                th: 'ขอบคุณทุกท่านที่สนับสนุนทีมแปล BGT • แสดงครบทุกคนและทุกประวัติย้อนหลังแบบไม่ตัดทิ้ง',
+                en: 'Thank you for supporting BGT • Every supporter and full history is shown without limits.',
+                ja: 'BGTへのご支援ありがとうございます。すべての支援者と履歴を表示しています。',
+                ko: 'BGT 후원에 감사드립니다. 모든 후원자와 전체 내역을 빠짐없이 표시합니다.',
+                zh: '感谢支持 BGT 翻译团队！完整展示所有支持者与全部历史记录。',
               })}
             </p>
           </div>
@@ -549,15 +1012,29 @@ function SupportersDetailModal({
         </div>
 
         {/* Stats + Controls */}
-        <div className="shrink-0 px-5 pt-4 pb-3 space-y-3 border-b border-slate-100 dark:border-slate-800/80">
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 px-3 py-2.5 text-center">
-              <div className="font-num font-extrabold text-base sm:text-lg text-amber-600 dark:text-amber-300 leading-tight">
+        <div className="shrink-0 px-4 sm:px-5 pt-3.5 pb-3 space-y-3 border-b border-slate-100 dark:border-slate-800/80">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 px-2 sm:px-3 py-2 text-center min-w-0">
+              <div className="font-num font-extrabold text-sm sm:text-lg text-emerald-600 dark:text-emerald-300 leading-tight truncate">
+                {formatNum(topSupporters.length)}
+              </div>
+              <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                {t({
+                  th: 'ผู้สนับสนุนทั้งหมด',
+                  en: 'Supporters',
+                  ja: '支援者数',
+                  ko: '후원자 수',
+                  zh: '支持人数',
+                })}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 px-2 sm:px-3 py-2 text-center min-w-0">
+              <div className="font-num font-extrabold text-sm sm:text-lg text-amber-600 dark:text-amber-300 leading-tight truncate">
                 {formatNum(totalVisibleAmount)} ฿
               </div>
-              <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
+              <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
                 {t({
-                  th: 'ยอดบริจาครวม (ที่เปิดเผย)',
+                  th: 'ยอดรวม (เปิดเผย)',
                   en: 'Total (Public)',
                   ja: '合計額 (公開分)',
                   ko: '총액 (공개)',
@@ -565,28 +1042,14 @@ function SupportersDetailModal({
                 })}
               </div>
             </div>
-            <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 px-3 py-2.5 text-center">
-              <div className="font-num font-extrabold text-base sm:text-lg text-emerald-600 dark:text-emerald-300 leading-tight">
-                {formatNum(topSupporters.length)}
-              </div>
-              <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
-                {t({
-                  th: 'ผู้สนับสนุนทั้งหมด',
-                  en: 'Unique Supporters',
-                  ja: '支援者数',
-                  ko: '후원자 수',
-                  zh: '支持人数',
-                })}
-              </div>
-            </div>
-            <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 px-3 py-2.5 text-center">
-              <div className="font-num font-extrabold text-base sm:text-lg text-sky-600 dark:text-sky-300 leading-tight">
+            <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 px-2 sm:px-3 py-2 text-center min-w-0">
+              <div className="font-num font-extrabold text-sm sm:text-lg text-sky-600 dark:text-sky-300 leading-tight truncate">
                 {formatNum(entries.length)}
               </div>
-              <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
+              <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
                 {t({
-                  th: 'จำนวนรายการทั้งหมด',
-                  en: 'Total Records',
+                  th: 'รายการทั้งหมด',
+                  en: 'Records',
                   ja: '記録件数',
                   ko: '전체 건수',
                   zh: '总记录数',
@@ -595,51 +1058,53 @@ function SupportersDetailModal({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            {/* Primary Modal Tabs */}
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full sm:w-auto">
               <button
                 type="button"
-                onClick={() => setTab('top')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                  tab === 'top'
-                    ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-300 shadow-sm'
-                    : 'text-slate-500 dark:text-slate-400'
+                onClick={() => setTab('all')}
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                  tab === 'all'
+                    ? 'bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-300 shadow-sm'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
-                <Trophy className="w-3.5 h-3.5" />
+                <Heart className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {t({
-                    th: 'อันดับยอดรวม (Top)',
-                    en: 'Top Ranking',
-                    ja: '合計ランキング',
-                    ko: '합계 순위 (Top)',
-                    zh: '累计排行 (Top)',
+                    th: 'ผู้สนับสนุนใจดีทั้งหมด',
+                    en: 'All Supporters',
+                    ja: 'サポーター一覧',
+                    ko: '전체 후원자',
+                    zh: '全部支持者',
                   })}
                 </span>
               </button>
               <button
                 type="button"
-                onClick={() => setTab('recent')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                  tab === 'recent'
+                onClick={() => setTab('history')}
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                  tab === 'history'
                     ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-300 shadow-sm'
-                    : 'text-slate-500 dark:text-slate-400'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
-                <Clock className="w-3.5 h-3.5" />
+                <Clock className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {t({
-                    th: 'ประวัติทั้งหมด (Recent)',
-                    en: 'Full History',
-                    ja: 'すべての履歴',
-                    ko: '전체 내역 (Recent)',
-                    zh: '全部记录 (Recent)',
+                    th: 'ประวัติรายครั้งทั้งหมด',
+                    en: 'Full Log',
+                    ja: '全履歴ログ',
+                    ko: '전체 내역',
+                    zh: '全部记录',
                   })}
                 </span>
               </button>
             </div>
 
-            <div className="relative flex-1 min-w-[180px] max-w-xs">
+            {/* Search */}
+            <div className="relative flex-1 sm:max-w-xs w-full">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -652,170 +1117,90 @@ function SupportersDetailModal({
                   ko: '이름 또는 메모 검색...',
                   zh: '搜索名称或备注...',
                 })}
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                className="w-full pl-8 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label={t({ th: 'ล้างคำค้นหา', en: 'Clear search', ja: 'クリア', ko: '지우기', zh: '清除' })}
+                  className="p-0.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
+
+          {tab === 'all' && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {t({
+                  th: 'เรียงตาม:',
+                  en: 'Sort by:',
+                  ja: '並び替え:',
+                  ko: '정렬 기준:',
+                  zh: '排序:',
+                })}
+              </span>
+              <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setSortMode('top')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                    sortMode === 'top'
+                      ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-300 shadow-sm'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Trophy className="w-3 h-3 shrink-0" />
+                  <span>
+                    {t({
+                      th: 'ยอดบริจาครวมสูงสุด',
+                      en: 'Highest Total',
+                      ja: '合計額順',
+                      ko: '최고 누적순',
+                      zh: '累计最高',
+                    })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSortMode('recent')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                    sortMode === 'recent'
+                      ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-300 shadow-sm'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Clock className="w-3 h-3 shrink-0" />
+                  <span>
+                    {t({
+                      th: 'ล่าสุด',
+                      en: 'Latest',
+                      ja: '最新順',
+                      ko: '최신순',
+                      zh: '最新支持',
+                    })}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Scrollable Full Table */}
-        <div className="flex-1 overflow-y-auto p-5 bgt-scroll">
-          {tab === 'top' ? (
-            filteredTop.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-400">
-                {t({
-                  th: 'ไม่พบรายชื่อผู้สนับสนุนที่ตรงกับคำค้นหา',
-                  en: 'No matching supporters found.',
-                  ja: '該当するサポーターは見つかりませんでした。',
-                  ko: '일치하는 후원자가 없습니다.',
-                  zh: '未找到匹配的支持者。',
-                })}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {filteredTop.map((s) => {
-                  const tierMeta = resolveSupporterTier(s.tier);
-                  const visuals = getRankVisuals(s.rank);
-                  const isExpanded = expandedKey === s.key;
-                  const latestLabel = formatSupporterDateTime(s.latestAt, siteLang);
-
-                  return (
-                    <div
-                      key={s.key}
-                      className={`rounded-2xl border overflow-hidden transition-colors ${visuals.cardClass}`}
-                    >
-                      <div className="px-3.5 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <RankBadge rank={s.rank} />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <SupporterNameLink
-                                name={s.name}
-                                userId={s.userId}
-                                onOpenProfile={onOpenProfile}
-                                titleHint={profileHint}
-                                className="font-bold text-sm text-slate-900 dark:text-white"
-                              />
-                              <span
-                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold whitespace-nowrap ${tierMeta.badgeClass}`}
-                              >
-                                {tierMeta.emoji} {tierMeta.label[siteLang]}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                              <span className="font-num inline-flex items-center gap-1">
-                                <Clock className="w-3 h-3 shrink-0" />
-                                <span>{latestLabel}</span>
-                              </span>
-                              <span>•</span>
-                              <span>
-                                {t({
-                                  th: `สนับสนุน ${s.donationCount} ครั้ง`,
-                                  en: `${s.donationCount} donation${s.donationCount > 1 ? 's' : ''}`,
-                                  ja: `${s.donationCount}回支援`,
-                                  ko: `${s.donationCount}회 후원`,
-                                  zh: `共 ${s.donationCount} 次`,
-                                })}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0 ml-auto">
-                          <div className="text-right">
-                            {s.hasVisibleAmount ? (
-                              <div className={`font-num font-extrabold text-sm sm:text-base whitespace-nowrap ${visuals.amountClass}`}>
-                                {formatNum(s.totalAmount)} ฿
-                              </div>
-                            ) : (
-                              <div className="text-xs font-semibold text-slate-400 whitespace-nowrap">
-                                {t({
-                                  th: 'ไม่ระบุยอด',
-                                  en: 'Hidden',
-                                  ja: '非公開',
-                                  ko: '비공개',
-                                  zh: '隐藏',
-                                })}
-                              </div>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setExpandedKey(isExpanded ? null : s.key)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-[10px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer hover:border-emerald-400/50"
-                          >
-                            <span>
-                              {t({
-                                th: 'ประวัติ',
-                                en: 'Log',
-                                ja: '履歴',
-                                ko: '내역',
-                                zh: '记录',
-                              })}
-                            </span>
-                            {isExpanded ? (
-                              <ChevronUp className="w-3 h-3" />
-                            ) : (
-                              <ChevronDown className="w-3 h-3" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      {isExpanded && (
-                        <div className="border-t border-slate-200/70 dark:border-slate-700/60 bg-white/60 dark:bg-slate-950/40 px-3.5 py-2.5 space-y-1.5">
-                          {s.history.map((h) => {
-                            const hTier = resolveSupporterTier(h.tier);
-                            const hHasAmt = !h.hideAmount && typeof h.amount === 'number' && h.amount > 0;
-                            return (
-                              <div
-                                key={h.id}
-                                className="flex flex-wrap items-center justify-between gap-2 text-xs py-1 border-b last:border-b-0 border-slate-200/50 dark:border-slate-800/70"
-                              >
-                                <div className="min-w-0 flex-1 space-y-0.5">
-                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                                    <span className="font-num text-slate-500 dark:text-slate-400">
-                                      {formatSupporterDateTime(h.createdAt, siteLang)}
-                                    </span>
-                                    <span className="text-slate-400">•</span>
-                                    <span className="text-slate-700 dark:text-slate-200">
-                                      {hTier.emoji} {hTier.label[siteLang]}
-                                    </span>
-                                  </div>
-                                  {h.note && (
-                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 break-words">
-                                      {h.note}
-                                    </p>
-                                  )}
-                                </div>
-                                <div className="shrink-0 font-num font-bold text-xs">
-                                  {hHasAmt ? (
-                                    <span className="text-emerald-600 dark:text-emerald-400">
-                                      {formatNum(h.amount)} ฿
-                                    </span>
-                                  ) : (
-                                    <span className="text-slate-400 font-normal">
-                                      {t({
-                                        th: 'ซ่อนยอด',
-                                        en: 'Hidden',
-                                        ja: '非公開',
-                                        ko: '비공개',
-                                        zh: '隐藏',
-                                      })}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )
-          ) : filteredRecent.length === 0 ? (
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 bgt-scroll">
+          {tab === 'all' ? (
+            <AllKindSupportersList
+              siteLang={siteLang}
+              supporters={topSupporters}
+              sortMode={sortMode}
+              query={query}
+              onOpenProfile={onOpenProfile}
+              profileHint={profileHint}
+            />
+          ) : filteredHistory.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400">
               {t({
                 th: 'ไม่พบประวัติการบริจาคที่ตรงกับคำค้นหา',
@@ -830,22 +1215,22 @@ function SupportersDetailModal({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-100/90 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                    <th className="py-2.5 px-3 font-bold">
+                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">
                       {t({ th: 'วันที่ - เวลา', en: 'Date & Time', ja: '日時', ko: '일시', zh: '时间' })}
                     </th>
                     <th className="py-2.5 px-3 font-bold">
                       {t({ th: 'ผู้สนับสนุน', en: 'Supporter', ja: '支援者', ko: '후원자', zh: '支持者' })}
                     </th>
-                    <th className="py-2.5 px-3 font-bold">
+                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">
                       {t({ th: 'ยศ / ตำแหน่ง', en: 'Tier', ja: 'ロール', ko: '등급', zh: '等级' })}
                     </th>
-                    <th className="py-2.5 px-3 font-bold text-right">
+                    <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">
                       {t({ th: 'จำนวนเงิน', en: 'Amount', ja: '金額', ko: '금액', zh: '金额' })}
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {filteredRecent.map((e) => {
+                  {filteredHistory.map((e) => {
                     const tierMeta = resolveSupporterTier(e.tier);
                     const hasAmt = !e.hideAmount && typeof e.amount === 'number' && e.amount > 0;
                     return (
@@ -898,7 +1283,7 @@ function SupportersDetailModal({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
+        <div className="shrink-0 px-4 sm:px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={onGoDonate}
