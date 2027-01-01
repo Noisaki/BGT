@@ -1,4 +1,5 @@
 import { auth } from './firebase';
+import { getPostCategoryMeta, resolvePostCategory } from './communityPosts';
 import type { ThaiModHubGame } from './thaiModHubCatalog';
 import type { CommunityPost, ProjectStatus } from './types';
 import type { DevlogEntry, GameUpdateRecord } from './updates';
@@ -365,6 +366,7 @@ export function buildCatalogGameAnnounceCandidate(
 export function buildTeamPostAnnounceCandidate(post: CommunityPost): BuiltDiscordCandidate {
   const safeCover = isPublicHttpsUrl(post.image || '') ? String(post.image).trim() : '';
   const safeLink = isPublicHttpsUrl(post.linkUrl || '') ? String(post.linkUrl).trim() : '';
+  const categoryMeta = getPostCategoryMeta(resolvePostCategory(post));
   return {
     title: post.title.trim() || 'ข่าวสารจากทีมแปล BGT',
     status: 'released',
@@ -373,7 +375,7 @@ export function buildTeamPostAnnounceCandidate(post: CommunityPost): BuiltDiscor
     coverUrl: safeCover,
     linkUrl: safeLink,
     bgtUrl: DEFAULT_BGT_HOME_URL,
-    genre: 'ข่าวสารทีมแปล',
+    genre: categoryMeta.discordGenre,
     defaultChannelKey: 'news',
     defaultAnnounceType: 'news',
   };

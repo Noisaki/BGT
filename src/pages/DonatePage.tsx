@@ -1,8 +1,8 @@
-import { CheckCircle2, ExternalLink, Heart, Trash2, Upload } from 'lucide-react';
+import { ExternalLink, Heart, Upload } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { OFFICIAL_LINKS } from '../lib/constants';
 import { pickLang, type SiteLang } from '../lib/i18n';
-import { formatNum, isVerifiedVoteAdmin, sanitizeSafeImageSrc } from '../lib/rules';
+import { AdminSlipReviewPanel } from '../components/AdminSlipReviewPanel';
 import { SmartImage } from '../components/SmartImage';
 
 const VIP_TIERS: {
@@ -70,12 +70,8 @@ export function DonatePage() {
   const {
     siteLang,
     currentUser,
-    donateSlips,
     setSlipModalOpen,
     openLoginInfo,
-    adminApproveSlip,
-    adminDeleteSlip,
-    openConfirm,
   } = useApp();
   const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
 
@@ -196,80 +192,7 @@ export function DonatePage() {
         </div>
       </section>
 
-      {isVerifiedVoteAdmin(currentUser) && (
-        <section className="rounded-3xl border border-amber-500/35 bg-amber-500/5 p-6 space-y-4">
-          <h2 className="font-display font-bold text-lg text-amber-800 dark:text-amber-300">
-            {t({
-              th: `[Admin] รายการสลิปรอตรวจสอบ (${donateSlips.length})`,
-              en: `[Admin] Pending Receipts (${donateSlips.length})`,
-              ja: `[管理] 確認待ち明細 (${donateSlips.length})`,
-              ko: `[관리] 확인 대기 영수증 (${donateSlips.length})`,
-              zh: `[管理] 待审核回执 (${donateSlips.length})`,
-            })}
-          </h2>
-          {donateSlips.length === 0 ? (
-            <p className="text-xs text-slate-500">
-              {t({ th: 'ไม่มีสลิปค้างตรวจในขณะนี้', en: 'No pending receipts right now.', ja: '現在確認待ちの明細はありません。', ko: '현재 확인 대기 중인 영수증이 없습니다.', zh: '目前没有待审核的回执。' })}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {donateSlips.map((s) => (
-                <div key={s.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] p-4 flex gap-3">
-                  <img
-                    src={sanitizeSafeImageSrc(s.imageData, 2_000_000)}
-                    alt={s.name}
-                    className="w-20 h-28 object-cover rounded-xl border border-slate-200 dark:border-slate-700 shrink-0"
-                  />
-                  <div className="flex-1 min-w-0 flex flex-col">
-                    <div className="font-semibold text-sm truncate">{s.name}</div>
-                    <div className="font-num font-bold text-base text-emerald-600 dark:text-emerald-400">
-                      {formatNum(s.amount)} ฿
-                    </div>
-                    {s.note && <div className="text-xs text-slate-500 truncate">{s.note}</div>}
-                    <div className="text-[11px] font-semibold mt-1 text-slate-400">
-                      {t({ th: 'สถานะ:', en: 'Status:', ja: '状態:', ko: '상태:', zh: '状态：' })} {s.status}
-                    </div>
-                    <div className="mt-auto pt-2 flex gap-2">
-                      {s.status !== 'approved' && (
-                        <button
-                          type="button"
-                          onClick={() => adminApproveSlip(s)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> {t({ th: 'อนุมัติ', en: 'Approve', ja: '承認', ko: '승인', zh: '通过' })}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openConfirm({
-                            title: t({ th: 'สำรองและลบสลิป', en: 'Backup & Delete Slip', ja: '控え保存＆削除', ko: '백업 후 삭제', zh: '备份并删除' }),
-                            message: t({
-                              th: 'ระบบจะดาวน์โหลดรูปสลิปสำรองเก็บไว้ก่อนลบออกจากฐานข้อมูล ยืนยันไหมครับ?',
-                              en: 'A backup copy will be downloaded before deleting from the database. Continue?',
-                              ja: '削除前に控え画像をダウンロードします。よろしいですか？',
-                              ko: '삭제하기 전에 백업 이미지를 다운로드합니다. 계속할까요?',
-                              zh: '删除前将先下载回执备份图片，确定继续吗？',
-                            }),
-                            danger: true,
-                            confirmText: t({ th: 'สำรอง & ลบ', en: 'Backup & Delete', ja: '保存して削除', ko: '백업 및 삭제', zh: '备份并删除' }),
-                            onConfirm: () => {
-                              adminDeleteSlip(s);
-                            },
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" /> {t({ th: 'ลบ', en: 'Delete', ja: '削除', ko: '삭제', zh: '删除' })}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      <AdminSlipReviewPanel />
     </div>
   );
 }

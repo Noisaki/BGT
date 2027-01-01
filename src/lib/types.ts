@@ -178,10 +178,13 @@ export interface ThaiModHubConfig {
   updatedAt?: number;
 }
 
+export type CommunityPostCategory = 'game' | 'app' | 'general';
+
 export interface CommunityPost {
   id: string;
   title: string;
   body: string;
+  category?: CommunityPostCategory;
   image?: string;
   linkUrl?: string;
   linkLabel?: string;
@@ -232,11 +235,15 @@ export interface DonateSlip {
   id: string;
   uid: string;
   name: string;
+  accountName?: string;
   amount: number;
   note?: string;
   imageData: string;
   status: 'pending' | 'approved' | 'rejected';
   createdAt: number;
+  reviewedAt?: number;
+  approvedTier?: string;
+  approvedSupporterId?: string;
 }
 
 export interface AvatarDecoration {

@@ -75,7 +75,22 @@
     "donate_slips": {
       ".read": "auth != null && (auth.token.admin === true || auth.uid === \"fXaNRuM6y8gaIEmd37bm4oHxcSe2\")",
       "$slipId": {
-        ".write": "(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || auth.uid === 'd_' + newData.child('uid').val()) && newData.child('name').isString() && newData.child('name').val().length <= 40 && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 200)) && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000 && newData.child('imageData').val().matches(/^data:image\\/(png|jpeg|jpg|webp|gif);base64,/)) || (auth != null && (auth.token.admin === true || auth.uid === \"fXaNRuM6y8gaIEmd37bm4oHxcSe2\"))"
+        ".write": "(auth != null && !data.exists() && (newData.child('uid').val() === 'g_' + auth.uid || newData.child('uid').val() === 'fb_' + auth.uid || auth.uid === 'd_' + newData.child('uid').val()) && newData.child('name').isString() && newData.child('name').val().length <= 40 && (!newData.child('accountName').exists() || (newData.child('accountName').isString() && newData.child('accountName').val().length <= 80)) && (!newData.child('note').exists() || (newData.child('note').isString() && newData.child('note').val().length <= 200)) && newData.child('status').val() === 'pending' && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 1000000 && newData.child('imageData').isString() && newData.child('imageData').val().length <= 400000 && newData.child('imageData').val().matches(/^data:image\\/(png|jpeg|jpg|webp|gif);base64,/)) || (auth != null && (auth.token.admin === true || auth.uid === \"fXaNRuM6y8gaIEmd37bm4oHxcSe2\"))",
+        "status": {
+          ".validate": "newData.isString() && newData.val().matches(/^(pending|approved|rejected)$/)"
+        },
+        "accountName": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 80)"
+        },
+        "reviewedAt": {
+          ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0)"
+        },
+        "approvedTier": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+        },
+        "approvedSupporterId": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 128)"
+        }
       }
     },
     "supporters": {
@@ -97,8 +112,17 @@
         "amount": {
           ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000)"
         },
+        "userId": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 128)"
+        },
+        "slipId": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 128)"
+        },
         "createdAt": {
-          ".validate": "newData.isNumber()"
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "updatedAt": {
+          ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0)"
         }
       }
     },
@@ -172,6 +196,24 @@
         },
         "body": {
           ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 2000)"
+        },
+        "category": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^(app|game|general)$/))"
+        },
+        "pinned": {
+          ".validate": "!newData.exists() || newData.isBoolean()"
+        },
+        "linkUrl": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 500 && (newData.val() === '' || newData.val().matches(/^https?:\\/\\//)))"
+        },
+        "linkLabel": {
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 60)"
+        },
+        "createdAt": {
+          ".validate": "!newData.exists() || newData.isNumber()"
+        },
+        "updatedAt": {
+          ".validate": "!newData.exists() || newData.isNumber()"
         }
       }
     },

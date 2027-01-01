@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Ban, Check, Link2, RotateCcw, Shield, Upload, X } from 'lucide-react';
+import { get, ref } from 'firebase/database';
+import { Ban, Check, Heart, Link2, RotateCcw, Shield, Trophy, Upload, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { db } from '../lib/firebase';
 import {
   AVATAR_DECORATIONS,
   COMMUNITY_TITLES,
@@ -17,17 +19,25 @@ import {
   ADMIN_DECORATIONS,
   MEMBER_FREE_DECORATIONS,
   VIP_DECORATIONS,
+  formatNum,
   getCommunityRank,
   getEffectiveRoleTier,
   getRoleTierMeta,
   isDecorationUnlocked,
   isRankSufficient,
+  isSafeDbKey,
   isVerifiedVoteAdmin,
   resolveSafeCommunityCosmetics,
   sanitizeSafeImageSrc,
   sanitizeTrustedGameUrl,
   validateImageUploadFile,
 } from '../lib/rules';
+import {
+  getSupporterSummaryForUser,
+  resolveSupporterTier,
+  useSupporters,
+} from '../lib/supporters';
+import type { UserRecord } from '../lib/types';
 import {
   isExternalImageUploadConfigured,
   sanitizeExternalImageUrl,
@@ -101,6 +111,55 @@ export function Modals() {
   } = useApp();
 
   const t = (th: string, en: string, ja: string) => pickLang(siteLang, { th, en, ja });
+  const { entries: supporterEntries } = useSupporters();
+
+  // On-demand profile lookup when clicking a linked supporter (since usersCache only loads signed-in user)
+  const [fetchedProfile, setFetchedProfile] = useState<{
+    uid: string;
+    data: UserRecord | null;
+    loading: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    const uid = hoverUser?.uid;
+    if (!uid || !isSafeDbKey(uid)) {
+      setFetchedProfile(null);
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHoverUser(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    let active = true;
+    const cached = usersCache[uid];
+    if (cached) {
+      setFetchedProfile({ uid, data: cached, loading: false });
+    } else if (db) {
+      setFetchedProfile({ uid, data: null, loading: true });
+      get(ref(db, `users/${uid}`))
+        .then((snap) => {
+          if (!active) return;
+          const val = snap.val() as UserRecord | null;
+          setFetchedProfile({
+            uid,
+            data: val && typeof val === 'object' ? val : null,
+            loading: false,
+          });
+        })
+        .catch(() => {
+          if (!active) return;
+          setFetchedProfile({ uid, data: null, loading: false });
+        });
+    } else {
+      setFetchedProfile({ uid, data: null, loading: false });
+    }
+
+    return () => {
+      active = false;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [hoverUser?.uid, setHoverUser, usersCache]);
 
   // Edit Profile State
   const [epName, setEpName] = useState('');
@@ -699,7 +758,24 @@ export function Modals() {
 
       {/* 6. Discord-style User Hover/Profile Card */}
       {hoverUser && (() => {
-        const u = usersCache[hoverUser.uid];
+        const u =
+          usersCache[hoverUser.uid] ||
+          (fetchedProfile?.uid === hoverUser.uid ? fetchedProfile.data : null) ||
+          undefined;
+        const isLoadingProfile =
+          !u && fetchedProfile?.uid === hoverUser.uid && fetchedProfile.loading;
+        const supporterSummary = getSupporterSummaryForUser(hoverUser.uid, supporterEntries);
+        const supporterTierMeta = supporterSummary.highestTier
+          ? resolveSupporterTier(supporterSummary.highestTier)
+          : null;
+        const hideTotalOnly =
+          supporterSummary.hasAnyHidden && !supporterSummary.hasVisibleAmount;
+        const userDonateAmt = Number(u?.donateAmount) || 0;
+        const displayDonateTotal = supporterSummary.hasVisibleAmount
+          ? supporterSummary.totalVisibleAmount
+          : userDonateAmt;
+        const likesCount = Number(u?.heartsClicked) || 0;
+
         const name = u?.customName || u?.name || t('สมาชิก BGT', 'BGT Member', 'BGTメンバー');
         const avatar = u?.customAvatar || u?.avatar || '';
         const safeCosmetics = resolveSafeCommunityCosmetics(u, { isVoteAdmin: false });
@@ -710,8 +786,11 @@ export function Modals() {
         const hasDarkCard = Boolean(safeBg) || (preset && preset.id !== 'none');
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[110] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
             onClick={() => setHoverUser(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={name}
           >
             <div
               className={`w-full max-w-xs rounded-3xl border overflow-hidden shadow-2xl relative ${
@@ -736,6 +815,7 @@ export function Modals() {
                 <button
                   type="button"
                   onClick={() => setHoverUser(null)}
+                  aria-label={t('ปิด', 'Close', '閉じる')}
                   className="absolute top-2 right-2 p-1 rounded-full bg-slate-950/60 text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -751,7 +831,7 @@ export function Modals() {
                   />
                 </div>
                 <div className={`font-display font-bold text-lg ${hasDarkCard ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
-                  {name}
+                  {isLoadingProfile ? t('กำลังโหลดโปรไฟล์...', 'Loading profile...', '読み込み中...') : name}
                 </div>
                 {safeCosmetics.equippedTitle && (
                   <div className="mt-1">
@@ -765,14 +845,57 @@ export function Modals() {
                     />
                   </div>
                 )}
-                <div className={`text-xs mt-0.5 ${hasDarkCard ? 'text-slate-200/85' : 'text-slate-500'}`}>
-                  {getRoleTierLabel(effTier, roleMeta?.name || 'สมาชิกชุมชน BGT', siteLang)}
+                <div className={`text-xs mt-0.5 flex flex-wrap items-center gap-1.5 ${hasDarkCard ? 'text-slate-200/85' : 'text-slate-500'}`}>
+                  <span>{getRoleTierLabel(effTier, roleMeta?.name || 'สมาชิกชุมชน BGT', siteLang)}</span>
+                  {supporterTierMeta && (
+                    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold ${supporterTierMeta.badgeClass}`}>
+                      {supporterTierMeta.emoji} {supporterTierMeta.label[siteLang]}
+                    </span>
+                  )}
                 </div>
                 {u?.bio && (
                   <p className={`text-xs mt-2 ${hasDarkCard ? 'text-slate-100/90' : 'text-slate-600 dark:text-slate-300'}`}>
                     {u.bio}
                   </p>
                 )}
+
+                {/* Linked Profile Stats: Likes & Total Support */}
+                <div className="mt-3.5 grid grid-cols-2 gap-2">
+                  <div
+                    className={`rounded-2xl border px-3 py-2 text-center ${
+                      hasDarkCard
+                        ? 'border-white/20 bg-slate-950/55 text-white'
+                        : 'border-rose-500/25 bg-rose-500/10 text-slate-900 dark:text-white'
+                    }`}
+                  >
+                    <div className="inline-flex items-center justify-center gap-1 text-[10px] font-semibold opacity-80">
+                      <Heart className="w-3 h-3 text-rose-500 fill-rose-500/30" />
+                      <span>{t('การกดใจ', 'Likes', 'ハート')}</span>
+                    </div>
+                    <div className="font-num font-extrabold text-sm mt-0.5 text-rose-500 dark:text-rose-300">
+                      {isLoadingProfile ? '-' : formatNum(likesCount)}
+                    </div>
+                  </div>
+                  <div
+                    className={`rounded-2xl border px-3 py-2 text-center ${
+                      hasDarkCard
+                        ? 'border-white/20 bg-slate-950/55 text-white'
+                        : 'border-emerald-500/25 bg-emerald-500/10 text-slate-900 dark:text-white'
+                    }`}
+                  >
+                    <div className="inline-flex items-center justify-center gap-1 text-[10px] font-semibold opacity-80">
+                      <Trophy className="w-3 h-3 text-amber-500" />
+                      <span>{t('ยอดสนับสนุนรวม', 'Total Support', '支援合計')}</span>
+                    </div>
+                    <div className="font-num font-extrabold text-sm mt-0.5 text-emerald-600 dark:text-emerald-300">
+                      {isLoadingProfile
+                        ? '-'
+                        : hideTotalOnly
+                          ? t('ซ่อนยอด', 'Hidden', '非公開')
+                          : `${formatNum(displayDonateTotal)} ฿`}
+                    </div>
+                  </div>
+                </div>
 
                 {isAdmin && hoverUser.uid !== currentUser?.id && (
                   <div className="mt-4 pt-3 border-t border-slate-100/20 dark:border-slate-800 space-y-2">

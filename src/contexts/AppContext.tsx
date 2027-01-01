@@ -29,6 +29,15 @@ import {
   type FirebaseLinkedAdmin,
 } from '../lib/auth';
 import { audioEngine, type BgmStatus } from '../lib/audio';
+import { resolvePostCategory, sortCommunityPosts } from '../lib/communityPosts';
+import {
+  buildSupporterPayload,
+  calculateSupporterTierFromAmount,
+  generateSupporterId,
+  registerSupporterInCache,
+  resolveSupporterTier,
+  type SupporterTierId,
+} from '../lib/supporters';
 import { auth, db } from '../lib/firebase';
 import { sanitizeExternalImageUrl } from '../lib/imageUpload';
 import {
@@ -412,13 +421,23 @@ interface AppContextValue {
   adminResetProfile: (uid: string) => Promise<void>;
   adminToggleBanProfile: (uid: string) => Promise<void>;
   adminSetUserRoleTier: (uid: string, tier: 0 | 1 | 99) => Promise<boolean>;
-  adminApproveSlip: (slip: DonateSlip) => Promise<void>;
+  adminApproveSlip: (
+    slip: DonateSlip,
+    overrides?: {
+      name?: string;
+      amount?: number;
+      tier?: SupporterTierId;
+      note?: string;
+      hideAmount?: boolean;
+    }
+  ) => Promise<boolean>;
+  adminRejectSlip: (slip: DonateSlip) => Promise<boolean>;
   adminDeleteSlip: (slip: DonateSlip) => Promise<void>;
   adminUpdateDonate: (uid: string, amount: number, mode: 'add' | 'set') => Promise<void>;
   adminSaveThaiModHub: (cfg: Partial<ThaiModHubConfig>) => Promise<boolean>;
   adminSaveEvalGame: (game: { id?: string; name: string; tag: 'VN' | 'RPG'; img: string; hidden?: boolean }) => Promise<boolean>;
   adminDeleteEvalGame: (id: string) => Promise<boolean>;
-  adminSavePost: (post: Partial<CommunityPost> & { id?: string }) => Promise<boolean>;
+  adminSavePost: (post: Partial<CommunityPost> & { id?: string; bumpToNow?: boolean }) => Promise<boolean>;
   adminDeletePost: (id: string) => Promise<void>;
   adminSaveQuizQuestion: (q: Partial<QuizQuestion> & { id?: string }) => Promise<boolean>;
   adminImportQuizQuestions: (questions: QuizQuestion[]) => Promise<{ imported: number; failed: number; synced: number; syncError?: string }>;
@@ -802,7 +821,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const openAdminEditor = useCallback(
     (tab: 'hub' | 'posts' | 'projects' | 'devs' | 'eval' | 'quiz' | 'slips' | 'system', editId: string | null = null) => {
-      if (!isVerifiedVoteAdmin(currentUser)) return;
+      if (!isVerifiedVoteAdmin(currentUser)) {
+        showToast('⛔ เฉพาะแอดมินเท่านั้นที่สามารถเข้าถึงหน้าจัดการได้');
+        return;
+      }
       setAdminModalTab(tab);
       setAdminEditProjectId(tab === 'projects' ? editId : null);
       setAdminEditDevId(tab === 'devs' ? editId : null);
@@ -810,7 +832,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAdminEditQuizId(tab === 'quiz' ? editId : null);
       setAdminModalOpen(true);
     },
-    [currentUser]
+    [currentUser, showToast]
   );
 
   // Apply dark mode & horror mode classes on document element
@@ -1244,23 +1266,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const snap = await get(ref(database, 'posts'));
         if (active) {
           const raw = (snap.val() as Record<string, Partial<CommunityPost>>) || {};
-          const list: CommunityPost[] = Object.entries(raw).map(([id, v]) => ({
-            id,
-            title: String(v.title || '').slice(0, 160),
-            body: String(v.body || '').slice(0, 2000),
-            image: sanitizeSafeImageSrc(v.image, 400_000),
-            linkUrl: sanitizeSafeHref(v.linkUrl),
-            linkLabel: String(v.linkLabel || '').slice(0, 60),
-            pinned: Boolean(v.pinned),
-            createdAt: Number(v.createdAt) || 0,
-            updatedAt: Number(v.updatedAt) || 0,
-          }));
-          list.sort(
-            (a, b) =>
-              Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
-              (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
-          );
-          setPosts(list);
+          const list: CommunityPost[] = Object.entries(raw).map(([id, v]) => {
+            const title = String(v.title || '').slice(0, 160);
+            const body = String(v.body || '').slice(0, 2000);
+            const linkUrl = sanitizeSafeHref(v.linkUrl);
+            return {
+              id,
+              title,
+              body,
+              category: resolvePostCategory({ category: v.category, title, body, linkUrl }),
+              image: sanitizeSafeImageSrc(v.image, 400_000),
+              linkUrl,
+              linkLabel: String(v.linkLabel || '').slice(0, 60),
+              pinned: Boolean(v.pinned),
+              createdAt: Number(v.createdAt) || 0,
+              updatedAt: Number(v.updatedAt) || 0,
+            };
+          });
+          setPosts(sortCommunityPosts(list, 'newest'));
         }
       } catch {
         // ignore
@@ -1307,16 +1330,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .then((snap) => {
         if (!active) return;
         const raw = (snap.val() as Record<string, Partial<DonateSlip>>) || {};
-        const list: DonateSlip[] = Object.entries(raw).map(([id, v]) => ({
-          id,
-          uid: v.uid || '',
-          name: v.name || 'ผู้สนับสนุน',
-          amount: Number(v.amount) || 0,
-          note: v.note || '',
-          imageData: v.imageData || '',
-          status: v.status || 'pending',
-          createdAt: Number(v.createdAt) || 0,
-        }));
+        const list: DonateSlip[] = Object.entries(raw).map(([id, v]) => {
+          const rawStatus = v.status;
+          const status: DonateSlip['status'] =
+            rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending';
+          const rawReviewed = Number(v.reviewedAt);
+          return {
+            id,
+            uid: typeof v.uid === 'string' ? v.uid.trim() : '',
+            name: (typeof v.name === 'string' && v.name.trim()) ? v.name.trim() : 'ผู้สนับสนุน',
+            accountName: typeof v.accountName === 'string' ? v.accountName.trim() : undefined,
+            amount: Number(v.amount) || 0,
+            note: typeof v.note === 'string' ? v.note : '',
+            imageData: typeof v.imageData === 'string' ? v.imageData : '',
+            status,
+            createdAt: Number(v.createdAt) || 0,
+            ...(Number.isFinite(rawReviewed) && rawReviewed > 0 ? { reviewedAt: rawReviewed } : {}),
+            ...(typeof v.approvedTier === 'string' && v.approvedTier ? { approvedTier: v.approvedTier } : {}),
+            ...(typeof v.approvedSupporterId === 'string' && v.approvedSupporterId
+              ? { approvedSupporterId: v.approvedSupporterId }
+              : {}),
+          };
+        });
         list.sort((a, b) => b.createdAt - a.createdAt);
         setDonateSlips(list);
       })
@@ -2542,36 +2577,154 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const adminApproveSlip = useCallback(
-    async (slip: DonateSlip) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db) return;
+    async (
+      slip: DonateSlip,
+      overrides?: {
+        name?: string;
+        amount?: number;
+        tier?: SupporterTierId;
+        note?: string;
+        hideAmount?: boolean;
+      }
+    ): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser)) {
+        showToast('⛔ เฉพาะแอดมินเท่านั้นที่สามารถอนุมัติสลิปได้');
+        return false;
+      }
+      if (!db) {
+        showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
+        return false;
+      }
       if (slip.status === 'approved') {
         showToast('สลิปนี้อนุมัติไปแล้วครับ');
-        return;
+        return false;
       }
-      if (!isSafeDbKey(slip.id) || !isSafeDbKey(slip.uid)) {
-        showToast('⚠️ รหัสสลิปหรือรหัสผู้ใช้ไม่ถูกต้อง');
-        return;
+      if (!isSafeDbKey(slip.id)) {
+        showToast('⚠️ รหัสสลิปไม่ถูกต้อง');
+        return false;
       }
-      const safeAmt = Math.min(1_000_000, Math.max(1, Math.floor(Number(slip.amount) || 0)));
+
+      const rawAmt = Number(overrides?.amount ?? slip.amount);
+      if (!Number.isFinite(rawAmt) || rawAmt <= 0) {
+        showToast('⚠️ กรุณาระบุยอดเงินให้ถูกต้อง (มากกว่า 0 ฿)');
+        return false;
+      }
+      const safeAmt = Math.min(1_000_000, Math.round(rawAmt * 100) / 100);
+      const finalName = (overrides?.name ?? slip.name).trim().replace(/\s+/g, ' ').slice(0, 80) || 'ผู้สนับสนุน';
+      const finalTier: SupporterTierId = overrides?.tier
+        ? resolveSupporterTier(overrides.tier).id
+        : calculateSupporterTierFromAmount(safeAmt);
+      const finalNote = (overrides?.note ?? slip.note ?? '').trim().slice(0, 300);
+      const hideAmount = Boolean(overrides?.hideAmount);
+      const linkedUid = slip.uid && isSafeDbKey(slip.uid) ? slip.uid : undefined;
+      const now = Date.now();
+      const supporterCreatedAt = Number(slip.createdAt) > 0 ? Number(slip.createdAt) : now;
+      const supporterId = generateSupporterId();
+
+      const built = buildSupporterPayload(
+        supporterId,
+        {
+          name: finalName,
+          tier: finalTier,
+          amount: safeAmt,
+          hideAmount,
+          note: finalNote,
+          userId: linkedUid ?? null,
+          slipId: slip.id,
+          createdAt: supporterCreatedAt,
+        },
+        now,
+        now
+      );
+      if (!built.ok) {
+        showToast(`⚠️ ${built.error}`);
+        return false;
+      }
+
       try {
-        await update(ref(db), {
+        const updates: Record<string, unknown> = {
           [`donate_slips/${slip.id}/status`]: 'approved',
-          [`users/${slip.uid}/donateAmount`]: increment(safeAmt),
-        });
+          [`donate_slips/${slip.id}/name`]: finalName,
+          [`donate_slips/${slip.id}/amount`]: safeAmt,
+          [`donate_slips/${slip.id}/reviewedAt`]: now,
+          [`donate_slips/${slip.id}/approvedTier`]: built.payload.tier,
+          [`donate_slips/${slip.id}/approvedSupporterId`]: supporterId,
+          [`supporters/${supporterId}`]: built.payload,
+        };
+        if (linkedUid) {
+          updates[`users/${linkedUid}/donateAmount`] = increment(safeAmt);
+        }
+
+        await update(ref(db), updates);
+        registerSupporterInCache(built.payload);
         setDonateSlips((prev) =>
-          prev.map((s) => (s.id === slip.id ? { ...s, status: 'approved' } : s))
+          prev.map((s) =>
+            s.id === slip.id
+              ? {
+                  ...s,
+                  status: 'approved',
+                  name: finalName,
+                  amount: safeAmt,
+                  reviewedAt: now,
+                  approvedTier: built.payload.tier,
+                  approvedSupporterId: supporterId,
+                }
+              : s
+          )
         );
-        setUsersCache((prev) => {
-          const cur = prev[slip.uid];
-          if (!cur) return prev;
-          return {
-            ...prev,
-            [slip.uid]: { ...cur, donateAmount: (Number(cur.donateAmount) || 0) + safeAmt },
-          };
-        });
-        showToast(`อนุมัติยอด +${safeAmt.toLocaleString()}฿ ให้ ${slip.name} เรียบร้อย!`);
+        if (linkedUid) {
+          setUsersCache((prev) => {
+            const cur = prev[linkedUid];
+            if (!cur) return prev;
+            return {
+              ...prev,
+              [linkedUid]: { ...cur, donateAmount: (Number(cur.donateAmount) || 0) + safeAmt },
+            };
+          });
+        }
+        const tierLabel = resolveSupporterTier(built.payload.tier).label.th;
+        showToast(
+          `✅ อนุมัติ +${safeAmt.toLocaleString()}฿ และลงชื่อ "${finalName}" (${tierLabel}) ในกระดานผู้สนับสนุนแล้ว!`
+        );
+        return true;
       } catch (err) {
         showToast(`⚠️ อนุมัติสลิปไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
+      }
+    },
+    [currentUser, showToast]
+  );
+
+  const adminRejectSlip = useCallback(
+    async (slip: DonateSlip): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser)) {
+        showToast('⛔ เฉพาะแอดมินเท่านั้นที่สามารถปฏิเสธสลิปได้');
+        return false;
+      }
+      if (!db || !isSafeDbKey(slip.id)) {
+        showToast('⚠️ รหัสสลิปไม่ถูกต้อง');
+        return false;
+      }
+      if (slip.status === 'approved') {
+        showToast('⚠️ สลิปนี้อนุมัติไปแล้ว ไม่สามารถเปลี่ยนเป็นปฏิเสธได้');
+        return false;
+      }
+      const now = Date.now();
+      try {
+        await update(ref(db), {
+          [`donate_slips/${slip.id}/status`]: 'rejected',
+          [`donate_slips/${slip.id}/reviewedAt`]: now,
+        });
+        setDonateSlips((prev) =>
+          prev.map((s) =>
+            s.id === slip.id ? { ...s, status: 'rejected', reviewedAt: now } : s
+          )
+        );
+        showToast(`ปฏิเสธสลิปของ "${slip.name}" แล้ว`);
+        return true;
+      } catch (err) {
+        showToast(`⚠️ ปฏิเสธสลิปไม่สำเร็จ: ${formatFirebaseError(err)}`);
+        return false;
       }
     },
     [currentUser, showToast]
@@ -2579,7 +2732,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const adminDeleteSlip = useCallback(
     async (slip: DonateSlip) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(slip.id)) return;
+      if (!isVerifiedVoteAdmin(currentUser)) {
+        showToast('⛔ เฉพาะแอดมินเท่านั้นที่สามารถลบสลิปได้');
+        return;
+      }
+      if (!db || !isSafeDbKey(slip.id)) return;
       // Backup download strictly for validated raster base64 images
       if (slip.imageData && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(slip.imageData)) {
         try {
@@ -2767,8 +2924,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const adminSavePost = useCallback(
-    async (post: Partial<CommunityPost> & { id?: string }): Promise<boolean> => {
-      if (!isVerifiedVoteAdmin(currentUser)) return false;
+    async (post: Partial<CommunityPost> & { id?: string; bumpToNow?: boolean }): Promise<boolean> => {
+      if (!isVerifiedVoteAdmin(currentUser)) {
+        showToast('⛔ เฉพาะแอดมินเท่านั้นที่สามารถสร้างหรือแก้ไขโพสต์ได้');
+        return false;
+      }
       if (!db) {
         showToast('⚠️ ยังไม่ได้เชื่อมต่อ Firebase');
         return false;
@@ -2778,24 +2938,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         showToast('⚠️ รหัสโพสต์ไม่ถูกต้อง');
         return false;
       }
+      const now = Date.now();
       const existing = posts.find((p) => p.id === targetId);
+      const cleanTitle = String(post.title || 'ประกาศใหม่').trim().slice(0, 160);
+      const cleanBody = String(post.body || '').trim().slice(0, 2000);
+      const cleanLinkUrl = sanitizeSafeHref(post.linkUrl);
+      const nextCreatedAt = post.bumpToNow
+        ? now
+        : typeof post.createdAt === 'number' && post.createdAt > 0
+          ? post.createdAt
+          : existing?.createdAt || now;
       const payload: CommunityPost = stripUndefinedDeep({
         id: targetId,
-        title: String(post.title || 'ประกาศใหม่').trim().slice(0, 160),
-        body: String(post.body || '').trim().slice(0, 2000),
+        title: cleanTitle,
+        body: cleanBody,
+        category: resolvePostCategory({
+          category: post.category ?? existing?.category,
+          title: cleanTitle,
+          body: cleanBody,
+          linkUrl: cleanLinkUrl,
+        }),
         image: sanitizeSafeImageSrc(post.image, 400_000),
-        linkUrl: sanitizeSafeHref(post.linkUrl),
+        linkUrl: cleanLinkUrl,
         linkLabel: String(post.linkLabel || 'เปิดลิงก์').trim().slice(0, 60),
         pinned: Boolean(post.pinned),
-        createdAt: existing?.createdAt || Date.now(),
-        updatedAt: Date.now(),
+        createdAt: nextCreatedAt,
+        updatedAt: now,
       });
       try {
         await set(ref(db, `posts/${targetId}`), payload);
         setPosts((prev) =>
-          [payload, ...prev.filter((p) => p.id !== targetId)].sort(
-            (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
-          )
+          sortCommunityPosts([payload, ...prev.filter((p) => p.id !== targetId)], 'newest')
         );
         showToast('✅ บันทึกโพสต์ข่าวสารเรียบร้อยแล้ว');
         return true;
@@ -2809,7 +2982,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const adminDeletePost = useCallback(
     async (id: string) => {
-      if (!isVerifiedVoteAdmin(currentUser) || !db || !isSafeDbKey(id)) return;
+      if (!isVerifiedVoteAdmin(currentUser)) {
+        showToast('⛔ เฉพาะแอดมินเท่านั้นที่สามารถลบโพสต์ได้');
+        return;
+      }
+      if (!db || !isSafeDbKey(id)) return;
       try {
         await remove(ref(db, `posts/${id}`));
         setPosts((prev) => prev.filter((p) => p.id !== id));
@@ -3650,6 +3827,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await set(sRef, {
           uid: currentUser.id,
           name: (myUserRecord.customName || currentUser.name).slice(0, 40),
+          accountName: (currentUser.name || '').slice(0, 80),
           amount: safeAmt,
           note: note.trim().slice(0, 200),
           imageData: safeImg,
@@ -3855,6 +4033,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adminToggleBanProfile,
     adminSetUserRoleTier,
     adminApproveSlip,
+    adminRejectSlip,
     adminDeleteSlip,
     adminUpdateDonate,
     adminSaveThaiModHub,

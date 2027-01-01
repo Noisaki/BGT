@@ -6,10 +6,8 @@ import {
   Eye,
   Gamepad2,
   Heart,
-  Megaphone,
   Newspaper,
   Pencil,
-  Plus,
   RefreshCw,
   Sparkles,
   UserCog,
@@ -29,7 +27,6 @@ import {
   getRoleTierMeta,
   isVerifiedVoteAdmin,
   resolveSafeCommunityCosmetics,
-  sanitizeSafeHref,
   sanitizeSafeImageSrc,
 } from '../lib/rules';
 import {
@@ -43,6 +40,7 @@ import {
   type DiscordAnnounceCandidate,
 } from '../components/DiscordAnnounceModal';
 import { SmartImage } from '../components/SmartImage';
+import { TeamPostsFeed } from '../components/TeamPostsFeed';
 import {
   CatalogErrorBanner,
   CatalogSkeletonGrid,
@@ -56,7 +54,7 @@ import {
   buildCatalogGameAnnounceCandidate,
   buildTeamPostAnnounceCandidate,
 } from '../lib/discordAnnounce';
-import { resolveSupporterTier, useRecentSupporters } from '../lib/supporters';
+import { SupportersBoard } from '../components/SupportersBoard';
 import {
   findUpdateForGame,
   formatDevlogDate,
@@ -253,7 +251,6 @@ export function HomePage() {
   const [announceCandidate, setAnnounceCandidate] = useState<DiscordAnnounceCandidate | null>(null);
 
   const { items: updateItems, bySlug: updatesBySlug } = useGameUpdates();
-  const { supporters: recentSupporters } = useRecentSupporters(5);
   const recentDevlogs = useMemo(() => getRecentDevlogsAcrossGames(updateItems, 4), [updateItems]);
   const railDevlogs = useMemo(() => recentDevlogs.slice(0, 3), [recentDevlogs]);
 
@@ -947,112 +944,14 @@ export function HomePage() {
       )}
 
       {/* 4. Community Posts & Updates Feed */}
-      {(posts.length > 0 || isAdmin) && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white flex items-center gap-2">
-              <Megaphone className="w-5 h-5 text-emerald-500" />
-              <span>{t({ th: 'ข่าวสาร & โพสต์อัปเดตจากทีมแปล', en: 'News & Team Updates', ja: 'ニュース・翻訳チーム更新情報', ko: '소식 및 번역 팀 업데이트', zh: '新闻与翻译团队动态' })}</span>
-            </h2>
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => openAdminEditor('posts')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{t({ th: 'เพิ่มโพสต์', en: 'New Post', ja: '新規投稿', ko: '새 게시물', zh: '发布动态' })}</span>
-              </button>
-            )}
-          </div>
-          {posts.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-500">
-              {t({
-                th: 'ยังไม่มีโพสต์ข่าวสาร — แอดมินสามารถกดปุ่ม "เพิ่มโพสต์" เพื่อใส่ลิงก์และรูปภาพได้เลย',
-                en: 'No announcements yet—Admins can click "New Post" to share updates.',
-                ja: 'まだお知らせはありません。管理者は「新規投稿」から追加できます。',
-                ko: '아직 공지 게시물이 없습니다. 관리자는 "새 게시물" 버튼으로 소식을 올릴 수 있습니다.',
-                zh: '暂无公告动态——管理员可点击“发布动态”分享最新消息。',
-              })}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {posts.map((post) => (
-                <article
-                  key={post.id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111A2E] overflow-hidden flex flex-col"
-                >
-                  {sanitizeSafeImageSrc(post.image) && (
-                    <div className="aspect-[16/9] overflow-hidden bg-slate-900">
-                      <SmartImage src={post.image} alt={post.title} className="w-full h-full object-cover" />
-                    </div>
-                  )}
-                  <div className="p-4 sm:p-5 flex-1 flex flex-col gap-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
-                        {post.pinned ? '📌 ' : ''}
-                        {post.title}
-                      </h3>
-                      {isAdmin && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setAnnounceCandidate(buildTeamPostAnnounceCandidate(post))}
-                            title={t({
-                              th: 'ประกาศโพสต์นี้ลง Discord',
-                              en: 'Announce this post to Discord',
-                              ja: 'この投稿をDiscordに告知',
-                              ko: '이 게시물을 Discord에 공지',
-                              zh: '发布此动态到 Discord',
-                            })}
-                            aria-label={t({
-                              th: 'ประกาศโพสต์นี้ลง Discord',
-                              en: 'Announce this post to Discord',
-                              ja: 'この投稿をDiscordに告知',
-                              ko: '이 게시물을 Discord에 공지',
-                              zh: '发布此动态到 Discord',
-                            })}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#5865F2]/12 hover:bg-[#5865F2]/25 border border-indigo-400/40 text-indigo-600 dark:text-indigo-300 text-[11px] font-bold cursor-pointer transition-colors"
-                          >
-                            <Megaphone className="w-3.5 h-3.5 shrink-0" />
-                            <span className="hidden sm:inline">Discord</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openAdminEditor('posts', post.id)}
-                            aria-label={t({ th: 'แก้ไขโพสต์', en: 'Edit post', ja: '投稿を編集', ko: '게시물 편집', zh: '编辑动态' })}
-                            className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-500/10 cursor-pointer shrink-0"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                    {post.body && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed">
-                        {post.body}
-                      </p>
-                    )}
-                    {sanitizeSafeHref(post.linkUrl) && (
-                      <div className="mt-auto pt-2">
-                        <a
-                          href={sanitizeSafeHref(post.linkUrl)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
-                        >
-                          <span>{post.linkLabel || t({ th: 'เปิดลิงก์', en: 'Open Link', ja: 'リンクを開く', ko: '링크 열기', zh: '打开链接' })}</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      <TeamPostsFeed
+        posts={posts}
+        siteLang={siteLang}
+        isAdmin={isAdmin}
+        onAddPost={() => openAdminEditor('posts')}
+        onEditPost={(postId) => openAdminEditor('posts', postId)}
+        onAnnouncePost={(post) => setAnnounceCandidate(buildTeamPostAnnounceCandidate(post))}
+      />
 
       <ThaiModHubGameModal
         game={selectedCatalogGame}
@@ -1142,77 +1041,7 @@ export function HomePage() {
           </a>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-700/60 bg-white/80 dark:bg-[#111A2E]/75 backdrop-blur-md p-4 shadow-sm space-y-2.5">
-          <h2 className="font-display font-bold text-xs uppercase tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
-            <Heart className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
-            <span>
-              {t({
-                th: 'ระดับยศ / ผู้สนับสนุน',
-                en: 'Roles & Supporters',
-                ja: 'ロール・サポーター',
-                ko: '등급 / 후원자',
-                zh: '等级与支持者',
-              })}
-            </span>
-          </h2>
-          {recentSupporters.length > 0 ? (
-            <div className="space-y-1.5">
-              {recentSupporters.map((s) => {
-                const tierMeta = resolveSupporterTier(s.tier);
-                return (
-                  <div
-                    key={s.id}
-                    className="rounded-xl border border-slate-200/75 dark:border-slate-700/60 bg-slate-50/75 dark:bg-slate-900/55 px-2.5 py-2 space-y-0.5"
-                  >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
-                        {tierMeta.emoji} {s.name}
-                      </span>
-                      {!s.hideAmount && typeof s.amount === 'number' && s.amount > 0 && (
-                        <span className="text-[10px] font-num font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                          {formatNum(s.amount)} ฿
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                      {tierMeta.label[siteLang]}
-                    </div>
-                    {s.note && (
-                      <p className="text-[10px] text-slate-600 dark:text-slate-300 line-clamp-2 leading-snug">
-                        {s.note}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-              {t({
-                th: 'บอร์ดผู้สนับสนุนกำลังเปิดใช้งาน — ร่วมสนับสนุนทีมแปลเพื่อปลดล็อกยศและกรอบโปรไฟล์พิเศษ',
-                en: 'The supporter board is active — support the team to unlock special roles and profile frames.',
-                ja: 'サポーターボードは稼働中です。チームを支援して特別なロールやフレームを獲得できます。',
-                ko: '후원자 보드가 운영 중입니다. 번역 팀을 응원하고 특별 등급과 프로필 프레임을 받아보세요.',
-                zh: '支持者榜单已开放，支持翻译团队即可解锁专属身份与头像框。',
-              })}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={() => setPage('donate')}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition-colors cursor-pointer"
-          >
-            <span>
-              {t({
-                th: 'ดูรายละเอียดการสนับสนุน',
-                en: 'Support Details',
-                ja: '支援の詳細を見る',
-                ko: '후원 안내 보기',
-                zh: '查看支持详情',
-              })}
-            </span>
-          </button>
-        </div>
+        <SupportersBoard siteLang={siteLang} onGoDonate={() => setPage('donate')} />
       </aside>
     </div>
   );
