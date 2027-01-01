@@ -523,19 +523,19 @@ describe('Deep Links, Christmas Window, Low-Score EXE Trigger & Security Sanitiz
   it('matches Thai Mod Hub release asset filenames and resolves trusted live URLs', () => {
     assert.equal(
       THAI_MOD_HUB_RELEASE_URLS.windows,
-      'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub.exe'
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub.exe'
     );
     assert.equal(
       THAI_MOD_HUB_RELEASE_URLS.android,
-      'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Android.apk'
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub_Android.apk'
     );
     assert.equal(
       THAI_MOD_HUB_RELEASE_URLS.linux,
-      'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Linux'
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub_Linux'
     );
     assert.equal(
       THAI_MOD_HUB_RELEASE_URLS.macos,
-      'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_macOS.zip'
+      'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub_macOS.zip'
     );
 
     const names = Object.fromEntries(THAI_MOD_HUB_PLATFORM_DOWNLOADS.map((d) => [d.id, d.filename]));

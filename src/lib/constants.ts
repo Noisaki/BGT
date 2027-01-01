@@ -85,10 +85,10 @@ export const DEFAULT_THAI_MOD_HUB = {
   title: 'Thai Mod Hub',
   subtitle: 'ตัวโหลดเกมแปลไทยอัตโนมัติ (PC & มือถือ)',
   description:
-    'รวมทุกเกมแปลไทยฟรีไว้ในที่เดียว ติดตั้งและอัปเดตแพตช์ภาษาไทยอัตโนมัติทั้งบน Windows และ Android / iOS ไม่ต้องโหลดแยกทีละเกมอีกต่อไป',
-  version: 'Latest',
-  pcUrl: 'https://ben-the-game-translator.itch.io/',
-  mobileUrl: 'https://ben-the-game-translator.itch.io/',
+    'รวมทุกเกมแปลไทยฟรีไว้ในที่เดียว ติดตั้งและอัปเดตแพตช์ภาษาไทยอัตโนมัติทั้งบน Windows, macOS, Linux และ Android ไม่ต้องโหลดแยกทีละเกมอีกต่อไป',
+  version: 'v2.4.2',
+  pcUrl: 'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub.exe',
+  mobileUrl: 'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub_Android.apk',
   cover: '',
 } as const;
 

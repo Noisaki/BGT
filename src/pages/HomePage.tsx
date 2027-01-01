@@ -32,7 +32,10 @@ import {
   sanitizeSafeHref,
   sanitizeSafeImageSrc,
 } from '../lib/rules';
-import type { ThaiModHubGame } from '../lib/thaiModHubCatalog';
+import {
+  THAI_MOD_HUB_FALLBACK_VERSION,
+  type ThaiModHubGame,
+} from '../lib/thaiModHubCatalog';
 import { ActiveTranslationSpotlight } from '../components/ActiveTranslationSpotlight';
 import { AvatarFrame } from '../components/AvatarFrame';
 import {
@@ -46,6 +49,7 @@ import {
   ThaiModHubDownloadButtons,
   ThaiModHubGameCard,
   ThaiModHubGameModal,
+  ThaiModHubReleaseNotesBar,
 } from '../components/ThaiModHubCatalog';
 import { TitleBadge } from '../components/TitleBadge';
 import {
@@ -758,11 +762,12 @@ export function HomePage() {
                 <Download className="w-3.5 h-3.5" />
                 AUTO INSTALLER • WIN / MAC / LINUX / ANDROID
               </span>
-              {(hubVersionInfo?.version || thaiModHub.version) && (
-                <span className="px-2 py-0.5 rounded-full bg-white/10 text-xs font-num font-semibold text-sky-200">
-                  {hubVersionInfo?.version || thaiModHub.version}
-                </span>
-              )}
+              <span className="px-2 py-0.5 rounded-full bg-white/10 text-xs font-num font-semibold text-sky-200">
+                {hubVersionInfo?.version ||
+                  (thaiModHub.version && thaiModHub.version !== 'Latest'
+                    ? thaiModHub.version
+                    : THAI_MOD_HUB_FALLBACK_VERSION)}
+              </span>
               {isAdmin && (
                 <button
                   type="button"
@@ -832,6 +837,7 @@ export function HomePage() {
             )}
           </div>
         </div>
+        <ThaiModHubReleaseNotesBar fallbackVersion={thaiModHub.version} />
       </section>
 
       {/* 3.5 Live Thai Mod Hub Ready-to-Install Games */}

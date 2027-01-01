@@ -36,7 +36,10 @@ import {
   sanitizeSafeImageSrc,
 } from '../lib/rules';
 import { matchesArchive666Query } from '../lib/horror';
-import type { ThaiModHubGame } from '../lib/thaiModHubCatalog';
+import {
+  THAI_MOD_HUB_FALLBACK_VERSION,
+  type ThaiModHubGame,
+} from '../lib/thaiModHubCatalog';
 import {
   STATUS_BAR_COLORS,
   STATUS_DOT_COLORS,
@@ -51,6 +54,7 @@ import {
   ThaiModHubDownloadButtons,
   ThaiModHubGameCard,
   ThaiModHubGameModal,
+  ThaiModHubReleaseNotesBar,
 } from '../components/ThaiModHubCatalog';
 import {
   DiscordAnnounceModal,
@@ -73,7 +77,7 @@ const ACCORDION_ITEMS: Record<SiteLang, { title: string; body: string }[]> = {
   th: [
     {
       title: '🚀 วิธีติดตั้งเกมแปลไทยผ่าน Thai Mod Hub (PC & มือถือ)',
-      body: '1. กดปุ่มดาวน์โหลดให้ตรงกับอุปกรณ์ของคุณ (PC Windows หรือ มือถือ Android/iOS)\n2. เปิดตัวโหลด Thai Mod Hub แล้วเลือกเกมแปลไทยที่ต้องการ\n3. ระบบจะติดตั้งและอัปเดตแพตช์ภาษาไทยให้อัตโนมัติ ไม่ต้องแตกไฟล์เอง!',
+      body: '1. กดปุ่มดาวน์โหลดให้ตรงกับอุปกรณ์ของคุณ (Windows, macOS, Linux หรือ Android)\n2. เปิดตัวโหลด Thai Mod Hub แล้วเลือกเกมแปลไทยที่ต้องการ\n3. ระบบจะติดตั้งและอัปเดตแพตช์ภาษาไทยให้อัตโนมัติ ไม่ต้องแตกไฟล์เอง!',
     },
     {
       title: '🏷️ ความหมายของป้ายสถานะงานแปล',
@@ -87,7 +91,7 @@ const ACCORDION_ITEMS: Record<SiteLang, { title: string; body: string }[]> = {
   en: [
     {
       title: '🚀 How to Install Thai Patches via Thai Mod Hub (PC & Mobile)',
-      body: '1. Click the download button for your device (Windows PC or Android/iOS Mobile).\n2. Open Thai Mod Hub and select the game you want to play in Thai.\n3. Patches are automatically installed and kept up to date—no manual extraction needed!',
+      body: '1. Click the download button for your device (Windows, macOS, Linux, or Android).\n2. Open Thai Mod Hub and select the game you want to play in Thai.\n3. Patches are automatically installed and kept up to date—no manual extraction needed!',
     },
     {
       title: '🏷️ Translation Status Labels',
@@ -101,7 +105,7 @@ const ACCORDION_ITEMS: Record<SiteLang, { title: string; body: string }[]> = {
   ja: [
     {
       title: '🚀 Thai Mod Hub でのインストール方法（PC・モバイル）',
-      body: '1. お使いの端末（Windows PC または Android/iOS）のダウンロードボタンを押します。\n2. Thai Mod Hub を開き、遊びたいタイ語翻訳ゲームを選択します。\n3. パッチの適用と更新が自動で行われ、手動解凍は不要です！',
+      body: '1. お使いの端末（Windows・macOS・Linux・Android）のダウンロードボタンを押します。\n2. Thai Mod Hub を開き、遊びたいタイ語翻訳ゲームを選択します。\n3. パッチの適用と更新が自動で行われ、手動解凍は不要です！',
     },
     {
       title: '🏷️ ステータス表示の意味',
@@ -115,7 +119,7 @@ const ACCORDION_ITEMS: Record<SiteLang, { title: string; body: string }[]> = {
   ko: [
     {
       title: '🚀 Thai Mod Hub로 태국어 패치 설치하기 (PC · 모바일)',
-      body: '1. 사용 중인 기기(Windows PC 또는 Android/iOS)에 맞는 다운로드 버튼을 누르세요.\n2. Thai Mod Hub를 열고 태국어로 플레이할 게임을 선택하세요.\n3. 수동으로 압축을 풀 필요 없이 패치가 자동으로 설치되고 업데이트됩니다!',
+      body: '1. 사용 중인 기기(Windows, macOS, Linux 또는 Android)에 맞는 다운로드 버튼을 누르세요.\n2. Thai Mod Hub를 열고 태국어로 플레이할 게임을 선택하세요.\n3. 수동으로 압축을 풀 필요 없이 패치가 자동으로 설치되고 업데이트됩니다!',
     },
     {
       title: '🏷️ 번역 상태 라벨 안내',
@@ -129,7 +133,7 @@ const ACCORDION_ITEMS: Record<SiteLang, { title: string; body: string }[]> = {
   zh: [
     {
       title: '🚀 通过 Thai Mod Hub 安装泰语补丁（PC · 移动端）',
-      body: '1. 点击适合你设备（Windows PC 或 Android/iOS）的下载按钮。\n2. 打开 Thai Mod Hub 并选择想要游玩的泰语汉化游戏。\n3. 补丁会自动安装并保持最新，无需手动解压！',
+      body: '1. 点击适合你设备（Windows、macOS、Linux 或 Android）的下载按钮。\n2. 打开 Thai Mod Hub 并选择想要游玩的泰语汉化游戏。\n3. 补丁会自动安装并保持最新，无需手动解压！',
     },
     {
       title: '🏷️ 翻译状态标签说明',
@@ -349,11 +353,12 @@ export function ProjectsPage() {
                 <Download className="w-3.5 h-3.5" />
                 {t({ th: 'ศูนย์รวมดาวน์โหลดเกมแปลไทย', en: 'Thai Game Patch Hub', ja: 'タイ語パッチ配布ハブ', ko: '태국어 패치 다운로드 허브', zh: '泰语汉化补丁中心' })}
               </span>
-              {(hubVersionInfo?.version || thaiModHub.version) && (
-                <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/15 text-xs font-num font-bold text-sky-200">
-                  {hubVersionInfo?.version || thaiModHub.version}
-                </span>
-              )}
+              <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/15 text-xs font-num font-bold text-sky-200">
+                {hubVersionInfo?.version ||
+                  (thaiModHub.version && thaiModHub.version !== 'Latest'
+                    ? thaiModHub.version
+                    : THAI_MOD_HUB_FALLBACK_VERSION)}
+              </span>
               {isInThaiModHubApp && (
                 <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[11px] font-semibold">
                   {t({ th: 'กำลังเปิดในแอป', en: 'In-App Mode', ja: 'アプリ内表示', ko: '앱 내 보기', zh: '应用内模式' })}
@@ -406,6 +411,7 @@ export function ProjectsPage() {
             )}
           </div>
         </div>
+        <ThaiModHubReleaseNotesBar fallbackVersion={thaiModHub.version} />
       </section>
 
       {/* Central Thai Mod Hub Game Catalog (GitHub games.json) */}

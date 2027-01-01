@@ -390,9 +390,15 @@ export function getThaiModHubText(
   hub: { title: string; subtitle: string; description: string },
   lang: SiteLang
 ): { title: string; subtitle: string; description: string } {
-  if (lang === 'th') return hub;
+  const normalizedDesc = hub.description.replace(
+    /ทั้งบน\s*Windows\s*และ\s*Android\s*\/\s*iOS/g,
+    'ทั้งบน Windows, macOS, Linux และ Android'
+  );
+  if (lang === 'th') {
+    return normalizedDesc === hub.description ? hub : { ...hub, description: normalizedDesc };
+  }
   const isDefaultSub = hub.subtitle.includes('ตัวโหลดเกมแปลไทยอัตโนมัติ');
-  const isDefaultDesc = hub.description.includes('รวมทุกเกมแปลไทยฟรีไว้ในที่เดียว');
+  const isDefaultDesc = normalizedDesc.includes('รวมทุกเกมแปลไทยฟรีไว้ในที่เดียว');
   return {
     title: hub.title,
     subtitle: isDefaultSub
@@ -406,13 +412,13 @@ export function getThaiModHubText(
       : hub.subtitle,
     description: isDefaultDesc
       ? pickLang(lang, {
-          th: hub.description,
-          en: 'All free Thai-translated games in one place. Automatically install and update Thai patches on Windows, Android, and iOS—no manual downloads required.',
-          ja: '無料のタイ語翻訳ゲームをひとつに集約。Windows・Android・iOSでパッチを自動インストール＆更新できるため、個別に探す手間はもう不要です。',
-          ko: '모든 무료 태국어 번역 게임을 한곳에 모았습니다. Windows, Android, iOS에서 태국어 패치를 자동으로 설치하고 업데이트하세요.',
-          zh: '一站式汇总所有免费泰语汉化游戏。支持在 Windows、Android 和 iOS 上自动安装与更新泰语补丁，无需手动下载解压。',
+          th: normalizedDesc,
+          en: 'All free Thai-translated games in one place. Automatically install and update Thai patches on Windows, macOS, Linux, and Android—no manual downloads required.',
+          ja: '無料のタイ語翻訳ゲームをひとつに集約。Windows・macOS・Linux・Androidでパッチを自動インストール＆更新できるため、個別に探す手間はもう不要です。',
+          ko: '모든 무료 태국어 번역 게임을 한곳에 모았습니다. Windows, macOS, Linux, Android에서 태국어 패치를 자동으로 설치하고 업데이트하세요.',
+          zh: '一站式汇总所有免费泰语汉化游戏。支持在 Windows、macOS、Linux 和 Android 上自动安装与更新泰语补丁，无需手动下载解压。',
         })
-      : hub.description,
+      : normalizedDesc,
   };
 }
 

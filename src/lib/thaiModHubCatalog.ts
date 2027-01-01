@@ -10,21 +10,30 @@ export const THAI_MOD_HUB_ANDROID_VERSION_JSON_URL =
 const TRUSTED_RELEASE_URL_PREFIX = 'https://github.com/Noisaki/thai-mod-hub-assets/releases/';
 
 export const THAI_MOD_HUB_CACHE_KEY = 'bgt_tmh_catalog_cache_v1';
-export const THAI_MOD_HUB_VERSION_CACHE_KEY = 'bgt_tmh_version_cache_v1';
+export const THAI_MOD_HUB_VERSION_CACHE_KEY = 'bgt_tmh_version_cache_v2';
 export const THAI_MOD_HUB_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 export const THAI_MOD_HUB_FETCH_TIMEOUT_MS = 10_000;
+
+export const THAI_MOD_HUB_FALLBACK_VERSION = 'v2.4.2';
+
+export const THAI_MOD_HUB_FALLBACK_NOTES = [
+  '• ระบบอัปเดตและดาวน์โหลดเปลี่ยนมาใช้ตัวปล่อยเวอร์ชันใหม่ (v2.4.2) แล้ว รองรับ Auto-Version ไม่เด้งอัปเดตวนลูป',
+  '• เพิ่มหน้าต่างรายละเอียดเกม (บันทึกการอัปเดต, เครดิตผู้พัฒนา/ผู้แปล, ลิงก์ที่เกี่ยวข้อง และป้ายเตือน 18+)',
+  '• นำธีมคริสต์มาส/หิมะออก กลับสู่หน้าตาปกติของโปรแกรม',
+  '• แนะนำให้ผู้ใช้เวอร์ชันเก่าที่ยังเด้งอัปเดตวนลูป ดาวน์โหลดตัวติดตั้ง v2.4.2 ด้านบนไปติดตั้งทับได้เลย',
+].join('\n');
 
 export type ThaiModHubPlatform = 'windows' | 'android' | 'macos' | 'linux';
 
 export const THAI_MOD_HUB_RELEASE_URLS: Record<ThaiModHubPlatform, string> = {
   windows:
-    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub.exe',
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub.exe',
   macos:
-    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_macOS.zip',
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub_macOS.zip',
   linux:
-    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Linux',
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub_Linux',
   android:
-    'https://github.com/Noisaki/thai-mod-hub-assets/releases/latest/download/Thai_Mod_Hub_Android.apk',
+    'https://github.com/Noisaki/thai-mod-hub-assets/releases/download/v2.4.2/Thai_Mod_Hub_Android.apk',
 };
 
 export interface ThaiModHubPlatformDownload {
@@ -73,6 +82,7 @@ export interface ThaiModHubVersionInfo {
   macUrl: string;
   androidVersion?: string;
   androidUrl?: string;
+  androidChangelog?: string;
   notes: string;
   fetchedAt: number;
 }
@@ -83,7 +93,7 @@ function sanitizeTrustedReleaseUrl(raw: unknown): string {
   return safe;
 }
 
-/** Prefer trusted GitHub Release URL from version.json / android_version.json, falling back to /releases/latest/download/... */
+/** Prefer trusted GitHub Release URL from version.json / android_version.json, falling back to v2.4.2 release URLs */
 export function resolvePlatformDownloadUrl(
   platform: ThaiModHubPlatform,
   versionInfo?: Pick<ThaiModHubVersionInfo, 'exeUrl' | 'linuxUrl' | 'macUrl' | 'androidUrl'> | null
@@ -534,41 +544,62 @@ export async function fetchThaiModHubVersion(opts?: {
       }),
     ]);
 
-    if (pcRes.status !== 'fulfilled' || !pcRes.value.ok) return null;
-    const raw = (await pcRes.value.json()) as {
-      version?: unknown;
-      exe_url?: unknown;
-      linux_url?: unknown;
-      mac_url?: unknown;
-      notes?: unknown;
-    };
-    const version = formatVersionLabel(raw?.version);
-    if (!version) return null;
+    let version = '';
+    let exeUrl = '';
+    let linuxUrl = '';
+    let macUrl = '';
+    let notes = '';
+
+    if (pcRes.status === 'fulfilled' && pcRes.value.ok) {
+      try {
+        const raw = (await pcRes.value.json()) as {
+          version?: unknown;
+          exe_url?: unknown;
+          linux_url?: unknown;
+          mac_url?: unknown;
+          notes?: unknown;
+        };
+        version = formatVersionLabel(raw?.version);
+        exeUrl = sanitizeTrustedReleaseUrl(raw?.exe_url);
+        linuxUrl = sanitizeTrustedReleaseUrl(raw?.linux_url);
+        macUrl = sanitizeTrustedReleaseUrl(raw?.mac_url);
+        notes = cleanStr(raw?.notes, 1500);
+      } catch {
+        // Fall back to v2.4.2 metadata if PC JSON fails to parse
+      }
+    }
 
     let androidVersion = '';
     let androidUrl = '';
+    let androidChangelog = '';
     if (androidRes.status === 'fulfilled' && androidRes.value.ok) {
       try {
         const androidRaw = (await androidRes.value.json()) as {
           version_name?: unknown;
           version?: unknown;
           apk_url?: unknown;
+          changelog?: unknown;
         };
         androidVersion = formatVersionLabel(androidRaw?.version_name ?? androidRaw?.version);
         androidUrl = sanitizeTrustedReleaseUrl(androidRaw?.apk_url);
+        androidChangelog = cleanStr(androidRaw?.changelog, 1000);
       } catch {
         // Keep PC version info even if Android metadata fails to parse
       }
     }
 
+    // If neither feed responded with valid data, return null so caller keeps previous state/fallback
+    if (!version && !androidUrl) return null;
+
     const info: ThaiModHubVersionInfo = {
-      version,
-      exeUrl: sanitizeTrustedReleaseUrl(raw.exe_url),
-      linuxUrl: sanitizeTrustedReleaseUrl(raw.linux_url),
-      macUrl: sanitizeTrustedReleaseUrl(raw.mac_url),
+      version: version || THAI_MOD_HUB_FALLBACK_VERSION,
+      exeUrl: exeUrl || THAI_MOD_HUB_RELEASE_URLS.windows,
+      linuxUrl: linuxUrl || THAI_MOD_HUB_RELEASE_URLS.linux,
+      macUrl: macUrl || THAI_MOD_HUB_RELEASE_URLS.macos,
       androidVersion: androidVersion || undefined,
-      androidUrl: androidUrl || undefined,
-      notes: cleanStr(raw.notes, 1000),
+      androidUrl: androidUrl || THAI_MOD_HUB_RELEASE_URLS.android,
+      androidChangelog: androidChangelog || undefined,
+      notes: notes || THAI_MOD_HUB_FALLBACK_NOTES,
       fetchedAt: now,
     };
 

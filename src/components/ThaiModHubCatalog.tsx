@@ -32,6 +32,8 @@ import {
 import { pickLang, type SiteLang } from '../lib/i18n';
 import { isVerifiedVoteAdmin } from '../lib/rules';
 import {
+  THAI_MOD_HUB_FALLBACK_NOTES,
+  THAI_MOD_HUB_FALLBACK_VERSION,
   THAI_MOD_HUB_PLATFORM_DOWNLOADS,
   resolvePlatformDownloadUrl,
   type ThaiModHubGame,
@@ -148,6 +150,243 @@ export function ThaiModHubDownloadButtons({
         );
       })}
     </div>
+  );
+}
+
+export function ThaiModHubReleaseNotesBar({
+  fallbackVersion,
+}: {
+  fallbackVersion?: string;
+}) {
+  const { hubVersionInfo, siteLang } = useApp();
+  const [open, setOpen] = useState(false);
+  const t = <T,>(values: { th: T; en: T; ja: T; ko?: T; zh?: T }) => pickLang(siteLang, values);
+
+  const normalizedFallback =
+    fallbackVersion && fallbackVersion.trim() && fallbackVersion.trim() !== 'Latest'
+      ? fallbackVersion.trim()
+      : THAI_MOD_HUB_FALLBACK_VERSION;
+  const versionLabel = hubVersionInfo?.version || normalizedFallback;
+  const liveNotes = (hubVersionInfo?.notes || '').trim();
+  const androidVersion = hubVersionInfo?.androidVersion;
+  const androidChangelog = (hubVersionInfo?.androidChangelog || '').trim();
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const highlightLines = [
+    t({
+      th: `ระบบอัปเดตและดาวน์โหลดเปลี่ยนมาใช้ตัวปล่อยเวอร์ชันใหม่ (${versionLabel}) แล้ว รองรับ Auto-Version ไม่เด้งอัปเดตวนลูป`,
+      en: `Updated to the new release channel (${versionLabel}) with Auto-Version support to prevent update loops.`,
+      ja: `新リリース配信（${versionLabel}）に移行し、Auto-Version 対応で更新ループを防止しました。`,
+      ko: `새 릴리스 배포 방식(${versionLabel})과 Auto-Version을 지원하여 업데이트 루프를 방지합니다.`,
+      zh: `已切换至新发布版本（${versionLabel}），支持 Auto-Version 自动版本识别，避免重复更新循环。`,
+    }),
+    t({
+      th: 'เพิ่มหน้าต่างรายละเอียดเกม (บันทึกการอัปเดต, เครดิตผู้พัฒนา/ผู้แปล, ลิงก์ที่เกี่ยวข้อง และป้ายเตือน 18+)',
+      en: 'Added game detail modal (changelog, developer/translator credits, related links, and 18+ badge).',
+      ja: 'ゲーム詳細ウィンドウを追加（更新履歴、開発/翻訳クレジット、関連リンク、18+表示）。',
+      ko: '게임 상세 창 추가 (업데이트 기록, 개발/번역 크레딧, 관련 링크, 18+ 표시).',
+      zh: '新增游戏详情窗口（更新日志、开发/译者鸣谢、相关链接及 18+ 提示徽章）。',
+    }),
+    t({
+      th: 'นำธีมคริสต์มาส/หิมะออก กลับสู่หน้าตาปกติของโปรแกรม',
+      en: 'Removed the seasonal Christmas/snow theme and restored the default look.',
+      ja: 'クリスマス・雪テーマを削除し、通常デザインに戻しました。',
+      ko: '크리스마스/눈 테마를 제거하고 기본 화면으로 복원했습니다.',
+      zh: '已移除圣诞/飘雪主题，恢复程序默认界面。',
+    }),
+    t({
+      th: `แนะนำให้ผู้ใช้เวอร์ชันเก่าที่ยังเด้งอัปเดตวนลูป ดาวน์โหลดตัวติดตั้ง ${versionLabel} ด้านบนไปติดตั้งทับได้เลย`,
+      en: `If an older version is stuck in an update loop, download and install ${versionLabel} above over it.`,
+      ja: `旧バージョンで更新ループが出る場合は、上の ${versionLabel} をダウンロードして上書きインストールしてください。`,
+      ko: `구버전에서 업데이트 루프가 발생하면 위의 ${versionLabel} 설치 파일을 받아 덮어씌워 설치해 주세요.`,
+      zh: `若旧版本仍出现循环提示更新，请直接下载上方 ${versionLabel} 安装包覆盖安装。`,
+    }),
+  ];
+
+  const isDifferentLiveNotes =
+    liveNotes.length > 0 && liveNotes !== THAI_MOD_HUB_FALLBACK_NOTES;
+
+  return (
+    <>
+      <div className="relative z-10 border-t border-white/10 bg-slate-950/30 px-6 sm:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <p className="text-[11px] sm:text-xs text-slate-200/85 leading-snug">
+          <span className="font-semibold text-emerald-300">
+            {t({
+              th: `อัปเดต ${versionLabel}:`,
+              en: `Updated to ${versionLabel}:`,
+              ja: `${versionLabel} 更新:`,
+              ko: `${versionLabel} 업데이트:`,
+              zh: `${versionLabel} 更新：`,
+            })}
+          </span>{' '}
+          {t({
+            th: `แก้ปัญหาเด้งอัปเดตวนลูปด้วย Auto-Version • ผู้ใช้เวอร์ชันเก่าดาวน์โหลด ${versionLabel} ไปติดตั้งทับได้เลย`,
+            en: `Fixed update loops with Auto-Version • Older users can install ${versionLabel} directly over it.`,
+            ja: `Auto-Versionで更新ループを解消 • 旧版からは${versionLabel}を上書きインストールできます。`,
+            ko: `Auto-Version으로 업데이트 루프 해결 • 구버전 사용자는 ${versionLabel}을 덮어씌워 설치하세요.`,
+            zh: `已通过 Auto-Version 修复循环更新 • 旧版用户可直接覆盖安装 ${versionLabel}。`,
+          })}
+        </p>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-semibold text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <Sparkles className="w-3 h-3 shrink-0" />
+          <span>
+            {t({
+              th: `มีอะไรใหม่ใน ${versionLabel}`,
+              en: `What's new in ${versionLabel}`,
+              ja: `${versionLabel} の新機能`,
+              ko: `${versionLabel} 변경 사항`,
+              zh: `${versionLabel} 更新内容`,
+            })}
+          </span>
+        </button>
+      </div>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tmh-release-notes-title"
+            className="w-full max-w-lg rounded-3xl border border-emerald-500/35 bg-white dark:bg-[#111A2E] text-slate-900 dark:text-slate-100 p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto bgt-scroll"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5 text-emerald-500" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4
+                      id="tmh-release-notes-title"
+                      className="font-display font-bold text-base text-slate-900 dark:text-white leading-tight"
+                    >
+                      {t({
+                        th: `มีอะไรใหม่ใน ${versionLabel}`,
+                        en: `What's New in ${versionLabel}`,
+                        ja: `${versionLabel} の新機能・変更点`,
+                        ko: `${versionLabel} 새로운 기능`,
+                        zh: `${versionLabel} 更新内容`,
+                      })}
+                    </h4>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-num font-bold text-emerald-600 dark:text-emerald-300">
+                      {versionLabel}
+                    </span>
+                    {androidVersion && (
+                      <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-[10px] font-num font-bold text-sky-600 dark:text-sky-300">
+                        Android {androidVersion}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {t({
+                      th: 'Thai Mod Hub • ซิงก์ข้อมูลอัตโนมัติจาก GitHub',
+                      en: 'Thai Mod Hub • Auto-synced from GitHub',
+                      ja: 'Thai Mod Hub • GitHubから自動同期',
+                      ko: 'Thai Mod Hub • GitHub 자동 동기화',
+                      zh: 'Thai Mod Hub • 从 GitHub 自动同步',
+                    })}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={t({ th: 'ปิด', en: 'Close', ja: '閉じる', ko: '닫기', zh: '关闭' })}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <ul className="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+              {highlightLines.map((line, i) => (
+                <li
+                  key={i}
+                  className="flex items-start gap-2 rounded-xl border border-slate-200/80 dark:border-slate-700/70 bg-slate-50 dark:bg-slate-900/60 px-3 py-2"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+
+            {isDifferentLiveNotes && (
+              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 space-y-1">
+                <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-300">
+                  {t({
+                    th: 'บันทึกจาก version.json ล่าสุด',
+                    en: 'Latest notes from version.json',
+                    ja: '最新の version.json ノート',
+                    ko: '최신 version.json 노트',
+                    zh: '最新 version.json 说明',
+                  })}
+                </p>
+                <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">
+                  {liveNotes}
+                </p>
+              </div>
+            )}
+
+            {androidChangelog && (
+              <div className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 space-y-1">
+                <p className="text-[11px] font-bold text-sky-600 dark:text-sky-300">
+                  {t({
+                    th: `บันทึกฝั่ง Android (${androidVersion || 'ล่าสุด'})`,
+                    en: `Android notes (${androidVersion || 'Latest'})`,
+                    ja: `Android 版ノート (${androidVersion || '最新'})`,
+                    ko: `Android 노트 (${androidVersion || '최신'})`,
+                    zh: `Android 更新说明（${androidVersion || '最新'}）`,
+                  })}
+                </p>
+                <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">
+                  {androidChangelog}
+                </p>
+              </div>
+            )}
+
+            <div className="pt-1 space-y-2">
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {t({
+                  th: 'ดาวน์โหลดเวอร์ชันล่าสุดโดยตรง',
+                  en: 'Direct download',
+                  ja: '直接ダウンロード',
+                  ko: '직접 다운로드',
+                  zh: '直接下载最新版本',
+                })}
+              </p>
+              <ThaiModHubDownloadButtons variant="modal" />
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
+              >
+                {t({ th: 'ปิดหน้าต่าง', en: 'Close', ja: '閉じる', ko: '닫기', zh: '关闭' })}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
