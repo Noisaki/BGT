@@ -36,7 +36,7 @@ export const DISCORD_CHANNELS: readonly DiscordChannelPreset[] = [
   {
     key: 'webhub',
     label: '🌐 เว็บฮับ',
-    channelId: 'CHANNEL_ID_WEB_HUB',
+    channelId: '1575130787643138149',
     isPlaceholder: true,
   },
   {
