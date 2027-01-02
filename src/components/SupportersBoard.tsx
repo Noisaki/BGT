@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronDown,
   ChevronUp,
@@ -1251,7 +1252,7 @@ function SupportersDetailModal({
     );
   }, [entries, normQuery]);
 
-  return (
+  const modalContent = (
     <div
       className="fixed inset-0 z-[90] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
       onClick={onClose}
@@ -1579,4 +1580,7 @@ function SupportersDetailModal({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }
