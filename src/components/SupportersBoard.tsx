@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
+import { formatDonationAmount, formatDonationTooltip } from '../lib/currency';
 import { pickLang, type SiteLang } from '../lib/i18n';
 import { formatNum, isSafeDbKey, isVerifiedVoteAdmin } from '../lib/rules';
 import {
@@ -407,8 +408,16 @@ function EncouragementJarSummary({
               })}
             </span>
           </span>
-          <span className="font-num font-extrabold text-amber-700 dark:text-amber-200 whitespace-nowrap">
-            {formatNum(totalVisibleAmount)} ฿
+          <span
+            className="font-num font-extrabold text-amber-700 dark:text-amber-200 whitespace-nowrap"
+            title={formatDonationTooltip(totalVisibleAmount, siteLang)}
+          >
+            {formatDonationAmount(totalVisibleAmount, siteLang)}
+            {siteLang !== 'th' && (
+              <span className="ml-1.5 text-[10px] font-semibold opacity-75">
+                ({formatDonationAmount(totalVisibleAmount, 'th')})
+              </span>
+            )}
           </span>
         </div>
       )}
@@ -576,8 +585,11 @@ export function SupportersBoard({ siteLang, onGoDonate }: SupportersBoardProps) 
                     <div className="shrink-0 text-right">
                       {isAdmin ? (
                         s.hasVisibleAmount ? (
-                          <span className={`font-num font-extrabold whitespace-nowrap ${visuals.amountClass}`}>
-                            {formatNum(s.totalAmount)} ฿
+                          <span
+                            className={`font-num font-extrabold whitespace-nowrap ${visuals.amountClass}`}
+                            title={formatDonationTooltip(s.totalAmount, siteLang)}
+                          >
+                            {formatDonationAmount(s.totalAmount, siteLang)}
                           </span>
                         ) : (
                           <span className="text-[9.5px] font-semibold text-slate-400 whitespace-nowrap">
@@ -639,8 +651,11 @@ export function SupportersBoard({ siteLang, onGoDonate }: SupportersBoardProps) 
                     <div className="shrink-0">
                       {isAdmin ? (
                         hasAmt ? (
-                          <span className="text-[11px] font-num font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                            {formatNum(s.amount)} ฿
+                          <span
+                            className="text-[11px] font-num font-extrabold text-emerald-600 dark:text-emerald-400 whitespace-nowrap"
+                            title={formatDonationTooltip(s.amount ?? 0, siteLang)}
+                          >
+                            {formatDonationAmount(s.amount ?? 0, siteLang)}
                           </span>
                         ) : (
                           <span className="text-[9.5px] font-semibold text-slate-400 whitespace-nowrap">
@@ -893,8 +908,11 @@ function AllKindSupportersList({
                   <div className="text-left sm:text-right flex items-center gap-1.5">
                     {isAdmin ? (
                       s.hasVisibleAmount ? (
-                        <div className={`font-num font-extrabold text-sm sm:text-base whitespace-nowrap ${visuals.amountClass}`}>
-                          {formatNum(s.totalAmount)} ฿
+                        <div
+                          className={`font-num font-extrabold text-sm sm:text-base whitespace-nowrap ${visuals.amountClass}`}
+                          title={formatDonationTooltip(s.totalAmount, siteLang)}
+                        >
+                          {formatDonationAmount(s.totalAmount, siteLang)}
                         </div>
                       ) : (
                         <div className="text-xs font-semibold text-slate-400 whitespace-nowrap">
@@ -966,8 +984,11 @@ function AllKindSupportersList({
                         <div className="shrink-0 font-num font-bold text-xs">
                           {isAdmin ? (
                             hHasAmt ? (
-                              <span className="text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                                {formatNum(h.amount)} ฿
+                              <span
+                                className="text-emerald-600 dark:text-emerald-400 whitespace-nowrap"
+                                title={formatDonationTooltip(h.amount ?? 0, siteLang)}
+                              >
+                                {formatDonationAmount(h.amount ?? 0, siteLang)}
                               </span>
                             ) : (
                               <span className="text-slate-400 font-normal whitespace-nowrap">
@@ -1505,8 +1526,11 @@ function SupportersDetailModal({
                         <td className="py-2.5 px-3 text-right font-num font-extrabold whitespace-nowrap">
                           {isAdmin ? (
                             hasAmt ? (
-                              <span className="text-emerald-600 dark:text-emerald-400">
-                                {formatNum(e.amount)} ฿
+                              <span
+                                className="text-emerald-600 dark:text-emerald-400"
+                                title={formatDonationTooltip(e.amount ?? 0, siteLang)}
+                              >
+                                {formatDonationAmount(e.amount ?? 0, siteLang)}
                               </span>
                             ) : (
                               <span className="text-slate-400 font-normal text-[11px]">

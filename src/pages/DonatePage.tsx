@@ -1,6 +1,7 @@
 import { ExternalLink, Heart, Upload } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { OFFICIAL_LINKS } from '../lib/constants';
+import { formatDonationAmount, formatThbAmount } from '../lib/currency';
 import { pickLang, type SiteLang } from '../lib/i18n';
 import { AdminSlipReviewPanel } from '../components/AdminSlipReviewPanel';
 import { AllKindSupportersSection } from '../components/SupportersBoard';
@@ -9,14 +10,14 @@ import { SmartImage } from '../components/SmartImage';
 const VIP_TIERS: {
   key: string;
   name: Record<SiteLang, string>;
-  amount: Record<SiteLang, string>;
+  amountThb?: number;
+  plusSuffix?: boolean;
   desc: Record<SiteLang, string>;
   accent: string;
 }[] = [
   {
     key: 't1',
     name: { th: '🦴 ผู้สนับสนุนทั่วไป', en: '🦴 Community Supporter', ja: '🦴 サポーター', ko: '🦴 커뮤니티 서포터', zh: '🦴 社区支持者' },
-    amount: { th: 'ไม่มีขั้นต่ำ', en: 'Any amount', ja: '金額自由', ko: '금액 제한 없음', zh: '不限金额' },
     desc: {
       th: 'รับยศถาวรและกรอบโปรไฟล์ VIP เพื่อเป็นกำลังใจให้ทีมแปล',
       en: 'Permanent rank and VIP profile frame for supporting the team.',
@@ -29,7 +30,7 @@ const VIP_TIERS: {
   {
     key: 't2',
     name: { th: '📜 ผู้ร่วมจารึก', en: '📜 Chronicle Supporter', ja: '📜 記録支援者', ko: '📜 크로니클 서포터', zh: '📜 铭记支持者' },
-    amount: { th: 'สะสม 300 ฿', en: '300 THB total', ja: '累計 300 ฿', ko: '누적 300 ฿', zh: '累计 300 ฿' },
+    amountThb: 300,
     desc: {
       th: 'รับป้ายยศพิเศษและกรอบโปรไฟล์สำหรับผู้สนับสนุนระยะยาว',
       en: 'Special supporter rank badge and profile frame for ongoing support.',
@@ -42,7 +43,7 @@ const VIP_TIERS: {
   {
     key: 't3',
     name: { th: '💖 ผู้พิทักษ์หัวใจ', en: '💖 Heart Guardian', ja: '💖 ハートガーディアン', ko: '💖 하트 가디언', zh: '💖 爱心守护者' },
-    amount: { th: 'สะสม 500 ฿', en: '500 THB total', ja: '累計 500 ฿', ko: '누적 500 ฿', zh: '累计 500 ฿' },
+    amountThb: 500,
     desc: {
       th: 'รับยศผู้พิทักษ์หัวใจพร้อมกรอบโปรไฟล์เฉพาะระดับ',
       en: 'Heart Guardian permanent rank with a dedicated profile frame.',
@@ -55,7 +56,8 @@ const VIP_TIERS: {
   {
     key: 't4',
     name: { th: '👑 ภาคีผู้พิทักษ์นิรันดร์', en: '👑 Eternal Guardian', ja: '👑 永遠の守護者', ko: '👑 이터널 가디언', zh: '👑 永恒守护者' },
-    amount: { th: 'สะสม 1,000 ฿+', en: '1,000+ THB total', ja: '累計 1,000 ฿+', ko: '누적 1,000 ฿+', zh: '累计 1,000 ฿+' },
+    amountThb: 1000,
+    plusSuffix: true,
     desc: {
       th: 'ยศผู้สนับสนุนสูงสุดตลอดกาล พร้อมกรอบโปรไฟล์ระดับสูงสุด',
       en: 'Highest lifetime supporter rank with our top-tier profile frame.',
@@ -183,7 +185,34 @@ export function DonatePage() {
                 {tier.name[siteLang]}
               </div>
               <div className="font-num font-bold text-xl text-emerald-600 dark:text-emerald-400 mt-2">
-                {tier.amount[siteLang]}
+                {tier.amountThb ? (
+                  <>
+                    <div>
+                      {siteLang === 'th'
+                        ? `สะสม ${formatThbAmount(tier.amountThb, tier.plusSuffix)}`
+                        : `${formatDonationAmount(tier.amountThb, siteLang, { plusSuffix: tier.plusSuffix })}`}
+                    </div>
+                    {siteLang !== 'th' && (
+                      <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mt-0.5">
+                        {t({
+                          th: '',
+                          en: `${formatThbAmount(tier.amountThb, tier.plusSuffix)} total`,
+                          ja: `累計 ${formatThbAmount(tier.amountThb, tier.plusSuffix)}`,
+                          ko: `누적 ${formatThbAmount(tier.amountThb, tier.plusSuffix)}`,
+                          zh: `累计 ${formatThbAmount(tier.amountThb, tier.plusSuffix)}`,
+                        })}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  t({
+                    th: 'ไม่มีขั้นต่ำ',
+                    en: 'Any amount',
+                    ja: '金額自由',
+                    ko: '금액 제한 없음',
+                    zh: '不限金额',
+                  })
+                )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
                 {tier.desc[siteLang]}
